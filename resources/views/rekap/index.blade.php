@@ -3,19 +3,19 @@
 <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
     <div class="rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Pesanan hari ini</p>
-        <p class="mt-1 text-2xl font-bold text-lp-deep">{{ $totalHariIni }}</p>
+        <p class="mt-1 text-lg font-bold text-lp-deep sm:text-xl lg:text-2xl">{{ $totalHariIni }}</p>
     </div>
     <div class="rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Omzet hari ini</p>
-        <p class="mt-1 text-2xl font-bold text-lp-ungu">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p>
+        <p class="mt-1 text-lg font-bold text-lp-ungu sm:text-xl lg:text-2xl">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p>
     </div>
     <div class="rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Dibuat agen sendiri</p>
-        <p class="mt-1 text-2xl font-bold text-lp-deep">{{ $persenAgen }}%</p>
+        <p class="mt-1 text-lg font-bold text-lp-deep sm:text-xl lg:text-2xl">{{ $persenAgen }}%</p>
     </div>
     <div class="rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Naik ke pemilik hari ini</p>
-        <p class="mt-1 text-2xl font-bold text-lp-deep">{{ $eskalasiHariIni }}</p>
+        <p class="mt-1 text-lg font-bold text-lp-deep sm:text-xl lg:text-2xl">{{ $eskalasiHariIni }}</p>
     </div>
 </div>
 <div class="mt-4 rounded-xl bg-white p-6 shadow-sm">

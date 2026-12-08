@@ -1,12 +1,12 @@
 @extends('layouts.console')
 @section('content')
 <div class="rounded-xl bg-white p-6 shadow-sm">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <p class="font-semibold text-lp-deep">Katalog produk</p>
             <p class="mt-1 text-sm text-slate-500">Agen hanya boleh menyebut produk, harga, dan stok dari tabel ini.</p>
         </div>
-        <a href="/katalog/baru" class="rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">+ Tambah produk</a>
+        <a href="/katalog/baru" class="shrink-0 rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-lp-deep">+ Tambah produk</a>
     </div>
     <div class="mt-4 overflow-x-auto">
         <table class="w-full text-sm">
@@ -27,7 +27,7 @@
                         <td class="py-3 pr-3 font-medium">{{ $p->name }}</td>
                         <td class="py-3 pr-3">Rp{{ number_format($p->price, 0, ',', '.') }}</td>
                         <td class="py-3 pr-3">{{ $p->floor_price ? 'Rp' . number_format($p->floor_price, 0, ',', '.') : 'Harga pas' }}</td>
-                        <td class="py-3 pr-3">
+                        <td class="py-3 pr-3 whitespace-nowrap">
                             <span class="{{ $p->stock <= 3 ? 'font-bold text-lp-deep' : '' }}">{{ $p->stock }}</span>
                             @if ($p->stock <= 3)<span class="ml-1 rounded-full bg-lp-sky/40 px-2 py-0.5 text-xs font-medium text-lp-deep">kritis</span>@endif
                         </td>
