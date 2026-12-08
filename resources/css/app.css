@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-lp-sidebar: #172554;
+    --color-lp-deep: #1e40af;
+    --color-lp-primary: #1d4ed8;
+    --color-lp-sky: #7dd3fc;
+    --color-lp-bg: #f0f9ff;
+    --color-lp-green: #4ade80;
+    --color-lp-ungu: #7c3aed;
+}

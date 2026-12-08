@@ -1,0 +1,84 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\AgentLog;
+use App\Models\Approval;
+use App\Models\Message;
+use App\Models\Product;
+use App\Services\Agent\Tools\BuatPesanan;
+use Illuminate\Http\Request;
+class ApprovalController extends Controller {
+    public function index() {
+        return view('persetujuan.index', [
+            'title' => 'Persetujuan',
+            'pending' => Approval::with('conversation.product')->where('status', 'pending')->latest()->get(),
+            'riwayat' => Approval::with('conversation')->where('status', '!=', 'pending')->latest()->limit(10)->get(),
+        ]);
+    }
+    public function approve(Approval $approval, BuatPesanan $buatPesanan) {
+        if ($approval->status !== 'pending') return back();
+        $approval->update(['status' => 'approved', 'decided_by' => 'Pemilik', 'decided_at' => now()]);
+        $conv = $approval->conversation;
+        if ($approval->type === 'restock') {
+            \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
+                'context' => json_encode(['approval_id' => $approval->id, 'type' => 'restock']),
+                'reason' => 'Pemilik menyetujui usul pesanan ulang.', 'result' => $approval->proposal]);
+            return back()->with('sukses', 'Usul pesanan ulang disetujui dan tercatat. Tinggal pesan ke pemasok sesuai jumlah usul.');
+        }
+        if ($conv) {
+            $payload = $approval->payload ?? [];
+            $product = isset($payload['product_id']) ? Product::find($payload['product_id']) : null;
+            if ($approval->type === 'below_floor' && $product) {
+                $hasil = $buatPesanan->buatDisetujui($approval->store, $conv, $product, 1, (int) $payload['floor_price'], 'human');
+                $pesan = $hasil['ok']
+                    ? 'Kabar baik, Kak. Pemilik menyetujui harga spesial Rp' . number_format((int) $payload['floor_price'], 0, ',', '.') . ' + gratis ongkir untuk ' . $product->name . '. Pesanan #' . $hasil['order']->id . ' sudah saya buat ya.'
+                    : 'Kabar baik, Kak. Pemilik menyetujui harganya, tetapi stoknya baru saja habis. Mohon maaf ya.';
+                $this->pesanAgen($conv, $pesan, $approval, 'disetujui, pesanan dibuat lewat tool buat_pesanan');
+            } elseif ($approval->type === 'over_limit' && $product) {
+                $hasil = $buatPesanan->buatDisetujui($approval->store, $conv, $product, (int) ($payload['qty'] ?? 1), (int) $payload['price'], 'human');
+                $pesan = $hasil['ok']
+                    ? 'Pemilik sudah menyetujui, Kak. Pesanan #' . $hasil['order']->id . ' untuk ' . $product->name . ' sudah saya buat sekarang.'
+                    : 'Pemilik sudah menyetujui, Kak, tetapi stoknya baru saja habis. Mohon maaf ya.';
+                $this->pesanAgen($conv, $pesan, $approval, 'disetujui, pesanan dibuat lewat tool buat_pesanan');
+            } elseif ($approval->type === 'refund') {
+                $this->pesanAgen($conv, 'Pemilik sudah menyetujui pengembalian dana untuk pesananmu, Kak. Dana dikembalikan lewat metode pembayaran awal dalam 1 sampai 3 hari kerja. Mohon maaf atas ketidaknyamanannya.', $approval, 'refund disetujui pemilik secara manual');
+            } elseif ($approval->type === 'complaint') {
+                $this->pesanAgen($conv, 'Pemilik sudah membaca komplainmu dan menyetujui pengiriman barang pengganti, Kak. Penggantinya kami kirim hari ini juga. Mohon maaf atas ketidaknyamanannya.', $approval, 'komplain disetujui pemilik, barang pengganti dikirim');
+            } else {
+                $this->pesanAgen($conv, 'Usulan kamu sudah disetujui pemilik, Kak. Saya lanjutkan prosesnya ya.', $approval, 'disetujui pemilik');
+            }
+            $conv->update(['status' => 'agent']);
+        }
+        return back()->with('sukses', 'Persetujuan diberikan. Agen sudah melanjutkan chat dan menjalankan keputusannya.');
+    }
+    public function reject(Approval $approval) {
+        if ($approval->status !== 'pending') return back();
+        $approval->update(['status' => 'rejected', 'decided_by' => 'Pemilik', 'decided_at' => now()]);
+        $conv = $approval->conversation;
+        if ($conv) {
+            $payload = $approval->payload ?? [];
+            $pesan = $approval->type === 'below_floor'
+                ? 'Maaf Kak, pemilik belum bisa menyetujui harga itu. Penawaran terbaik dari saya tetap Rp' . number_format((int) ($payload['last_agent_price'] ?? 0), 0, ',', '.') . ' ya.'
+                : ($approval->type === 'refund'
+                    ? 'Maaf Kak, pemilik belum bisa menyetujui pengembalian dana untuk pesanan ini.'
+                    : 'Maaf Kak, pemilik belum bisa menyetujui usulan itu untuk saat ini.');
+            $this->pesanAgen($conv, $pesan, $approval, 'ditolak pemilik, agen menahan harga terakhir');
+            $conv->update(['status' => 'agent']);
+        }
+        return back()->with('sukses', 'Usulan ditolak. Agen sudah memberi tahu pembeli dengan sopan.');
+    }
+    public function takeover(Approval $approval) {
+        $conv = $approval->conversation;
+        if ($conv) {
+            $conv->update(['status' => 'human']);
+            return redirect('/kotak-masuk/' . $conv->id)->with('sukses', 'Chat diambil alih. Agen berhenti menjawab sampai kamu mengembalikannya.');
+        }
+        return back();
+    }
+    private function pesanAgen($conv, string $body, Approval $approval, string $hasil): void {
+        Message::create(['conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $body,
+            'meta' => ['dari_persetujuan' => $approval->id]]);
+        AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
+            'action' => 'approval:' . $approval->status, 'context' => json_encode(['approval_id' => $approval->id, 'type' => $approval->type]),
+            'reason' => 'Keputusan pemilik pada Antrean Persetujuan.', 'result' => $hasil]);
+    }
+}

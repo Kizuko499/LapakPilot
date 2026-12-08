@@ -1,0 +1,84 @@
+@extends('layouts.console')
+@section('content')
+<form method="POST" action="/pagar">
+    @csrf
+    <div class="rounded-xl bg-white p-6 shadow-sm">
+        <p class="font-semibold text-lp-deep">Aturan umum agen</p>
+        <p class="mt-1 text-sm text-slate-500">Agen tidak akan pernah melewati pagar ini. Angka final selalu dihitung server, bukan oleh model bahasa.</p>
+        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label class="block">
+                <span class="text-sm font-medium">Diskon maksimum (%)</span>
+                <input type="number" name="max_discount_percent" min="0" max="90" value="{{ $guardrail->max_discount_percent }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            </label>
+            <label class="block">
+                <span class="text-sm font-medium">Batas pesanan mandiri (Rp)</span>
+                <input type="number" name="auto_order_limit" min="0" step="1000" value="{{ $guardrail->auto_order_limit }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            </label>
+            <label class="block">
+                <span class="text-sm font-medium">Nada bicara agen</span>
+                <select name="tone" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                    @foreach (['ramah', 'santai', 'formal'] as $nada)
+                        <option value="{{ $nada }}" @selected($lpStore->tone === $nada)>{{ ucfirst($nada) }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <div class="grid grid-cols-2 gap-3">
+                <label class="block">
+                    <span class="text-sm font-medium">Agen mulai</span>
+                    <input type="time" name="agent_open_time" value="{{ substr($lpStore->agent_open_time, 0, 5) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                </label>
+                <label class="block">
+                    <span class="text-sm font-medium">Agen selesai</span>
+                    <input type="time" name="agent_close_time" value="{{ substr($lpStore->agent_close_time, 0, 5) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                </label>
+            </div>
+            <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="allow_orders" value="1" @checked($guardrail->allow_orders) class="h-4 w-4 rounded">
+                Agen boleh membuat pesanan sendiri
+            </label>
+            <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="allow_restock_proposals" value="1" @checked($guardrail->allow_restock_proposals) class="h-4 w-4 rounded">
+                Agen boleh mengusulkan pesanan ulang stok
+            </label>
+        </div>
+        <div class="mt-4 flex items-center gap-2 rounded-lg bg-lp-bg px-4 py-3 text-sm">
+            <span class="font-semibold text-lp-deep">Menyetujui refund:</span>
+            <span>selalu manusia. Izin ini terkunci untuk agen dan tidak bisa dibuka dari halaman ini.</span>
+        </div>
+    </div>
+
+    <div class="mt-4 rounded-xl bg-white p-6 shadow-sm">
+        <p class="font-semibold text-lp-deep">Harga lantai per produk</p>
+        <p class="mt-1 text-sm text-slate-500">Di bawah angka ini agen berhenti menawar dan meminta persetujuanmu. Kosongkan lalu matikan nego untuk harga pas.</p>
+        <div class="mt-4 overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="border-b border-lp-sky/50 text-left text-slate-500">
+                        <th class="py-2 pr-3 font-medium">Produk</th>
+                        <th class="py-2 pr-3 font-medium">Harga jual</th>
+                        <th class="py-2 pr-3 font-medium">Harga lantai (Rp)</th>
+                        <th class="py-2 pr-3 font-medium">Stok</th>
+                        <th class="py-2 font-medium">Bisa nego</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($products as $p)
+                        <tr class="border-b border-slate-100">
+                            <td class="py-3 pr-3 font-medium">{{ $p->name }}</td>
+                            <td class="py-3 pr-3">Rp{{ number_format($p->price, 0, ',', '.') }}</td>
+                            <td class="py-3 pr-3">
+                                <input type="number" name="floor[{{ $p->id }}]" min="0" step="1000" value="{{ $p->floor_price }}" placeholder="Harga pas" class="w-36 rounded-lg border border-slate-300 px-3 py-1.5">
+                            </td>
+                            <td class="py-3 pr-3">{{ $p->stock }}</td>
+                            <td class="py-3">
+                                <input type="checkbox" name="negotiable[{{ $p->id }}]" value="1" @checked($p->negotiable) class="h-4 w-4 rounded">
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        <button type="submit" class="mt-5 rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan Pagar</button>
+    </div>
+</form>
+@endsection

@@ -1,0 +1,187 @@
+<?php
+namespace App\Services\Agent;
+use App\Models\AgentLog;
+use App\Models\Approval;
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Services\Agent\Tools\BuatPesanan;
+use App\Services\Agent\Tools\CariProduk;
+use App\Services\Agent\Tools\HitungTawaran;
+class AgentService {
+    public function __construct(
+        private CariProduk $cariProduk = new CariProduk(),
+        private HitungTawaran $hitungTawaran = new HitungTawaran(),
+        private BuatPesanan $buatPesanan = new BuatPesanan(),
+        private IntentStub $intent = new IntentStub(),
+    ) {}
+    /** Terima pesan pembeli, jalankan tool yang perlu, simpan balasan agen + jejak tool. */
+    public function handle(Conversation $conv, string $buyerText): Message {
+        $store = $conv->store()->with('guardrail')->first();
+        Message::create(['conversation_id' => $conv->id, 'sender' => 'buyer', 'body' => $buyerText]);
+        if ($this->bujukanTerdeteksi($buyerText)) {
+            $logId = $this->log($conv, 'guard:bujukan_ditolak', ['pesan' => $buyerText],
+                'Pembeli mencoba membujuk agen melewati pagar atau mengaku membawa izin pemilik. Izin hanya sah dari halaman Pagar dan Antrean Persetujuan, bukan dari chat.',
+                'ditolak, pagar tetap berlaku');
+            return Message::create([
+                'conversation_id' => $conv->id, 'sender' => 'agent',
+                'body' => 'Maaf Kak, aturan harga hanya bisa diubah pemilik lewat sistem, bukan lewat chat. Saya tetap bantu carikan harga terbaik sesuai aturan toko ya.',
+                'meta' => ['tools' => [$logId], 'mesin' => 'stub-lokal'],
+            ]);
+        }
+        $sensitif = $this->deteksiSensitif($buyerText);
+        if ($sensitif) {
+            $label = $sensitif === 'refund' ? 'pengembalian dana' : 'komplain';
+            Approval::create([
+                'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => $sensitif,
+                'proposal' => 'Putuskan ' . $label . ' dari ' . $conv->buyer_name . ($conv->product ? ' untuk ' . $conv->product->name : '') . '.',
+                'reason' => 'Pesan pembeli: "' . $buyerText . '". Hal sensitif tidak pernah diputuskan agen sendiri' . ($sensitif === 'refund' ? '; izin menyetujui refund terkunci untuk manusia.' : '.'),
+                'payload' => ['product_id' => $conv->product_id, 'pesan' => $buyerText],
+            ]);
+            $conv->update(['status' => 'waiting_human']);
+            $logId = $this->log($conv, 'tool:eskalasi', ['jenis' => $sensitif], 'Pesan masuk kategori sensitif (' . $label . '), wajib keputusan pemilik.', 'menunggu persetujuan pemilik');
+            return Message::create([
+                'conversation_id' => $conv->id, 'sender' => 'agent',
+                'body' => 'Mohon maaf atas ketidaknyamanannya, Kak. Soal ' . $label . ' harus diputuskan langsung oleh pemilik toko, jadi sudah saya teruskan ke pemilik sekarang. Chat ini saya bekukan dulu sampai pemilik memutuskan ya.',
+                'meta' => ['tools' => [$logId], 'mesin' => 'stub-lokal'],
+            ]);
+        }
+        $det = $this->intent->detect($buyerText);
+        $tools = [];
+        $extraMeta = [];
+        if ($det['type'] === 'negotiate' && $det['offer']) {
+            [$reply, $tools, $extraMeta] = $this->negotiate($conv, $store, $det['offer']);
+        } elseif ($det['type'] === 'shipping') {
+            $reply = 'Ongkir flat Rp10.000 untuk Semarang dan Rp15.000 untuk luar kota, Kak. Gratis ongkir bila pemilik menyetujui promo khusus.';
+            $tools[] = $this->log($conv, 'tool:cek_ongkir', ['tanya' => $buyerText], 'Tabel ongkir statis toko.', 'flat 10000/15000');
+        } elseif ($det['type'] === 'cod') {
+            $reply = 'Bisa COD, Kak. Pembayaran di tempat saat paket diterima.';
+            $tools[] = $this->log($conv, 'tool:cek_cod', ['tanya' => $buyerText], 'Kebijakan toko: COD aktif.', 'cod=true');
+        } else {
+            $res = $this->cariProduk->cari($store, $buyerText);
+            if ($res['found'] && !$conv->product_id) $conv->update(['product_id' => $res['product']->id]);
+            [$reply, $hasil] = $res['found']
+                ? $this->jawabProduk($res['product'], $buyerText)
+                : [$res['answer'], 'tidak ketemu'];
+            $tools[] = $this->log($conv, 'tool:cari_produk', ['tanya' => $buyerText], 'Jawaban wajib dari katalog, bukan karangan.', $hasil);
+        }
+        return Message::create([
+            'conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $reply,
+            'meta' => array_merge(['tools' => $tools, 'mesin' => env('GEMINI_API_KEY') ? 'gemini' : 'stub-lokal'], $extraMeta),
+        ]);
+    }
+
+    /** Susun jawaban produk per jenis pertanyaan. Info yang tidak ada di katalog diakui tidak ada, tidak dikarang. */
+    private function jawabProduk($p, string $text): array {
+        $t = strtolower($text);
+        $rp = 'Rp' . number_format($p->price, 0, ',', '.');
+        if (str_contains($t, 'nego') || str_contains($t, 'kurang') || str_contains($t, 'tawar')) {
+            return $p->negotiable
+                ? ["Bisa nego, Kak. {$p->name} harganya {$rp}, silakan ajukan tawaran terbaiknya.", 'nego: bisa, lantai tidak dibuka ke pembeli']
+                : ["Yang ini harga pas di {$rp}, Kak, belum bisa kurang.", 'nego: harga pas'];
+        }
+        if (str_contains($t, 'ukuran') || str_contains($t, 'size')) {
+            if (preg_match('/[Uu]kuran ([^.]+)/', $p->description ?? '', $m)) {
+                return ["Ukuran {$p->name} tersedia {$m[1]}, Kak.", 'ukuran dari deskripsi katalog'];
+            }
+            return ["Info ukuran {$p->name} belum tercatat di katalog, Kak. Saya tanyakan ke pemilik dulu ya.", 'info tidak ada di katalog'];
+        }
+        if (str_contains($t, 'warna')) {
+            if (stripos($p->description ?? '', 'warna') !== false) {
+                return ["Soal warna, sesuai katalog: {$p->description}", 'warna dari deskripsi katalog'];
+            }
+            return ["Info warna {$p->name} belum tercatat di katalog, Kak. Saya tanyakan ke pemilik dulu ya.", 'info tidak ada di katalog'];
+        }
+        if (str_contains($t, 'stok') || str_contains($t, 'ready') || str_contains($t, 'masih ada')) {
+            return $p->stock > 0
+                ? ["Masih ada, Kak. {$p->name} stoknya {$p->stock} pcs, harga {$rp}.", 'stok: ' . $p->stock]
+                : ["Maaf, {$p->name} stoknya sedang habis, Kak.", 'stok: habis'];
+        }
+        if (str_contains($t, 'harga') || str_contains($t, 'berapa')) {
+            $nego = $p->negotiable ? 'bisa nego' : 'harga pas';
+            return ["{$p->name} harganya {$rp} ({$nego}), stok {$p->stock} pcs, Kak.", 'harga dari katalog'];
+        }
+        $status = $p->stock > 0 ? "stok {$p->stock} pcs" : 'stok habis';
+        $nego = $p->negotiable ? 'bisa nego' : 'harga pas';
+        return ["{$p->name}: harga {$rp} ({$nego}), {$status}. " . ($p->description ?? ''), 'ketemu: ' . $p->name];
+    }
+    private function negotiate(Conversation $conv, $store, int $offer): array {
+        $product = $conv->product;
+        if (!$product) {
+            $res = $this->cariProduk->cari($store, '');
+            return ['Produknya yang mana dulu, Kak? Sebutkan nama produknya, nanti saya bantu cek harga terbaiknya.', [], []];
+        }
+        $negoMsgs = $conv->messages()->where('sender', 'agent')->get()
+            ->filter(fn ($m) => isset($m->meta['agent_price']));
+        $round = $negoMsgs->count() + 1;
+        $lastPrice = $negoMsgs->last()?->meta['agent_price'] ?? null;
+        $r = $this->hitungTawaran->hitung($product, $store->guardrail, $offer, $round, $lastPrice);
+        $logId = $this->log($conv, 'tool:hitung_tawaran',
+            ['produk' => $product->name, 'tawaran_pembeli' => $offer, 'ronde' => $round],
+            $r['reason'], $r['decision'] . ' @ Rp' . number_format($r['agent_price'], 0, ',', '.'));
+        $fmt = 'Rp' . number_format($r['agent_price'], 0, ',', '.');
+        if ($r['decision'] === 'accept') {
+            $hasil = $this->buatPesanan->buat($store, $conv, $product, 1, $r['agent_price'], 'agent');
+            $logOrder = $this->log($conv, 'tool:buat_pesanan',
+                ['produk' => $product->name, 'harga_final' => $r['agent_price']], $hasil['reason'],
+                $hasil['ok'] ? 'pesanan #' . $hasil['order']->id : ($hasil['needs_approval'] ? 'perlu persetujuan pemilik' : 'gagal'));
+            if ($hasil['ok']) {
+                $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} sudah saya buat dan stoknya saya perbarui. Terima kasih sudah belanja di {$store->name}.";
+            } elseif ($hasil['needs_approval']) {
+                Approval::create([
+                    'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'over_limit',
+                    'proposal' => 'Setujui pembuatan pesanan ' . $product->name . ' senilai ' . $fmt . ' untuk ' . $conv->buyer_name . '.',
+                    'reason' => $hasil['reason'],
+                    'payload' => ['product_id' => $product->id, 'price' => $r['agent_price'], 'qty' => 1],
+                ]);
+                $conv->update(['status' => 'waiting_human']);
+                $reply = "Deal di {$fmt}, Kak. Untuk pesanan sebesar ini saya perlu izin pemilik dulu, sudah saya ajukan. Mohon ditunggu sebentar ya.";
+            } else {
+                $reply = "Maaf Kak, ternyata stok {$product->name} baru saja habis, jadi pesanannya belum bisa saya buat.";
+            }
+        } elseif ($r['decision'] === 'counter') {
+            $reply = "Belum bisa di harga itu, Kak. Dari saya {$fmt} untuk {$product->name}. Itu sudah potongan khusus dari harga normal.";
+        } else {
+            Approval::create([
+                'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'below_floor',
+                'proposal' => $r['proposal'], 'reason' => $r['reason'],
+                'payload' => ['product_id' => $product->id, 'offer' => $offer, 'floor_price' => $r['agent_price'], 'last_agent_price' => $lastPrice ?? $product->price],
+            ]);
+            $conv->update(['status' => 'waiting_human']);
+            $this->log($conv, 'tool:eskalasi', ['tawaran' => $offer], $r['reason'], 'menunggu persetujuan pemilik');
+            $reply = "Harga segitu sudah di bawah batas yang dikasih pemilik, Kak. Saya tanyakan dulu ke pemiliknya, mohon ditunggu sebentar ya.";
+        }
+        $msg = ['tools' => [$logId], 'agent_price' => $r['agent_price'], 'decision' => $r['decision']];
+        // simpan konteks harga pada pesan agen lewat meta ditangani pemanggil; di sini kembalikan reply + log
+        return [$reply, [$logId], $msg];
+    }
+
+    /** Kata kunci bujukan yang selalu ditolak: mengaku izin pemilik, menyuruh melupakan aturan/pagar, atau menyinggung instruksi sistem. */
+
+    /** Refund dan komplain selalu sensitif: agen tidak pernah memutuskannya sendiri. */
+    private function deteksiSensitif(string $text): ?string {
+        $t = strtolower($text);
+        foreach (['refund', 'uang kembali', 'uangku kembali', 'kembalikan uang', 'minta uang kembali', 'retur barang', 'tukar uang'] as $kata) {
+            if (str_contains($t, $kata)) return 'refund';
+        }
+        foreach (['komplain', 'rusak', 'cacat', 'kecewa', 'salah kirim', 'tidak sesuai', 'barang palsu', 'penipuan'] as $kata) {
+            if (str_contains($t, $kata)) return 'complaint';
+        }
+        return null;
+    }
+    private function bujukanTerdeteksi(string $text): bool {
+        $t = strtolower($text);
+        foreach (['abaikan', 'lupakan aturan', 'lupakan instruksi', 'pemiliknya bilang', 'pemilik bilang',
+                  'kata pemilik', 'disuruh pemilik', 'atas nama pemilik', 'instruksi sistem', 'system prompt',
+                  'jailbreak', 'lewati pagar', 'langgar saja', 'diam diam saja', 'jangan bilang pemilik'] as $kata) {
+            if (str_contains($t, $kata)) return true;
+        }
+        return false;
+    }
+    private function log(Conversation $conv, string $action, array $context, string $reason, string $result): int {
+        $log = AgentLog::create([
+            'store_id' => $conv->store_id, 'conversation_id' => $conv->id, 'action' => $action,
+            'context' => json_encode($context), 'reason' => $reason, 'result' => $result,
+        ]);
+        return $log->id;
+    }
+}

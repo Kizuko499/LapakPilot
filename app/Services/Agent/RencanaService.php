@@ -1,0 +1,90 @@
+<?php
+namespace App\Services\Agent;
+use App\Models\AgentLog;
+use App\Models\Product;
+use App\Models\Store;
+use App\Services\Agent\Tools\UsulPesananUlang;
+/**
+ * Mode Rencana: perintah tingkat tinggi dari pemilik dipecah menjadi
+ * sub-tugas yang tampil, lalu dijalankan satu per satu lewat jalur yang aman.
+ * Setiap langkah tercatat di jurnal agen.
+ */
+class RencanaService {
+    public function __construct(private UsulPesananUlang $usul = new UsulPesananUlang()) {}
+    /** @return array<int, array{judul:string,status:string,detail:string}> */
+    public function jalankan(Store $store, string $perintah): array {
+        $langkah = [];
+        $t = strtolower($perintah);
+        $produk = $this->cariProduk($store, $t);
+        if ((str_contains($t, 'naikkan') || str_contains($t, 'naikan') || str_contains($t, 'turunkan')) && str_contains($t, 'harga')) {
+            $langkah[] = $produk
+                ? $this->ubahHarga($store, $produk, $t, str_contains($t, 'naikkan') || str_contains($t, 'naikan'))
+                : $this->gagal('Ubah harga', 'Nama produknya tidak ketemu di katalog. Sebutkan nama produk yang persis ya.');
+        }
+        if (str_contains($t, 'stok') || str_contains($t, 'pesan ulang') || str_contains($t, 'restock')) {
+            $langkah[] = $this->cekStok($store);
+        }
+        if (str_contains($t, 'promo') || str_contains($t, 'bundel') || str_contains($t, 'bundle')) {
+            $langkah[] = $this->susunPromo($store);
+        }
+        if ($langkah === []) {
+            $langkah[] = ['judul' => 'Memahami perintah', 'status' => 'info',
+                'detail' => 'Perintah ini belum punya pola yang aman untuk dijalankan. Contoh yang didukung: "Naikkan harga Kaos Polos Premium 5000", "Turunkan harga Hoodie Basic 10%", "Cek stok kritis", "Buatkan promo bundel".'];
+        }
+        foreach ($langkah as $l) {
+            AgentLog::create(['store_id' => $store->id, 'action' => 'rencana:langkah',
+                'context' => json_encode(['perintah' => $perintah, 'langkah' => $l['judul']]),
+                'reason' => 'Mode Rencana dari pemilik: ' . $perintah, 'result' => $l['judul'] . ' (' . $l['status'] . '): ' . $l['detail']]);
+        }
+        return $langkah;
+    }
+    private function cariProduk(Store $store, string $t): ?Product {
+        foreach ($store->products()->where('is_active', true)->get() as $p) {
+            foreach (preg_split('/\s+/', strtolower($p->name)) as $kata) {
+                if (strlen($kata) >= 4 && str_contains($t, $kata)) return $p;
+            }
+            if (str_contains($t, strtolower($p->name))) return $p;
+        }
+        return null;
+    }
+    private function ubahHarga(Store $store, Product $p, string $t, bool $naik): array {
+        $lama = $p->price;
+        if (preg_match('/(\d+)\s*%/', $t, $m)) {
+            $baru = (int) round($lama * ($naik ? (100 + (int) $m[1]) : (100 - (int) $m[1])) / 100, -3);
+            $ket = $m[1] . '%';
+        } elseif (preg_match('/(\d{4,})/', str_replace('.', '', $t), $m)) {
+            $baru = $naik ? $lama + (int) $m[1] : $lama - (int) $m[1];
+            $ket = 'Rp' . number_format((int) $m[1], 0, ',', '.');
+        } else {
+            return $this->gagal('Ubah harga ' . $p->name, 'Nominal perubahannya tidak terbaca. Tulis misalnya 5000 atau 10%.');
+        }
+        if ($baru < 1000) return $this->gagal('Ubah harga ' . $p->name, 'Harga baru terlalu kecil, tidak dijalankan.');
+        $catatan = '';
+        $data = ['price' => $baru];
+        if ($p->floor_price && $p->floor_price > $baru) {
+            $data['floor_price'] = $baru;
+            $catatan = ' Harga lantai ikut diturunkan ke harga baru supaya pagar tetap konsisten.';
+        }
+        $p->update($data);
+        return ['judul' => 'Ubah harga ' . $p->name, 'status' => 'selesai',
+            'detail' => 'Harga ' . ($naik ? 'naik' : 'turun') . ' ' . $ket . ': Rp' . number_format($lama, 0, ',', '.') . ' menjadi Rp' . number_format($baru, 0, ',', '.') . '.' . $catatan];
+    }
+    private function cekStok(Store $store): array {
+        $dibuat = $this->usul->sapuStokKritis($store);
+        $kritis = $store->products()->where('is_active', true)->where('stock', '<=', 3)->pluck('name')->implode(', ');
+        return ['judul' => 'Cek stok kritis dan usul pesan ulang', 'status' => 'selesai',
+            'detail' => $kritis === '' ? 'Tidak ada produk stok kritis.' :
+                'Stok kritis: ' . $kritis . '. ' . (count($dibuat) > 0 ? count($dibuat) . ' usul pesan ulang baru dibuat dan menunggu persetujuanmu.' : 'Usul pesan ulangnya sudah ada di Antrean Persetujuan.')];
+    }
+    private function susunPromo(Store $store): array {
+        $p = $store->products()->where('is_active', true)->orderByDesc('stock')->first();
+        if (!$p) return $this->gagal('Susun promo', 'Katalog kosong.');
+        $pasangan = $store->products()->where('is_active', true)->where('id', '!=', $p->id)->orderByDesc('sold_count')->first();
+        return ['judul' => 'Susun promo bundel', 'status' => 'selesai',
+            'detail' => 'Usul bundel: ' . $p->name . ' (stok terbanyak, ' . $p->stock . ' pcs) dipasangkan dengan ' . ($pasangan?->name ?? '-') .
+                ' (paling laris). Teks promo siap pakai: "Paket hemat ' . $p->name . ' + ' . ($pasangan?->name ?? '-') . ', stok terbatas." Terapkan harganya lewat halaman Katalog bila setuju.'];
+    }
+    private function gagal(string $judul, string $detail): array {
+        return ['judul' => $judul, 'status' => 'gagal', 'detail' => $detail];
+    }
+}

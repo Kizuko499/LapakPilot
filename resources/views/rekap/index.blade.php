@@ -1,0 +1,64 @@
+@extends('layouts.console')
+@section('content')
+<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="rounded-xl bg-white p-5 shadow-sm">
+        <p class="text-sm text-slate-500">Pesanan hari ini</p>
+        <p class="mt-1 text-2xl font-bold text-lp-deep">{{ $totalHariIni }}</p>
+    </div>
+    <div class="rounded-xl bg-white p-5 shadow-sm">
+        <p class="text-sm text-slate-500">Omzet hari ini</p>
+        <p class="mt-1 text-2xl font-bold text-lp-ungu">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p>
+    </div>
+    <div class="rounded-xl bg-white p-5 shadow-sm">
+        <p class="text-sm text-slate-500">Dibuat agen sendiri</p>
+        <p class="mt-1 text-2xl font-bold text-lp-deep">{{ $persenAgen }}%</p>
+    </div>
+    <div class="rounded-xl bg-white p-5 shadow-sm">
+        <p class="text-sm text-slate-500">Naik ke pemilik hari ini</p>
+        <p class="mt-1 text-2xl font-bold text-lp-deep">{{ $eskalasiHariIni }}</p>
+    </div>
+</div>
+<div class="mt-4 rounded-xl bg-white p-6 shadow-sm">
+    <p class="font-semibold text-lp-deep">Omzet 30 hari terakhir</p>
+    <div class="mt-4 flex h-36 items-end gap-1">
+        @foreach ($hari as $h)
+            <div class="flex h-full flex-1 flex-col items-center justify-end gap-1" title="{{ $h['label'] }}: Rp{{ number_format($h['nilai'], 0, ',', '.') }}">
+                <div class="w-full rounded-t bg-lp-ungu" style="height: {{ max($h['persen'], $h['nilai'] > 0 ? 4 : 0) }}%"></div>
+            </div>
+        @endforeach
+    </div>
+    <div class="mt-1 flex gap-1 text-[10px] text-slate-400">
+        @foreach ($hari as $h)
+            <div class="flex-1 text-center">{{ $loop->iteration % 5 === 1 || $loop->last ? $h['label'] : '' }}</div>
+        @endforeach
+    </div>
+</div>
+<div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="rounded-xl bg-white p-6 shadow-sm">
+        <p class="font-semibold text-lp-deep">Stok kritis</p>
+        <div class="mt-3 space-y-3">
+            @forelse ($kritis as $p)
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span class="text-sm">{{ $p->name }} <span class="font-bold text-lp-deep">sisa {{ $p->stock }}</span></span>
+                    <form method="POST" action="/rekap/usul/{{ $p->id }}">@csrf
+                        <button class="text-sm font-semibold text-lp-primary hover:underline">Buat usul pesan ulang</button>
+                    </form>
+                </div>
+            @empty
+                <p class="text-sm text-slate-500">Tidak ada stok kritis. Aman.</p>
+            @endforelse
+        </div>
+    </div>
+    <div class="rounded-xl bg-white p-6 shadow-sm">
+        <p class="font-semibold text-lp-deep">Rekap harian otomatis</p>
+        <p class="mt-1 text-xs text-slate-500">Disusun agen tiap jam 21.00, sekaligus memeriksa stok kritis.</p>
+        <div class="mt-3 space-y-2 text-sm">
+            @forelse ($rekapTersimpan as $r)
+                <p class="border-b border-slate-100 pb-2"><span class="font-medium">{{ \Carbon\Carbon::parse($r->date)->format('d M Y') }}:</span> {{ $r->suggestion }}</p>
+            @empty
+                <p class="text-slate-500">Belum ada rekap tersimpan. Rekap pertama jalan malam ini jam 21.00.</p>
+            @endforelse
+        </div>
+    </div>
+</div>
+@endsection

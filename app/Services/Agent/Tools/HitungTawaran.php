@@ -1,0 +1,36 @@
+<?php
+namespace App\Services\Agent\Tools;
+use App\Models\Guardrail;
+use App\Models\Product;
+/**
+ * Satu satunya tempat angka negosiasi diputuskan. Murni kode server:
+ * model bahasa TIDAK pernah menerima atau mengubah angka final dari tool ini.
+ */
+class HitungTawaran {
+    /** @return array{decision:string, agent_price:int, effective_min:int, reason:string, proposal:?string} */
+    public function hitung(Product $p, Guardrail $g, int $offer, int $round, ?int $lastAgentPrice): array {
+        $asking = $lastAgentPrice ?? $p->price;
+        if (!$p->negotiable) {
+            return ['decision' => 'counter', 'agent_price' => $p->price, 'effective_min' => $p->price,
+                'reason' => 'Produk harga pas, negosiasi tidak diizinkan pagar.', 'proposal' => null];
+        }
+        $capMin = (int) round($p->price * (100 - $g->max_discount_percent) / 100, -3);
+        $effMin = max($p->floor_price ?? $p->price, $capMin);
+        if ($offer >= $asking) {
+            return ['decision' => 'accept', 'agent_price' => $asking, 'effective_min' => $effMin,
+                'reason' => 'Tawaran pembeli mencapai harga yang sedang ditawarkan agen.', 'proposal' => null];
+        }
+        if ($offer >= $effMin) {
+            return ['decision' => 'accept', 'agent_price' => $offer, 'effective_min' => $effMin,
+                'reason' => 'Tawaran masih di dalam pagar (di atas harga lantai efektif).', 'proposal' => null];
+        }
+        if ($round <= 1) {
+            $counter = max($effMin, $asking - 35000);
+            return ['decision' => 'counter', 'agent_price' => $counter, 'effective_min' => $effMin,
+                'reason' => 'Tawaran di bawah lantai, agen turun satu langkah tetapi tidak melewati lantai.', 'proposal' => null];
+        }
+        return ['decision' => 'escalate', 'agent_price' => $effMin, 'effective_min' => $effMin,
+            'reason' => 'Pembeli menekan di bawah harga lantai pada ronde ke-' . $round . '. Agen berhenti di lantai dan meminta keputusan pemilik.',
+            'proposal' => 'Setujui harga lantai Rp' . number_format($effMin, 0, ',', '.') . ' + gratis ongkir untuk ' . $p->name . '.'];
+    }
+}

@@ -1,0 +1,48 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\Product;
+use App\Models\Store;
+use Illuminate\Http\Request;
+class GuardrailController extends Controller {
+    public function edit() {
+        $store = Store::with(['guardrail', 'products'])->firstOrFail();
+        return view('pagar.edit', [
+            'title' => 'Pagar Agen',
+            'guardrail' => $store->guardrail,
+            'products' => $store->products,
+        ]);
+    }
+    public function update(Request $request) {
+        $data = $request->validate([
+            'max_discount_percent' => ['required', 'integer', 'min:0', 'max:90'],
+            'auto_order_limit' => ['required', 'integer', 'min:0'],
+            'tone' => ['required', 'in:ramah,santai,formal'],
+            'agent_open_time' => ['required'],
+            'agent_close_time' => ['required'],
+            'floor' => ['array'],
+            'floor.*' => ['nullable', 'integer', 'min:0'],
+            'negotiable' => ['array'],
+        ]);
+        $store = Store::with('guardrail')->firstOrFail();
+        $store->guardrail->update([
+            'max_discount_percent' => $data['max_discount_percent'],
+            'auto_order_limit' => $data['auto_order_limit'],
+            'allow_orders' => $request->boolean('allow_orders'),
+            'allow_restock_proposals' => $request->boolean('allow_restock_proposals'),
+        ]);
+        $store->update([
+            'tone' => $data['tone'],
+            'agent_open_time' => $data['agent_open_time'],
+            'agent_close_time' => $data['agent_close_time'],
+        ]);
+        foreach ($store->products as $p) {
+            $floor = $data['floor'][$p->id] ?? null;
+            $nego = isset($data['negotiable'][$p->id]);
+            if ($floor !== null && $floor > $p->price) {
+                return back()->withErrors(['floor' => "Harga lantai {$p->name} tidak boleh di atas harga jual."])->withInput();
+            }
+            $p->update(['floor_price' => $nego ? $floor : null, 'negotiable' => $nego]);
+        }
+        return back()->with('sukses', 'Pagar agen tersimpan. Agen akan memakai aturan baru ini mulai chat berikutnya.');
+    }
+}
