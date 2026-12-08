@@ -19,4 +19,4 @@ RUN composer install --no-dev --optimize-autoloader \
     && chmod -R 775 storage bootstrap/cache database
 ENV DB_CONNECTION=sqlite DB_DATABASE=/app/database/database.sqlite QUEUE_CONNECTION=database
 EXPOSE 8000
-CMD ["sh", "-c", "php artisan migrate --force && (php artisan db:seed --force || true) && php artisan serve --host=0.0.0.0 --port=${PORT:-8000}"]
+CMD ["sh", "docker-entrypoint.sh"]
