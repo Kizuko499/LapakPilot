@@ -1,11 +1,15 @@
 @extends('layouts.shop')
 @section('content')
 <a href="/toko" class="text-sm font-medium text-lp-primary">← Semua produk</a>
-<div class="mt-3 flex h-28 items-center justify-center rounded-xl bg-lp-bg text-4xl font-semibold text-lp-deep">{{ mb_substr($product->name, 0, 1) }}</div>
-<h1 class="font-display mt-3 text-lg font-semibold">{{ $product->name }}</h1>
-<p class="tnum font-display text-xl font-semibold text-lp-deep">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
+@if ($product->image && file_exists(public_path(ltrim($product->image, '/'))))
+    <img src="{{ $product->image }}" alt="{{ $product->name }}" class="mt-3 h-56 w-full rounded-xl object-cover">
+@else
+    <div class="mt-3 flex h-28 items-center justify-center rounded-xl bg-lp-bg text-4xl font-semibold text-lp-deep">{{ mb_substr($product->name, 0, 1) }}</div>
+@endif
+<h1 class="font-display mt-3 text-lg font-semibold text-slate-900">{{ $product->name }}</h1>
+<p class="tnum font-display text-xl font-bold text-slate-900">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
 <p class="mt-1 text-sm whitespace-pre-line text-slate-500">{{ $product->description }}</p>
-<p class="mt-1 text-sm text-slate-500">{{ $product->stock > 0 ? 'Stok: ' . $product->stock . ' pcs' : 'Stok habis' }} · {{ $product->negotiable ? 'Bisa nego lewat agen' : 'Harga pas' }}</p>
+<p class="mt-1 text-sm text-slate-500">{{ $product->stock > 0 ? 'Stok: ' . $product->stock . ' pcs' : 'Stok habis' }} · {{ $product->negotiable ? 'Bisa Nego lewat agen' : 'Harga Pas' }}</p>
 <form method="POST" action="/toko/chat" class="mt-4 space-y-3">
     @csrf
     <input type="hidden" name="product_id" value="{{ $product->id }}">
@@ -15,7 +19,7 @@
 @if ($product->stock > 0)
     <form method="POST" action="/toko/keranjang/{{ $product->id }}" class="mt-2">
         @csrf
-        <button class="w-full rounded-lg border border-lp-deep px-4 py-2.5 font-semibold text-lp-deep">+ Tambah ke Keranjang</button>
+        <button class="btn-press w-full rounded-lg border border-lp-primary px-4 py-2.5 font-semibold text-lp-primary">+ Tambah ke Keranjang</button>
     </form>
 @else
     <p class="mt-2 w-full rounded-lg bg-slate-100 px-4 py-2.5 text-center font-semibold text-slate-500">Stok habis, chat agen untuk kabar restock</p>

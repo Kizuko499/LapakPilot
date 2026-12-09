@@ -32,7 +32,7 @@ class RencanaService {
         }
         if ($langkah === []) {
             $langkah[] = ['judul' => 'Memahami perintah', 'status' => 'info',
-                'detail' => 'Perintah ini belum punya pola yang aman untuk dijalankan. Contoh yang didukung: "Naikkan harga Kaos Polos Premium 5000", "Turunkan harga Hoodie Basic 10%", "Cek stok kritis", "Buatkan promo bundel".'];
+                'detail' => 'Perintah ini belum punya pola yang aman untuk dijalankan. Contoh yang didukung: "Naikkan harga Sepatu Court Putih 5000", "Turunkan harga Sepatu Basic Urban 10%", "Cek stok kritis", "Buatkan promo bundel".'];
         }
         foreach ($langkah as $l) {
             AgentLog::create(['store_id' => $store->id, 'action' => 'rencana:langkah',
@@ -42,13 +42,20 @@ class RencanaService {
         return $langkah;
     }
     private function cariProduk(Store $store, string $t): ?Product {
+        // Skor dari jumlah panjang kata nama yang muncul di perintah; nama lengkap
+        // yang disebut langsung menang. Kata generik ("sepatu") tidak boleh
+        // mengalahkan kata pembeda antarproduk.
+        $terbaik = null;
+        $skorTerbaik = 0;
         foreach ($store->products()->where('is_active', true)->get() as $p) {
-            foreach (preg_split('/\s+/', strtolower($p->name)) as $kata) {
-                if (strlen($kata) >= 4 && str_contains($t, $kata)) return $p;
-            }
             if (str_contains($t, strtolower($p->name))) return $p;
+            $skor = 0;
+            foreach (preg_split('/\s+/', strtolower($p->name)) as $kata) {
+                if (strlen($kata) >= 3 && str_contains($t, $kata)) $skor += strlen($kata);
+            }
+            if ($skor > $skorTerbaik) { $skorTerbaik = $skor; $terbaik = $p; }
         }
-        return null;
+        return $terbaik;
     }
     private function ubahHarga(Store $store, Product $p, string $t, bool $naik): array {
         $lama = $p->price;

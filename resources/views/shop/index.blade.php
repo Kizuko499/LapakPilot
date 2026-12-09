@@ -8,7 +8,6 @@
         ['menipis', 'Stok Menipis', 'M12 3L2 20h20L12 3zM12 10v4M12 17.5h.01'],
         ['laris', 'Terlaris', 'M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z'],
     ];
-    $warnaTile = ['bg-lp-sky/25', 'bg-lp-green/25', 'bg-lp-bg', 'bg-lp-sky/15'];
 @endphp
 {{-- Bilah pencarian, pola beranda marketplace --}}
 <form method="GET" action="/toko" class="flex items-center gap-2">
@@ -18,57 +17,59 @@
     </label>
     <button class="btn-press shrink-0 rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Cari</button>
 </form>
-{{-- Banner promo agen, pola banner kampanye marketplace --}}
-<div class="rise mt-4 overflow-hidden rounded-2xl bg-lp-sidebar p-5 text-white">
-    <p class="font-display text-lg font-bold leading-snug">Nego langsung sama<br>agen AI toko ini</p>
-    <p class="mt-1 text-sm text-white/70">Harga bisa turun bertahap sampai harga lantai. Deal, pesanan langsung dibuatkan.</p>
-    <a href="/toko?kategori=nego#katalog" class="btn-press mt-3 inline-block rounded-full bg-lp-sky px-4 py-2 text-sm font-semibold text-lp-deep">Lihat produk nego</a>
+{{-- Hero nego ramping dengan ikon agen, blok info agen dilipat ke sini supaya katalog cepat terlihat --}}
+<div class="rise mt-3 flex items-center gap-3 rounded-2xl bg-lp-sidebar p-4 text-white">
+    <div class="min-w-0 flex-1">
+        <p class="font-display text-base font-bold leading-snug">Nego langsung sama agen AI</p>
+        <p class="mt-0.5 text-[13px] leading-snug text-white/80">Agen AI aktif. Harga turun bertahap sampai batas harga terendah. Deal, pesanan langsung dibuatkan. Refund dan komplain diputuskan pemilik.</p>
+        <a href="/toko?kategori=nego#katalog" class="btn-press mt-2 inline-block rounded-full bg-lp-sky px-3.5 py-1.5 text-[13px] font-semibold text-lp-deep">Lihat produk nego</a>
+    </div>
+    <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-lp-sky/25">
+        <svg class="h-8 w-8 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/></svg>
+    </span>
 </div>
-{{-- Baris info cepat, pola chip bonus dan voucher marketplace --}}
-<div class="mt-3 flex gap-2 overflow-x-auto pb-1 text-xs font-medium">
-    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-lp-deep shadow-sm"><span class="h-2 w-2 rounded-full bg-lp-green"></span>Agen AI aktif</span>
-    <span class="shrink-0 rounded-full bg-white px-3 py-1.5 text-lp-deep shadow-sm">Balas ±8 detik</span>
-    <span class="shrink-0 rounded-full bg-white px-3 py-1.5 text-lp-deep shadow-sm">{{ $store->city }}</span>
-    <span class="shrink-0 rounded-full bg-white px-3 py-1.5 text-lp-deep shadow-sm">COD tersedia</span>
+{{-- Chip info baru saja, tanpa pengulangan status agen --}}
+<div class="mt-3 flex flex-wrap gap-2 text-xs font-medium">
+    <span class="rounded-full bg-white px-3 py-1.5 text-lp-deep shadow-sm">COD tersedia</span>
+    @if ($store->shipping_local_fee)<span class="tnum rounded-full bg-white px-3 py-1.5 text-lp-deep shadow-sm">Ongkir lokal Rp{{ number_format($store->shipping_local_fee, 0, ',', '.') }}</span>@endif
+    <span class="rounded-full bg-white px-3 py-1.5 text-lp-deep shadow-sm">Harga bisa turun kalau nego</span>
 </div>
-{{-- Baris ikon kategori, pola menu lingkaran marketplace --}}
-<div class="mt-3 flex justify-between rounded-2xl bg-white px-3 py-4 shadow-sm">
+{{-- Baris ikon kategori, label wajib satu baris --}}
+<div class="mt-3 flex rounded-2xl bg-white px-2 py-3 shadow-sm">
     @foreach ($kategoriIkon as [$kunci, $label, $path])
-        <a href="/toko?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group w-16 text-center">
-            <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-deep text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
+        <a href="/toko?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group min-w-0 flex-1 text-center">
+            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
             </span>
-            <span class="mt-1.5 block text-[11px] font-medium leading-tight {{ $kategori === $kunci ? 'text-lp-deep' : 'text-slate-600' }}">{{ $label }}</span>
+            <span class="mt-1 block whitespace-nowrap text-[10px] font-medium {{ $kategori === $kunci ? 'text-lp-deep' : 'text-slate-600' }}">{{ $label }}</span>
         </a>
     @endforeach
 </div>
-{{-- Kartu info agen, pola kartu pengingat marketplace --}}
-<div class="mt-3 flex gap-3 rounded-2xl bg-lp-sky/15 p-4">
-    <svg class="h-6 w-6 shrink-0 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-    <p class="text-sm text-lp-deep">Belanja di sini dilayani <b>Agen AI</b>. Agen boleh nego dan membuat pesanan untukmu. Refund dan komplain selalu diputuskan pemilik toko, bukan agen.</p>
-</div>
 {{-- Umpan produk --}}
-<div id="katalog" class="mt-5">
+<div id="katalog" class="mt-4">
     @if ($q !== '')
-        <p class="font-display font-semibold text-lp-deep">Hasil untuk "{{ $q }}"</p>
+        <p class="font-display font-semibold text-slate-900">Hasil untuk "{{ $q }}"</p>
     @elseif ($kategori !== 'semua')
-        <p class="font-display font-semibold text-lp-deep">{{ collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? 'Produk' }}</p>
+        <p class="font-display font-semibold text-slate-900">{{ collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? 'Produk' }}</p>
     @else
-        <p class="font-display font-semibold text-lp-deep">Buat kamu</p>
+        <p class="font-display font-semibold text-slate-900">Buat kamu</p>
     @endif
-    <p class="mt-1 text-sm text-slate-500">Chat agennya untuk tanya stok, nego harga, sampai dibuatkan pesanan.</p>
     <div class="mt-3 grid grid-cols-2 gap-3">
         @forelse ($products as $p)
             <div class="rise rounded-xl border border-slate-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:shadow-md" style="--d: {{ $loop->index * 50 }}ms">
             <a href="/toko/produk/{{ $p->id }}" class="block hover:opacity-90">
-                <div class="flex h-24 items-center justify-center rounded-lg {{ $warnaTile[$loop->index % count($warnaTile)] }} text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
-                <p class="font-display mt-2 line-clamp-2 min-h-10 text-sm font-semibold">{{ $p->name }}</p>
-                <p class="tnum mt-0.5 text-sm font-bold text-lp-deep">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
+                @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
+                    <img src="{{ $p->image }}" alt="{{ $p->name }}" class="h-28 w-full rounded-lg object-cover" loading="lazy">
+                @else
+                    <div class="flex h-28 items-center justify-center rounded-lg bg-lp-bg text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
+                @endif
+                <p class="font-display mt-2 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-slate-900">{{ $p->name }}</p>
+                <p class="tnum font-display mt-0.5 text-[15px] font-bold text-slate-900">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
                 <div class="mt-1 flex flex-wrap items-center gap-1">
                     @if ($p->negotiable)
-                        <span class="rounded-full bg-lp-sky/20 px-2 py-0.5 text-[11px] font-medium text-lp-deep">Bisa nego</span>
+                        <span class="rounded-full bg-lp-sky/20 px-2 py-0.5 text-[11px] font-medium text-lp-deep">Bisa Nego</span>
                     @else
-                        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">Harga pas</span>
+                        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">Harga Pas</span>
                     @endif
                     @if ($p->stock > 0 && $p->stock <= 3)<span class="text-[11px] font-medium text-lp-deep">Sisa {{ $p->stock }}</span>@endif
                 </div>
@@ -76,7 +77,7 @@
             </a>
             @if ($p->stock > 0)
                 <form method="POST" action="/toko/keranjang/{{ $p->id }}" class="mt-2">@csrf
-                    <button class="btn-press w-full rounded-lg bg-lp-bg px-2 py-1.5 text-xs font-semibold text-lp-deep">+ Keranjang</button>
+                    <button class="btn-press w-full rounded-lg border border-lp-primary bg-white px-2 py-1.5 text-xs font-semibold text-lp-primary">+ Keranjang</button>
                 </form>
             @else
                 <p class="mt-2 rounded-lg bg-slate-100 px-2 py-1.5 text-center text-xs font-medium text-slate-500">Stok habis</p>

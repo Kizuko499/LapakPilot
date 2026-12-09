@@ -40,7 +40,7 @@ class ShopKomponenTest extends TestCase
 
     public function test_checkout_ditolak_bila_stok_kurang(): void
     {
-        $tas = Product::where('name', 'Tas Selempang Kyo')->firstOrFail(); // stok 3
+        $tas = Product::where('name', 'Sepatu Kanvas Kyo')->firstOrFail(); // stok 3
         session(['cart' => [$tas->id => 5]]);
         $this->post('/toko/checkout', [
             'buyer_name' => 'Rani', 'alamat' => 'Jl. X', 'tujuan' => 'luar', 'metode' => 'transfer',

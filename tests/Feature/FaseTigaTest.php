@@ -24,7 +24,7 @@ class FaseTigaTest extends TestCase {
         $recap = DailyRecap::whereDate('date', today())->first();
         $this->assertNotNull($recap);
         $this->assertSame((int) Order::whereDate('created_at', today())->sum('final_price'), $recap->revenue);
-        $tas = Product::where('name', 'Tas Selempang Kyo')->first();
+        $tas = Product::where('name', 'Sepatu Kanvas Kyo')->first();
         $this->assertSame(3, $tas->stock);
         $usul = Approval::where('type', 'restock')->where('status', 'pending')->first();
         $this->assertNotNull($usul);
@@ -41,15 +41,15 @@ class FaseTigaTest extends TestCase {
         $this->assertDatabaseHas('approvals', ['id' => $usul->id, 'status' => 'approved']);
     }
     public function test_mode_rencana_naikkan_harga_dan_cek_stok(): void {
-        $this->post('/rencana', ['perintah' => 'Naikkan harga Kaos Polos Premium 5000 lalu cek stok kritis']);
-        $kaos = Product::where('name', 'Kaos Polos Premium')->first();
+        $this->post('/rencana', ['perintah' => 'Naikkan harga Sepatu Court Putih 5000 lalu cek stok kritis']);
+        $kaos = Product::where('name', 'Sepatu Court Putih')->first();
         $this->assertSame(90000, $kaos->price);
         $this->assertDatabaseHas('agent_logs', ['action' => 'rencana:langkah']);
         $this->assertDatabaseHas('approvals', ['type' => 'restock', 'status' => 'pending']);
     }
     public function test_mode_rencana_turunkan_harga_persen_dan_lantai_ikut(): void {
-        $this->post('/rencana', ['perintah' => 'Turunkan harga Tas Selempang Kyo 10%']);
-        $tas = Product::where('name', 'Tas Selempang Kyo')->first();
+        $this->post('/rencana', ['perintah' => 'Turunkan harga Sepatu Kanvas Kyo 10%']);
+        $tas = Product::where('name', 'Sepatu Kanvas Kyo')->first();
         $this->assertSame(158000, (int) round($tas->price, -3));
         $this->assertLessThanOrEqual($tas->price, $tas->floor_price);
     }

@@ -18,30 +18,32 @@ class DatabaseSeeder extends Seeder {
             'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false,
             'platform_fee_percent' => 6, 'min_margin_percent' => 15,
         ]);
-        // nama, harga jual, harga lantai (null = harga pas), stok, nego, deskripsi, harga modal
+        // nama, harga jual, harga lantai (null = harga pas), stok, nego, deskripsi, harga modal, foto
+        // Katalog selaras identitas toko Berkah Sneakers: semua produk alas kaki.
         $rows = [
-            ['Sepatu Runner X', 250000, 200000, 14, true, 'Mesh ringan, sol empuk untuk lari harian. Ukuran 40-44.', 165000],
-            ['Kaos Polos Premium', 85000, 70000, 52, true, 'Katun combed 24s, adem. Ukuran S-XXL.', 52000],
-            ['Tas Selempang Kyo', 175000, 160000, 3, true, 'Bahan cordura, muat tablet 10 inci.', 148000],
-            ['Topi Corduroy', 60000, null, 27, false, 'Harga pas. Warna cokelat dan hitam.', 38000],
-            ['Sandal Gunung Pro', 135000, 120000, 19, true, 'Sol karet anti slip untuk trekking ringan.', 88000],
-            ['Hoodie Basic', 150000, 130000, 11, true, 'Fleece tebal, ukuran M-XL.', 98000],
-            ['Celana Chino', 165000, 145000, 8, true, 'Stretch, potongan slim. Ukuran 28-34.', 108000],
-            ['Kemeja Flanel', 140000, 125000, 6, true, 'Motif kotak klasik, lengan panjang.', 92000],
+            ['Sepatu Runner X', 250000, 200000, 14, true, 'Mesh ringan, sol empuk untuk lari harian. Ukuran 40-44.', 165000, '/images/produk/runner-x.jpg'],
+            ['Sepatu Court Putih', 85000, 70000, 52, true, 'Kulit sintetis putih, sol karet anti slip. Ukuran 39-44.', 52000, '/images/produk/court-putih.jpg'],
+            ['Sepatu Kanvas Kyo', 175000, 160000, 3, true, 'Bahan kanvas cordura, ringan dan awet.', 148000, '/images/produk/kanvas-kyo.jpg'],
+            ['Sepatu Skate Corduroy', 60000, null, 27, false, 'Harga pas. Bahan corduroy cokelat dan hitam.', 38000, '/images/produk/skate-corduroy.jpg'],
+            ['Sepatu Trail Pro', 135000, 120000, 19, true, 'Sol karet anti slip untuk trekking ringan.', 88000, '/images/produk/trail-pro.jpg'],
+            ['Sepatu Basic Urban', 150000, 130000, 11, true, 'Knit ringan dan breathable, ukuran 39-44.', 98000, '/images/produk/basic-urban.jpg'],
+            ['Sepatu Kasual Khaki', 165000, 145000, 8, true, 'Stretch di pergelangan, potongan low cut.', 108000, '/images/produk/kasual-khaki.jpg'],
+            ['Sepatu Slip-On Flanel', 140000, 125000, 6, true, 'Motif kotak klasik, tanpa tali.', 92000, '/images/produk/slip-on-flanel.jpg'],
         ];
         $products = [];
         foreach ($rows as $r) {
             $products[] = Product::create([
                 'store_id' => $store->id, 'name' => $r[0], 'price' => $r[1], 'floor_price' => $r[2],
                 'stock' => $r[3], 'negotiable' => $r[4], 'description' => $r[5], 'cost_price' => $r[6],
+                'image' => $r[7],
             ]);
         }
         // Pemasok contoh untuk usul pesan ulang (agen membandingkan total biaya + MOQ).
-        $tas = collect($products)->firstWhere('name', 'Tas Selempang Kyo');
+        $tas = collect($products)->firstWhere('name', 'Sepatu Kanvas Kyo');
         $sepatu = collect($products)->firstWhere('name', 'Sepatu Runner X');
         foreach ([
-            [$tas->id, 'Grosir Tas Semarang', 132000, 10, 3],
-            [$tas->id, 'Konveksi Bandung Jaya', 128000, 25, 5],
+            [$tas->id, 'Grosir Sepatu Semarang', 132000, 10, 3],
+            [$tas->id, 'Pabrik Sepatu Bandung Jaya', 128000, 25, 5],
             [$tas->id, 'SupplierKu Jakarta', 135000, 5, 2],
             [$sepatu->id, 'Distributor Sportindo', 150000, 12, 4],
             [$sepatu->id, 'Grosir Sepatu Solo', 155000, 6, 3],

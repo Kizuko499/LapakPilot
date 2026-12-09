@@ -78,7 +78,7 @@
 {{-- Mode Rencana, pola bilah pencarian marketplace --}}
 <div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:120ms">
     <p class="font-display font-semibold text-lp-deep">Mode Rencana</p>
-    <p class="teks-baca mt-1 text-sm text-slate-500">Perintah satu kalimat, agen memecahnya jadi langkah yang tampil dan tercatat di jurnal. Contoh: "Naikkan harga Kaos Polos Premium 5000, cek stok kritis, lalu buatkan promo bundel".</p>
+    <p class="teks-baca mt-1 text-sm text-slate-500">Perintah satu kalimat, agen memecahnya jadi langkah yang tampil dan tercatat di jurnal. Contoh: "Naikkan harga Sepatu Court Putih 5000, cek stok kritis, lalu buatkan promo bundel".</p>
     <form method="POST" action="/rencana" class="mt-3 flex gap-2">
         @csrf
         <input name="perintah" required placeholder="Tulis perintah untuk agen..." value="{{ session('perintah_terakhir') }}" class="min-w-0 flex-1 rounded-full border border-slate-300 px-4 py-2.5 text-sm">

@@ -31,11 +31,11 @@ class FaseLimaTest extends TestCase
     {
         $store = Store::first();
         $hasil = app(AuditMargin::class)->audit($store);
-        $tas = collect($hasil)->firstWhere('product.name', 'Tas Selempang Kyo');
+        $tas = collect($hasil)->firstWhere('product.name', 'Sepatu Kanvas Kyo');
         $this->assertTrue($tas['flagged']);
         $this->assertNotNull($tas['approval']);
         $this->assertSame(187500, (int) $tas['approval']->payload['new_price']);
-        $marginBaru = app(AuditMargin::class)->marginPersen($this->produk('Tas Selempang Kyo'), 6, 187500);
+        $marginBaru = app(AuditMargin::class)->marginPersen($this->produk('Sepatu Kanvas Kyo'), 6, 187500);
         $this->assertGreaterThanOrEqual(15, $marginBaru);
         $sepatu = collect($hasil)->firstWhere('product.name', 'Sepatu Runner X');
         $this->assertFalse($sepatu['flagged']);
@@ -47,16 +47,16 @@ class FaseLimaTest extends TestCase
         app(AuditMargin::class)->audit(Store::first());
         $approval = Approval::where('type', 'margin')->firstOrFail();
         $this->post('/persetujuan/' . $approval->id . '/setujui')->assertRedirect();
-        $this->assertSame(187500, (int) $this->produk('Tas Selempang Kyo')->price);
+        $this->assertSame(187500, (int) $this->produk('Sepatu Kanvas Kyo')->price);
     }
 
     public function test_usul_pesan_ulang_memilih_pemasok_termurah_dan_setujui_membuat_po(): void
     {
-        $tas = $this->produk('Tas Selempang Kyo');
+        $tas = $this->produk('Sepatu Kanvas Kyo');
         $r = app(UsulPesananUlang::class)->usul(Store::first(), $tas);
         $this->assertTrue($r['created']);
         $payload = $r['approval']->payload;
-        $this->assertSame('Grosir Tas Semarang', collect($payload['alternatives'])->firstWhere('supplier_id', $payload['supplier_id'])['name']);
+        $this->assertSame('Grosir Sepatu Semarang', collect($payload['alternatives'])->firstWhere('supplier_id', $payload['supplier_id'])['name']);
         $this->assertSame(1320000, (int) $payload['total_cost']);
         $this->post('/persetujuan/' . $r['approval']->id . '/setujui')->assertRedirect();
         $this->assertDatabaseHas('purchase_orders', ['product_id' => $tas->id, 'total' => 1320000, 'status' => 'dibuat']);
@@ -65,12 +65,12 @@ class FaseLimaTest extends TestCase
 
     public function test_rapikan_katalog_sebelum_sesudah_dan_setujui_memperbarui_deskripsi(): void
     {
-        $tas = $this->produk('Tas Selempang Kyo');
+        $tas = $this->produk('Sepatu Kanvas Kyo');
         $r = app(RapikanKatalog::class)->usul(Store::first(), $tas);
         $this->assertTrue($r['created']);
         $this->assertStringContainsString('COD tersedia', $r['approval']->payload['after']);
         $this->post('/persetujuan/' . $r['approval']->id . '/setujui')->assertRedirect();
-        $this->assertStringContainsString('Pengiriman: ongkir flat', $this->produk('Tas Selempang Kyo')->description);
+        $this->assertStringContainsString('Pengiriman: ongkir flat', $this->produk('Sepatu Kanvas Kyo')->description);
     }
 
     public function test_halaman_margin_dan_laba_kotor_di_rekap_tampil(): void

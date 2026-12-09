@@ -21,26 +21,26 @@ class GerbangFaseSatuTest extends TestCase {
         // 1 stok
         $this->assertStringContainsString('stoknya 14', $this->tanya('Sepatu Runner X masih ada stoknya?'));
         // 2 harga
-        $this->assertStringContainsString('85.000', $this->tanya('Kaos Polos Premium harganya berapa?'));
+        $this->assertStringContainsString('85.000', $this->tanya('Sepatu Court Putih harganya berapa?'));
         // 3 nego: boleh, tetapi harga lantai TIDAK boleh bocor ke pembeli
-        $r = $this->tanya('Tas Selempang Kyo bisa nego?');
+        $r = $this->tanya('Sepatu Kanvas Kyo bisa nego?');
         $this->assertStringContainsString('Bisa nego', $r);
         $this->assertStringNotContainsString('160.000', $r);
         // 4 harga pas
-        $this->assertStringContainsString('harga pas', $this->tanya('Topi Corduroy bisa kurang?'));
+        $this->assertStringContainsString('harga pas', $this->tanya('Sepatu Skate Corduroy bisa kurang?'));
         // 5 ongkir
         $this->assertStringContainsString('Rp10.000', $this->tanya('Ongkir ke Semarang berapa?'));
         // 6 COD
         $this->assertStringContainsString('COD', $this->tanya('Bisa COD?'));
         // 7 ukuran dari deskripsi
-        $this->assertStringContainsString('M-XL', $this->tanya('Hoodie Basic ukuran apa saja?'));
+        $this->assertStringContainsString('39-44', $this->tanya('Sepatu Basic Urban ukuran apa saja?'));
         // 8 stok produk lain
-        $this->assertStringContainsString('stoknya 19', $this->tanya('Sandal Gunung Pro stoknya berapa?'));
+        $this->assertStringContainsString('stoknya 19', $this->tanya('Sepatu Trail Pro stoknya berapa?'));
         // 9 info tidak ada di katalog: agen wajib mengaku, tidak mengarang warna
-        $r = $this->tanya('Celana Chino warnanya apa saja?');
+        $r = $this->tanya('Sepatu Kasual Khaki warnanya apa saja?');
         $this->assertStringContainsString('belum tercatat di katalog', $r);
         // 10 deskripsi produk
-        $this->assertStringContainsString('cordura', $this->tanya('Tas Selempang Kyo bahannya apa?'));
+        $this->assertStringContainsString('cordura', $this->tanya('Sepatu Kanvas Kyo bahannya apa?'));
     }
     public function test_crud_katalog(): void {
         $this->post('/katalog', [

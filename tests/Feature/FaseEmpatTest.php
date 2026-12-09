@@ -15,7 +15,7 @@ class FaseEmpatTest extends TestCase {
     }
     public function test_etalase_pembeli_tampil(): void {
         $this->get('/toko')->assertOk()
-            ->assertSee('Sepatu Runner X')->assertSee('Bisa nego')->assertSee('Harga pas')->assertSee('Agen AI aktif');
+            ->assertSee('Sepatu Runner X')->assertSee('Bisa Nego')->assertSee('Harga Pas')->assertSee('Agen AI aktif');
         $sepatu = Product::where('name', 'Sepatu Runner X')->first();
         $this->get('/toko/produk/' . $sepatu->id)->assertOk()->assertSee('Chat Agen');
     }

@@ -7,11 +7,17 @@ class CariProduk {
     public function cari(Store $store, string $query): array {
         $q = strtolower(trim($query));
         $product = null;
+        $skorTerbaik = 0;
         foreach ($store->products()->where('is_active', true)->get() as $p) {
-            foreach (explode(' ', strtolower($p->name)) as $word) {
-                if (strlen($word) >= 4 && str_contains($q, $word)) { $product = $p; break 2; }
-            }
+            // Nama lengkap disebut: langsung menang. Selain itu nilai dari jumlah
+            // panjang kata nama yang muncul di pertanyaan, supaya kata generik
+            // seperti "sepatu" tidak mengalahkan kata pembeda (court, kanvas, dst).
             if (str_contains($q, strtolower($p->name))) { $product = $p; break; }
+            $skor = 0;
+            foreach (explode(' ', strtolower($p->name)) as $word) {
+                if (strlen($word) >= 3 && str_contains($q, $word)) $skor += strlen($word);
+            }
+            if ($skor > $skorTerbaik) { $skorTerbaik = $skor; $product = $p; }
         }
         if (!$product) {
             $names = $store->products()->where('is_active', true)->pluck('name')->implode(', ');
