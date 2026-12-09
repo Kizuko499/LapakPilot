@@ -1,5 +1,6 @@
 <?php
 namespace Database\Seeders;
+use App\Models\AgentLog;
 use App\Models\Guardrail;
 use App\Models\Order;
 use App\Models\Product;
@@ -63,15 +64,43 @@ class DatabaseSeeder extends Seeder {
                 $floor = $p->floor_price ?? $p->price;
                 $unit = mt_rand($floor, $p->price);
                 $unit = (int) (round($unit / 1000) * 1000);
-                Order::create([
+                $buyer = $buyers[mt_rand(0, count($buyers) - 1)];
+                $sumber = mt_rand(0, 9) < 8 ? 'agent' : 'human';
+                $waktu = $date->copy()->setTime(mt_rand(8, 21), mt_rand(0, 59));
+                $waktuUbah = $date->copy()->setTime(mt_rand(8, 21), mt_rand(0, 59));
+                $order = Order::create([
                     'store_id' => $store->id, 'product_id' => $p->id,
-                    'buyer_name' => $buyers[mt_rand(0, count($buyers) - 1)],
+                    'buyer_name' => $buyer,
                     'qty' => $qty, 'final_price' => $unit * $qty,
-                    'source' => mt_rand(0, 9) < 8 ? 'agent' : 'human',
+                    'source' => $sumber,
                     'status' => $day === 0 ? 'created' : 'done',
-                    'created_at' => $date->copy()->setTime(mt_rand(8, 21), mt_rand(0, 59)),
-                    'updated_at' => $date->copy()->setTime(mt_rand(8, 21), mt_rand(0, 59)),
+                    'created_at' => $waktu,
+                    'updated_at' => $waktuUbah,
                 ]);
+                // Pesanan buatan agen wajib punya jejak di jurnal agen, sama seperti jalur live,
+                // supaya kartu Aktivitas agen terakhir di Ringkasan konsisten dengan daftar pesanan.
+                if ($sumber === 'agent') {
+                    if ($unit < $p->price) {
+                        $logNego = new AgentLog([
+                            'store_id' => $store->id, 'action' => 'tool:hitung_tawaran',
+                            'context' => json_encode(['produk' => $p->name, 'tawaran_pembeli' => $unit, 'ronde' => 1]),
+                            'reason' => 'Tawaran diterima: harga final Rp' . number_format($unit, 0, ',', '.') . ' tetap di atas harga lantai Rp' . number_format($floor, 0, ',', '.') . '.',
+                            'result' => 'accept @ Rp' . number_format($unit, 0, ',', '.'),
+                        ]);
+                        $logNego->created_at = $waktu->copy()->subMinutes(2);
+                        $logNego->updated_at = $waktu->copy()->subMinutes(2);
+                        $logNego->save();
+                    }
+                    $logOrder = new AgentLog([
+                        'store_id' => $store->id, 'action' => 'tool:buat_pesanan',
+                        'context' => json_encode(['produk' => $p->name, 'harga_final' => $unit]),
+                        'reason' => 'Pesanan dibuat agen sesudah kesepakatan harga di dalam pagar.',
+                        'result' => 'pesanan #' . $order->id,
+                    ]);
+                    $logOrder->created_at = $waktu;
+                    $logOrder->updated_at = $waktu;
+                    $logOrder->save();
+                }
                 $p->increment('sold_count', $qty);
             }
         }
