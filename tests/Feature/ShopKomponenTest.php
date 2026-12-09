@@ -19,7 +19,7 @@ class ShopKomponenTest extends TestCase
 
     public function test_menu_utama_muncul_di_etalase(): void
     {
-        $this->get('/toko')->assertOk()
+        $this->get('/')->assertOk()
             ->assertSee('Keranjang')->assertSee('Notifikasi')->assertSee('Akun')->assertSee('Pesanan');
     }
 

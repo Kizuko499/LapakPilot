@@ -23,7 +23,7 @@
         'cara-pakai' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.8h.01"/>',
     ];
     $menu = [
-        ['', 'Ringkasan'],
+        ['konsol', 'Ringkasan'],
         ['kotak-masuk', 'Kotak Masuk'],
         ['persetujuan', 'Persetujuan'],
         ['pesanan', 'Pesanan'],
@@ -35,7 +35,7 @@
         ['cara-pakai', 'Cara Pakai'],
     ];
     $aktif = function ($slug) {
-        return $slug === '' ? request()->path() === '/' : request()->is($slug);
+        return request()->is($slug);
     };
 @endphp
 <div class="flex min-h-screen flex-col md:flex-row">

@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/toko" class="text-sm font-medium text-lp-primary">← Semua produk</a>
+<a href="/" class="text-sm font-medium text-lp-primary">← Semua produk</a>
 @if ($product->image && file_exists(public_path(ltrim($product->image, '/'))))
     <img src="{{ $product->image }}" alt="{{ $product->name }}" class="mt-3 h-56 w-full rounded-xl object-cover">
 @else

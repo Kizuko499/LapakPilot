@@ -87,7 +87,7 @@ class UjiBugTest extends TestCase
         $produk = Product::firstOrFail();
         foreach (['/', '/kotak-masuk', '/kotak-masuk/' . $conv->id, '/persetujuan', '/katalog', '/katalog/baru',
             '/katalog/' . $produk->id . '/ubah', '/margin', '/pagar', '/rekap', '/cara-pakai', '/pesanan', '/pemasok',
-            '/pemasok/baru', '/toko', '/toko/produk/' . $produk->id, '/toko/chat/' . $conv->id, '/toko/keranjang',
+            '/pemasok/baru', '/konsol', '/toko/produk/' . $produk->id, '/toko/chat/' . $conv->id, '/toko/keranjang',
             '/toko/pesanan', '/toko/notifikasi', '/toko/akun'] as $url) {
             $this->get($url)->assertOk();
         }

@@ -18,7 +18,7 @@
         ['/pagar', 'Pagar Agen', 'M12 3l7 3v5c0 4.6-3 7.7-7 9-4-1.3-7-4.4-7-9V6l7-3z'],
         ['/rekap', 'Rekap', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
         ['/cara-pakai', 'Cara Pakai', 'M12 8h.01M11 12h1v4h1M12 21a9 9 0 100-18 9 9 0 000 18z'],
-        ['/toko', 'Etalase Toko', 'M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6'],
+        ['/', 'Etalase Toko', 'M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6'],
     ];
 @endphp
 {{-- Kepala toko dan kartu omzet, pola halaman akun marketplace --}}
@@ -134,7 +134,7 @@
     </div>
     <div class="mt-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
         @foreach ($chips as $kunci => $label)
-            <a href="/?filter={{ $kunci }}" class="shrink-0 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap {{ $filter === $kunci ? 'border-lp-deep bg-lp-deep text-white' : 'border-slate-300 text-slate-600 hover:border-lp-deep hover:text-lp-deep' }}">{{ $label }}</a>
+            <a href="/konsol?filter={{ $kunci }}" class="shrink-0 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap {{ $filter === $kunci ? 'border-lp-deep bg-lp-deep text-white' : 'border-slate-300 text-slate-600 hover:border-lp-deep hover:text-lp-deep' }}">{{ $label }}</a>
         @endforeach
     </div>
     <div class="mt-4 space-y-3">

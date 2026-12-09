@@ -16,9 +16,10 @@
         <p class="font-display truncate text-sm font-semibold text-slate-900">{{ $store->name }}</p>
         <p class="flex items-center gap-1.5 text-xs text-slate-500">{{ $store->city }} <span class="inline-flex items-center gap-1 font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI aktif</span></p>
     </div>
+    <a href="/konsol" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Konsol Pemilik →</a>
 </div>
 {{-- Bilah pencarian, pola beranda marketplace --}}
-<form method="GET" action="/toko" class="flex items-center gap-2">
+<form method="GET" action="/" class="flex items-center gap-2">
     <label class="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2.5">
         <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
         <input name="q" value="{{ $q }}" placeholder="Cari produk di {{ $store->name }}..." class="min-w-0 flex-1 bg-transparent text-sm outline-none">
@@ -30,7 +31,7 @@
     <div class="min-w-0 flex-1">
         <p class="font-display text-base font-bold leading-snug">Nego langsung sama agen AI</p>
         <p class="mt-0.5 text-[13px] leading-snug text-white/80">Agen AI aktif. Harga turun bertahap sampai batas harga terendah. Deal, pesanan langsung dibuatkan. Refund dan komplain diputuskan pemilik.</p>
-        <a href="/toko?kategori=nego#katalog" class="btn-press mt-2 inline-block rounded-full bg-lp-sky px-3.5 py-1.5 text-[13px] font-semibold text-lp-deep">Lihat produk nego</a>
+        <a href="/?kategori=nego#katalog" class="btn-press mt-2 inline-block rounded-full bg-lp-sky px-3.5 py-1.5 text-[13px] font-semibold text-lp-deep">Lihat produk nego</a>
     </div>
     <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-lp-sky/25">
         <svg class="h-8 w-8 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/></svg>
@@ -45,7 +46,7 @@
 {{-- Baris ikon kategori, label wajib satu baris --}}
 <div class="mt-3 flex rounded-2xl bg-white px-2 py-3 shadow-sm">
     @foreach ($kategoriIkon as [$kunci, $label, $path])
-        <a href="/toko?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group min-w-0 flex-1 text-center">
+        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group min-w-0 flex-1 text-center">
             <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
             </span>

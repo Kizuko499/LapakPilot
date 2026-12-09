@@ -29,7 +29,7 @@
             'Akun' => '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/>',
         ];
         $nav = [
-            ['/toko', 'Beranda', request()->is('toko')],
+            ['/', 'Beranda', request()->is('/')],
             ['/toko/keranjang', 'Keranjang', request()->is('toko/keranjang') || request()->is('toko/checkout')],
             ['/toko/pesanan', 'Pesanan', request()->is('toko/pesanan')],
             ['/toko/notifikasi', 'Notifikasi', request()->is('toko/notifikasi')],

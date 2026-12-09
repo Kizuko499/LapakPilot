@@ -13,7 +13,8 @@ use App\Http\Controllers\ShopController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\MarginController;
 use Illuminate\Support\Facades\Route;
-Route::get('/', [DashboardController::class, 'index']);
+Route::get('/', [ShopController::class, 'index']);
+Route::get('/konsol', [DashboardController::class, 'index']);
 Route::get('/kotak-masuk', [InboxController::class, 'index']);
 Route::post('/kotak-masuk', [InboxController::class, 'store']);
 Route::get('/kotak-masuk/{conversation}', [InboxController::class, 'show']);
@@ -54,7 +55,7 @@ foreach ([
     Route::get('/' . $slug, fn () => view('misc.segera', ['title' => $judul, 'judul' => $judul]));
 }
 
-Route::get('/toko', [ShopController::class, 'index']);
+Route::redirect('/toko', '/');
 Route::get('/toko/produk/{product}', [ShopController::class, 'product']);
 Route::post('/toko/chat', [ShopController::class, 'startChat']);
 Route::get('/toko/chat/{conversation}', [ShopController::class, 'chat']);
