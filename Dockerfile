@@ -14,6 +14,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /app
 COPY . .
 COPY --from=aset /app/public/build ./public/build
+COPY --from=aset /app/node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2 ./public/fonts/plus-jakarta-sans-var.woff2
 RUN composer install --no-dev --optimize-autoloader \
     && touch database/database.sqlite \
     && chmod -R 775 storage bootstrap/cache database
