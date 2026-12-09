@@ -8,10 +8,30 @@ use App\Models\Store;
 use App\Services\Agent\AgentService;
 use Illuminate\Http\Request;
 class ShopController extends Controller {
-    public function index() {
+    public function index(Request $request) {
         $store = Store::firstOrFail();
-        return view('shop.index', ['store' => $store,
-            'products' => $store->products()->where('is_active', true)->orderBy('name')->get()]);
+        // Lobi etalase ala marketplace: pencarian nama + kategori ikon (nego, harga pas, stok menipis, terlaris).
+        $q = trim((string) $request->query('q', ''));
+        $kat = (string) $request->query('kategori', 'semua');
+        $query = $store->products()->where('is_active', true);
+        if ($q !== '') {
+            $query->where('name', 'like', '%' . $q . '%');
+        }
+        if ($kat === 'nego') {
+            $query->where('negotiable', true);
+        } elseif ($kat === 'pas') {
+            $query->where('negotiable', false);
+        } elseif ($kat === 'menipis') {
+            $query->where('stock', '>', 0)->where('stock', '<=', 3);
+        } elseif ($kat !== 'laris') {
+            $kat = 'semua';
+        }
+        if ($kat === 'laris') {
+            $query->orderByDesc('sold_count')->orderBy('name');
+        } else {
+            $query->orderBy('name');
+        }
+        return view('shop.index', ['store' => $store, 'products' => $query->get(), 'q' => $q, 'kategori' => $kat]);
     }
     public function product(Product $product) {
         return view('shop.product', ['store' => Store::firstOrFail(), 'product' => $product]);
