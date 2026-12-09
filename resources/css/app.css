@@ -14,8 +14,34 @@
     font-display: swap;
 }
 
+/* Poppins untuk judul dan angka pahlawan, pasangan kontras bagi Plus Jakarta Sans di badan teks.
+   Sistem tipografi mengikuti 7 aturan tipografi web (Learn UI Design): maksimal 3 keluarga huruf,
+   skala rem, hierarki jelas, line-height longgar, panjang baris dibatasi, teks dipecah agar mudah dipindai. */
+@font-face {
+    font-family: 'Poppins';
+    src: url('/fonts/poppins-500.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Poppins';
+    src: url('/fonts/poppins-600.woff2') format('woff2');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Poppins';
+    src: url('/fonts/poppins-700.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 @theme {
     --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Poppins', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
     /* Rampa netral bertinta tinta biru brand; permukaan tenang, warna tinggal di aksen dan momen. */
     --color-lp-sidebar: #172554;
     --color-lp-deep: #1e40af;
@@ -29,6 +55,20 @@
 /* Angka selalu tabular agar kolom harga dan statistik sejajar. */
 .tnum {
     font-variant-numeric: tabular-nums;
+}
+
+/* Aturan ruang: badan teks bernafas di 1.55 kali ukuran huruf, judul besar justru rapat. */
+body {
+    line-height: 1.55;
+}
+.font-display {
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+}
+
+/* Aturan panjang baris: teks bacaan panjang dibatasi sekitar 66 karakter per baris. */
+.teks-baca {
+    max-width: 66ch;
 }
 
 /* Pola gerak dari referensi React Bits dan Magic UI, ditulis ulang sebagai CSS murni:

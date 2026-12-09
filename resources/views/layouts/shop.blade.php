@@ -9,20 +9,6 @@
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
 <div class="mx-auto min-h-screen w-full max-w-md bg-white shadow-sm">
-    <header class="bg-lp-sidebar px-5 py-4 text-white">
-        <div class="flex items-center justify-between">
-            <div>
-                <p class="font-semibold">{{ $store->name }}</p>
-                <p class="text-xs text-white/60">{{ $store->city }} · Toko online</p>
-            </div>
-            @if (session('buyer_name'))
-                <span class="tnum text-xs text-white/60">{{ session('buyer_name') }}</span>
-            @endif
-        </div>
-        <p class="mt-3 inline-flex items-center gap-2 text-xs text-white/80">
-            <span class="h-2 w-2 rounded-full bg-lp-green"></span> Agen AI aktif · balas ±8 detik
-        </p>
-    </header>
     <main class="px-5 py-4 pb-28">
         @if (session('sukses'))
             <div class="mb-3 rounded-lg border border-lp-green/60 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('sukses') }}</div>

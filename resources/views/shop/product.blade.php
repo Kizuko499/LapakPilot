@@ -2,8 +2,8 @@
 @section('content')
 <a href="/toko" class="text-sm font-medium text-lp-primary">← Semua produk</a>
 <div class="mt-3 flex h-28 items-center justify-center rounded-xl bg-lp-bg text-4xl font-semibold text-lp-deep">{{ mb_substr($product->name, 0, 1) }}</div>
-<h1 class="mt-3 text-lg font-semibold">{{ $product->name }}</h1>
-<p class="text-xl font-semibold text-lp-deep">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
+<h1 class="font-display mt-3 text-lg font-semibold">{{ $product->name }}</h1>
+<p class="tnum font-display text-xl font-semibold text-lp-deep">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
 <p class="mt-1 text-sm whitespace-pre-line text-slate-500">{{ $product->description }}</p>
 <p class="mt-1 text-sm text-slate-500">{{ $product->stock > 0 ? 'Stok: ' . $product->stock . ' pcs' : 'Stok habis' }} · {{ $product->negotiable ? 'Bisa nego lewat agen' : 'Harga pas' }}</p>
 <form method="POST" action="/toko/chat" class="mt-4 space-y-3">

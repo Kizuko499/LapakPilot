@@ -26,14 +26,14 @@
     <div class="flex flex-wrap items-center gap-3">
         <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-lp-sky text-lg font-bold text-lp-deep">{{ mb_substr($toko->name ?? 'T', 0, 1) }}</span>
         <div class="min-w-0 flex-1">
-            <p class="truncate font-semibold">Halo, {{ $toko->name ?? 'Toko kamu' }}</p>
+            <p class="font-display truncate font-semibold">Halo, {{ $toko->name ?? 'Toko kamu' }}</p>
             <p class="text-sm text-slate-500">{{ $toko->city ?? '' }} · Jam kerja agen {{ substr($toko->agent_open_time ?? '07:00', 0, 5) }}–{{ substr($toko->agent_close_time ?? '23:00', 0, 5) }}</p>
         </div>
         <span class="inline-flex items-center gap-1.5 rounded-full bg-lp-green/25 px-3 py-1 text-xs font-semibold text-lp-deep"><span class="h-2 w-2 rounded-full bg-lp-green"></span>Agen aktif</span>
     </div>
     <div class="mt-5 rounded-xl bg-lp-sky/15 p-5">
         <p class="text-sm text-slate-500">Omzet simulasi 30 hari</p>
-        <p class="tnum mt-1 text-3xl font-bold text-lp-ungu sm:text-4xl">Rp{{ number_format($omzet, 0, ',', '.') }}</p>
+        <p class="tnum font-display mt-1 text-3xl font-bold text-lp-ungu sm:text-4xl">Rp{{ number_format($omzet, 0, ',', '.') }}</p>
         <p class="tnum mt-1 text-sm text-slate-500">dari {{ $pesanan }} pesanan · {{ $produk }} produk aktif</p>
     </div>
     {{-- Baris statistik cepat dengan ikon, pola baris voucher marketplace --}}
@@ -77,8 +77,8 @@
 @endif
 {{-- Mode Rencana, pola bilah pencarian marketplace --}}
 <div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:120ms">
-    <p class="font-semibold text-lp-deep">Mode Rencana</p>
-    <p class="mt-1 text-sm text-slate-500">Perintah satu kalimat, agen memecahnya jadi langkah yang tampil dan tercatat di jurnal. Contoh: "Naikkan harga Kaos Polos Premium 5000, cek stok kritis, lalu buatkan promo bundel".</p>
+    <p class="font-display font-semibold text-lp-deep">Mode Rencana</p>
+    <p class="teks-baca mt-1 text-sm text-slate-500">Perintah satu kalimat, agen memecahnya jadi langkah yang tampil dan tercatat di jurnal. Contoh: "Naikkan harga Kaos Polos Premium 5000, cek stok kritis, lalu buatkan promo bundel".</p>
     <form method="POST" action="/rencana" class="mt-3 flex gap-2">
         @csrf
         <input name="perintah" required placeholder="Tulis perintah untuk agen..." value="{{ session('perintah_terakhir') }}" class="min-w-0 flex-1 rounded-full border border-slate-300 px-4 py-2.5 text-sm">
@@ -98,7 +98,7 @@
 <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
     <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:180ms">
         <div class="flex items-center justify-between">
-            <p class="font-semibold text-lp-deep">Menunggu keputusanmu</p>
+            <p class="font-display font-semibold text-lp-deep">Menunggu keputusanmu</p>
             <a href="/persetujuan" class="text-sm font-medium text-lp-primary hover:underline">Lihat antrean</a>
         </div>
         <div class="mt-3">
@@ -117,14 +117,14 @@
     </div>
     <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:240ms">
         <div class="flex items-center justify-between">
-            <p class="font-semibold text-lp-deep">Stok kritis</p>
+            <p class="font-display font-semibold text-lp-deep">Stok kritis</p>
             <a href="/katalog" class="text-sm font-medium text-lp-primary hover:underline">Kelola katalog</a>
         </div>
         <div class="mt-3">
             @forelse ($stokKritis as $p)
                 <div class="flex items-center justify-between gap-3 border-b border-slate-200 py-2.5 last:border-0">
                     <p class="truncate text-sm font-medium">{{ $p->name }}</p>
-                    <span class="tnum shrink-0 text-sm text-slate-500">sisa <span class="font-semibold text-lp-deep">{{ $p->stock }}</span></span>
+                    <span class="tnum shrink-0 text-sm text-slate-500">sisa <span class="font-display font-semibold text-lp-deep">{{ $p->stock }}</span></span>
                 </div>
             @empty
                 <p class="py-2 text-sm text-slate-500">Tidak ada stok kritis. Aman.</p>
@@ -135,7 +135,7 @@
 {{-- Pesanan terbaru, pola daftar transaksi marketplace dengan chip filter dan kartu status --}}
 <div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:300ms">
     <div class="flex items-center justify-between">
-        <p class="font-semibold text-lp-deep">Pesanan terbaru</p>
+        <p class="font-display font-semibold text-lp-deep">Pesanan terbaru</p>
         <a href="/pesanan" class="text-sm font-medium text-lp-primary hover:underline">Semua pesanan</a>
     </div>
     <div class="mt-3 flex flex-wrap gap-2">
@@ -164,7 +164,7 @@
 <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
     <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:360ms">
         <div class="flex items-center justify-between">
-            <p class="font-semibold text-lp-deep">Aktivitas agen terakhir</p>
+            <p class="font-display font-semibold text-lp-deep">Aktivitas agen terakhir</p>
             <a href="/kotak-masuk" class="text-sm font-medium text-lp-primary hover:underline">Kotak masuk</a>
         </div>
         <div class="mt-3">
@@ -180,7 +180,7 @@
     </div>
     {{-- Menu lainnya, pola grid menu akun marketplace --}}
     <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:420ms">
-        <p class="font-semibold text-lp-deep">Menu lainnya</p>
+        <p class="font-display font-semibold text-lp-deep">Menu lainnya</p>
         <div class="mt-4 grid grid-cols-4 gap-4 sm:grid-cols-5">
             @foreach ($menuLain as [$url, $label, $path])
                 <a href="{{ $url }}" class="group text-center">

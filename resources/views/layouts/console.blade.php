@@ -93,7 +93,7 @@
     </aside>
     <main class="min-w-0 flex-1">
         <header class="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 md:px-8">
-            <h1 class="truncate text-lg font-semibold text-slate-800">{{ $title ?? 'Konsol' }}</h1>
+            <h1 class="font-display truncate text-lg font-semibold text-slate-800">{{ $title ?? 'Konsol' }}</h1>
             <span class="hidden shrink-0 text-xs text-slate-400 sm:inline">Kotak masuk simulasi</span>
         </header>
         <div class="px-4 py-4 md:px-8 md:py-6">

@@ -20,7 +20,7 @@
 </form>
 {{-- Banner promo agen, pola banner kampanye marketplace --}}
 <div class="rise mt-4 overflow-hidden rounded-2xl bg-lp-sidebar p-5 text-white">
-    <p class="text-lg font-bold leading-snug">Nego langsung sama<br>agen AI toko ini</p>
+    <p class="font-display text-lg font-bold leading-snug">Nego langsung sama<br>agen AI toko ini</p>
     <p class="mt-1 text-sm text-white/70">Harga bisa turun bertahap sampai harga lantai. Deal, pesanan langsung dibuatkan.</p>
     <a href="/toko?kategori=nego#katalog" class="btn-press mt-3 inline-block rounded-full bg-lp-sky px-4 py-2 text-sm font-semibold text-lp-deep">Lihat produk nego</a>
 </div>
@@ -50,11 +50,11 @@
 {{-- Umpan produk --}}
 <div id="katalog" class="mt-5">
     @if ($q !== '')
-        <p class="font-semibold text-lp-deep">Hasil untuk "{{ $q }}"</p>
+        <p class="font-display font-semibold text-lp-deep">Hasil untuk "{{ $q }}"</p>
     @elseif ($kategori !== 'semua')
-        <p class="font-semibold text-lp-deep">{{ collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? 'Produk' }}</p>
+        <p class="font-display font-semibold text-lp-deep">{{ collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? 'Produk' }}</p>
     @else
-        <p class="font-semibold text-lp-deep">Buat kamu</p>
+        <p class="font-display font-semibold text-lp-deep">Buat kamu</p>
     @endif
     <p class="mt-1 text-sm text-slate-500">Chat agennya untuk tanya stok, nego harga, sampai dibuatkan pesanan.</p>
     <div class="mt-3 grid grid-cols-2 gap-3">
@@ -62,7 +62,7 @@
             <div class="rise rounded-xl border border-slate-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:shadow-md" style="--d: {{ $loop->index * 50 }}ms">
             <a href="/toko/produk/{{ $p->id }}" class="block hover:opacity-90">
                 <div class="flex h-24 items-center justify-center rounded-lg {{ $warnaTile[$loop->index % count($warnaTile)] }} text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
-                <p class="mt-2 line-clamp-2 min-h-10 text-sm font-semibold">{{ $p->name }}</p>
+                <p class="font-display mt-2 line-clamp-2 min-h-10 text-sm font-semibold">{{ $p->name }}</p>
                 <p class="tnum mt-0.5 text-sm font-bold text-lp-deep">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
                 <div class="mt-1 flex flex-wrap items-center gap-1">
                     @if ($p->negotiable)
