@@ -1,26 +1,88 @@
 @extends('layouts.console')
 @section('content')
-<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-    <div class="rise rounded-xl bg-white p-5 shadow-sm">
-        <p class="text-xs font-medium text-slate-500">Produk aktif</p>
-        <p class="tnum mt-1 text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $produk }}</p>
+@php
+    $labelStatus = ['created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas', 'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan'];
+    $badgeStatus = [
+        'done' => 'border-lp-green bg-lp-green/20 text-lp-deep',
+        'cancelled' => 'border-slate-300 bg-slate-50 text-slate-500',
+    ];
+    $labelSumber = ['agent' => 'oleh agen', 'approval' => 'persetujuan pemilik', 'human' => 'checkout langsung'];
+    $chips = ['semua' => 'Semua', 'agen' => 'Oleh agen', 'selesai' => 'Selesai', 'batal' => 'Dibatalkan'];
+    $menuLain = [
+        ['/kotak-masuk', 'Kotak Masuk', 'M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z'],
+        ['/persetujuan', 'Persetujuan', 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
+        ['/pesanan', 'Pesanan', 'M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01'],
+        ['/katalog', 'Katalog & Stok', 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8'],
+        ['/margin', 'Audit Margin', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+        ['/pemasok', 'Pemasok', 'M3 7h11v10H3zM14 10h4l3 3v4h-7zM5.5 20a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 20a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z'],
+        ['/pagar', 'Pagar Agen', 'M12 3l7 3v5c0 4.6-3 7.7-7 9-4-1.3-7-4.4-7-9V6l7-3z'],
+        ['/rekap', 'Rekap', 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
+        ['/cara-pakai', 'Cara Pakai', 'M12 8h.01M11 12h1v4h1M12 21a9 9 0 100-18 9 9 0 000 18z'],
+        ['/toko', 'Etalase Toko', 'M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6'],
+    ];
+@endphp
+{{-- Kepala toko dan kartu omzet, pola halaman akun marketplace --}}
+<div class="rise rounded-2xl bg-white p-6 shadow-sm">
+    <div class="flex flex-wrap items-center gap-3">
+        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-lp-sky text-lg font-bold text-lp-deep">{{ mb_substr($toko->name ?? 'T', 0, 1) }}</span>
+        <div class="min-w-0 flex-1">
+            <p class="truncate font-semibold">Halo, {{ $toko->name ?? 'Toko kamu' }}</p>
+            <p class="text-sm text-slate-500">{{ $toko->city ?? '' }} · Jam kerja agen {{ substr($toko->agent_open_time ?? '07:00', 0, 5) }}–{{ substr($toko->agent_close_time ?? '23:00', 0, 5) }}</p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-lp-green/25 px-3 py-1 text-xs font-semibold text-lp-deep"><span class="h-2 w-2 rounded-full bg-lp-green"></span>Agen aktif</span>
     </div>
-    <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:60ms">
-        <p class="text-xs font-medium text-slate-500">Pesanan 30 hari</p>
-        <p class="tnum mt-1 text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $pesanan }}</p>
+    <div class="mt-5 rounded-xl bg-lp-sky/15 p-5">
+        <p class="text-sm text-slate-500">Omzet simulasi 30 hari</p>
+        <p class="tnum mt-1 text-3xl font-bold text-lp-ungu sm:text-4xl">Rp{{ number_format($omzet, 0, ',', '.') }}</p>
+        <p class="tnum mt-1 text-sm text-slate-500">dari {{ $pesanan }} pesanan · {{ $produk }} produk aktif</p>
     </div>
-    <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:120ms">
-        <p class="text-xs font-medium text-slate-500">Omzet simulasi 30 hari</p>
-        <p class="tnum mt-1 text-lg font-semibold text-lp-ungu sm:text-xl lg:text-2xl">Rp{{ number_format($omzet, 0, ',', '.') }}</p>
+    {{-- Baris statistik cepat dengan ikon, pola baris voucher marketplace --}}
+    <div class="mt-5 grid grid-cols-4 divide-x divide-slate-100">
+        <a href="/katalog" class="group px-2 text-center">
+            <svg class="mx-auto h-6 w-6 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/></svg>
+            <p class="tnum mt-1.5 text-xl font-bold">{{ $produk }}</p>
+            <p class="text-xs text-slate-500 group-hover:text-lp-deep">Produk aktif</p>
+        </a>
+        <a href="/pesanan" class="group px-2 text-center">
+            <svg class="mx-auto h-6 w-6 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"/></svg>
+            <p class="tnum mt-1.5 text-xl font-bold">{{ $pesanan }}</p>
+            <p class="text-xs text-slate-500 group-hover:text-lp-deep">Pesanan 30 hari</p>
+        </a>
+        <a href="/katalog" class="group px-2 text-center">
+            <svg class="mx-auto h-6 w-6 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3L2 20h20L12 3zM12 10v4M12 17.5h.01"/></svg>
+            <p class="tnum mt-1.5 text-xl font-bold">{{ $stokKritisCount }}</p>
+            <p class="text-xs text-slate-500 group-hover:text-lp-deep">Stok kritis</p>
+        </a>
+        <a href="/persetujuan" class="group relative px-2 text-center">
+            <svg class="mx-auto h-6 w-6 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <p class="tnum mt-1.5 text-xl font-bold">{{ $menungguCount }}</p>
+            <p class="text-xs text-slate-500 group-hover:text-lp-deep">Menunggu keputusan</p>
+            @if ($menungguCount > 0)<span class="absolute right-3 top-0 h-2.5 w-2.5 rounded-full bg-lp-deep"></span>@endif
+        </a>
     </div>
 </div>
-<div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:180ms">
+{{-- Banner perhatian, pola strip voucher akan hangus --}}
+@if ($menungguCount > 0)
+    <a href="/persetujuan" class="rise mt-4 flex items-center justify-between gap-3 rounded-xl bg-lp-sky/25 px-4 py-3 text-sm font-medium text-lp-deep" style="--d:60ms">
+        <span>Ada <b>{{ $menungguCount }} keputusan</b> menunggu persetujuanmu. Agen berhenti dan chat membeku sampai kamu memutuskan.</span>
+        <span class="shrink-0 font-semibold">Lihat antrean →</span>
+    </a>
+@elseif ($stokKritisCount > 0)
+    <a href="/katalog" class="rise mt-4 flex items-center justify-between gap-3 rounded-xl bg-lp-sky/15 px-4 py-3 text-sm font-medium text-lp-deep" style="--d:60ms">
+        <span>Stok <b>{{ $stokKritis->first()->name }}</b> kritis, sisa {{ $stokKritis->first()->stock }}. Agen akan mengusulkan pesanan ulang.</span>
+        <span class="shrink-0 font-semibold">Cek katalog →</span>
+    </a>
+@else
+    <div class="rise mt-4 rounded-xl bg-white px-4 py-3 text-sm text-slate-500 shadow-sm" style="--d:60ms">Semua terkendali. Tidak ada yang menunggu keputusan atau tindak lanjut saat ini.</div>
+@endif
+{{-- Mode Rencana, pola bilah pencarian marketplace --}}
+<div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:120ms">
     <p class="font-semibold text-lp-deep">Mode Rencana</p>
     <p class="mt-1 text-sm text-slate-500">Perintah satu kalimat, agen memecahnya jadi langkah yang tampil dan tercatat di jurnal. Contoh: "Naikkan harga Kaos Polos Premium 5000, cek stok kritis, lalu buatkan promo bundel".</p>
     <form method="POST" action="/rencana" class="mt-3 flex gap-2">
         @csrf
-        <input name="perintah" required placeholder="Tulis perintah untuk agen..." value="{{ session('perintah_terakhir') }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-        <button class="btn-press rounded-lg bg-lp-primary px-4 py-2 font-semibold text-white hover:bg-lp-deep">Jalankan</button>
+        <input name="perintah" required placeholder="Tulis perintah untuk agen..." value="{{ session('perintah_terakhir') }}" class="min-w-0 flex-1 rounded-full border border-slate-300 px-4 py-2.5 text-sm">
+        <button class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Jalankan</button>
     </form>
     @if (session('rencana'))
         <div class="mt-4 space-y-2">
@@ -33,9 +95,8 @@
         </div>
     @endif
 </div>
-{{-- Daftar menu utama, pola antrean dan daftar ringkas dari RuteAman --}}
 <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:240ms">
+    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:180ms">
         <div class="flex items-center justify-between">
             <p class="font-semibold text-lp-deep">Menunggu keputusanmu</p>
             <a href="/persetujuan" class="text-sm font-medium text-lp-primary hover:underline">Lihat antrean</a>
@@ -54,26 +115,7 @@
             @endforelse
         </div>
     </div>
-    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:300ms">
-        <div class="flex items-center justify-between">
-            <p class="font-semibold text-lp-deep">Pesanan terbaru</p>
-            <a href="/pesanan" class="text-sm font-medium text-lp-primary hover:underline">Semua pesanan</a>
-        </div>
-        <div class="mt-3">
-            @forelse ($pesananTerbaru as $o)
-                <div class="flex items-center justify-between gap-3 border-b border-slate-200 py-2.5 last:border-0">
-                    <div class="min-w-0">
-                        <p class="truncate text-sm font-medium">{{ $o->product->name ?? 'Produk' }} <span class="font-normal text-slate-500">· {{ $o->buyer_name }}</span></p>
-                        <p class="text-xs text-slate-500">{{ ['created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas', 'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan'][$o->status] ?? $o->status }} · {{ ['agent' => 'oleh agen', 'approval' => 'persetujuan pemilik', 'human' => 'checkout langsung'][$o->source] ?? $o->source }}</p>
-                    </div>
-                    <span class="tnum shrink-0 text-sm font-medium">Rp{{ number_format($o->final_price, 0, ',', '.') }}</span>
-                </div>
-            @empty
-                <p class="py-2 text-sm text-slate-500">Belum ada pesanan.</p>
-            @endforelse
-        </div>
-    </div>
-    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:360ms">
+    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:240ms">
         <div class="flex items-center justify-between">
             <p class="font-semibold text-lp-deep">Stok kritis</p>
             <a href="/katalog" class="text-sm font-medium text-lp-primary hover:underline">Kelola katalog</a>
@@ -89,7 +131,38 @@
             @endforelse
         </div>
     </div>
-    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:420ms">
+</div>
+{{-- Pesanan terbaru, pola daftar transaksi marketplace dengan chip filter dan kartu status --}}
+<div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:300ms">
+    <div class="flex items-center justify-between">
+        <p class="font-semibold text-lp-deep">Pesanan terbaru</p>
+        <a href="/pesanan" class="text-sm font-medium text-lp-primary hover:underline">Semua pesanan</a>
+    </div>
+    <div class="mt-3 flex flex-wrap gap-2">
+        @foreach ($chips as $kunci => $label)
+            <a href="/?filter={{ $kunci }}" class="rounded-full border px-3.5 py-1.5 text-sm font-medium {{ $filter === $kunci ? 'border-lp-deep bg-lp-deep text-white' : 'border-slate-300 text-slate-600 hover:border-lp-deep hover:text-lp-deep' }}">{{ $label }}</a>
+        @endforeach
+    </div>
+    <div class="mt-4 space-y-3">
+        @forelse ($pesananTerbaru as $o)
+            <div class="rounded-xl border border-slate-200 p-4">
+                <div class="flex items-center justify-between gap-3">
+                    <p class="text-sm text-slate-500"><span class="font-medium text-slate-700">{{ $o->buyer_name }}</span> · {{ $o->created_at->format('d M Y') }}</p>
+                    <span class="shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold {{ $badgeStatus[$o->status] ?? 'border-lp-sky bg-lp-sky/20 text-lp-deep' }}">{{ $labelStatus[$o->status] ?? $o->status }}</span>
+                </div>
+                <p class="mt-2 font-semibold">{{ $o->product->name ?? 'Produk' }} <span class="text-sm font-normal text-slate-500">· {{ $o->qty }} pcs</span></p>
+                <div class="mt-2 flex items-end justify-between gap-3 border-t border-slate-100 pt-2">
+                    <p class="text-sm text-slate-500">Total belanja<br><span class="tnum text-base font-bold text-slate-800">Rp{{ number_format($o->final_price, 0, ',', '.') }}</span></p>
+                    <p class="text-xs text-slate-400">{{ $labelSumber[$o->source] ?? $o->source }}</p>
+                </div>
+            </div>
+        @empty
+            <p class="py-2 text-sm text-slate-500">Belum ada pesanan pada filter ini.</p>
+        @endforelse
+    </div>
+</div>
+<div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:360ms">
         <div class="flex items-center justify-between">
             <p class="font-semibold text-lp-deep">Aktivitas agen terakhir</p>
             <a href="/kotak-masuk" class="text-sm font-medium text-lp-primary hover:underline">Kotak masuk</a>
@@ -103,6 +176,20 @@
             @empty
                 <p class="py-2 text-sm text-slate-500">Belum ada aktivitas agen.</p>
             @endforelse
+        </div>
+    </div>
+    {{-- Menu lainnya, pola grid menu akun marketplace --}}
+    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:420ms">
+        <p class="font-semibold text-lp-deep">Menu lainnya</p>
+        <div class="mt-4 grid grid-cols-4 gap-4 sm:grid-cols-5">
+            @foreach ($menuLain as [$url, $label, $path])
+                <a href="{{ $url }}" class="group text-center">
+                    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep transition group-hover:bg-lp-sky/40">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+                    </span>
+                    <span class="mt-1.5 block text-xs font-medium text-slate-600 group-hover:text-lp-deep">{{ $label }}</span>
+                </a>
+            @endforeach
         </div>
     </div>
 </div>
