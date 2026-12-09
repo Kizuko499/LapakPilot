@@ -36,7 +36,7 @@
             <p class="rounded-lg bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ $errors->first() }}</p>
         @endif
         <div class="flex gap-2">
-            <button class="rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan</button>
+            <button class="btn-press rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan</button>
             <a href="/pemasok" class="rounded-lg border border-slate-300 px-5 py-2.5 font-medium">Batal</a>
         </div>
     </form>

@@ -1,6 +1,6 @@
 @extends('layouts.console')
 @section('content')
-<div class="rounded-xl bg-white p-6 shadow-sm">
+<div class="rise rounded-xl bg-white p-6 shadow-sm">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <p class="font-semibold text-lp-deep">Katalog produk</p>

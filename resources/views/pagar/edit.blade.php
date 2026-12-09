@@ -21,7 +21,7 @@
             <span class="text-sm font-medium">Ongkir luar kota (Rp)</span>
             <input type="number" name="shipping_outside_fee" required min="0" step="500" value="{{ $lpStore->shipping_outside_fee }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
         </label>
-        <div><button class="rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan profil</button></div>
+        <div><button class="btn-press rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan profil</button></div>
     </form>
 </div>
 <form method="POST" action="/pagar">

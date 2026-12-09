@@ -1,6 +1,6 @@
 @extends('layouts.console')
 @section('content')
-<div class="rounded-xl bg-white p-6 shadow-sm">
+<div class="rise rounded-xl bg-white p-6 shadow-sm">
     <p class="font-semibold text-lp-deep">Pesanan masuk</p>
     <p class="mt-1 text-sm text-slate-500">Semua pesanan toko, dari agen, persetujuan, maupun checkout langsung. Majukan statusnya di sini, pembeli melihat perubahan yang sama di Pesanan Saya dan Notifikasi.</p>
     <div class="mt-4 flex flex-wrap gap-2">
@@ -25,12 +25,12 @@
                         @if ($berikut)
                             <form method="POST" action="/pesanan/{{ $o->id }}/status">@csrf
                                 <input type="hidden" name="status" value="{{ $berikut }}">
-                                <button class="rounded-lg bg-lp-primary px-3 py-1.5 text-xs font-semibold text-white">Jadikan {{ $label[$berikut] }}</button>
+                                <button class="btn-press rounded-lg bg-lp-primary px-3 py-1.5 text-xs font-semibold text-white">Jadikan {{ $label[$berikut] }}</button>
                             </form>
                         @endif
                         <form method="POST" action="/pesanan/{{ $o->id }}/status" onsubmit="return confirm('Batalkan pesanan ini? Stok dikembalikan.')">@csrf
                             <input type="hidden" name="status" value="cancelled">
-                            <button class="rounded-lg border border-lp-deep px-3 py-1.5 text-xs font-semibold text-lp-deep">Batalkan</button>
+                            <button class="btn-press rounded-lg border border-lp-deep px-3 py-1.5 text-xs font-semibold text-lp-deep">Batalkan</button>
                         </form>
                     </div>
                 @endif

@@ -1,13 +1,13 @@
 @extends('layouts.console')
 @section('content')
-<div class="rounded-xl bg-white p-6 shadow-sm">
+<div class="rise rounded-xl bg-white p-6 shadow-sm">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <p class="font-semibold text-lp-deep">Audit Margin</p>
             <p class="mt-1 max-w-2xl text-sm text-slate-500">Agen menghitung margin bersih tiap produk sesudah biaya platform {{ $fee }}% dan menandai yang di bawah ambang {{ $min }}%. Usul harga baru selalu menunggu persetujuanmu, harga tidak berubah sendiri.</p>
         </div>
         <form method="POST" action="/margin/audit">@csrf
-            <button class="rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">Jalankan Audit Margin</button>
+            <button class="btn-press rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">Jalankan Audit Margin</button>
         </form>
     </div>
     <div class="mt-4 overflow-x-auto">

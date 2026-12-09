@@ -1,19 +1,19 @@
 @extends('layouts.console')
 @section('content')
 <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-    <div class="rounded-xl bg-white p-5 shadow-sm">
+    <div class="rise rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Pesanan hari ini</p>
         <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $totalHariIni }}</p>
     </div>
-    <div class="rounded-xl bg-white p-5 shadow-sm">
+    <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:60ms">
         <p class="text-sm text-slate-500">Omzet hari ini</p>
         <p class="mt-1 tnum text-lg font-semibold text-lp-ungu sm:text-xl lg:text-2xl">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p>
     </div>
-    <div class="rounded-xl bg-white p-5 shadow-sm">
+    <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:120ms">
         <p class="text-sm text-slate-500">Dibuat agen sendiri</p>
         <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $persenAgen }}%</p>
     </div>
-    <div class="rounded-xl bg-white p-5 shadow-sm">
+    <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:180ms">
         <p class="text-sm text-slate-500">Naik ke pemilik hari ini</p>
         <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $eskalasiHariIni }}</p>
     </div>
@@ -25,7 +25,7 @@
     </div>
     <p class="tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">Rp{{ number_format($labaKotor30, 0, ',', '.') }}</p>
 </div>
-<div class="mt-4 rounded-xl bg-white p-6 shadow-sm">
+<div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:240ms">
     <p class="font-semibold text-lp-deep">Omzet 30 hari terakhir</p>
     <div class="mt-4 flex h-36 items-end gap-1">
         @foreach ($hari as $h)
@@ -41,7 +41,7 @@
     </div>
 </div>
 <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-    <div class="rounded-xl bg-white p-6 shadow-sm">
+    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:300ms">
         <p class="font-semibold text-lp-deep">Stok kritis</p>
         <div class="mt-3 space-y-3">
             @forelse ($kritis as $p)
@@ -56,7 +56,7 @@
             @endforelse
         </div>
     </div>
-    <div class="rounded-xl bg-white p-6 shadow-sm">
+    <div class="rise rounded-xl bg-white p-6 shadow-sm" style="--d:360ms">
         <p class="font-semibold text-lp-deep">Rekap harian otomatis</p>
         <p class="mt-1 text-xs text-slate-500">Disusun agen tiap jam 21.00, sekaligus memeriksa stok kritis.</p>
         <div class="mt-3 space-y-2 text-sm">

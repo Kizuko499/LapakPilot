@@ -1,6 +1,6 @@
 @extends('layouts.console')
 @section('content')
-<div class="rounded-xl bg-white p-6 shadow-sm">
+<div class="rise rounded-xl bg-white p-6 shadow-sm">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <p class="font-semibold text-lp-deep">Pemasok</p>
@@ -42,7 +42,7 @@
         </table>
     </div>
 </div>
-<div class="mt-4 rounded-xl bg-white p-6 shadow-sm">
+<div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:60ms">
     <p class="font-semibold text-lp-deep">Purchase Order</p>
     <p class="mt-1 text-sm text-slate-500">Terbentuk otomatis setiap kali kamu menyetujui usul pesan ulang yang memakai pemasok.</p>
     <div class="mt-3 space-y-2">

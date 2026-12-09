@@ -17,7 +17,7 @@
             <p class="mt-3 text-sm text-slate-500">Belum ada percakapan. Buat percakapan uji di panel kanan.</p>
         @endforelse
     </div>
-    <div class="rounded-xl bg-white p-5 shadow-sm">
+    <div class="rise rounded-xl bg-white p-5 shadow-sm">
         <p class="font-semibold text-lp-deep">Mode uji sebagai pembeli</p>
         <p class="mt-1 text-sm text-slate-500">Buat percakapan baru, lalu kirim pesan seolah kamu pembeli. Agen menjawab memakai tool dan pagar toko.</p>
         <form method="POST" action="/kotak-masuk" class="mt-3 space-y-3">

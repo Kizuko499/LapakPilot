@@ -36,7 +36,7 @@
         <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/pesan" class="mt-5 flex gap-2">
             @csrf
             <input name="body" required placeholder="Tulis pesan sebagai pembeli, mis. Sepatu Runner X masih ada? atau: 180rb bisa?" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-            <button class="rounded-lg bg-lp-primary px-4 py-2 font-semibold text-white hover:bg-lp-deep">Kirim</button>
+            <button class="btn-press rounded-lg bg-lp-primary px-4 py-2 font-semibold text-white hover:bg-lp-deep">Kirim</button>
         </form>
     </div>
     <div class="rounded-xl bg-white p-5 shadow-sm">
