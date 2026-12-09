@@ -19,6 +19,10 @@
                 <input type="number" name="price" required min="1000" step="500" value="{{ old('price', $product->price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
             </label>
             <label class="block">
+                <span class="text-sm font-medium">Harga modal (Rp, untuk Audit Margin)</span>
+                <input type="number" name="cost_price" min="0" step="500" value="{{ old('cost_price', $product->cost_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            </label>
+            <label class="block">
                 <span class="text-sm font-medium">Stok</span>
                 <input type="number" name="stock" required min="0" value="{{ old('stock', $product->stock) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
             </label>

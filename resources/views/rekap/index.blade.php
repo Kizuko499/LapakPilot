@@ -3,20 +3,27 @@
 <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
     <div class="rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Pesanan hari ini</p>
-        <p class="mt-1 text-lg font-bold text-lp-deep sm:text-xl lg:text-2xl">{{ $totalHariIni }}</p>
+        <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $totalHariIni }}</p>
     </div>
     <div class="rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Omzet hari ini</p>
-        <p class="mt-1 text-lg font-bold text-lp-ungu sm:text-xl lg:text-2xl">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p>
+        <p class="mt-1 tnum text-lg font-semibold text-lp-ungu sm:text-xl lg:text-2xl">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p>
     </div>
     <div class="rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Dibuat agen sendiri</p>
-        <p class="mt-1 text-lg font-bold text-lp-deep sm:text-xl lg:text-2xl">{{ $persenAgen }}%</p>
+        <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $persenAgen }}%</p>
     </div>
     <div class="rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Naik ke pemilik hari ini</p>
-        <p class="mt-1 text-lg font-bold text-lp-deep sm:text-xl lg:text-2xl">{{ $eskalasiHariIni }}</p>
+        <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $eskalasiHariIni }}</p>
     </div>
+</div>
+<div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-6 shadow-sm">
+    <div>
+        <p class="font-semibold text-lp-deep">Laba kotor 30 hari</p>
+        <p class="text-sm text-slate-500">Omzet dikurangi harga modal dan biaya platform. Angka kasar untuk membaca kesehatan toko, bukan laporan pajak.</p>
+    </div>
+    <p class="tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">Rp{{ number_format($labaKotor30, 0, ',', '.') }}</p>
 </div>
 <div class="mt-4 rounded-xl bg-white p-6 shadow-sm">
     <p class="font-semibold text-lp-deep">Omzet 30 hari terakhir</p>
@@ -38,8 +45,8 @@
         <p class="font-semibold text-lp-deep">Stok kritis</p>
         <div class="mt-3 space-y-3">
             @forelse ($kritis as $p)
-                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <span class="text-sm">{{ $p->name }} <span class="font-bold text-lp-deep">sisa {{ $p->stock }}</span></span>
+                <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <span class="text-sm">{{ $p->name }} <span class="font-semibold text-lp-deep">sisa {{ $p->stock }}</span></span>
                     <form method="POST" action="/rekap/usul/{{ $p->id }}">@csrf
                         <button class="text-sm font-semibold text-lp-primary hover:underline">Buat usul pesan ulang</button>
                     </form>
@@ -54,7 +61,7 @@
         <p class="mt-1 text-xs text-slate-500">Disusun agen tiap jam 21.00, sekaligus memeriksa stok kritis.</p>
         <div class="mt-3 space-y-2 text-sm">
             @forelse ($rekapTersimpan as $r)
-                <p class="border-b border-slate-100 pb-2"><span class="font-medium">{{ \Carbon\Carbon::parse($r->date)->format('d M Y') }}:</span> {{ $r->suggestion }}</p>
+                <p class="border-b border-slate-200 pb-2"><span class="font-medium">{{ \Carbon\Carbon::parse($r->date)->format('d M Y') }}:</span> {{ $r->suggestion }}</p>
             @empty
                 <p class="text-slate-500">Belum ada rekap tersimpan. Rekap pertama jalan malam ini jam 21.00.</p>
             @endforelse

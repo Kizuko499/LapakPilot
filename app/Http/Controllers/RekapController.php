@@ -22,10 +22,18 @@ class RekapController extends Controller {
             $nilai = (int) ($grafik[$tgl] ?? 0);
             $hari[] = ['label' => now()->subDays($i)->format('d M'), 'nilai' => $nilai, 'persen' => (int) round($nilai / $maks * 100)];
         }
+        // Laba kotor 30 hari (gagasan FinBridge): omzet dikurangi modal dan biaya platform.
+        $feePersen = (int) ($store->guardrail->platform_fee_percent ?? 6);
+        $orders30 = Order::with('product')->where('created_at', '>=', now()->subDays(30))->get();
+        $labaKotor30 = (int) $orders30->sum(function ($o) use ($feePersen) {
+            $fee = $o->final_price * $feePersen / 100;
+            return $o->final_price - $fee - ($o->product->cost_price ?? 0) * $o->qty;
+        });
         return view('rekap.index', [
             'title' => 'Rekap',
             'totalHariIni' => $total,
             'omzetHariIni' => (int) (clone $hariIni)->sum('final_price'),
+            'labaKotor30' => $labaKotor30,
             'persenAgen' => $total > 0 ? (int) round($agen / $total * 100) : 0,
             'eskalasiHariIni' => Approval::whereDate('created_at', today())->count(),
             'hari' => $hari,

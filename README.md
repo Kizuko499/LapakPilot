@@ -7,13 +7,17 @@ LapakPilot dibangun untuk Tech League 2026, Software Development Competition, GD
 ## Key Features
 
 - **Pagar Agen.** Pemilik memasang sekali: harga lantai per produk, diskon maksimum, batas nilai pesanan mandiri, jam kerja, nada bicara, dan izin per kemampuan. Agen tidak bisa melewatinya, termasuk dibujuk lewat chat.
-- **Tool calling sungguhan.** Semua aksi agen berjalan lewat tool di server: `cari_produk`, `hitung_tawaran`, `buat_pesanan`, `eskalasi`, `usul_pesanan_ulang`. Angka final selalu dihitung kode server dari pagar, bukan oleh model bahasa.
+- **Tool calling sungguhan.** Semua aksi agen berjalan lewat tool di server: `cari_produk`, `hitung_tawaran`, `buat_pesanan`, `eskalasi`, `usul_pesanan_ulang`, `audit_margin`, `rapikan_katalog`. Angka final selalu dihitung kode server dari pagar, bukan oleh model bahasa.
 - **Negosiasi bertahap.** Agen menawar turun secara bertahap, berhenti tepat di harga lantai, lalu membekukan chat dan meminta keputusan pemilik.
 - **Human-in-the-loop.** Tawaran di bawah lantai, pesanan besar, refund, dan komplain masuk Antrean Persetujuan. Pemilik bisa Setujui, Tolak, atau Ambil alih chat. Izin menyetujui refund terkunci permanen untuk manusia.
 - **Jejak Agen.** Setiap panggilan tool tercatat dengan alasan dan hasilnya, dan tampil di samping chat. Transparan untuk pemilik dan untuk penilai.
 - **Penjaga bujukan.** Percobaan prompt injection seperti mengaku membawa izin pemilik atau menyuruh mengabaikan pagar ditolak dan tercatat.
-- **Mode Rencana.** Perintah satu kalimat dari pemilik dipecah agen menjadi langkah yang tampil: ubah harga, cek stok, susun promo.
+- **Mode Rencana.** Perintah satu kalimat dari pemilik dipecah agen menjadi langkah yang tampil: ubah harga, cek stok, susun promo, audit margin.
 - **Otonomi terjadwal.** Rekap harian jam 21.00 tersusun otomatis, lengkap dengan usul pesanan ulang dari kecepatan jual dan stok kritis.
+- **Audit Margin.** Tool `audit_margin` menghitung margin bersih tiap produk sesudah biaya platform, menandai yang di bawah ambang Pagar, dan mengusulkan harga pemulih beserta simulasi dampak rupiahnya. Harga hanya berubah sesudah pemilik menyetujui.
+- **Pesan ulang cerdas.** Usul pesanan ulang membandingkan pemasok (harga satuan, MOQ, waktu kirim) dan memilih total termurah. Persetujuan pemilik membuat Purchase Order tercatat.
+- **Rapikan katalog.** Tool `rapikan_katalog` menyusun deskripsi terstruktur dari fakta katalog agar mudah dibaca pembeli dan agen belanja AI, dengan perbandingan sebelum dan sesudah di Antrean Persetujuan.
+- **Laba kotor.** Rekap menampilkan laba kotor 30 hari: omzet dikurangi harga modal dan biaya platform.
 - **Etalase pembeli.** Satu katalog, dua wajah: konsol penjual dan etalase pembeli dengan chat agen yang sama.
 
 ## Tech Stack
@@ -21,7 +25,7 @@ LapakPilot dibangun untuk Tech League 2026, Software Development Competition, GD
 - PHP 8.3, Laravel 13, Blade, Tailwind CSS v4
 - MariaDB atau MySQL untuk produksi, SQLite untuk demo satu kontainer
 - Antrean database Laravel untuk pekerjaan latar
-- Lapisan tool agen dengan mesin niat lokal; jalur Gemini function calling menyambung ke lapisan tool yang sama bila `GEMINI_API_KEY` dipasang
+- Lapisan tool agen dengan mesin niat lokal; Gemini function calling (`gemini-2.5-flash`) memilih niat dan nominal lewat deklarasi fungsi bila `GEMINI_API_KEY` dipasang, dengan fallback otomatis ke mesin lokal
 - Docker untuk deployment
 
 ## System Prerequisites

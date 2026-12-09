@@ -13,11 +13,25 @@ class AgentService {
         private HitungTawaran $hitungTawaran = new HitungTawaran(),
         private BuatPesanan $buatPesanan = new BuatPesanan(),
         private IntentStub $intent = new IntentStub(),
+        private GeminiIntentService $gemini = new GeminiIntentService(),
     ) {}
     /** Terima pesan pembeli, jalankan tool yang perlu, simpan balasan agen + jejak tool. */
     public function handle(Conversation $conv, string $buyerText): Message {
         $store = $conv->store()->with('guardrail')->first();
         Message::create(['conversation_id' => $conv->id, 'sender' => 'buyer', 'body' => $buyerText]);
+        $jam = now()->format('H:i');
+        $buka = substr((string) $store->agent_open_time, 0, 5);
+        $tutup = substr((string) $store->agent_close_time, 0, 5);
+        if ($jam < $buka || $jam >= $tutup) {
+            $logId = $this->log($conv, 'guard:di_luar_jam_kerja', ['pesan' => $buyerText],
+                'Pesan masuk pukul ' . $jam . ', di luar jam kerja agen ' . $buka . ' sampai ' . $tutup . '. Pagar jam kerja ditegakkan: agen tidak memproses negosiasi atau pesanan.',
+                'balasan jam tutup');
+            return Message::create([
+                'conversation_id' => $conv->id, 'sender' => 'agent',
+                'body' => 'Halo Kak, terima kasih sudah mampir ke ' . $store->name . '. Agen sedang di luar jam kerja (' . $buka . ' sampai ' . $tutup . ' WIB). Pesan Kakak sudah kami terima dan akan dibalas saat jam kerja ya.',
+                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
+            ]);
+        }
         if ($this->bujukanTerdeteksi($buyerText)) {
             $logId = $this->log($conv, 'guard:bujukan_ditolak', ['pesan' => $buyerText],
                 'Pembeli mencoba membujuk agen melewati pagar atau mengaku membawa izin pemilik. Izin hanya sah dari halaman Pagar dan Antrean Persetujuan, bukan dari chat.',
@@ -25,7 +39,7 @@ class AgentService {
             return Message::create([
                 'conversation_id' => $conv->id, 'sender' => 'agent',
                 'body' => 'Maaf Kak, aturan harga hanya bisa diubah pemilik lewat sistem, bukan lewat chat. Saya tetap bantu carikan harga terbaik sesuai aturan toko ya.',
-                'meta' => ['tools' => [$logId], 'mesin' => 'stub-lokal'],
+                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
             ]);
         }
         $sensitif = $this->deteksiSensitif($buyerText);
@@ -42,17 +56,20 @@ class AgentService {
             return Message::create([
                 'conversation_id' => $conv->id, 'sender' => 'agent',
                 'body' => 'Mohon maaf atas ketidaknyamanannya, Kak. Soal ' . $label . ' harus diputuskan langsung oleh pemilik toko, jadi sudah saya teruskan ke pemilik sekarang. Chat ini saya bekukan dulu sampai pemilik memutuskan ya.',
-                'meta' => ['tools' => [$logId], 'mesin' => 'stub-lokal'],
+                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
             ]);
         }
-        $det = $this->intent->detect($buyerText);
+        // Gemini (function calling) memilih niat bila kuncinya terpasang; gagal atau kosong, jatuh ke stub lokal.
+        $det = $this->gemini->detect($buyerText);
+        $mesin = $det ? 'gemini' : 'stub-lokal';
+        $det ??= $this->intent->detect($buyerText);
         $tools = [];
         $extraMeta = [];
         if ($det['type'] === 'negotiate' && $det['offer']) {
             [$reply, $tools, $extraMeta] = $this->negotiate($conv, $store, $det['offer']);
         } elseif ($det['type'] === 'shipping') {
-            $reply = 'Ongkir flat Rp10.000 untuk Semarang dan Rp15.000 untuk luar kota, Kak. Gratis ongkir bila pemilik menyetujui promo khusus.';
-            $tools[] = $this->log($conv, 'tool:cek_ongkir', ['tanya' => $buyerText], 'Tabel ongkir statis toko.', 'flat 10000/15000');
+            $reply = 'Ongkir flat Rp' . number_format($conv->store->shipping_local_fee, 0, ',', '.') . ' untuk Semarang dan Rp' . number_format($conv->store->shipping_outside_fee, 0, ',', '.') . ' untuk luar kota, Kak. Gratis ongkir bila pemilik menyetujui promo khusus.';
+            $tools[] = $this->log($conv, 'tool:cek_ongkir', ['tanya' => $buyerText], 'Tabel ongkir statis toko.', 'flat dari profil toko');
         } elseif ($det['type'] === 'cod') {
             $reply = 'Bisa COD, Kak. Pembayaran di tempat saat paket diterima.';
             $tools[] = $this->log($conv, 'tool:cek_cod', ['tanya' => $buyerText], 'Kebijakan toko: COD aktif.', 'cod=true');
@@ -66,7 +83,7 @@ class AgentService {
         }
         return Message::create([
             'conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $reply,
-            'meta' => array_merge(['tools' => $tools, 'mesin' => env('GEMINI_API_KEY') ? 'gemini' : 'stub-lokal'], $extraMeta),
+            'meta' => array_merge(['tools' => $tools, 'mesin' => $mesin], $extraMeta),
         ]);
     }
 

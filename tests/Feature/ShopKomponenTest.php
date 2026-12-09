@@ -1,0 +1,57 @@
+<?php
+namespace Tests\Feature;
+
+use App\Models\Order;
+use App\Models\Product;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ShopKomponenTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+    }
+
+    public function test_menu_utama_muncul_di_etalase(): void
+    {
+        $this->get('/toko')->assertOk()
+            ->assertSee('Keranjang')->assertSee('Notifikasi')->assertSee('Akun')->assertSee('Pesanan');
+    }
+
+    public function test_keranjang_dan_checkout_membuat_pesanan_dan_mengurangi_stok(): void
+    {
+        $sepatu = Product::where('name', 'Sepatu Runner X')->firstOrFail();
+        $this->post('/toko/keranjang/' . $sepatu->id);
+        $this->post('/toko/keranjang/' . $sepatu->id);
+        $this->get('/toko/keranjang')->assertOk()->assertSee('Sepatu Runner X')->assertSee('Rp500.000');
+        $this->post('/toko/checkout', [
+            'buyer_name' => 'Rani', 'alamat' => 'Jl. Merdeka 1, Semarang', 'tujuan' => 'semarang', 'metode' => 'cod',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('orders', ['buyer_name' => 'Rani', 'product_id' => $sepatu->id, 'qty' => 2, 'final_price' => 500000, 'source' => 'human']);
+        $this->assertSame(12, $sepatu->fresh()->stock);
+        $this->assertSame([], session('cart', []));
+        $this->assertSame(1, Order::count() - 66);
+    }
+
+    public function test_checkout_ditolak_bila_stok_kurang(): void
+    {
+        $tas = Product::where('name', 'Tas Selempang Kyo')->firstOrFail(); // stok 3
+        session(['cart' => [$tas->id => 5]]);
+        $this->post('/toko/checkout', [
+            'buyer_name' => 'Rani', 'alamat' => 'Jl. X', 'tujuan' => 'luar', 'metode' => 'transfer',
+        ]);
+        $this->assertSame(66, Order::count());
+    }
+
+    public function test_akun_dan_notifikasi_memakai_nama_sesi(): void
+    {
+        $this->post('/toko/akun', ['buyer_name' => 'Rani']);
+        $this->get('/toko/akun')->assertOk()->assertSee('Rani');
+        $this->get('/toko/notifikasi')->assertOk()->assertSee('Notifikasi');
+    }
+}

@@ -24,6 +24,7 @@ class ShopController extends Controller {
         ]);
         $conv = Conversation::create(['store_id' => Store::firstOrFail()->id,
             'buyer_name' => $data['buyer_name'], 'product_id' => $data['product_id'] ?? null, 'status' => 'agent']);
+        session(['buyer_name' => $data['buyer_name']]);
         if (!empty($data['pesan_awal'])) $agent->handle($conv, $data['pesan_awal']);
         return redirect('/toko/chat/' . $conv->id);
     }
@@ -41,8 +42,115 @@ class ShopController extends Controller {
         return back();
     }
     public function orders(Request $request) {
-        $nama = $request->query('nama');
+        $nama = $request->query('nama', session('buyer_name'));
         $orders = $nama ? Order::with('product')->where('buyer_name', $nama)->latest()->get() : collect();
         return view('shop.orders', ['store' => Store::firstOrFail(), 'orders' => $orders, 'nama' => $nama]);
+    }
+
+    /** Isi keranjang dari sesi: [product_id => qty] beserta produk dan subtotalnya. */
+    private function isiKeranjang(): array {
+        $cart = session('cart', []);
+        $items = [];
+        $subtotal = 0;
+        foreach ($cart as $pid => $qty) {
+            $p = Product::find($pid);
+            if (!$p || !$p->is_active) continue;
+            $items[] = ['product' => $p, 'qty' => (int) $qty, 'total' => $p->price * (int) $qty];
+            $subtotal += $p->price * (int) $qty;
+        }
+        return [$items, $subtotal];
+    }
+
+    public function cart() {
+        [$items, $subtotal] = $this->isiKeranjang();
+        return view('shop.cart', ['store' => Store::firstOrFail(), 'items' => $items, 'subtotal' => $subtotal]);
+    }
+
+    public function addToCart(Product $product) {
+        if (!$product->is_active) {
+            return back()->with('gagal', $product->name . ' sedang tidak dijual.');
+        }
+        $cart = session('cart', []);
+        $cart[$product->id] = min(($cart[$product->id] ?? 0) + 1, max($product->stock, 1));
+        session(['cart' => $cart]);
+        return back()->with('sukses', $product->name . ' masuk keranjang.');
+    }
+
+    public function updateCart(Request $request) {
+        $data = $request->validate([
+            'product_id' => ['required', 'integer'],
+            'aksi' => ['required', 'in:tambah,kurang,hapus'],
+        ]);
+        $cart = session('cart', []);
+        $pid = (int) $data['product_id'];
+        if ($data['aksi'] === 'hapus') {
+            unset($cart[$pid]);
+        } elseif ($data['aksi'] === 'tambah') {
+            $p = Product::find($pid);
+            $cart[$pid] = min(($cart[$pid] ?? 0) + 1, max($p->stock ?? 1, 1));
+        } else {
+            $cart[$pid] = ($cart[$pid] ?? 1) - 1;
+            if ($cart[$pid] <= 0) unset($cart[$pid]);
+        }
+        session(['cart' => $cart]);
+        return back();
+    }
+
+    public function checkoutForm() {
+        [$items, $subtotal] = $this->isiKeranjang();
+        if ($items === []) return redirect('/toko/keranjang')->with('sukses', 'Keranjang masih kosong.');
+        return view('shop.checkout', ['store' => Store::firstOrFail(), 'items' => $items, 'subtotal' => $subtotal]);
+    }
+
+    public function checkout(Request $request) {
+        $data = $request->validate([
+            'buyer_name' => ['required', 'string', 'max:60'],
+            'alamat' => ['required', 'string', 'max:300'],
+            'tujuan' => ['required', 'in:semarang,luar'],
+            'metode' => ['required', 'in:cod,transfer'],
+        ]);
+        [$items] = $this->isiKeranjang();
+        if ($items === []) return redirect('/toko');
+        foreach ($items as $it) {
+            if ($it['qty'] > $it['product']->stock) {
+                return back()->with('gagal', 'Stok ' . $it['product']->name . ' tinggal ' . $it['product']->stock . ' pcs, kurangi jumlahnya dulu ya.');
+            }
+        }
+        $dibuat = [];
+        foreach ($items as $it) {
+            $order = Order::create([
+                'store_id' => Store::firstOrFail()->id, 'conversation_id' => null,
+                'product_id' => $it['product']->id, 'buyer_name' => $data['buyer_name'],
+                'qty' => $it['qty'], 'final_price' => $it['total'], 'source' => 'human', 'status' => 'created',
+            ]);
+            $it['product']->decrement('stock', $it['qty']);
+            $dibuat[] = $order->id;
+        }
+        session()->forget('cart');
+        session(['buyer_name' => $data['buyer_name']]);
+        return redirect('/toko/pesanan?nama=' . urlencode($data['buyer_name']))
+            ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Ongkir dibayar ' . ($data['metode'] === 'cod' ? 'di tempat (COD)' : 'lewat transfer') . '.');
+    }
+
+    public function notifications() {
+        $nama = session('buyer_name');
+        $pesanan = $nama ? Order::with('product')->where('buyer_name', $nama)->latest()->limit(5)->get() : collect();
+        $balasan = $nama ? Message::where('sender', 'agent')
+            ->whereHas('conversation', fn ($q) => $q->where('buyer_name', $nama))
+            ->latest()->limit(5)->get() : collect();
+        return view('shop.notifications', ['store' => Store::firstOrFail(), 'nama' => $nama, 'pesanan' => $pesanan, 'balasan' => $balasan]);
+    }
+
+    public function account() {
+        $nama = session('buyer_name');
+        return view('shop.account', ['store' => Store::firstOrFail(), 'nama' => $nama,
+            'jumlahPesanan' => $nama ? Order::where('buyer_name', $nama)->count() : 0,
+            'jumlahChat' => $nama ? Conversation::where('buyer_name', $nama)->count() : 0]);
+    }
+
+    public function setAccount(Request $request) {
+        $data = $request->validate(['buyer_name' => ['required', 'string', 'max:60']]);
+        session(['buyer_name' => $data['buyer_name']]);
+        return back()->with('sukses', 'Nama tersimpan. Pesanan dan notifikasi akan memakai nama ini.');
     }
 }

@@ -1,16 +1,20 @@
 @extends('layouts.shop')
 @section('content')
 <a href="/toko" class="text-sm font-medium text-lp-primary">← Semua produk</a>
-<div class="mt-3 flex h-28 items-center justify-center rounded-xl bg-lp-bg text-4xl font-bold text-lp-deep">{{ mb_substr($product->name, 0, 1) }}</div>
-<h1 class="mt-3 text-lg font-bold">{{ $product->name }}</h1>
-<p class="text-xl font-bold text-lp-deep">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
-<p class="mt-1 text-sm text-slate-500">{{ $product->description }}</p>
+<div class="mt-3 flex h-28 items-center justify-center rounded-xl bg-lp-bg text-4xl font-semibold text-lp-deep">{{ mb_substr($product->name, 0, 1) }}</div>
+<h1 class="mt-3 text-lg font-semibold">{{ $product->name }}</h1>
+<p class="text-xl font-semibold text-lp-deep">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
+<p class="mt-1 text-sm whitespace-pre-line text-slate-500">{{ $product->description }}</p>
 <p class="mt-1 text-sm text-slate-500">Stok: {{ $product->stock }} pcs · {{ $product->negotiable ? 'Bisa nego lewat agen' : 'Harga pas' }}</p>
 <form method="POST" action="/toko/chat" class="mt-4 space-y-3">
     @csrf
     <input type="hidden" name="product_id" value="{{ $product->id }}">
     <input name="buyer_name" required placeholder="Nama kamu" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-    <button class="w-full rounded-lg bg-lp-primary px-4 py-2.5 font-semibold text-white">Chat Agen</button>
+    <button class="btn-press w-full rounded-lg bg-lp-primary px-4 py-2.5 font-semibold text-white">Chat Agen</button>
+</form>
+<form method="POST" action="/toko/keranjang/{{ $product->id }}" class="mt-2">
+    @csrf
+    <button class="w-full rounded-lg border border-lp-deep px-4 py-2.5 font-semibold text-lp-deep">+ Tambah ke Keranjang</button>
 </form>
 @if ($product->negotiable)
     <p class="mt-4 text-sm font-medium">Atau tawar langsung:</p>

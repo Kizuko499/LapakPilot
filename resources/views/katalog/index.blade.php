@@ -9,7 +9,7 @@
         <a href="/katalog/baru" class="shrink-0 rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-lp-deep">+ Tambah produk</a>
     </div>
     <div class="mt-4 overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="tnum w-full text-sm">
             <thead>
                 <tr class="border-b border-lp-sky/50 text-left text-slate-500">
                     <th class="py-2 pr-3 font-medium">Produk</th>
@@ -23,18 +23,21 @@
             </thead>
             <tbody>
                 @foreach ($products as $p)
-                    <tr class="border-b border-slate-100 {{ $p->is_active ? '' : 'opacity-50' }}">
+                    <tr class="border-b border-slate-200 {{ $p->is_active ? '' : 'opacity-50' }}">
                         <td class="py-3 pr-3 font-medium">{{ $p->name }}</td>
                         <td class="py-3 pr-3">Rp{{ number_format($p->price, 0, ',', '.') }}</td>
                         <td class="py-3 pr-3">{{ $p->floor_price ? 'Rp' . number_format($p->floor_price, 0, ',', '.') : 'Harga pas' }}</td>
                         <td class="py-3 pr-3 whitespace-nowrap">
-                            <span class="{{ $p->stock <= 3 ? 'font-bold text-lp-deep' : '' }}">{{ $p->stock }}</span>
-                            @if ($p->stock <= 3)<span class="ml-1 rounded-full bg-lp-sky/40 px-2 py-0.5 text-xs font-medium text-lp-deep">kritis</span>@endif
+                            <span class="{{ $p->stock <= 3 ? 'font-semibold text-lp-deep' : '' }}">{{ $p->stock }}</span>
+                            @if ($p->stock <= 3)<span class="ml-1 rounded-full bg-lp-sky/20 px-2 py-0.5 text-xs font-medium text-lp-deep">kritis</span>@endif
                         </td>
                         <td class="py-3 pr-3">{{ $p->sold_count }}</td>
                         <td class="py-3 pr-3">{{ $p->is_active ? 'Aktif' : 'Nonaktif' }}</td>
                         <td class="py-3 whitespace-nowrap">
                             <a href="/katalog/{{ $p->id }}/ubah" class="font-medium text-lp-primary hover:underline">Ubah</a>
+                                <form method="POST" action="/katalog/{{ $p->id }}/rapikan" class="inline">@csrf
+                                    <button class="ml-2 font-medium text-lp-primary hover:underline">Rapikan deskripsi</button>
+                                </form>
                             @if ($p->is_active)
                                 <form method="POST" action="/katalog/{{ $p->id }}" class="inline" onsubmit="return confirm('Nonaktifkan produk ini?')">
                                     @csrf @method('DELETE')

@@ -20,11 +20,36 @@ class UsulPesananUlang {
             return ['created' => false, 'approval' => null, 'qty' => $qty,
                 'reason' => 'Usul pesan ulang ' . $p->name . ' sudah menunggu keputusan pemilik.'];
         }
+        // Bandingkan pemasok (gagasan SourcingFlow): total biaya terkecil untuk jumlah
+        // yang dibutuhkan, dengan MOQ tiap pemasok dihormati. Pilihan tetap diputuskan pemilik.
+        $kandidat = $store->suppliers()->where('product_id', $p->id)->get()
+            ->map(function ($s) use ($qty) {
+                $orderQty = max($qty, (int) $s->moq);
+                return ['supplier_id' => $s->id, 'name' => $s->name, 'unit_price' => (int) $s->unit_price,
+                    'moq' => (int) $s->moq, 'lead_days' => (int) $s->lead_days,
+                    'order_qty' => $orderQty, 'total' => $orderQty * (int) $s->unit_price];
+            })->sortBy('total')->values();
+        $terbaik = $kandidat->first();
+        $payload = ['product_id' => $p->id, 'suggested_qty' => $qty, 'sold_30d' => (int) $terjual30];
+        $usulKe = 'ke pemasok';
+        $alasanPemasok = '';
+        if ($terbaik) {
+            $payload['supplier_id'] = $terbaik['supplier_id'];
+            $payload['order_qty'] = $terbaik['order_qty'];
+            $payload['unit_price'] = $terbaik['unit_price'];
+            $payload['total_cost'] = $terbaik['total'];
+            $payload['alternatives'] = $kandidat->all();
+            $usulKe = 'ke ' . $terbaik['name'];
+            $alasanPemasok = ' Pemasok termurah untuk kebutuhan ini: ' . $terbaik['name'] . ' (Rp'
+                . number_format($terbaik['unit_price'], 0, ',', '.') . '/pcs, MOQ ' . $terbaik['moq']
+                . ', kirim ' . $terbaik['lead_days'] . ' hari), total Rp' . number_format($terbaik['total'], 0, ',', '.')
+                . ' untuk ' . $terbaik['order_qty'] . ' pcs.';
+        }
         $approval = Approval::create([
             'store_id' => $store->id, 'conversation_id' => null, 'type' => 'restock',
-            'proposal' => 'Pesan ulang ' . $p->name . ' sebanyak ' . $qty . ' pcs ke pemasok.',
-            'reason' => 'Stok tinggal ' . $p->stock . ' pcs dan terjual ' . $terjual30 . ' pcs dalam 30 hari terakhir (sekitar ' . number_format($perHari, 1, ',', '.') . ' pcs per hari). Usul ' . $qty . ' pcs untuk cadangan 14 hari.',
-            'payload' => ['product_id' => $p->id, 'suggested_qty' => $qty, 'sold_30d' => (int) $terjual30],
+            'proposal' => 'Pesan ulang ' . $p->name . ' sebanyak ' . ($terbaik['order_qty'] ?? $qty) . ' pcs ' . $usulKe . '.',
+            'reason' => 'Stok tinggal ' . $p->stock . ' pcs dan terjual ' . $terjual30 . ' pcs dalam 30 hari terakhir (sekitar ' . number_format($perHari, 1, ',', '.') . ' pcs per hari). Usul ' . $qty . ' pcs untuk cadangan 14 hari.' . $alasanPemasok,
+            'payload' => $payload,
         ]);
         return ['created' => true, 'approval' => $approval, 'qty' => $qty,
             'reason' => 'Usul pesan ulang ' . $p->name . ' ' . $qty . ' pcs dibuat.'];

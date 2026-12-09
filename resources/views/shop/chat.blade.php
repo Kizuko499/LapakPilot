@@ -3,7 +3,7 @@
 <a href="/toko" class="text-sm font-medium text-lp-primary">← Etalase</a>
 <p class="mt-2 rounded-lg bg-lp-bg px-3 py-2 text-xs text-lp-deep">Kamu dilayani <b>Agen AI</b> toko ini. Pemilik bisa mengambil alih chat kapan saja.</p>
 @if ($conversation->status === 'waiting_human')
-    <p class="mt-2 rounded-lg bg-lp-sky/40 px-3 py-2 text-xs font-medium text-lp-deep">Chat sedang menunggu keputusan pemilik toko. Kamu tetap bisa menulis pesan.</p>
+    <p class="mt-2 rounded-lg bg-lp-sky/20 px-3 py-2 text-xs font-medium text-lp-deep">Chat sedang menunggu keputusan pemilik toko. Kamu tetap bisa menulis pesan.</p>
 @endif
 <div class="mt-3 space-y-2">
     @foreach ($messages as $m)

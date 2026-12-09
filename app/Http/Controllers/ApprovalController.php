@@ -19,10 +19,46 @@ class ApprovalController extends Controller {
         $approval->update(['status' => 'approved', 'decided_by' => 'Pemilik', 'decided_at' => now()]);
         $conv = $approval->conversation;
         if ($approval->type === 'restock') {
+            $payload = $approval->payload ?? [];
+            $po = null;
+            if (!empty($payload['supplier_id'])) {
+                $po = \App\Models\PurchaseOrder::create([
+                    'store_id' => $approval->store_id, 'supplier_id' => $payload['supplier_id'],
+                    'product_id' => $payload['product_id'], 'qty' => (int) ($payload['order_qty'] ?? $payload['suggested_qty'] ?? 0),
+                    'unit_price' => (int) ($payload['unit_price'] ?? 0), 'total' => (int) ($payload['total_cost'] ?? 0),
+                    'status' => 'dibuat',
+                ]);
+            }
             \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
-                'context' => json_encode(['approval_id' => $approval->id, 'type' => 'restock']),
+                'context' => json_encode(['approval_id' => $approval->id, 'type' => 'restock', 'po_id' => $po?->id]),
                 'reason' => 'Pemilik menyetujui usul pesanan ulang.', 'result' => $approval->proposal]);
-            return back()->with('sukses', 'Usul pesanan ulang disetujui dan tercatat. Tinggal pesan ke pemasok sesuai jumlah usul.');
+            return back()->with('sukses', $po
+                ? 'Disetujui. Purchase Order #' . $po->id . ' dibuat ke pemasok terpilih senilai Rp' . number_format($po->total, 0, ',', '.') . '.'
+                : 'Usul pesanan ulang disetujui dan tercatat. Tinggal pesan ke pemasok sesuai jumlah usul.');
+        }
+        if ($approval->type === 'margin') {
+            $payload = $approval->payload ?? [];
+            $product = isset($payload['product_id']) ? Product::find($payload['product_id']) : null;
+            if ($product) {
+                $product->update(['price' => (int) $payload['new_price']]);
+                \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
+                    'context' => json_encode(['approval_id' => $approval->id, 'type' => 'margin']),
+                    'reason' => 'Pemilik menyetujui usul audit margin.', 'result' => 'Harga ' . $product->name . ' menjadi Rp' . number_format((int) $payload['new_price'], 0, ',', '.')]);
+                return back()->with('sukses', 'Harga ' . $product->name . ' diperbarui ke Rp' . number_format((int) $payload['new_price'], 0, ',', '.') . ' sesuai usul audit margin.');
+            }
+            return back();
+        }
+        if ($approval->type === 'catalog') {
+            $payload = $approval->payload ?? [];
+            $product = isset($payload['product_id']) ? Product::find($payload['product_id']) : null;
+            if ($product) {
+                $product->update(['description' => $payload['after'] ?? $product->description]);
+                \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
+                    'context' => json_encode(['approval_id' => $approval->id, 'type' => 'catalog']),
+                    'reason' => 'Pemilik menyetujui deskripsi terstruktur.', 'result' => 'Deskripsi ' . $product->name . ' diperbarui.']);
+                return back()->with('sukses', 'Deskripsi ' . $product->name . ' sudah memakai format terstruktur di etalase.');
+            }
+            return back();
         }
         if ($conv) {
             $payload = $approval->payload ?? [];

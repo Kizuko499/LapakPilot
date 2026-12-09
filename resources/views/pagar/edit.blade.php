@@ -1,5 +1,29 @@
 @extends('layouts.console')
 @section('content')
+<div class="mb-4 rounded-xl bg-white p-6 shadow-sm">
+    <p class="font-semibold text-lp-deep">Profil toko</p>
+    <p class="mt-1 text-sm text-slate-500">Nama, kota, dan ongkir flat toko. Ongkir ini yang dikutip agen ke pembeli dan yang tampil di checkout.</p>
+    <form method="POST" action="/profil-toko" class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+        @csrf
+        <label class="block">
+            <span class="text-sm font-medium">Nama toko</span>
+            <input name="name" required value="{{ $lpStore->name }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </label>
+        <label class="block">
+            <span class="text-sm font-medium">Kota</span>
+            <input name="city" required value="{{ $lpStore->city }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </label>
+        <label class="block">
+            <span class="text-sm font-medium">Ongkir dalam kota (Rp)</span>
+            <input type="number" name="shipping_local_fee" required min="0" step="500" value="{{ $lpStore->shipping_local_fee }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </label>
+        <label class="block">
+            <span class="text-sm font-medium">Ongkir luar kota (Rp)</span>
+            <input type="number" name="shipping_outside_fee" required min="0" step="500" value="{{ $lpStore->shipping_outside_fee }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+        </label>
+        <div><button class="rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan profil</button></div>
+    </form>
+</div>
 <form method="POST" action="/pagar">
     @csrf
     <div class="rounded-xl bg-white p-6 shadow-sm">
@@ -13,6 +37,16 @@
             <label class="block">
                 <span class="text-sm font-medium">Batas pesanan mandiri (Rp)</span>
                 <input type="number" name="auto_order_limit" min="0" step="1000" value="{{ $guardrail->auto_order_limit }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            </label>
+            <label class="block">
+                <span class="text-sm font-medium">Biaya platform / marketplace (%)</span>
+                <input type="number" name="platform_fee_percent" min="0" max="50" value="{{ $guardrail->platform_fee_percent }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                <span class="mt-1 block text-xs text-slate-400">Dipakai Audit Margin dan hitung laba kotor di Rekap.</span>
+            </label>
+            <label class="block">
+                <span class="text-sm font-medium">Margin bersih minimum (%)</span>
+                <input type="number" name="min_margin_percent" min="0" max="80" value="{{ $guardrail->min_margin_percent }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                <span class="mt-1 block text-xs text-slate-400">Produk di bawah ambang ini akan diusulkan naik harga oleh agen, menunggu persetujuanmu.</span>
             </label>
             <label class="block">
                 <span class="text-sm font-medium">Nada bicara agen</span>
@@ -63,7 +97,7 @@
                 </thead>
                 <tbody>
                     @foreach ($products as $p)
-                        <tr class="border-b border-slate-100">
+                        <tr class="border-b border-slate-200">
                             <td class="py-3 pr-3 font-medium">{{ $p->name }}</td>
                             <td class="py-3 pr-3">Rp{{ number_format($p->price, 0, ',', '.') }}</td>
                             <td class="py-3 pr-3">

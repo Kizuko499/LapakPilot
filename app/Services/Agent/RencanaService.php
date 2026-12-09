@@ -27,6 +27,9 @@ class RencanaService {
         if (str_contains($t, 'promo') || str_contains($t, 'bundel') || str_contains($t, 'bundle')) {
             $langkah[] = $this->susunPromo($store);
         }
+        if (str_contains($t, 'margin') || str_contains($t, 'audit')) {
+            $langkah[] = $this->auditMargin($store);
+        }
         if ($langkah === []) {
             $langkah[] = ['judul' => 'Memahami perintah', 'status' => 'info',
                 'detail' => 'Perintah ini belum punya pola yang aman untuk dijalankan. Contoh yang didukung: "Naikkan harga Kaos Polos Premium 5000", "Turunkan harga Hoodie Basic 10%", "Cek stok kritis", "Buatkan promo bundel".'];
@@ -83,6 +86,16 @@ class RencanaService {
         return ['judul' => 'Susun promo bundel', 'status' => 'selesai',
             'detail' => 'Usul bundel: ' . $p->name . ' (stok terbanyak, ' . $p->stock . ' pcs) dipasangkan dengan ' . ($pasangan?->name ?? '-') .
                 ' (paling laris). Teks promo siap pakai: "Paket hemat ' . $p->name . ' + ' . ($pasangan?->name ?? '-') . ', stok terbatas." Terapkan harganya lewat halaman Katalog bila setuju.'];
+    }
+    private function auditMargin(Store $store): array {
+        $hasil = (new \App\Services\Agent\Tools\AuditMargin())->audit($store);
+        $tertag = collect($hasil)->where('flagged', true);
+        if ($tertag->isEmpty()) {
+            return ['judul' => 'Audit margin', 'status' => 'ok', 'detail' => 'Semua produk marginnya aman di atas ambang sesudah biaya platform.'];
+        }
+        $nama = $tertag->map(fn ($h) => $h['product']->name . ' (' . number_format($h['margin'], 1, ',', '.') . '%)')->implode(', ');
+        return ['judul' => 'Audit margin', 'status' => 'ok',
+            'detail' => $tertag->count() . ' produk di bawah ambang: ' . $nama . '. Usul harga barunya menunggu keputusanmu di Antrean Persetujuan.'];
     }
     private function gagal(string $judul, string $detail): array {
         return ['judul' => $judul, 'status' => 'gagal', 'detail' => $detail];

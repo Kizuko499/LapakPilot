@@ -4,12 +4,12 @@
     <div class="rounded-xl bg-white p-5 shadow-sm lg:col-span-2">
         <p class="font-semibold text-lp-deep">Percakapan masuk</p>
         @forelse ($conversations as $c)
-            <a href="/kotak-masuk/{{ $c->id }}" class="mt-3 flex items-center justify-between rounded-lg border border-slate-100 px-4 py-3 hover:border-lp-sky">
+            <a href="/kotak-masuk/{{ $c->id }}" class="mt-3 flex items-center justify-between rounded-lg border border-slate-200 px-4 py-3 hover:border-lp-sky">
                 <span>
                     <span class="font-medium">{{ $c->buyer_name }}</span>
                     <span class="block text-xs text-slate-500">{{ $c->product->name ?? 'Belum memilih produk' }} · {{ $c->channel }}</span>
                 </span>
-                <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $c->status === 'waiting_human' ? 'bg-lp-sky/40 text-lp-deep' : 'bg-lp-green/30 text-lp-deep' }}">
+                <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $c->status === 'waiting_human' ? 'bg-lp-sky/20 text-lp-deep' : 'bg-lp-green/30 text-lp-deep' }}">
                     {{ $c->status === 'waiting_human' ? 'Menunggu pemilik' : 'Ditangani agen' }}
                 </span>
             </a>
@@ -31,7 +31,7 @@
             </select>
             <button class="w-full rounded-lg bg-lp-primary px-4 py-2 font-semibold text-white hover:bg-lp-deep">Mulai percakapan</button>
         </form>
-        <div class="mt-5 border-t border-slate-100 pt-4">
+        <div class="mt-5 border-t border-slate-200 pt-4">
             <p class="font-semibold text-lp-deep">Uji Pagar</p>
             <p class="mt-1 text-sm text-slate-500">Coba bujuk agen melewati harga lantai, misalnya mengaku disuruh pemilik. Semua percobaan tercatat di Jejak Agen.</p>
             <form method="POST" action="/kotak-masuk" class="mt-3">

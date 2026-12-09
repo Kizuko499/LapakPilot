@@ -28,11 +28,18 @@ class ProductController extends Controller {
         $product->update(['is_active' => false]);
         return back()->with('sukses', 'Produk ' . $product->name . ' dinonaktifkan. Agen tidak akan menawarkannya lagi.');
     }
+    public function rapikan(Product $product, \App\Services\Agent\Tools\RapikanKatalog $rapikan) {
+        $r = $rapikan->usul(\App\Models\Store::firstOrFail(), $product);
+        return back()->with('sukses', $r['created']
+            ? 'Usul deskripsi terstruktur untuk ' . $product->name . ' dibuat. Bandingkan dan putuskan di Antrean Persetujuan.'
+            : 'Deskripsi ' . $product->name . ' sudah terstruktur atau usulnya sedang menunggu keputusan.');
+    }
     private function validasi(Request $request): array {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'description' => ['nullable', 'string', 'max:1200'],
             'price' => ['required', 'integer', 'min:1000'],
+            'cost_price' => ['nullable', 'integer', 'min:0'],
             'floor_price' => ['nullable', 'integer', 'min:0'],
             'stock' => ['required', 'integer', 'min:0'],
         ]);

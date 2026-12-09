@@ -16,6 +16,8 @@ class GuardrailController extends Controller {
         $data = $request->validate([
             'max_discount_percent' => ['required', 'integer', 'min:0', 'max:90'],
             'auto_order_limit' => ['required', 'integer', 'min:0'],
+            'platform_fee_percent' => ['required', 'integer', 'min:0', 'max:50'],
+            'min_margin_percent' => ['required', 'integer', 'min:0', 'max:80'],
             'tone' => ['required', 'in:ramah,santai,formal'],
             'agent_open_time' => ['required'],
             'agent_close_time' => ['required'],
@@ -27,6 +29,8 @@ class GuardrailController extends Controller {
         $store->guardrail->update([
             'max_discount_percent' => $data['max_discount_percent'],
             'auto_order_limit' => $data['auto_order_limit'],
+            'platform_fee_percent' => $data['platform_fee_percent'],
+            'min_margin_percent' => $data['min_margin_percent'],
             'allow_orders' => $request->boolean('allow_orders'),
             'allow_restock_proposals' => $request->boolean('allow_restock_proposals'),
         ]);

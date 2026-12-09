@@ -5,13 +5,62 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+/* Plus Jakarta Sans variable, self-hosted agar tetap jalan luring di Termux dan Railway. */
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    src: url('/fonts/plus-jakarta-sans-var.woff2') format('woff2');
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    /* Rampa netral bertinta tinta biru brand; permukaan tenang, warna tinggal di aksen dan momen. */
     --color-lp-sidebar: #172554;
     --color-lp-deep: #1e40af;
     --color-lp-primary: #1d4ed8;
     --color-lp-sky: #7dd3fc;
-    --color-lp-bg: #f0f9ff;
+    --color-lp-bg: #f6f8fa;
     --color-lp-green: #4ade80;
     --color-lp-ungu: #7c3aed;
+}
+
+/* Angka selalu tabular agar kolom harga dan statistik sejajar. */
+.tnum {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Pola gerak dari referensi React Bits dan Magic UI, ditulis ulang sebagai CSS murni:
+   kartu masuk berjenjang agar urutan baca terasa, tombol memberi umpan balik saat ditekan. */
+@keyframes lp-rise {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+.rise {
+    animation: lp-rise 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    animation-delay: var(--d, 0ms);
+}
+.btn-press {
+    transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-press:active {
+    transform: scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+    .rise {
+        animation: none;
+    }
+    .btn-press {
+        transition: none;
+    }
+    .btn-press:active {
+        transform: none;
+    }
 }

@@ -3,7 +3,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Guardrail extends Model {
-    protected $fillable = ['store_id','max_discount_percent','auto_order_limit','allow_orders','allow_restock_proposals','allow_refund_approval'];
+    protected $fillable = ['store_id','max_discount_percent','auto_order_limit','allow_orders','allow_restock_proposals','allow_refund_approval','platform_fee_percent','min_margin_percent'];
     protected $casts = ['allow_orders' => 'boolean', 'allow_restock_proposals' => 'boolean', 'allow_refund_approval' => 'boolean'];
     public function store(): BelongsTo { return $this->belongsTo(Store::class); }
 }
