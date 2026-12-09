@@ -23,17 +23,16 @@
 @endphp
 {{-- Kepala toko dan kartu omzet, pola halaman akun marketplace --}}
 <div class="rise rounded-2xl bg-white p-6 shadow-sm">
-    <div class="flex flex-wrap items-center gap-3">
-        <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-lp-sky text-lg font-bold text-lp-deep">{{ mb_substr($toko->name ?? 'T', 0, 1) }}</span>
+    <div class="flex items-center gap-3">
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sky text-lg font-bold text-lp-deep">{{ mb_substr($toko->name ?? 'T', 0, 1) }}</span>
         <div class="min-w-0 flex-1">
-            <p class="font-display truncate font-semibold">Halo, {{ $toko->name ?? 'Toko kamu' }}</p>
-            <p class="text-sm text-slate-500">{{ $toko->city ?? '' }} · Jam kerja agen {{ substr($toko->agent_open_time ?? '07:00', 0, 5) }}–{{ substr($toko->agent_close_time ?? '23:00', 0, 5) }}</p>
+            <p class="font-display font-semibold">Halo, {{ $toko->name ?? 'Toko kamu' }}</p>
+            <p class="text-sm text-slate-500">{{ $toko->city ?? '' }} · Jam kerja agen {{ substr($toko->agent_open_time ?? '07:00', 0, 5) }}–{{ substr($toko->agent_close_time ?? '23:00', 0, 5) }} <span class="ml-1 inline-flex translate-y-0.5 items-center gap-1.5 rounded-full bg-lp-green/25 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-lp-deep"><span class="h-2 w-2 rounded-full bg-lp-green"></span>Agen aktif</span></p>
         </div>
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-lp-green/25 px-3 py-1 text-xs font-semibold text-lp-deep"><span class="h-2 w-2 rounded-full bg-lp-green"></span>Agen aktif</span>
     </div>
     <div class="mt-5 rounded-xl bg-lp-sky/15 p-5">
         <p class="text-sm text-slate-500">Omzet simulasi 30 hari</p>
-        <p class="tnum font-display mt-1 text-3xl font-bold text-lp-ungu sm:text-4xl">Rp{{ number_format($omzet, 0, ',', '.') }}</p>
+        <p class="tnum font-display mt-1 text-3xl font-bold text-slate-900 sm:text-4xl">Rp{{ number_format($omzet, 0, ',', '.') }}</p>
         <p class="tnum mt-1 text-sm text-slate-500">dari {{ $pesanan }} pesanan · {{ $produk }} produk aktif</p>
     </div>
     {{-- Baris statistik cepat dengan ikon, pola baris voucher marketplace --}}
@@ -41,22 +40,22 @@
         <a href="/katalog" class="group px-2 text-center">
             <svg class="mx-auto h-6 w-6 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/></svg>
             <p class="tnum mt-1.5 text-xl font-bold">{{ $produk }}</p>
-            <p class="text-xs text-slate-500 group-hover:text-lp-deep">Produk aktif</p>
+            <p class="flex min-h-8 items-start justify-center text-xs leading-tight text-slate-500 group-hover:text-lp-deep">Produk aktif</p>
         </a>
         <a href="/pesanan" class="group px-2 text-center">
             <svg class="mx-auto h-6 w-6 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"/></svg>
             <p class="tnum mt-1.5 text-xl font-bold">{{ $pesanan }}</p>
-            <p class="text-xs text-slate-500 group-hover:text-lp-deep">Pesanan 30 hari</p>
+            <p class="flex min-h-8 items-start justify-center text-xs leading-tight text-slate-500 group-hover:text-lp-deep">Pesanan 30 hari</p>
         </a>
         <a href="/katalog" class="group px-2 text-center">
             <svg class="mx-auto h-6 w-6 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3L2 20h20L12 3zM12 10v4M12 17.5h.01"/></svg>
             <p class="tnum mt-1.5 text-xl font-bold">{{ $stokKritisCount }}</p>
-            <p class="text-xs text-slate-500 group-hover:text-lp-deep">Stok kritis</p>
+            <p class="flex min-h-8 items-start justify-center text-xs leading-tight text-slate-500 group-hover:text-lp-deep">Stok kritis</p>
         </a>
         <a href="/persetujuan" class="group relative px-2 text-center">
             <svg class="mx-auto h-6 w-6 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             <p class="tnum mt-1.5 text-xl font-bold">{{ $menungguCount }}</p>
-            <p class="text-xs text-slate-500 group-hover:text-lp-deep">Menunggu keputusan</p>
+            <p class="flex min-h-8 items-start justify-center text-xs leading-tight text-slate-500 group-hover:text-lp-deep">Menunggu keputusan</p>
             @if ($menungguCount > 0)<span class="absolute right-3 top-0 h-2.5 w-2.5 rounded-full bg-lp-deep"></span>@endif
         </a>
     </div>
@@ -67,12 +66,7 @@
         <span>Ada <b>{{ $menungguCount }} keputusan</b> menunggu persetujuanmu. Agen berhenti dan chat membeku sampai kamu memutuskan.</span>
         <span class="shrink-0 font-semibold">Lihat antrean →</span>
     </a>
-@elseif ($stokKritisCount > 0)
-    <a href="/katalog" class="rise mt-4 flex items-center justify-between gap-3 rounded-xl bg-lp-sky/15 px-4 py-3 text-sm font-medium text-lp-deep" style="--d:60ms">
-        <span>Stok <b>{{ $stokKritis->first()->name }}</b> kritis, sisa {{ $stokKritis->first()->stock }}. Agen akan mengusulkan pesanan ulang.</span>
-        <span class="shrink-0 font-semibold">Cek katalog →</span>
-    </a>
-@else
+@elseif ($stokKritisCount === 0)
     <div class="rise mt-4 rounded-xl bg-white px-4 py-3 text-sm text-slate-500 shadow-sm" style="--d:60ms">Semua terkendali. Tidak ada yang menunggu keputusan atau tindak lanjut saat ini.</div>
 @endif
 {{-- Mode Rencana, pola bilah pencarian marketplace --}}
@@ -106,9 +100,9 @@
                 <div class="flex items-center justify-between gap-3 border-b border-slate-200 py-2.5 last:border-0">
                     <div class="min-w-0">
                         <p class="truncate text-sm font-medium">{{ $a->proposal }}</p>
-                        <p class="truncate text-xs text-slate-500">{{ ['below_floor' => 'Di bawah harga lantai', 'over_limit' => 'Pesanan besar', 'refund' => 'Refund', 'complaint' => 'Komplain', 'restock' => 'Pesanan ulang stok', 'margin' => 'Audit margin', 'catalog' => 'Rapikan katalog'][$a->type] ?? $a->type }} · {{ $a->conversation->buyer_name ?? '' }}</p>
+                        <p class="truncate text-xs text-slate-500">{{ ['below_floor' => 'Di bawah batas harga terendah', 'over_limit' => 'Pesanan besar', 'refund' => 'Refund', 'complaint' => 'Komplain', 'restock' => 'Pesanan ulang stok', 'margin' => 'Audit margin', 'catalog' => 'Rapikan katalog'][$a->type] ?? $a->type }} · {{ $a->conversation->buyer_name ?? '' }}</p>
                     </div>
-                    <span class="tnum shrink-0 text-xs text-slate-400">{{ $a->created_at->format('d M H:i') }}</span>
+                    <span class="tnum shrink-0 text-xs text-slate-400">{{ $a->created_at->translatedFormat('d M H:i') }}</span>
                 </div>
             @empty
                 <p class="py-2 text-sm text-slate-500">Tidak ada yang menunggu. Semua chat sedang ditangani agen.</p>
@@ -138,22 +132,26 @@
         <p class="font-display font-semibold text-lp-deep">Pesanan terbaru</p>
         <a href="/pesanan" class="text-sm font-medium text-lp-primary hover:underline">Semua pesanan</a>
     </div>
-    <div class="mt-3 flex flex-wrap gap-2">
+    <div class="mt-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
         @foreach ($chips as $kunci => $label)
-            <a href="/?filter={{ $kunci }}" class="rounded-full border px-3.5 py-1.5 text-sm font-medium {{ $filter === $kunci ? 'border-lp-deep bg-lp-deep text-white' : 'border-slate-300 text-slate-600 hover:border-lp-deep hover:text-lp-deep' }}">{{ $label }}</a>
+            <a href="/?filter={{ $kunci }}" class="shrink-0 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap {{ $filter === $kunci ? 'border-lp-deep bg-lp-deep text-white' : 'border-slate-300 text-slate-600 hover:border-lp-deep hover:text-lp-deep' }}">{{ $label }}</a>
         @endforeach
     </div>
     <div class="mt-4 space-y-3">
         @forelse ($pesananTerbaru as $o)
             <div class="rounded-xl border border-slate-200 p-4">
                 <div class="flex items-center justify-between gap-3">
-                    <p class="text-sm text-slate-500"><span class="font-medium text-slate-700">{{ $o->buyer_name }}</span> · {{ $o->created_at->format('d M Y') }}</p>
+                    <p class="text-sm text-slate-500"><span class="font-medium text-slate-700">{{ $o->buyer_name }}</span> · {{ $o->created_at->translatedFormat('d M Y') }}</p>
                     <span class="shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold {{ $badgeStatus[$o->status] ?? 'border-lp-sky bg-lp-sky/20 text-lp-deep' }}">{{ $labelStatus[$o->status] ?? $o->status }}</span>
                 </div>
                 <p class="mt-2 font-semibold">{{ $o->product->name ?? 'Produk' }} <span class="text-sm font-normal text-slate-500">· {{ $o->qty }} pcs</span></p>
                 <div class="mt-2 flex items-end justify-between gap-3 border-t border-slate-100 pt-2">
                     <p class="text-sm text-slate-500">Total belanja<br><span class="tnum text-base font-bold text-slate-800">Rp{{ number_format($o->final_price, 0, ',', '.') }}</span></p>
-                    <p class="text-xs text-slate-400">{{ $labelSumber[$o->source] ?? $o->source }}</p>
+                    @if ($o->source === 'agent')
+                        <span class="shrink-0 rounded-full bg-lp-sky/25 px-2 py-0.5 text-[11px] font-semibold text-lp-deep">{{ $labelSumber[$o->source] }}</span>
+                    @else
+                        <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ $labelSumber[$o->source] ?? $o->source }}</span>
+                    @endif
                 </div>
             </div>
         @empty
@@ -171,7 +169,7 @@
             @forelse ($jejak as $log)
                 <div class="border-b border-slate-200 py-2.5 last:border-0">
                     <p class="text-sm"><span class="font-mono text-[13px] font-medium text-lp-deep">{{ $log->action }}</span> <span class="text-slate-500">· {{ $log->reason }}</span></p>
-                    <p class="tnum mt-0.5 text-xs text-slate-400">{{ $log->created_at->format('d M H:i:s') }}</p>
+                    <p class="tnum mt-0.5 text-xs text-slate-400">{{ $log->created_at->translatedFormat('d M H:i:s') }}</p>
                 </div>
             @empty
                 <p class="py-2 text-sm text-slate-500">Belum ada aktivitas agen.</p>

@@ -13,7 +13,7 @@
 <form method="POST" action="/toko/chat" class="mt-4 space-y-3">
     @csrf
     <input type="hidden" name="product_id" value="{{ $product->id }}">
-    <input name="buyer_name" required placeholder="Nama kamu" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    <input name="buyer_name" required placeholder="Nama kamu" value="{{ old('buyer_name', session('buyer_name')) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
     <button class="btn-press w-full rounded-lg bg-lp-primary px-4 py-2.5 font-semibold text-white">Chat Agen</button>
 </form>
 @if ($product->stock > 0)
@@ -32,12 +32,16 @@
             <form method="POST" action="/toko/chat">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}">
-                <input type="hidden" name="buyer_name" value="Pembeli">
+                <input type="hidden" name="buyer_name" value="{{ session('buyer_name') ?: 'Pembeli' }}">
                 <input type="hidden" name="pesan_awal" value="{{ number_format($tawaran, 0, ',', '.') }} bisa?">
                 <button class="w-full rounded-lg border border-lp-deep px-2 py-2 text-sm font-semibold text-lp-deep">Rp{{ number_format($tawaran, 0, ',', '.') }}</button>
             </form>
         @endforeach
     </div>
-    <p class="mt-1 text-[11px] text-slate-400">Tombol tawar memakai nama "Pembeli". Isi nama kamu di formulir Chat Agen untuk nama asli.</p>
+    @if (session('buyer_name'))
+        <p class="mt-1 text-[11px] text-slate-400">Tombol tawar memakai namamu, {{ session('buyer_name') }}.</p>
+    @else
+        <p class="mt-1 text-[11px] text-slate-400">Tombol tawar memakai nama "Pembeli". Isi nama kamu di formulir Chat Agen untuk nama asli.</p>
+    @endif
 @endif
 @endsection

@@ -17,6 +17,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Tanggal di seluruh aplikasi memakai nama bulan Indonesia (Des, Jan, dst).
+        \Illuminate\Support\Carbon::setLocale('id');
         // Di balik proxy HTTPS (Railway), URL aset harus dipaksa https agar tidak diblokir browser sebagai mixed content.
         if ($this->app->environment('production')) {
             URL::forceScheme('https');

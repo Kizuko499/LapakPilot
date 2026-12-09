@@ -20,11 +20,13 @@
         </label>
         <label class="block">
             <span class="text-sm font-medium">Ongkir dalam kota (Rp)</span>
-            <input type="number" name="shipping_local_fee" required min="0" step="500" value="{{ $lpStore->shipping_local_fee }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            <input type="number" name="shipping_local_fee" required min="0" step="500" value="{{ $lpStore->shipping_local_fee }}" data-rp="rp-local" class="tnum mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            <span class="mt-1 block text-xs text-slate-400">Terbaca: <span id="rp-local" class="tnum font-medium text-lp-deep">Rp{{ number_format($lpStore->shipping_local_fee, 0, ',', '.') }}</span></span>
         </label>
         <label class="block">
             <span class="text-sm font-medium">Ongkir luar kota (Rp)</span>
-            <input type="number" name="shipping_outside_fee" required min="0" step="500" value="{{ $lpStore->shipping_outside_fee }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            <input type="number" name="shipping_outside_fee" required min="0" step="500" value="{{ $lpStore->shipping_outside_fee }}" data-rp="rp-luar" class="tnum mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+            <span class="mt-1 block text-xs text-slate-400">Terbaca: <span id="rp-luar" class="tnum font-medium text-lp-deep">Rp{{ number_format($lpStore->shipping_outside_fee, 0, ',', '.') }}</span></span>
         </label>
         <div><button class="btn-press rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan profil</button></div>
     </form>
@@ -41,7 +43,8 @@
             </label>
             <label class="block">
                 <span class="text-sm font-medium">Batas pesanan mandiri (Rp)</span>
-                <input type="number" name="auto_order_limit" min="0" step="1000" value="{{ $guardrail->auto_order_limit }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                <input type="number" name="auto_order_limit" min="0" step="1000" value="{{ $guardrail->auto_order_limit }}" data-rp="rp-batas" class="tnum mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                <span class="mt-1 block text-xs text-slate-400">Terbaca: <span id="rp-batas" class="tnum font-medium text-lp-deep">Rp{{ number_format($guardrail->auto_order_limit, 0, ',', '.') }}</span></span>
             </label>
             <label class="block">
                 <span class="text-sm font-medium">Biaya platform / marketplace (%)</span>
@@ -120,4 +123,15 @@
         <button type="submit" class="mt-5 rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan Pagar</button>
     </div>
 </form>
+<script>
+    // Pratinjau Rupiah langsung di bawah input angka, supaya jumlah nol tidak salah dibaca.
+    document.querySelectorAll('[data-rp]').forEach(function (input) {
+        var target = document.getElementById(input.dataset.rp);
+        if (!target) return;
+        input.addEventListener('input', function () {
+            var n = parseInt(input.value.replace(/\D/g, ''), 10);
+            target.textContent = isNaN(n) ? 'Rp0' : 'Rp' + n.toLocaleString('id-ID');
+        });
+    });
+</script>
 @endsection

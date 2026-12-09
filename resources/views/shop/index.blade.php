@@ -9,6 +9,14 @@
         ['laris', 'Terlaris', 'M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z'],
     ];
 @endphp
+{{-- Bar identitas toko ringkas, satu baris, supaya pembeli langsung kenal tokonya --}}
+<div class="mb-3 flex items-center gap-2.5">
+    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lp-sky font-display text-sm font-bold text-lp-deep">{{ mb_substr($store->name, 0, 1) }}</span>
+    <div class="min-w-0 leading-tight">
+        <p class="font-display truncate text-sm font-semibold text-slate-900">{{ $store->name }}</p>
+        <p class="flex items-center gap-1.5 text-xs text-slate-500">{{ $store->city }} <span class="inline-flex items-center gap-1 font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI aktif</span></p>
+    </div>
+</div>
 {{-- Bilah pencarian, pola beranda marketplace --}}
 <form method="GET" action="/toko" class="flex items-center gap-2">
     <label class="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2.5">
@@ -59,9 +67,9 @@
             <div class="rise rounded-xl border border-slate-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:shadow-md" style="--d: {{ $loop->index * 50 }}ms">
             <a href="/toko/produk/{{ $p->id }}" class="block hover:opacity-90">
                 @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
-                    <img src="{{ $p->image }}" alt="{{ $p->name }}" class="h-28 w-full rounded-lg object-cover" loading="lazy">
+                    <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full rounded-lg object-cover" loading="lazy">
                 @else
-                    <div class="flex h-28 items-center justify-center rounded-lg bg-lp-bg text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
+                    <div class="flex aspect-square items-center justify-center rounded-lg bg-lp-bg text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
                 @endif
                 <p class="font-display mt-2 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-slate-900">{{ $p->name }}</p>
                 <p class="tnum font-display mt-0.5 text-[15px] font-bold text-slate-900">Rp{{ number_format($p->price, 0, ',', '.') }}</p>

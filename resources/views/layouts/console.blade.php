@@ -48,16 +48,19 @@
                 <p class="truncate text-xs text-white/60">{{ $lpStore->name ?? 'Toko' }} · {{ $lpStore->city ?? '' }}</p>
             </div>
         </div>
-        <nav class="flex gap-1 overflow-x-auto px-3 pb-3 text-sm">
-            @foreach ($menu as [$slug, $label])
-                <a href="/{{ $slug }}" class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 whitespace-nowrap {{ $aktif($slug) ? 'bg-white/10 font-medium text-white' : 'text-white/70' }}">
-                    {{ $label }}
-                    @if ($slug === 'persetujuan' && ($lpPending ?? 0) > 0)
-                        <span class="tnum text-xs font-medium text-lp-sky">{{ $lpPending }}</span>
-                    @endif
-                </a>
-            @endforeach
-        </nav>
+        <div class="relative">
+            <nav id="nav-mobile" class="flex gap-1 overflow-x-auto px-3 pb-3 text-sm">
+                @foreach ($menu as [$slug, $label])
+                    <a href="/{{ $slug }}" @if ($aktif($slug)) data-aktif="1" @endif class="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 whitespace-nowrap {{ $aktif($slug) ? 'bg-white/10 font-medium text-white' : 'text-white/70' }}">
+                        {{ $label }}
+                        @if ($slug === 'persetujuan' && ($lpPending ?? 0) > 0)
+                            <span class="tnum text-xs font-medium text-lp-sky">{{ $lpPending }}</span>
+                        @endif
+                    </a>
+                @endforeach
+            </nav>
+            <span class="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-lp-sidebar to-transparent" aria-hidden="true"></span>
+        </div>
     </div>
     {{-- Sidebar untuk layar besar --}}
     <aside class="hidden w-64 shrink-0 flex-col bg-lp-sidebar text-white md:flex">
@@ -92,7 +95,7 @@
         </div>
     </aside>
     <main class="min-w-0 flex-1">
-        <header class="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 md:px-8">
+        <header class="hidden items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-4 md:flex md:px-8">
             <h1 class="font-display truncate text-lg font-semibold text-slate-800">{{ $title ?? 'Konsol' }}</h1>
             <span class="hidden shrink-0 text-xs text-slate-400 sm:inline">Kotak masuk simulasi</span>
         </header>
@@ -104,5 +107,11 @@
         </div>
     </main>
 </div>
+<script>
+    // Tab aktif di navigasi mobile selalu digeser ke tengah saat halaman dibuka.
+    document.querySelectorAll('#nav-mobile [data-aktif]').forEach(function (el) {
+        el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
+    });
+</script>
 </body>
 </html>
