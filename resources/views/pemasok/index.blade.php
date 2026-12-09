@@ -49,7 +49,7 @@
         @forelse ($purchaseOrders as $po)
             <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm">
                 <p><b>PO #{{ $po->id }}</b> · {{ $po->product->name ?? 'Produk' }} × {{ $po->qty }} dari {{ $po->supplier->name ?? 'pemasok lama' }}</p>
-                <p class="font-medium">Rp{{ number_format($po->total, 0, ',', '.') }} · {{ $po->status }} · {{ $po->created_at->format('d M H:i') }}</p>
+                <p class="font-medium">Rp{{ number_format($po->total, 0, ',', '.') }} · {{ ucfirst($po->status) }} · {{ $po->created_at->format('d M H:i') }}</p>
             </div>
         @empty
             <p class="text-sm text-slate-500">Belum ada Purchase Order.</p>

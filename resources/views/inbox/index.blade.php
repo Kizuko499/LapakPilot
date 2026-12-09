@@ -14,7 +14,7 @@
                 </span>
             </a>
         @empty
-            <p class="mt-3 text-sm text-slate-500">Belum ada percakapan. Buat percakapan uji di panel kanan.</p>
+            <p class="mt-3 text-sm text-slate-500">Belum ada percakapan. Mulai percakapan uji lewat formulir di halaman ini.</p>
         @endforelse
     </div>
     <div class="rise rounded-xl bg-white p-5 shadow-sm">

@@ -5,18 +5,22 @@
 <h1 class="mt-3 text-lg font-semibold">{{ $product->name }}</h1>
 <p class="text-xl font-semibold text-lp-deep">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
 <p class="mt-1 text-sm whitespace-pre-line text-slate-500">{{ $product->description }}</p>
-<p class="mt-1 text-sm text-slate-500">Stok: {{ $product->stock }} pcs · {{ $product->negotiable ? 'Bisa nego lewat agen' : 'Harga pas' }}</p>
+<p class="mt-1 text-sm text-slate-500">{{ $product->stock > 0 ? 'Stok: ' . $product->stock . ' pcs' : 'Stok habis' }} · {{ $product->negotiable ? 'Bisa nego lewat agen' : 'Harga pas' }}</p>
 <form method="POST" action="/toko/chat" class="mt-4 space-y-3">
     @csrf
     <input type="hidden" name="product_id" value="{{ $product->id }}">
     <input name="buyer_name" required placeholder="Nama kamu" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
     <button class="btn-press w-full rounded-lg bg-lp-primary px-4 py-2.5 font-semibold text-white">Chat Agen</button>
 </form>
-<form method="POST" action="/toko/keranjang/{{ $product->id }}" class="mt-2">
-    @csrf
-    <button class="w-full rounded-lg border border-lp-deep px-4 py-2.5 font-semibold text-lp-deep">+ Tambah ke Keranjang</button>
-</form>
-@if ($product->negotiable)
+@if ($product->stock > 0)
+    <form method="POST" action="/toko/keranjang/{{ $product->id }}" class="mt-2">
+        @csrf
+        <button class="w-full rounded-lg border border-lp-deep px-4 py-2.5 font-semibold text-lp-deep">+ Tambah ke Keranjang</button>
+    </form>
+@else
+    <p class="mt-2 w-full rounded-lg bg-slate-100 px-4 py-2.5 text-center font-semibold text-slate-500">Stok habis, chat agen untuk kabar restock</p>
+@endif
+@if ($product->negotiable && $product->stock > 0)
     <p class="mt-4 text-sm font-medium">Atau tawar langsung:</p>
     <div class="mt-2 grid grid-cols-3 gap-2">
         @foreach ([10, 15, 20] as $persen)

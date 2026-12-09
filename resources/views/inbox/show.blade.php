@@ -9,7 +9,7 @@
             </span>
         </div>
         <div class="mt-4 space-y-3">
-            @foreach ($conversation->messages as $m)
+            @forelse ($conversation->messages as $m)
                 @if ($m->sender === 'system')
                     <p class="py-1 text-center text-xs text-slate-400">{{ $m->body }} · <span class="tnum">{{ $m->created_at->format('H:i') }}</span></p>
                 @else
@@ -20,7 +20,9 @@
                         </div>
                     </div>
                 @endif
-            @endforeach
+            @empty
+                <p class="py-2 text-sm text-slate-500">Belum ada pesan. Tulis pesan pembeli di bawah untuk memulai percakapan.</p>
+            @endforelse
         </div>
         @if ($conversation->status === 'human')
             <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/balasan-pemilik" class="mt-5 flex gap-2">

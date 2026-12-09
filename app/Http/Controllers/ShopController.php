@@ -70,6 +70,9 @@ class ShopController extends Controller {
         if (!$product->is_active) {
             return back()->with('gagal', $product->name . ' sedang tidak dijual.');
         }
+        if ($product->stock < 1) {
+            return back()->with('gagal', 'Stok ' . $product->name . ' sedang habis. Chat agen untuk kabar restock.');
+        }
         $cart = session('cart', []);
         $cart[$product->id] = min(($cart[$product->id] ?? 0) + 1, max($product->stock, 1));
         session(['cart' => $cart]);
@@ -98,7 +101,7 @@ class ShopController extends Controller {
 
     public function checkoutForm() {
         [$items, $subtotal] = $this->isiKeranjang();
-        if ($items === []) return redirect('/toko/keranjang')->with('sukses', 'Keranjang masih kosong.');
+        if ($items === []) return redirect('/toko/keranjang')->with('gagal', 'Keranjang masih kosong. Tambahkan produk dulu sebelum checkout.');
         return view('shop.checkout', ['store' => Store::firstOrFail(), 'items' => $items, 'subtotal' => $subtotal]);
     }
 

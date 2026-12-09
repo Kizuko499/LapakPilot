@@ -1,5 +1,10 @@
 @extends('layouts.console')
 @section('content')
+@if ($errors->any())
+    <div class="mb-4 rounded-lg border border-lp-deep/40 bg-white px-4 py-3 text-sm font-medium text-lp-deep" role="alert">
+        {{ $errors->first() }}
+    </div>
+@endif
 <div class="mb-4 rounded-xl bg-white p-6 shadow-sm">
     <p class="font-semibold text-lp-deep">Profil toko</p>
     <p class="mt-1 text-sm text-slate-500">Nama, kota, dan ongkir flat toko. Ongkir ini yang dikutip agen ke pembeli dan yang tampil di checkout.</p>
