@@ -18,6 +18,7 @@ class UjiBugTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->sebagaiPenjualDemo();
     }
 
     public function test_di_luar_jam_kerja_agen_tidak_memproses(): void

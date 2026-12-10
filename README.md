@@ -75,7 +75,7 @@ Deployment satu kontainer: lihat `DEPLOY.md` dan `Dockerfile`.
 
 Skenario demo utama, juga tersedia sebagai panduan terpandu di halaman Cara Pakai aplikasi:
 
-1. Pembeli membuka etalase `/toko`, memilih Sepatu Runner X (harga Rp250.000, lantai Rp200.000), dan chat agen.
+1. Pembeli membuka beranda marketplace `/`, masuk ke toko KicksHub Semarang, memilih Sepatu Runner X (harga Rp250.000, lantai Rp200.000), dan chat agen.
 2. Pembeli menawar Rp180.000. Tool `hitung_tawaran` membalas counter Rp215.000.
 3. Pembeli menekan Rp190.000. Agen berhenti di lantai, membekukan chat, dan membuat kartu di Antrean Persetujuan.
 4. Pemilik menekan Setujui. Agen melanjutkan chat dengan harga Rp200.000 plus gratis ongkir, tool `buat_pesanan` mencatat pesanan, stok berkurang dari 14 menjadi 13.
@@ -85,7 +85,12 @@ Contoh Mode Rencana dari pemilik: "Naikkan harga Kaos Polos Premium 5000 dan cek
 
 ## Demo Credentials
 
-Aplikasi demo tidak memakai login. Konsol penjual dan etalase pembeli langsung terbuka agar mudah diuji, dengan data contoh toko fiktif Berkah Sneakers (Semarang): 8 produk, riwayat pesanan sintetis 30 hari, dan satu skenario negosiasi yang siap dijalankan dari halaman Cara Pakai. Tombol Atur Ulang Data Demo di halaman yang sama mengembalikan kondisi awal kapan pun, selama `ALLOW_DEMO_RESET=true`.
+LapakPilot adalah marketplace multi-toko dengan sistem akun terpisah. Konsol penjual terkunci di balik login penjual, etalase pembeli terbuka untuk tamu. Akun demo hasil seeder, keduanya berkata sandi `password`:
+
+- **Penjual demo:** `pemilik@berkahsneakers.id` / `password`, pemilik toko contoh KicksHub Semarang (8 produk, riwayat pesanan sintetis 30 hari). Ada juga tombol **Masuk sebagai Demo Pemilik** 1 klik di `/konsol/login`.
+- **Pembeli demo:** `pembeli@contoh.id` / `password`, atas nama Rani dengan profil lengkap (WhatsApp, kota Semarang, alamat) dan riwayat pesanan serta chat yang terikat ke akunnya. Ada juga tombol **Masuk Demo Pembeli** 1 klik di `/toko/masuk`.
+
+Pembeli baru mendaftar di `/toko/daftar` (bisa masuk lagi memakai email atau nomor WhatsApp), lalu dapat membuka tokonya sendiri lewat `/buka-toko`. Tombol Atur Ulang Data Demo di halaman Cara Pakai mengembalikan kondisi awal kapan pun, selama `ALLOW_DEMO_RESET=true`.
 
 ## License & Acknowledgments
 

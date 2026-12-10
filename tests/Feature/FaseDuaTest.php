@@ -14,6 +14,7 @@ class FaseDuaTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->sebagaiPenjualDemo();
     }
     private function convRani(): Conversation {
         $store = Store::first();

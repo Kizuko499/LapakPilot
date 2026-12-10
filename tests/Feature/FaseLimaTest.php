@@ -20,6 +20,7 @@ class FaseLimaTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->sebagaiPenjualDemo();
     }
 
     private function produk(string $nama): Product

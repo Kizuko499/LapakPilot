@@ -58,6 +58,7 @@ class ShopController extends Controller {
         // Chat dilayani agen toko pemilik produk; tanpa produk, pakai toko pertama.
         $produkChat = !empty($data['product_id']) ? Product::find($data['product_id']) : null;
         $conv = Conversation::create(['store_id' => $produkChat->store_id ?? Store::firstOrFail()->id,
+            'user_id' => auth()->id(),
             'buyer_name' => $data['buyer_name'], 'product_id' => $data['product_id'] ?? null, 'status' => 'agent']);
         session(['buyer_name' => $data['buyer_name']]);
         if (!empty($data['pesan_awal'])) $agent->handle($conv, $data['pesan_awal']);
@@ -76,10 +77,20 @@ class ShopController extends Controller {
         }
         return back();
     }
+    /** Kueri riwayat milik pembeli: terikat akun bila masuk, selain itu cocok nama sesi. */
+    private function milikPembeli($query, ?string $nama) {
+        $user = auth()->user();
+        return $query->where(function ($q) use ($user, $nama) {
+            if ($user) $q->where('user_id', $user->id)->orWhere('buyer_name', $user->name);
+            if ($nama) $q->orWhere('buyer_name', $nama);
+            if (! $user && ! $nama) $q->whereRaw('1 = 0');
+        });
+    }
+
     public function orders(Request $request) {
         $nama = $request->query('nama', session('buyer_name'));
-        $orders = $nama ? Order::with(['product', 'store'])->where('buyer_name', $nama)->latest()->get() : collect();
-        return view('shop.orders', ['store' => null, 'orders' => $orders, 'nama' => $nama]);
+        $orders = $this->milikPembeli(Order::with(['product', 'store']), auth()->check() ? null : $nama)->latest()->get();
+        return view('shop.orders', ['store' => null, 'orders' => $orders, 'nama' => auth()->user()?->name ?? $nama]);
     }
 
     /** Isi keranjang dari sesi: [product_id => qty] beserta produk dan subtotalnya. */
@@ -134,18 +145,40 @@ class ShopController extends Controller {
         return back();
     }
 
+    /** Ongkir per toko: otomatis dari kota profil pembeli bila ada, selain itu ikut pilihan tujuan manual. */
+    private function ongkirPerToko(array $items, ?string $kotaPembeli, ?string $tujuan): array {
+        $perToko = [];
+        foreach ($items as $it) {
+            $toko = $it['product']->store;
+            if (! $toko || isset($perToko[$toko->id])) continue;
+            if ($kotaPembeli) {
+                $lokal = mb_strtolower(trim($kotaPembeli)) === mb_strtolower(trim($toko->city));
+                $perToko[$toko->id] = ['toko' => $toko, 'fee' => $lokal ? $toko->shipping_local_fee : $toko->shipping_outside_fee,
+                    'label' => $lokal ? 'dalam kota ' . $toko->city . ' (otomatis dari kotamu)' : 'luar kota (otomatis dari kotamu)'];
+            } else {
+                $lokal = $tujuan !== 'luar';
+                $perToko[$toko->id] = ['toko' => $toko, 'fee' => $lokal ? $toko->shipping_local_fee : $toko->shipping_outside_fee,
+                    'label' => $lokal ? 'dalam kota' : 'luar kota'];
+            }
+        }
+        return $perToko;
+    }
+
     public function checkoutForm() {
         [$items, $subtotal] = $this->isiKeranjang();
         if ($items === []) return redirect('/toko/keranjang')->with('gagal', 'Keranjang masih kosong. Tambahkan produk dulu sebelum checkout.');
         $storesToko = collect($items)->pluck('product.store')->filter()->unique('id')->values();
-        return view('shop.checkout', ['store' => null, 'items' => $items, 'subtotal' => $subtotal, 'storesToko' => $storesToko]);
+        $user = auth()->user();
+        $ongkirAuto = ($user && $user->city) ? $this->ongkirPerToko($items, $user->city, null) : null;
+        return view('shop.checkout', ['store' => null, 'items' => $items, 'subtotal' => $subtotal, 'storesToko' => $storesToko,
+            'profil' => $user, 'ongkirAuto' => $ongkirAuto]);
     }
 
     public function checkout(Request $request) {
         $data = $request->validate([
             'buyer_name' => ['required', 'string', 'max:60'],
             'alamat' => ['required', 'string', 'max:300'],
-            'tujuan' => ['required', 'in:semarang,luar'],
+            'tujuan' => ['nullable', 'in:semarang,luar'],
             'metode' => ['required', 'in:cod,transfer'],
         ]);
         [$items] = $this->isiKeranjang();
@@ -155,36 +188,59 @@ class ShopController extends Controller {
                 return back()->with('gagal', 'Stok ' . $it['product']->name . ' tinggal ' . $it['product']->stock . ' pcs, kurangi jumlahnya dulu ya.');
             }
         }
+        $user = auth()->user();
+        $ongkir = $this->ongkirPerToko($items, $user?->city, $data['tujuan'] ?? null);
+        $totalOngkir = array_sum(array_column($ongkir, 'fee'));
         $dibuat = [];
         foreach ($items as $it) {
             $order = Order::create([
-                'store_id' => $it['product']->store_id, 'conversation_id' => null,
+                'store_id' => $it['product']->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
                 'product_id' => $it['product']->id, 'buyer_name' => $data['buyer_name'],
                 'qty' => $it['qty'], 'final_price' => $it['total'], 'source' => 'human', 'status' => 'created',
             ]);
             $it['product']->decrement('stock', $it['qty']);
             $dibuat[] = $order->id;
         }
+        // Alamat checkout pertama disimpan ke profil agar checkout berikutnya terisi sendiri.
+        if ($user && ! $user->address) {
+            $user->update(['address' => $data['alamat']]);
+        }
         session()->forget('cart');
         session(['buyer_name' => $data['buyer_name']]);
         return redirect('/toko/pesanan?nama=' . urlencode($data['buyer_name']))
-            ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Ongkir dibayar ' . ($data['metode'] === 'cod' ? 'di tempat (COD)' : 'lewat transfer') . '.');
+            ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Total ongkir Rp' . number_format($totalOngkir, 0, ',', '.') . ($user?->city ? ' terdeteksi otomatis dari kota profilmu' : '') . ', dibayar ' . ($data['metode'] === 'cod' ? 'di tempat (COD)' : 'lewat transfer') . '.');
     }
 
     public function notifications() {
         $nama = session('buyer_name');
-        $pesanan = $nama ? Order::with('product')->where('buyer_name', $nama)->latest()->limit(5)->get() : collect();
-        $balasan = $nama ? Message::where('sender', 'agent')
-            ->whereHas('conversation', fn ($q) => $q->where('buyer_name', $nama))
-            ->latest()->limit(5)->get() : collect();
-        return view('shop.notifications', ['store' => null, 'nama' => $nama, 'pesanan' => $pesanan, 'balasan' => $balasan]);
+        $user = auth()->user();
+        $pesanan = $this->milikPembeli(Order::with('product'), $user ? null : $nama)->latest()->limit(5)->get();
+        $balasan = Message::where('sender', 'agent')
+            ->whereHas('conversation', fn ($q) => $this->milikPembeli($q, $user ? null : $nama))
+            ->latest()->limit(5)->get();
+        return view('shop.notifications', ['store' => null, 'nama' => $user?->name ?? $nama, 'pesanan' => $pesanan, 'balasan' => $balasan]);
     }
 
     public function account() {
-        $nama = session('buyer_name') ?? auth()->user()?->name;
-        return view('shop.account', ['store' => null, 'nama' => $nama,
-            'jumlahPesanan' => $nama ? Order::where('buyer_name', $nama)->count() : 0,
-            'jumlahChat' => $nama ? Conversation::where('buyer_name', $nama)->count() : 0]);
+        $user = auth()->user();
+        $nama = session('buyer_name') ?? $user?->name;
+        $chatAktif = $this->milikPembeli(Conversation::with(['product', 'store']), $user ? null : $nama)
+            ->latest()->limit(5)->get();
+        return view('shop.account', ['store' => null, 'nama' => $nama, 'user' => $user, 'chatAktif' => $chatAktif,
+            'jumlahPesanan' => $this->milikPembeli(Order::query(), $user ? null : $nama)->count(),
+            'jumlahChat' => $this->milikPembeli(Conversation::query(), $user ? null : $nama)->count()]);
+    }
+
+    public function updateProfile(Request $request) {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'city' => ['nullable', 'string', 'max:60'],
+            'address' => ['nullable', 'string', 'max:300'],
+        ]);
+        auth()->user()->update($data);
+        session(['buyer_name' => $data['name']]);
+        return back()->with('sukses', 'Profil tersimpan. Kota dan alamatmu sekarang dipakai otomatis saat checkout.');
     }
 
     public function setAccount(Request $request) {

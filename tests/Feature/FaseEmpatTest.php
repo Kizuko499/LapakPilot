@@ -12,6 +12,7 @@ class FaseEmpatTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->sebagaiPenjualDemo();
     }
     public function test_etalase_pembeli_tampil(): void {
         $this->get('/')->assertOk()

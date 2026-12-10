@@ -17,6 +17,7 @@ class KelengkapanTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->sebagaiPenjualDemo();
     }
 
     public function test_penjual_memajukan_status_dan_pembeli_melihat_labelnya(): void

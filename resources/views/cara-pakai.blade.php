@@ -18,7 +18,7 @@
 </div>
 <div class="mt-4 rounded-xl bg-white p-6 shadow-sm">
     <p class="font-semibold text-lp-deep">Data dan akses demo</p>
-    <p class="mt-1 text-sm text-slate-500">LapakPilot adalah marketplace banyak toko. Tanpa login, konsol menampilkan toko demo KicksHub Semarang (8 produk, riwayat pesanan sintetis 30 hari) supaya mudah diuji. Pemilik toko lain bisa mendaftar lewat halaman Akun di etalase dan mengelola tokonya sendiri.</p>
+    <p class="mt-1 text-sm text-slate-500">LapakPilot adalah marketplace banyak toko. Konsol penjual sekarang terkunci: hanya pemilik toko yang masuk yang bisa membukanya, dan tiap pemilik hanya melihat tokonya sendiri. Untuk mencoba tanpa daftar, pakai tombol <b>Masuk sebagai Demo Pemilik</b> di halaman Masuk Penjual (masuk ke konsol KicksHub Semarang, 8 produk dan riwayat pesanan sintetis 30 hari) atau <b>Masuk Demo Pembeli</b> di halaman Masuk Pembeli (masuk sebagai Rani). Kredensial manual demo: pemilik@berkahsneakers.id / password dan pembeli@contoh.id / password. Pengunjung tanpa akun tetap bisa belanja dan chat agen sebagai tamu, dan pembeli yang ingin jualan bisa membuka tokonya sendiri dari menu Akun.</p>
     @if ($resetAktif)
         <form method="POST" action="/demo/reset" class="mt-3" onsubmit="return confirm('Atur ulang seluruh data demo ke kondisi awal?')">
             @csrf

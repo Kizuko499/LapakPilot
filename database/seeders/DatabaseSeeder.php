@@ -1,16 +1,19 @@
 <?php
 namespace Database\Seeders;
 use App\Models\AgentLog;
+use App\Models\Conversation;
 use App\Models\Guardrail;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 class DatabaseSeeder extends Seeder {
     public function run(): void {
         $store = Store::create([
             'name' => 'KicksHub Semarang', 'slug' => 'kickshub-semarang', 'city' => 'Semarang',
+            'category' => 'Olahraga', 'description' => 'Toko sepatu lari, court, dan kasual. Semua harga bisa dinego ke Agen AI sampai batas harga terendahnya.',
             'tone' => 'ramah', 'agent_open_time' => '07:00:00', 'agent_close_time' => '23:00:00',
         ]);
         Guardrail::create([
@@ -138,9 +141,15 @@ class DatabaseSeeder extends Seeder {
                 ['Dewi', 2, 1, 145000, 4], ['Rizky', 0, 1, 125000, 8], ['Sinta', 3, 1, 195000, 12], ['Maya', 1, 1, 98000, 15],
             ]],
         ];
+        $kategoriToko = [
+            'gadgetkita' => ['Elektronik', 'Gadget dan aksesori HP harian, harga bersahabat dan bisa nego.'],
+            'aruna-fashion' => ['Fashion', 'Pakaian pria dan wanita bahan premium dari Bandung.'],
+            'dapurrapi' => ['Rumah Tangga', 'Peralatan dapur praktis untuk rumah rapi dan masak cepat.'],
+        ];
         foreach ($tokoLain as [$nama, $slug, $kota, $diskon, $limit, $rows, $orders]) {
             $s = Store::create([
                 'name' => $nama, 'slug' => $slug, 'city' => $kota, 'tone' => 'ramah',
+                'category' => $kategoriToko[$slug][0] ?? null, 'description' => $kategoriToko[$slug][1] ?? null,
                 'agent_open_time' => '07:00:00', 'agent_close_time' => '23:00:00',
                 'shipping_local_fee' => 10000, 'shipping_outside_fee' => 20000,
             ]);
@@ -167,5 +176,20 @@ class DatabaseSeeder extends Seeder {
                 $p->increment('sold_count', $qty);
             }
         }
+        // Akun demo siap pakai: penjual pemilik toko demo dan pembeli contoh.
+        // Kata sandi keduanya "password", tertulis juga di README sebagai kredensial demo.
+        User::create([
+            'name' => 'Pemilik KicksHub', 'email' => 'pemilik@berkahsneakers.id',
+            'password' => 'password', 'store_id' => $store->id, 'role' => 'seller',
+            'phone' => '081200001111', 'city' => 'Semarang', 'address' => 'Jl. Pandanaran No. 10, Semarang',
+        ]);
+        $pembeliDemo = User::create([
+            'name' => 'Rani', 'email' => 'pembeli@contoh.id',
+            'password' => 'password', 'role' => 'buyer',
+            'phone' => '081234567890', 'city' => 'Semarang', 'address' => 'Jl. Kenanga No. 8, Semarang',
+        ]);
+        // Riwayat atas nama Rani diikat ke akun pembeli demo agar terlihat saat ia masuk.
+        Order::where('buyer_name', 'Rani')->update(['user_id' => $pembeliDemo->id]);
+        Conversation::where('buyer_name', 'Rani')->update(['user_id' => $pembeliDemo->id]);
     }
 }

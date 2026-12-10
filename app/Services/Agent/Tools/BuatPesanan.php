@@ -33,7 +33,7 @@ class BuatPesanan {
                 'reason' => 'Stok ' . $p->name . ' tidak cukup (sisa ' . $p->stock . ').'];
         }
         $order = Order::create([
-            'store_id' => $store->id, 'conversation_id' => $conv->id, 'product_id' => $p->id,
+            'store_id' => $store->id, 'user_id' => $conv->user_id, 'conversation_id' => $conv->id, 'product_id' => $p->id,
             'buyer_name' => $conv->buyer_name, 'qty' => $qty, 'final_price' => $total,
             'source' => $source, 'status' => 'created',
         ]);

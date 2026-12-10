@@ -17,9 +17,16 @@
         <p class="flex items-center gap-1.5 text-xs text-slate-500">Marketplace agen AI <span class="inline-flex items-center gap-1 font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>{{ $stores->count() }} toko aktif</span></p>
     </div>
     @auth
-        <a href="/konsol" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Konsolku →</a>
+        @if (auth()->user()->store)
+            <a href="/konsol" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Konsolku →</a>
+        @else
+            <a href="/buka-toko" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Buka Toko →</a>
+        @endif
     @else
-        <a href="/masuk" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Masuk Pemilik →</a>
+        <span class="ml-auto flex shrink-0 items-center gap-3">
+            <a href="/toko/masuk" class="text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Masuk</a>
+            <a href="/konsol/login" class="text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Masuk Penjual →</a>
+        </span>
     @endauth
 </div>
 {{-- Bilah pencarian, pola beranda marketplace --}}
@@ -52,7 +59,7 @@
     @foreach ($stores as $t)
         <a href="/toko/{{ $t->slug }}" class="flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pr-3 pl-1.5 shadow-sm">
             <span class="flex h-6 w-6 items-center justify-center rounded-full bg-lp-sky font-display text-[11px] font-bold text-lp-deep">{{ mb_substr($t->name, 0, 1) }}</span>
-            <span class="text-xs font-medium whitespace-nowrap text-slate-700">{{ $t->name }} <span class="text-slate-400">· {{ $t->city }}</span></span>
+            <span class="text-xs font-medium whitespace-nowrap text-slate-700">{{ $t->name }} <span class="text-slate-400">· {{ $t->city }}@if ($t->category) · {{ $t->category }}@endif</span></span>
         </a>
     @endforeach
 </div>

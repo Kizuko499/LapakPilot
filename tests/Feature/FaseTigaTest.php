@@ -14,6 +14,7 @@ class FaseTigaTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->sebagaiPenjualDemo();
     }
     public function test_halaman_rekap_angkanya_cocok_database(): void {
         $omzet = (int) Order::whereDate('created_at', today())->sum('final_price');

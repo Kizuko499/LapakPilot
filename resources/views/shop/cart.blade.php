@@ -6,7 +6,10 @@
     <a href="/" class="mt-3 inline-block rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">Lihat produk</a>
 @else
     <div class="mt-3 space-y-3">
-        @foreach ($items as $it)
+        @foreach (collect($items)->groupBy(fn ($it) => $it['product']->store_id) as $grupToko)
+            @php $tokoGrup = $grupToko->first()['product']->store; @endphp
+            <p class="pt-1 text-xs font-semibold tracking-wide text-slate-500">{{ $tokoGrup->name }} <span class="font-normal text-slate-400">· {{ $tokoGrup->city }} · checkout dan ongkir dihitung per toko</span></p>
+            @foreach ($grupToko as $it)
             <div class="rounded-xl border border-slate-200 p-3">
                 <div class="flex items-start justify-between gap-2">
                     <div>
@@ -32,6 +35,7 @@
                     <button class="text-xs font-medium text-slate-400 underline">Hapus dari keranjang</button>
                 </form>
             </div>
+            @endforeach
         @endforeach
     </div>
     <div class="mt-4 flex items-center justify-between border-t border-slate-200 pt-3">

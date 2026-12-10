@@ -10,7 +10,10 @@ abstract class Controller
      */
     protected function tokoAktif(): \App\Models\Store
     {
-        return auth()->user()?->store ?? \App\Models\Store::firstOrFail();
+        // Baca store_id langsung dari atribut agar tidak kena relasi basi
+        // tepat sesudah pengguna membuka toko dalam sesi yang sama.
+        $storeId = auth()->user()?->store_id;
+        return ($storeId ? \App\Models\Store::find($storeId) : null) ?? \App\Models\Store::firstOrFail();
     }
 
     /** Tolak akses ke data milik toko lain. */

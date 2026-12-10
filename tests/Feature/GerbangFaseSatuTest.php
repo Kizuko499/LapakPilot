@@ -11,6 +11,7 @@ class GerbangFaseSatuTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->sebagaiPenjualDemo();
     }
     private function tanya(string $q): string {
         $store = Store::first();
