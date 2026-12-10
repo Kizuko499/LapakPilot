@@ -51,7 +51,7 @@
                 </div>
             </div>
         @empty
-            <p class="text-sm text-slate-500">Tidak ada yang menunggu. Semua chat sedang ditangani agen.</p>
+            @include('partials.kosong', ['judul' => 'Tidak ada yang menunggu', 'teks' => 'Semua chat sedang ditangani agen di dalam pagar. Keputusan baru muncul di sini begitu ada hal sensitif.'])
         @endforelse
     </div>
 </div>

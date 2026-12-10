@@ -19,6 +19,11 @@ LapakPilot dibangun untuk Tech League 2026, Software Development Competition, GD
 - **Rapikan katalog.** Tool `rapikan_katalog` menyusun deskripsi terstruktur dari fakta katalog agar mudah dibaca pembeli dan agen belanja AI, dengan perbandingan sebelum dan sesudah di Antrean Persetujuan.
 - **Laba kotor.** Rekap menampilkan laba kotor 30 hari: omzet dikurangi harga modal dan biaya platform.
 - **Etalase pembeli.** Satu katalog, dua wajah: konsol penjual dan etalase pembeli dengan chat agen yang sama.
+- **Ekspor rekap.** Rekap 30 hari dapat diunduh sebagai CSV dan PDF dari halaman Rekap.
+- **API publik baca-saja.** Katalog marketplace terbuka lewat `GET /api/v1/toko`, `/api/v1/toko/{slug}`, dan `/api/v1/produk/{id}`, didokumentasikan di `/developers`. Harga lantai, harga modal, dan data pribadi tidak pernah keluar.
+- **Linimasa pesanan.** Status pesanan tampil sebagai garis langkah Dibuat, Dibayar, Dikemas, Dikirim, Selesai di konsol penjual dan Pesanan Saya pembeli, dari satu sumber label yang sama.
+- **Digest mingguan.** Ringkasan otomatis tiap Senin pagi: pesanan, omzet, porsi kerja agen, eskalasi, dan sisa keputusan yang menunggu, tersusun dari data nyata toko.
+- **PWA.** LapakPilot dapat dipasang di layar utama HP, dengan halaman offline yang sopan saat koneksi putus. Data akun dan pesanan tidak disimpan di cache perangkat.
 
 ## Tech Stack
 

@@ -61,6 +61,10 @@ Route::middleware('penjual')->group(function () {
     Route::delete('/pemasok/{supplier}', [SupplierController::class, 'destroy']);
     Route::post('/profil-toko', [StoreProfileController::class, 'update']);
     Route::get('/rekap', [RekapController::class, 'index']);
+    Route::get('/rekap/ekspor.csv', [RekapController::class, 'eksporCsv']);
+    Route::get('/rekap/ekspor.pdf', [RekapController::class, 'eksporPdf']);
+    Route::get('/digest', [\App\Http\Controllers\DigestController::class, 'index']);
+    Route::post('/digest/buat', [\App\Http\Controllers\DigestController::class, 'buat']);
     Route::post('/rekap/usul/{product}', [RekapController::class, 'usul']);
     Route::post('/rencana', [RencanaController::class, 'store']);
     Route::post('/demo/reset', [DemoController::class, 'reset']);
@@ -68,6 +72,8 @@ Route::middleware('penjual')->group(function () {
     Route::post('/pagar', [GuardrailController::class, 'update']);
 });
 Route::get('/cara-pakai', [DemoController::class, 'index']);
+Route::get('/developers', fn () => view('developers', ['title' => 'API Publik']));
+Route::get('/offline', fn () => view('offline'));
 
 Route::redirect('/toko', '/');
 Route::get('/toko/masuk', [AuthController::class, 'showBuyerLogin']);

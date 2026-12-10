@@ -12,6 +12,7 @@ class Store extends Model {
     public function guardrail(): HasOne { return $this->hasOne(Guardrail::class); }
     public function conversations(): HasMany { return $this->hasMany(Conversation::class); }
     public function orders(): HasMany { return $this->hasMany(Order::class); }
+    public function weeklyDigests(): HasMany { return $this->hasMany(WeeklyDigest::class); }
     public function approvals(): HasMany { return $this->hasMany(Approval::class); }
     public function agentLogs(): HasMany { return $this->hasMany(AgentLog::class); }
     public function dailyRecaps(): HasMany { return $this->hasMany(DailyRecap::class); }

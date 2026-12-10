@@ -36,7 +36,12 @@
             </label>
         </div>
         @if ($errors->any())
-            <p class="rounded-lg bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ $errors->first() }}</p>
+            <div class="rounded-lg bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">
+                <p class="font-semibold">Periksa lagi isian ini:</p>
+                <ul class="mt-1 list-inside list-disc">
+                    @foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach
+                </ul>
+            </div>
         @endif
         <div class="flex gap-2">
             <button class="btn-press rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan</button>

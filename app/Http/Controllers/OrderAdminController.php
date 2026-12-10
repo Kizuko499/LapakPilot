@@ -7,11 +7,8 @@ use Illuminate\Http\Request;
 
 class OrderAdminController extends Controller
 {
-    public const LABEL = [
-        'created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas',
-        'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan',
-    ];
-    private const ALUR = ['created', 'paid', 'packed', 'shipped', 'done'];
+    public const LABEL = \App\Support\StatusPesanan::LABEL;
+    private const ALUR = \App\Support\StatusPesanan::ALUR;
 
     public function index(Request $request)
     {

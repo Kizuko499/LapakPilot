@@ -1,5 +1,12 @@
 @extends('layouts.console')
 @section('content')
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <p class="text-sm text-slate-500">Unduh rekap 30 hari terakhir tokomu untuk disimpan atau dibagikan.</p>
+    <div class="flex gap-2">
+        <a href="/rekap/ekspor.csv" class="btn-press rounded-lg border border-lp-deep px-3.5 py-2 text-sm font-semibold text-lp-deep">Ekspor CSV</a>
+        <a href="/rekap/ekspor.pdf" class="btn-press rounded-lg bg-lp-button px-3.5 py-2 text-sm font-semibold text-white">Ekspor PDF</a>
+    </div>
+</div>
 <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
     <div class="rise rounded-xl bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-500">Pesanan hari ini</p>

@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 
 use Illuminate\Support\Facades\Schedule;
 Schedule::command('lapakpilot:rekap-harian')->dailyAt('21:00');
+Schedule::command('digest:mingguan')->weeklyOn(1, '06:00');

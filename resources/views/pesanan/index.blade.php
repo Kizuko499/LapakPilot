@@ -17,8 +17,9 @@
                         <p class="font-medium">#{{ $o->id }} · {{ $o->product->name ?? 'Produk' }} × {{ $o->qty }}</p>
                         <p class="text-sm text-slate-500">{{ $o->buyer_name }} · Rp{{ number_format($o->final_price, 0, ',', '.') }} · {{ $o->created_at->format('d M H:i') }} · {{ $o->source === 'agent' ? 'oleh agen' : ($o->conversation_id ? 'sesudah persetujuanmu' : 'checkout langsung') }}</p>
                     </div>
-                    <span class="rounded-full bg-lp-sky/20 px-2.5 py-1 text-xs font-semibold text-lp-deep">{{ $label[$o->status] ?? $o->status }}</span>
+                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ \App\Support\StatusPesanan::warna($o->status) }}">{{ $label[$o->status] ?? $o->status }}</span>
                 </div>
+                <div class="max-w-md">@include('partials.linimasa-pesanan', ['order' => $o])</div>
                 @if (!in_array($o->status, ['done', 'cancelled']))
                     <div class="mt-3 flex flex-wrap gap-2">
                         @php $idx = array_search($o->status, $alur); $berikut = $alur[$idx + 1] ?? null; @endphp
@@ -36,7 +37,7 @@
                 @endif
             </div>
         @empty
-            <p class="text-sm text-slate-500">Belum ada pesanan pada filter ini.</p>
+            @include('partials.kosong', ['judul' => 'Belum ada pesanan pada filter ini', 'teks' => 'Pesanan dari agen, persetujuan, dan checkout langsung akan tampil di sini.'])
         @endforelse
     </div>
 </div>

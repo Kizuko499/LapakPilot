@@ -42,6 +42,45 @@ class RekapController extends Controller {
             'rekapTersimpan' => DailyRecap::where('store_id', $store->id)->latest('date')->limit(7)->get(),
         ]);
     }
+    /** Data pesanan 30 hari terakhir toko aktif, dipakai ekspor CSV dan PDF. */
+    private function pesananEkspor(Store $store)
+    {
+        return Order::with('product')->where('store_id', $store->id)
+            ->where('created_at', '>=', now()->subDays(30))->latest()->get();
+    }
+
+    public function eksporCsv()
+    {
+        $store = $this->tokoAktif();
+        $orders = $this->pesananEkspor($store);
+        $nama = 'rekap-' . $store->slug . '-' . now()->format('Ymd') . '.csv';
+        return response()->streamDownload(function () use ($orders) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8 dengan benar
+            fputcsv($out, ['Tanggal', 'ID Pesanan', 'Produk', 'Pembeli', 'Qty', 'Harga Final (Rp)', 'Sumber', 'Status'], ';');
+            foreach ($orders as $o) {
+                fputcsv($out, [
+                    $o->created_at->format('Y-m-d H:i'), $o->id, $o->product->name ?? 'Produk',
+                    $o->buyer_name, $o->qty, $o->final_price,
+                    $o->source === 'agent' ? 'Agen' : 'Manual', \App\Support\StatusPesanan::label($o->status),
+                ], ';');
+            }
+            fclose($out);
+        }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function eksporPdf()
+    {
+        $store = $this->tokoAktif();
+        $orders = $this->pesananEkspor($store);
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('rekap.pdf', [
+            'store' => $store, 'orders' => $orders,
+            'totalOmzet' => (int) $orders->sum('final_price'),
+            'totalPesanan' => $orders->count(),
+            'dibuatPada' => now(),
+        ])->setPaper('a4', 'portrait');
+        return $pdf->download('rekap-' . $store->slug . '-' . now()->format('Ymd') . '.pdf');
+    }
     public function usul(Product $product, UsulPesananUlang $usul) {
         $this->pastikanMilikToko($product);
         $r = $usul->usul($this->tokoAktif(), $product);

@@ -23,7 +23,7 @@ class ProductController extends Controller {
     }
     public function update(Request $request, Product $product) {
         $this->pastikanMilikToko($product);
-        $product->update($this->validasi($request));
+        $product->update($this->validasi($request, $product));
         return redirect('/katalog')->with('sukses', 'Produk ' . $product->name . ' diperbarui.');
     }
     public function destroy(Product $product) {
@@ -38,18 +38,39 @@ class ProductController extends Controller {
             ? 'Usul deskripsi terstruktur untuk ' . $product->name . ' dibuat. Bandingkan dan putuskan di Antrean Persetujuan.'
             : 'Deskripsi ' . $product->name . ' sudah terstruktur atau usulnya sedang menunggu keputusan.');
     }
-    private function validasi(Request $request): array {
+    private function validasi(Request $request, ?Product $produkLama = null): array {
+        $storeId = $this->tokoAktif()->id;
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'max:120', function (string $attr, mixed $value, \Closure $fail) use ($storeId, $produkLama) {
+                $duplikat = Product::where('store_id', $storeId)->where('is_active', true)
+                    ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim((string) $value))])
+                    ->when($produkLama, fn ($q) => $q->where('id', '!=', $produkLama->id))
+                    ->exists();
+                if ($duplikat) {
+                    $fail('Nama produk ini sudah ada di katalog tokomu. Agen mencocokkan produk dari nama, jadi nama ganda membuatnya bingung memilih.');
+                }
+            }],
             'description' => ['nullable', 'string', 'max:1200'],
             'price' => ['required', 'integer', 'min:1000'],
             'cost_price' => ['nullable', 'integer', 'min:0'],
-            'floor_price' => ['nullable', 'integer', 'min:0'],
+            'floor_price' => ['nullable', 'integer', 'min:0', 'lte:price'],
             'stock' => ['required', 'integer', 'min:0'],
+        ], [
+            'name.required' => 'Nama produk wajib diisi.',
+            'name.max' => 'Nama produk maksimal 120 karakter.',
+            'description.max' => 'Deskripsi maksimal 1200 karakter.',
+            'price.required' => 'Harga jual wajib diisi.',
+            'price.integer' => 'Harga jual harus berupa angka bulat rupiah, tanpa titik atau koma.',
+            'price.min' => 'Harga jual minimal Rp1.000.',
+            'cost_price.integer' => 'Harga modal harus berupa angka bulat rupiah.',
+            'cost_price.min' => 'Harga modal tidak boleh negatif.',
+            'floor_price.integer' => 'Harga lantai harus berupa angka bulat rupiah.',
+            'floor_price.min' => 'Harga lantai tidak boleh negatif.',
+            'floor_price.lte' => 'Harga lantai tidak boleh di atas harga jual.',
+            'stock.required' => 'Stok wajib diisi.',
+            'stock.integer' => 'Stok harus berupa angka bulat.',
+            'stock.min' => 'Stok tidak boleh negatif.',
         ]);
-        if (!empty($data['floor_price']) && $data['floor_price'] > $data['price']) {
-            abort(422, 'Harga lantai tidak boleh di atas harga jual.');
-        }
         $data['negotiable'] = $request->boolean('negotiable') && !empty($data['floor_price']);
         if (!$data['negotiable']) $data['floor_price'] = null;
         $data['is_active'] = $request->boolean('is_active', true);

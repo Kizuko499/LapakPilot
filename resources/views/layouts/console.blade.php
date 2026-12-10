@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ?? 'Konsol' }} · LapakPilot</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#172554">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
@@ -20,6 +22,7 @@
         'pemasok' => '<rect x="2" y="7" width="11" height="8"/><path d="M13 10h4.5L21 13.5V15h-8"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
         'pagar' => '<path d="M12 3l7 2.8V11c0 4.2-2.9 7-7 9-4.1-2-7-4.8-7-9V5.8z"/>',
         'rekap' => '<path d="M4 20h16"/><path d="M6 20v-5"/><path d="M11 20V6"/><path d="M16 20v-8"/>',
+        'digest' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
         'cara-pakai' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.8h.01"/>',
     ];
     $menu = [
@@ -32,6 +35,7 @@
         ['pemasok', 'Pemasok'],
         ['pagar', 'Pagar Agen'],
         ['rekap', 'Rekap'],
+        ['digest', 'Digest'],
         ['cara-pakai', 'Cara Pakai'],
     ];
     $aktif = function ($slug) {
@@ -131,5 +135,6 @@
         el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
     });
 </script>
+    <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function () {}); }</script>
 </body>
 </html>

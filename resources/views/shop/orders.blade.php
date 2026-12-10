@@ -7,15 +7,12 @@
 </form>
 <div class="mt-4 space-y-3">
     @forelse ($orders as $o)
-        @php
-            $labelStatus = ['created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas', 'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan'][$o->status] ?? $o->status;
-            $warnaStatus = $o->status === 'done' ? 'bg-lp-green/30 text-lp-deep' : ($o->status === 'cancelled' ? 'bg-slate-100 text-slate-500' : 'bg-lp-sky/20 text-lp-deep');
-        @endphp
         <div class="rounded-xl border border-slate-200 p-3 text-sm">
             <div class="flex items-center justify-between">
                 <p class="font-semibold">{{ $o->product->name ?? 'Produk' }}</p>
-                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $warnaStatus }}">{{ $labelStatus }}</span>
+                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ \App\Support\StatusPesanan::warna($o->status) }}">{{ \App\Support\StatusPesanan::label($o->status) }}</span>
             </div>
+            @include('partials.linimasa-pesanan', ['order' => $o])
             <p class="mt-1 text-slate-500">{{ $o->qty }} pcs · Rp{{ number_format($o->final_price, 0, ',', '.') }} · {{ $o->created_at->format('d M Y H:i') }}</p>
             @if ($o->store)<p class="text-xs text-slate-400">Toko: {{ $o->store->name }} · {{ $o->store->city }}</p>@endif
             <p class="text-xs text-slate-400">{{ $o->source === 'agent' ? 'Dibuat oleh agen' : ($o->conversation_id ? 'Dibuat sesudah persetujuan pemilik' : 'Checkout langsung dari etalase') }}</p>

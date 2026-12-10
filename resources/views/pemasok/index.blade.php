@@ -52,7 +52,7 @@
                 <p class="font-medium">Rp{{ number_format($po->total, 0, ',', '.') }} · {{ ucfirst($po->status) }} · {{ $po->created_at->format('d M H:i') }}</p>
             </div>
         @empty
-            <p class="text-sm text-slate-500">Belum ada Purchase Order.</p>
+            @include('partials.kosong', ['judul' => 'Belum ada Purchase Order', 'teks' => 'PO muncul di sini sesudah kamu menyetujui usul pesan ulang dari agen.'])
         @endforelse
     </div>
 </div>

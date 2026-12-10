@@ -3,8 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $store->name ?? 'LapakPilot' }}{{ $store ? ' · LapakPilot' : '' }}</title>
+    <title>{{ $store->name ?? 'LapakPilot' }}{{ ($store ?? null) ? ' · LapakPilot' : '' }}</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#172554">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
@@ -18,7 +20,7 @@
         @endif
         @yield('content')
     </main>
-    <footer class="px-5 pb-28 text-center text-[11px] text-slate-400">Ditenagai LapakPilot · Agen AI toko ini bisa membuat pesanan, keputusan sensitif selalu oleh pemilik.</footer>
+    <footer class="px-5 pb-28 text-center text-[11px] text-slate-400">Ditenagai LapakPilot · Agen AI toko ini bisa membuat pesanan, keputusan sensitif selalu oleh pemilik. · <a href="/developers" class="font-semibold text-lp-button">API Publik</a></footer>
     @php
         // Satu set ikon garis yang sama dengan konsol penjual.
         $ikonToko = [
@@ -49,5 +51,6 @@
         @endforeach
     </nav>
 </div>
+    <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function () {}); }</script>
 </body>
 </html>

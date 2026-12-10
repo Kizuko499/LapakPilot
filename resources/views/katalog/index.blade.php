@@ -8,6 +8,11 @@
         </div>
         <a href="/katalog/baru" class="shrink-0 rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold whitespace-nowrap text-white hover:bg-lp-deep">+ Tambah produk</a>
     </div>
+    @if($products->isEmpty())
+        <div class="mt-4">
+            @include('partials.kosong', ['judul' => 'Katalogmu masih kosong', 'teks' => 'Tambahkan produk pertama dan agen bisa mulai melayani pembeli dari katalog ini.', 'aksiUrl' => '/katalog/baru', 'aksiLabel' => '+ Tambah produk'])
+        </div>
+    @else
     <div class="mt-4 overflow-x-auto">
         <table class="tnum w-full text-sm">
             <thead>
@@ -50,5 +55,6 @@
             </tbody>
         </table>
     </div>
+    @endif
 </div>
 @endsection
