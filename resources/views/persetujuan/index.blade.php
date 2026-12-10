@@ -10,7 +10,7 @@
                     <span class="rounded-full bg-lp-sky/20 px-2.5 py-1 text-xs font-semibold text-lp-deep">
                         {{ ['below_floor' => 'Di bawah harga lantai', 'over_limit' => 'Pesanan besar', 'refund' => 'Refund', 'complaint' => 'Komplain', 'restock' => 'Pesanan ulang stok', 'margin' => 'Audit margin', 'catalog' => 'Rapikan katalog'][$a->type] ?? $a->type }}
                     </span>
-                    <span class="text-xs text-slate-400">{{ $a->created_at->format('d M H:i') }}</span>
+                    <span class="text-xs text-slate-400">{{ $a->created_at->translatedFormat('d M H:i') }}</span>
                 </div>
                 <p class="mt-3 font-medium">{{ $a->proposal }}</p>
                 <p class="mt-1 text-sm text-slate-500">{{ $a->reason }}</p>
@@ -63,7 +63,7 @@
             <div class="flex items-center justify-between border-b border-slate-200 pb-2">
                 <span>{{ $a->proposal }}</span>
                 <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $a->status === 'approved' ? 'bg-lp-green/30 text-lp-deep' : 'bg-lp-sky/20 text-lp-deep' }}">
-                    {{ $a->status === 'approved' ? 'Disetujui' : 'Ditolak' }} · {{ $a->decided_at?->format('d M H:i') }}
+                    {{ $a->status === 'approved' ? 'Disetujui' : 'Ditolak' }} · {{ $a->decided_at?->translatedFormat('d M H:i') }}
                 </span>
             </div>
         @endforeach

@@ -4,6 +4,6 @@
     <p class="mt-2 font-semibold text-lp-deep">{{ $judul }}</p>
     <p class="mx-auto mt-1 max-w-sm text-sm text-slate-500">{{ $teks }}</p>
     @isset($aksiUrl)
-        <a href="{{ $aksiUrl }}" class="btn-press mt-3 inline-block rounded-lg bg-lp-button px-4 py-2 text-sm font-semibold text-white">{{ $aksiLabel ?? 'Mulai' }}</a>
+        <a href="{{ $aksiUrl }}" class="btn-press mt-3 inline-block rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">{{ $aksiLabel ?? 'Mulai' }}</a>
     @endisset
 </div>

@@ -3,7 +3,7 @@
 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
     <p class="text-sm text-slate-500">Ringkasan otomatis mingguan tokomu, dibuat dari data pesanan dan kerja agen. Digest baru tersusun sendiri tiap Senin pukul 06.00, atau buat sekarang dari data terbaru.</p>
     <form method="POST" action="/digest/buat">@csrf
-        <button class="btn-press rounded-lg bg-lp-button px-3.5 py-2 text-sm font-semibold text-white">Buat Digest Minggu Ini</button>
+        <button class="btn-press rounded-lg bg-lp-primary px-3.5 py-2 text-sm font-semibold text-white">Buat Digest Minggu Ini</button>
     </form>
 </div>
 <div class="space-y-4">

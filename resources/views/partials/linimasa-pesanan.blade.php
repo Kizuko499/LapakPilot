@@ -10,7 +10,7 @@
         @foreach(\App\Support\StatusPesanan::ALUR as $i => $kode)
             <li class="flex items-center {{ $i < 4 ? 'flex-1' : '' }}">
                 <span class="flex flex-col items-center gap-1">
-                    <span class="flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold {{ ($i < $idx || $tuntasSemua) ? 'bg-lp-deep text-white' : ($i === $idx ? 'bg-lp-button text-white ring-4 ring-lp-sky/30' : 'bg-slate-200 text-slate-400') }}">
+                    <span class="flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold {{ ($i < $idx || $tuntasSemua) ? 'bg-lp-deep text-white' : ($i === $idx ? 'bg-lp-primary text-white ring-4 ring-lp-sky/30' : 'bg-slate-200 text-slate-400') }}">
                         @if($i < $idx || $tuntasSemua)
                             <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
                         @else

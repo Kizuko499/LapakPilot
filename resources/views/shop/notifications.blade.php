@@ -10,14 +10,14 @@
         @foreach ($pesanan as $o)
             <div class="rounded-xl border border-slate-200 p-3 text-sm">
                 <p><b>Pesanan #{{ $o->id }}</b> · {{ $o->product->name ?? 'Produk' }}</p>
-                <p class="mt-0.5 text-slate-500">Status: {{ ['created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas', 'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan'][$o->status] ?? $o->status }} · {{ $o->created_at->format('d M H:i') }}</p>
+                <p class="mt-0.5 text-slate-500">Status: {{ \App\Support\StatusPesanan::label($o->status) }} · {{ $o->created_at->translatedFormat('d M H:i') }}</p>
             </div>
         @endforeach
         @foreach ($balasan as $m)
             <a href="/toko/chat/{{ $m->conversation_id }}" class="block rounded-xl border border-lp-sky/60 bg-lp-bg/60 p-3 text-sm">
                 <p class="font-medium text-lp-deep">Balasan agen</p>
                 <p class="mt-0.5 text-slate-600">{{ \Illuminate\Support\Str::limit($m->body, 110) }}</p>
-                <p class="mt-0.5 text-xs text-slate-400">{{ $m->created_at->format('d M H:i') }} · ketuk untuk membuka chat</p>
+                <p class="mt-0.5 text-xs text-slate-400">{{ $m->created_at->translatedFormat('d M H:i') }} · ketuk untuk membuka chat</p>
             </a>
         @endforeach
         @if ($pesanan->isEmpty() && $balasan->isEmpty())

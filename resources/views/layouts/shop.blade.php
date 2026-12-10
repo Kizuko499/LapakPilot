@@ -20,7 +20,7 @@
         @endif
         @yield('content')
     </main>
-    <footer class="px-5 pb-28 text-center text-[11px] text-slate-400">Ditenagai LapakPilot · Agen AI toko ini bisa membuat pesanan, keputusan sensitif selalu oleh pemilik. · <a href="/developers" class="font-semibold text-lp-button">API Publik</a></footer>
+    <footer class="px-5 pb-28 text-center text-[11px] text-slate-400">Ditenagai LapakPilot · Agen AI toko ini bisa membuat pesanan, keputusan sensitif selalu oleh pemilik. · <a href="/developers" class="font-semibold text-lp-primary">API Publik</a></footer>
     @php
         // Satu set ikon garis yang sama dengan konsol penjual.
         $ikonToko = [

@@ -15,7 +15,7 @@
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <p class="font-medium">#{{ $o->id }} · {{ $o->product->name ?? 'Produk' }} × {{ $o->qty }}</p>
-                        <p class="text-sm text-slate-500">{{ $o->buyer_name }} · Rp{{ number_format($o->final_price, 0, ',', '.') }} · {{ $o->created_at->format('d M H:i') }} · {{ $o->source === 'agent' ? 'oleh agen' : ($o->conversation_id ? 'sesudah persetujuanmu' : 'checkout langsung') }}</p>
+                        <p class="text-sm text-slate-500">{{ $o->buyer_name }} · Rp{{ number_format($o->final_price, 0, ',', '.') }} · {{ $o->created_at->translatedFormat('d M H:i') }} · {{ $o->source === 'agent' ? 'oleh agen' : ($o->conversation_id ? 'sesudah persetujuanmu' : 'checkout langsung') }}</p>
                     </div>
                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ \App\Support\StatusPesanan::warna($o->status) }}">{{ $label[$o->status] ?? $o->status }}</span>
                 </div>
