@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 class RencanaController extends Controller {
     public function store(Request $request, RencanaService $rencana) {
         $data = $request->validate(['perintah' => ['required', 'string', 'max:300']]);
-        $langkah = $rencana->jalankan(Store::firstOrFail(), $data['perintah']);
+        $langkah = $rencana->jalankan($this->tokoAktif(), $data['perintah']);
         return back()->with('rencana', $langkah)->with('perintah_terakhir', $data['perintah']);
     }
 }

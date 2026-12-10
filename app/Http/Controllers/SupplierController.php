@@ -10,7 +10,7 @@ class SupplierController extends Controller
 {
     public function index()
     {
-        $store = Store::firstOrFail();
+        $store = $this->tokoAktif();
         return view('pemasok.index', ['store' => $store,
             'suppliers' => $store->suppliers()->with('product')->orderBy('name')->get(),
             'purchaseOrders' => $store->purchaseOrders()->with(['supplier', 'product'])->latest()->limit(50)->get()]);
@@ -18,33 +18,36 @@ class SupplierController extends Controller
 
     public function create()
     {
-        $store = Store::firstOrFail();
+        $store = $this->tokoAktif();
         return view('pemasok.form', ['store' => $store, 'supplier' => new Supplier(),
             'products' => $store->products()->where('is_active', true)->orderBy('name')->get()]);
     }
 
     public function store(Request $request)
     {
-        $store = Store::firstOrFail();
+        $store = $this->tokoAktif();
         $store->suppliers()->create($this->validasi($request));
         return redirect('/pemasok')->with('sukses', 'Pemasok ditambahkan.');
     }
 
     public function edit(Supplier $supplier)
     {
-        $store = Store::firstOrFail();
+        $this->pastikanMilikToko($supplier);
+        $store = $this->tokoAktif();
         return view('pemasok.form', ['store' => $store, 'supplier' => $supplier,
             'products' => $store->products()->where('is_active', true)->orderBy('name')->get()]);
     }
 
     public function update(Request $request, Supplier $supplier)
     {
+        $this->pastikanMilikToko($supplier);
         $supplier->update($this->validasi($request));
         return redirect('/pemasok')->with('sukses', 'Pemasok diperbarui.');
     }
 
     public function destroy(Supplier $supplier)
     {
+        $this->pastikanMilikToko($supplier);
         $supplier->purchaseOrders()->update(['supplier_id' => null]);
         $supplier->delete();
         return redirect('/pemasok')->with('sukses', 'Pemasok dihapus. Purchase Order lama tetap tercatat tanpa nama pemasok.');

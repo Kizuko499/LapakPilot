@@ -28,7 +28,7 @@ class UjiBugTest extends TestCase
         $balasan = app(\App\Services\Agent\AgentService::class)->handle($conv, '180000 bisa?');
         $this->assertStringContainsString('di luar jam kerja', $balasan->body);
         $this->assertDatabaseHas('agent_logs', ['action' => 'guard:di_luar_jam_kerja']);
-        $this->assertSame(66, Order::count());
+        $this->assertSame(66, Order::where('store_id', $conv->store_id)->count());
     }
 
     public function test_tawaran_tepat_di_lantai_diterima(): void
@@ -49,7 +49,7 @@ class UjiBugTest extends TestCase
         $this->assertSame([$sepatu->id => 1], session('cart')); // tidak bertambah
         $this->get('/toko/keranjang')->assertOk()->assertSee('masih kosong'); // item nonaktif tersaring
         $this->post('/toko/checkout', ['buyer_name' => 'Rani', 'alamat' => 'Jl. X', 'tujuan' => 'semarang', 'metode' => 'cod']);
-        $this->assertSame(66, Order::count());
+        $this->assertSame(66, Order::where('store_id', $sepatu->store_id)->count());
     }
 
     public function test_status_pesanan_tidak_bisa_melompat(): void

@@ -3,7 +3,7 @@
 <p class="font-semibold text-lp-deep">Keranjang</p>
 @if ($items === [])
     <p class="mt-3 text-sm text-slate-500">Keranjangmu masih kosong. Lihat produk di Beranda, atau nego dulu lewat Chat Agen untuk harga spesial.</p>
-    <a href="/toko" class="mt-3 inline-block rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">Lihat produk</a>
+    <a href="/" class="mt-3 inline-block rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">Lihat produk</a>
 @else
     <div class="mt-3 space-y-3">
         @foreach ($items as $it)
@@ -11,6 +11,7 @@
                 <div class="flex items-start justify-between gap-2">
                     <div>
                         <p class="text-sm font-semibold">{{ $it['product']->name }}</p>
+                        @if ($it['product']->store)<p class="text-xs text-slate-400">{{ $it['product']->store->name }} · {{ $it['product']->store->city }}</p>@endif
                         <p class="text-sm font-semibold text-lp-deep">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
                         <p class="text-xs text-slate-400">Rp{{ number_format($it['product']->price, 0, ',', '.') }}/pcs · stok {{ $it['product']->stock }}</p>
                     </div>

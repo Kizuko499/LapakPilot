@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 class DatabaseSeeder extends Seeder {
     public function run(): void {
         $store = Store::create([
-            'name' => 'Berkah Sneakers', 'slug' => 'berkah-sneakers', 'city' => 'Semarang',
+            'name' => 'KicksHub Semarang', 'slug' => 'kickshub-semarang', 'city' => 'Semarang',
             'tone' => 'ramah', 'agent_open_time' => '07:00:00', 'agent_close_time' => '23:00:00',
         ]);
         Guardrail::create([
@@ -19,7 +19,7 @@ class DatabaseSeeder extends Seeder {
             'platform_fee_percent' => 6, 'min_margin_percent' => 15,
         ]);
         // nama, harga jual, harga lantai (null = harga pas), stok, nego, deskripsi, harga modal, foto
-        // Katalog selaras identitas toko Berkah Sneakers: semua produk alas kaki.
+        // Katalog selaras identitas toko KicksHub Semarang: semua produk alas kaki.
         $rows = [
             ['Sepatu Runner X', 250000, 200000, 14, true, 'Mesh ringan, sol empuk untuk lari harian. Ukuran 40-44.', 165000, '/images/produk/runner-x.jpg'],
             ['Sepatu Court Putih', 85000, 70000, 52, true, 'Kulit sintetis putih, sol karet anti slip. Ukuran 39-44.', 52000, '/images/produk/court-putih.jpg'],
@@ -103,6 +103,67 @@ class DatabaseSeeder extends Seeder {
                     $logOrder->updated_at = $waktu;
                     $logOrder->save();
                 }
+                $p->increment('sold_count', $qty);
+            }
+        }
+        // Marketplace: toko-toko lain dengan katalog, pagar, dan riwayatnya sendiri,
+        // supaya halaman utama terasa seperti marketplace umum (banyak toko, banyak pengguna).
+        // Ditulis tetap (tanpa mt_rand) sesudah riwayat toko utama, jadi angka audit toko utama tidak bergeser.
+        $tokoLain = [
+            ['GadgetKita', 'gadgetkita', 'Jakarta', 15, 750000, [
+                ['TWS Earbuds Pro', 185000, 165000, 21, true, 118000, 'Bluetooth 5.3, total putar 24 jam dengan casing USB-C.'],
+                ['Power Bank 10000 mAh', 150000, null, 34, false, 96000, 'Harga pas. Dua port, fast charging 22.5W.'],
+                ['Kabel USB-C Nylon 1 m', 45000, null, 2, false, 21000, 'Harga pas. Anyaman nylon, mendukung 100W.'],
+                ['Mouse Wireless Silent', 120000, 100000, 17, true, 74000, 'Klik senyap, baterai sampai 12 bulan.'],
+                ['Stand HP Aluminium', 65000, 55000, 26, true, 36000, 'Lipat, sudut bisa diatur, bahan aluminium.'],
+            ], [
+                ['Rani', 0, 1, 175000, 2], ['Bima', 3, 1, 110000, 5], ['Sinta', 1, 2, 150000, 9], ['Dewi', 4, 1, 60000, 13],
+            ]],
+            ['Aruna Fashion', 'aruna-fashion', 'Bandung', 25, 400000, [
+                ['Kemeja Flanel Pria', 165000, 140000, 15, true, 102000, 'Flanel tebal, potongan regular. Ukuran M sampai XL.'],
+                ['Kaos Polos Premium', 85000, null, 48, false, 51000, 'Harga pas. Katun combed 24s, adem.'],
+                ['Celana Chino', 175000, 150000, 12, true, 110000, 'Stretch, potongan slim. Ukuran 28 sampai 34.'],
+                ['Hoodie Basic', 150000, 130000, 9, true, 94000, 'Fleece tebal, kantong kanguru.'],
+                ['Tas Selempang Kulit', 220000, 195000, 5, true, 141000, 'Kulit sintetis premium, muat tablet 8 inci.'],
+            ], [
+                ['Putri', 0, 1, 150000, 3], ['Agus', 2, 1, 160000, 7], ['Lala', 3, 2, 140000, 11],
+            ]],
+            ['DapurRapi', 'dapurrapi', 'Surabaya', 20, 500000, [
+                ['Panci Stainless 24 cm', 135000, 118000, 14, true, 86000, 'Stainless 304, tutup kaca, cocok kompor induksi.'],
+                ['Pisau Dapur Set 6', 98000, null, 22, false, 59000, 'Harga pas. Termasuk gunting dan pengasah.'],
+                ['Wajan Anti Lengket 28 cm', 155000, 135000, 11, true, 99000, 'Lapisan marble, gagang kayu.'],
+                ['Blender Mini Portable', 210000, 185000, 7, true, 136000, 'USB rechargeable, 400 ml, 6 mata pisau.'],
+                ['Rak Bumbu Kayu', 75000, null, 18, false, 43000, 'Harga pas. Kayu jati belanda, 3 tingkat.'],
+            ], [
+                ['Dewi', 2, 1, 145000, 4], ['Rizky', 0, 1, 125000, 8], ['Sinta', 3, 1, 195000, 12], ['Maya', 1, 1, 98000, 15],
+            ]],
+        ];
+        foreach ($tokoLain as [$nama, $slug, $kota, $diskon, $limit, $rows, $orders]) {
+            $s = Store::create([
+                'name' => $nama, 'slug' => $slug, 'city' => $kota, 'tone' => 'ramah',
+                'agent_open_time' => '07:00:00', 'agent_close_time' => '23:00:00',
+                'shipping_local_fee' => 10000, 'shipping_outside_fee' => 20000,
+            ]);
+            Guardrail::create([
+                'store_id' => $s->id, 'max_discount_percent' => $diskon, 'auto_order_limit' => $limit,
+                'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false,
+                'platform_fee_percent' => 6, 'min_margin_percent' => 15,
+            ]);
+            $ps = [];
+            foreach ($rows as $r) {
+                $ps[] = Product::create([
+                    'store_id' => $s->id, 'name' => $r[0], 'price' => $r[1], 'floor_price' => $r[2],
+                    'stock' => $r[3], 'negotiable' => $r[4], 'description' => $r[6], 'cost_price' => $r[5],
+                ]);
+            }
+            foreach ($orders as [$buyer, $idx, $qty, $unit, $hariLalu]) {
+                $p = $ps[$idx];
+                $waktu = Carbon::today()->subDays($hariLalu)->setTime(10, 30);
+                Order::create([
+                    'store_id' => $s->id, 'product_id' => $p->id, 'buyer_name' => $buyer,
+                    'qty' => $qty, 'final_price' => $unit * $qty, 'source' => 'agent', 'status' => 'done',
+                    'created_at' => $waktu, 'updated_at' => $waktu,
+                ]);
                 $p->increment('sold_count', $qty);
             }
         }

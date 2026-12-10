@@ -5,7 +5,7 @@ use App\Models\Store;
 use Illuminate\Http\Request;
 class ProductController extends Controller {
     public function index() {
-        $products = Product::orderBy('name')->get();
+        $products = Product::where('store_id', $this->tokoAktif()->id)->orderBy('name')->get();
         return view('katalog.index', ['title' => 'Katalog & Stok', 'products' => $products]);
     }
     public function create() {
@@ -13,23 +13,27 @@ class ProductController extends Controller {
     }
     public function store(Request $request) {
         $data = $this->validasi($request);
-        $data['store_id'] = Store::firstOrFail()->id;
+        $data['store_id'] = $this->tokoAktif()->id;
         Product::create($data);
         return redirect('/katalog')->with('sukses', 'Produk baru tersimpan di katalog.');
     }
     public function edit(Product $product) {
+        $this->pastikanMilikToko($product);
         return view('katalog.form', ['title' => 'Ubah Produk', 'product' => $product]);
     }
     public function update(Request $request, Product $product) {
+        $this->pastikanMilikToko($product);
         $product->update($this->validasi($request));
         return redirect('/katalog')->with('sukses', 'Produk ' . $product->name . ' diperbarui.');
     }
     public function destroy(Product $product) {
+        $this->pastikanMilikToko($product);
         $product->update(['is_active' => false]);
         return back()->with('sukses', 'Produk ' . $product->name . ' dinonaktifkan. Agen tidak akan menawarkannya lagi.');
     }
     public function rapikan(Product $product, \App\Services\Agent\Tools\RapikanKatalog $rapikan) {
-        $r = $rapikan->usul(\App\Models\Store::firstOrFail(), $product);
+        $this->pastikanMilikToko($product);
+        $r = $rapikan->usul($this->tokoAktif(), $product);
         return back()->with('sukses', $r['created']
             ? 'Usul deskripsi terstruktur untuk ' . $product->name . ' dibuat. Bandingkan dan putuskan di Antrean Persetujuan.'
             : 'Deskripsi ' . $product->name . ' sudah terstruktur atau usulnya sedang menunggu keputusan.');

@@ -10,6 +10,10 @@
 <p class="tnum font-display text-xl font-bold text-slate-900">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
 <p class="mt-1 text-sm whitespace-pre-line text-slate-500">{{ $product->description }}</p>
 <p class="mt-1 text-sm text-slate-500">{{ $product->stock > 0 ? 'Stok: ' . $product->stock . ' pcs' : 'Stok habis' }} · {{ $product->negotiable ? 'Bisa Nego lewat agen' : 'Harga Pas' }}</p>
+<p class="mt-1 flex items-center gap-2 text-sm text-slate-500">
+    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-lp-sky text-[10px] font-bold text-lp-deep">{{ mb_substr($store->name, 0, 1) }}</span>
+    Dijual oleh <a href="/toko/{{ $store->slug }}" class="font-semibold text-lp-primary hover:underline">{{ $store->name }}</a> · {{ $store->city }}
+</p>
 <form method="POST" action="/toko/chat" class="mt-4 space-y-3">
     @csrf
     <input type="hidden" name="product_id" value="{{ $product->id }}">

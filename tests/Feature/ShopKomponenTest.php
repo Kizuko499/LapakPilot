@@ -35,7 +35,7 @@ class ShopKomponenTest extends TestCase
         $this->assertDatabaseHas('orders', ['buyer_name' => 'Rani', 'product_id' => $sepatu->id, 'qty' => 2, 'final_price' => 500000, 'source' => 'human']);
         $this->assertSame(12, $sepatu->fresh()->stock);
         $this->assertSame([], session('cart', []));
-        $this->assertSame(1, Order::count() - 66);
+        $this->assertSame(67, Order::where('store_id', $sepatu->store_id)->count());
     }
 
     public function test_checkout_ditolak_bila_stok_kurang(): void
@@ -45,7 +45,7 @@ class ShopKomponenTest extends TestCase
         $this->post('/toko/checkout', [
             'buyer_name' => 'Rani', 'alamat' => 'Jl. X', 'tujuan' => 'luar', 'metode' => 'transfer',
         ]);
-        $this->assertSame(66, Order::count());
+        $this->assertSame(66, Order::where('store_id', $tas->store_id)->count());
     }
 
     public function test_akun_dan_notifikasi_memakai_nama_sesi(): void

@@ -8,13 +8,15 @@ use App\Services\Agent\Tools\BuatPesanan;
 use Illuminate\Http\Request;
 class ApprovalController extends Controller {
     public function index() {
+        $sid = $this->tokoAktif()->id;
         return view('persetujuan.index', [
             'title' => 'Persetujuan',
-            'pending' => Approval::with('conversation.product')->where('status', 'pending')->latest()->get(),
-            'riwayat' => Approval::with('conversation')->where('status', '!=', 'pending')->latest()->limit(10)->get(),
+            'pending' => Approval::with('conversation.product')->where('store_id', $sid)->where('status', 'pending')->latest()->get(),
+            'riwayat' => Approval::with('conversation')->where('store_id', $sid)->where('status', '!=', 'pending')->latest()->limit(10)->get(),
         ]);
     }
     public function approve(Approval $approval, BuatPesanan $buatPesanan) {
+        $this->pastikanMilikToko($approval);
         if ($approval->status !== 'pending') return back();
         $approval->update(['status' => 'approved', 'decided_by' => 'Pemilik', 'decided_at' => now()]);
         $conv = $approval->conversation;
@@ -87,6 +89,7 @@ class ApprovalController extends Controller {
         return back()->with('sukses', 'Persetujuan diberikan. Agen sudah melanjutkan chat dan menjalankan keputusannya.');
     }
     public function reject(Approval $approval) {
+        $this->pastikanMilikToko($approval);
         if ($approval->status !== 'pending') return back();
         $approval->update(['status' => 'rejected', 'decided_by' => 'Pemilik', 'decided_at' => now()]);
         $conv = $approval->conversation;
@@ -103,6 +106,7 @@ class ApprovalController extends Controller {
         return back()->with('sukses', 'Usulan ditolak. Agen sudah memberi tahu pembeli dengan sopan.');
     }
     public function takeover(Approval $approval) {
+        $this->pastikanMilikToko($approval);
         $conv = $approval->conversation;
         if ($conv) {
             $conv->update(['status' => 'human']);

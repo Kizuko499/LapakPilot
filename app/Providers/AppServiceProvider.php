@@ -24,8 +24,11 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
         View::composer(['layouts.console', 'dashboard', 'pagar.edit', 'misc.segera'], function ($view) {
-            $view->with('lpStore', Store::first());
-            $view->with('lpPending', Approval::where('status', 'pending')->count());
+            // Konsol menampilkan toko milik pengguna yang masuk; pengunjung tanpa akun melihat toko demo.
+            $toko = auth()->user()?->store ?? Store::first();
+            $view->with('lpStore', $toko);
+            $view->with('lpPending', Approval::where('status', 'pending')
+                ->when($toko, fn ($q) => $q->where('store_id', $toko->id))->count());
         });
     }
 }

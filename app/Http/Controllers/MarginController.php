@@ -8,7 +8,7 @@ class MarginController extends Controller
 {
     public function index(AuditMargin $audit)
     {
-        $store = Store::with('guardrail')->firstOrFail();
+        $store = $this->tokoAktif()->load('guardrail');
         $fee = (int) ($store->guardrail->platform_fee_percent ?? 6);
         $min = (int) ($store->guardrail->min_margin_percent ?? 15);
         $baris = $store->products()->where('is_active', true)->orderBy('name')->get()->map(fn ($p) => [
@@ -22,7 +22,7 @@ class MarginController extends Controller
 
     public function audit(AuditMargin $audit)
     {
-        $hasil = $audit->audit(Store::firstOrFail());
+        $hasil = $audit->audit($this->tokoAktif());
         $dibuat = collect($hasil)->whereNotNull('approval')->count();
         $tertag = collect($hasil)->where('flagged', true)->count();
         return back()->with('sukses', 'Audit margin selesai: ' . count($hasil) . ' produk diperiksa, ' . $tertag

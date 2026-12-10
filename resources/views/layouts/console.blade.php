@@ -47,6 +47,11 @@
                 <p class="leading-tight font-medium">LapakPilot</p>
                 <p class="truncate text-xs text-white/60">{{ $lpStore->name ?? 'Toko' }} · {{ $lpStore->city ?? '' }}</p>
             </div>
+            @auth
+                <form method="POST" action="/keluar" class="ml-auto shrink-0">@csrf<button class="text-sm font-medium text-lp-sky">Keluar</button></form>
+            @else
+                <a href="/masuk" class="ml-auto shrink-0 text-sm font-medium text-lp-sky">Masuk</a>
+            @endauth
         </div>
         <div class="relative">
             <nav id="nav-mobile" class="flex gap-1 overflow-x-auto px-3 pb-3 text-sm">
@@ -88,6 +93,16 @@
             @endforeach
         </nav>
         <div class="mt-auto p-5">
+            <div class="mb-4 border-t border-white/10 pt-4 text-xs">
+                @auth
+                    <p class="font-medium text-white">{{ auth()->user()->name }}</p>
+                    <p class="mt-0.5 text-white/60">{{ auth()->user()->store ? 'Mengelola ' . auth()->user()->store->name : 'Akun pembeli' }}</p>
+                    <form method="POST" action="/keluar" class="mt-2">@csrf<button class="font-medium text-lp-sky hover:underline">Keluar</button></form>
+                @else
+                    <p class="text-white/60">Mode demo, menampilkan toko contoh.</p>
+                    <a href="/masuk" class="mt-1 inline-block font-medium text-lp-sky hover:underline">Masuk sebagai pemilik</a>
+                @endauth
+            </div>
             <div class="border-t border-white/10 pt-4 text-xs">
                 <p class="flex items-center gap-2 font-medium"><span class="h-2 w-2 rounded-full bg-lp-green"></span> Agen aktif</p>
                 <p class="tnum mt-1 text-white/60">Jam kerja {{ substr($lpStore->agent_open_time ?? '07:00', 0, 5) }}–{{ substr($lpStore->agent_close_time ?? '23:00', 0, 5) }} · Nada {{ $lpStore->tone ?? 'ramah' }}</p>
@@ -102,6 +117,9 @@
         <div class="px-4 py-4 md:px-8 md:py-6">
             @if (session('sukses'))
                 <div class="mb-4 rounded-lg border border-lp-green/60 bg-white px-4 py-3 text-sm font-medium text-lp-deep">{{ session('sukses') }}</div>
+            @endif
+            @if (session('gagal'))
+                <div class="mb-4 rounded-lg border border-lp-deep/40 bg-white px-4 py-3 text-sm font-medium text-lp-deep">{{ session('gagal') }}</div>
             @endif
             @yield('content')
         </div>

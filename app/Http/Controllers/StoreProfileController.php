@@ -14,7 +14,7 @@ class StoreProfileController extends Controller
             'shipping_local_fee' => ['required', 'integer', 'min:0'],
             'shipping_outside_fee' => ['required', 'integer', 'min:0'],
         ]);
-        Store::firstOrFail()->update($data);
+        $this->tokoAktif()->update($data);
         return back()->with('sukses', 'Profil toko disimpan. Ongkir baru langsung dipakai agen dan halaman checkout.');
     }
 }

@@ -8,12 +8,10 @@ use App\Models\Store;
 use App\Services\Agent\AgentService;
 use Illuminate\Http\Request;
 class ShopController extends Controller {
-    public function index(Request $request) {
-        $store = Store::firstOrFail();
-        // Lobi etalase ala marketplace: pencarian nama + kategori ikon (nego, harga pas, stok menipis, terlaris).
+    /** Saring produk ala marketplace: pencarian nama + kategori ikon (nego, harga pas, stok menipis, terlaris). */
+    private function saringProduk(Request $request, $query): array {
         $q = trim((string) $request->query('q', ''));
         $kat = (string) $request->query('kategori', 'semua');
-        $query = $store->products()->where('is_active', true);
         if ($q !== '') {
             $query->where('name', 'like', '%' . $q . '%');
         }
@@ -31,10 +29,25 @@ class ShopController extends Controller {
         } else {
             $query->orderBy('name');
         }
-        return view('shop.index', ['store' => $store, 'products' => $query->get(), 'q' => $q, 'kategori' => $kat]);
+        return [$query->get(), $q, $kat];
     }
+
+    public function index(Request $request) {
+        // Halaman utama adalah marketplace: produk dari semua toko, tiap toko dilayani agennya sendiri.
+        [$products, $q, $kat] = $this->saringProduk($request,
+            Product::with('store')->where('is_active', true));
+        return view('shop.index', ['store' => null, 'products' => $products, 'q' => $q, 'kategori' => $kat,
+            'stores' => Store::where('is_active', true)->orderBy('name')->get()]);
+    }
+
+    public function storefront(Request $request, Store $store) {
+        [$products, $q, $kat] = $this->saringProduk($request,
+            $store->products()->where('is_active', true));
+        return view('shop.store', ['store' => $store, 'products' => $products, 'q' => $q, 'kategori' => $kat]);
+    }
+
     public function product(Product $product) {
-        return view('shop.product', ['store' => Store::firstOrFail(), 'product' => $product]);
+        return view('shop.product', ['store' => $product->store, 'product' => $product]);
     }
     public function startChat(Request $request, AgentService $agent) {
         $data = $request->validate([
@@ -42,14 +55,16 @@ class ShopController extends Controller {
             'product_id' => ['nullable', 'integer'],
             'pesan_awal' => ['nullable', 'string', 'max:300'],
         ]);
-        $conv = Conversation::create(['store_id' => Store::firstOrFail()->id,
+        // Chat dilayani agen toko pemilik produk; tanpa produk, pakai toko pertama.
+        $produkChat = !empty($data['product_id']) ? Product::find($data['product_id']) : null;
+        $conv = Conversation::create(['store_id' => $produkChat->store_id ?? Store::firstOrFail()->id,
             'buyer_name' => $data['buyer_name'], 'product_id' => $data['product_id'] ?? null, 'status' => 'agent']);
         session(['buyer_name' => $data['buyer_name']]);
         if (!empty($data['pesan_awal'])) $agent->handle($conv, $data['pesan_awal']);
         return redirect('/toko/chat/' . $conv->id);
     }
     public function chat(Conversation $conversation) {
-        return view('shop.chat', ['store' => Store::firstOrFail(), 'conversation' => $conversation,
+        return view('shop.chat', ['store' => $conversation->store, 'conversation' => $conversation,
             'messages' => $conversation->messages()->orderBy('id')->get()]);
     }
     public function send(Request $request, Conversation $conversation, AgentService $agent) {
@@ -63,8 +78,8 @@ class ShopController extends Controller {
     }
     public function orders(Request $request) {
         $nama = $request->query('nama', session('buyer_name'));
-        $orders = $nama ? Order::with('product')->where('buyer_name', $nama)->latest()->get() : collect();
-        return view('shop.orders', ['store' => Store::firstOrFail(), 'orders' => $orders, 'nama' => $nama]);
+        $orders = $nama ? Order::with(['product', 'store'])->where('buyer_name', $nama)->latest()->get() : collect();
+        return view('shop.orders', ['store' => null, 'orders' => $orders, 'nama' => $nama]);
     }
 
     /** Isi keranjang dari sesi: [product_id => qty] beserta produk dan subtotalnya. */
@@ -73,7 +88,7 @@ class ShopController extends Controller {
         $items = [];
         $subtotal = 0;
         foreach ($cart as $pid => $qty) {
-            $p = Product::find($pid);
+            $p = Product::with('store')->find($pid);
             if (!$p || !$p->is_active) continue;
             $items[] = ['product' => $p, 'qty' => (int) $qty, 'total' => $p->price * (int) $qty];
             $subtotal += $p->price * (int) $qty;
@@ -83,7 +98,7 @@ class ShopController extends Controller {
 
     public function cart() {
         [$items, $subtotal] = $this->isiKeranjang();
-        return view('shop.cart', ['store' => Store::firstOrFail(), 'items' => $items, 'subtotal' => $subtotal]);
+        return view('shop.cart', ['store' => null, 'items' => $items, 'subtotal' => $subtotal]);
     }
 
     public function addToCart(Product $product) {
@@ -122,7 +137,8 @@ class ShopController extends Controller {
     public function checkoutForm() {
         [$items, $subtotal] = $this->isiKeranjang();
         if ($items === []) return redirect('/toko/keranjang')->with('gagal', 'Keranjang masih kosong. Tambahkan produk dulu sebelum checkout.');
-        return view('shop.checkout', ['store' => Store::firstOrFail(), 'items' => $items, 'subtotal' => $subtotal]);
+        $storesToko = collect($items)->pluck('product.store')->filter()->unique('id')->values();
+        return view('shop.checkout', ['store' => null, 'items' => $items, 'subtotal' => $subtotal, 'storesToko' => $storesToko]);
     }
 
     public function checkout(Request $request) {
@@ -133,7 +149,7 @@ class ShopController extends Controller {
             'metode' => ['required', 'in:cod,transfer'],
         ]);
         [$items] = $this->isiKeranjang();
-        if ($items === []) return redirect('/toko');
+        if ($items === []) return redirect('/');
         foreach ($items as $it) {
             if ($it['qty'] > $it['product']->stock) {
                 return back()->with('gagal', 'Stok ' . $it['product']->name . ' tinggal ' . $it['product']->stock . ' pcs, kurangi jumlahnya dulu ya.');
@@ -142,7 +158,7 @@ class ShopController extends Controller {
         $dibuat = [];
         foreach ($items as $it) {
             $order = Order::create([
-                'store_id' => Store::firstOrFail()->id, 'conversation_id' => null,
+                'store_id' => $it['product']->store_id, 'conversation_id' => null,
                 'product_id' => $it['product']->id, 'buyer_name' => $data['buyer_name'],
                 'qty' => $it['qty'], 'final_price' => $it['total'], 'source' => 'human', 'status' => 'created',
             ]);
@@ -161,12 +177,12 @@ class ShopController extends Controller {
         $balasan = $nama ? Message::where('sender', 'agent')
             ->whereHas('conversation', fn ($q) => $q->where('buyer_name', $nama))
             ->latest()->limit(5)->get() : collect();
-        return view('shop.notifications', ['store' => Store::firstOrFail(), 'nama' => $nama, 'pesanan' => $pesanan, 'balasan' => $balasan]);
+        return view('shop.notifications', ['store' => null, 'nama' => $nama, 'pesanan' => $pesanan, 'balasan' => $balasan]);
     }
 
     public function account() {
-        $nama = session('buyer_name');
-        return view('shop.account', ['store' => Store::firstOrFail(), 'nama' => $nama,
+        $nama = session('buyer_name') ?? auth()->user()?->name;
+        return view('shop.account', ['store' => null, 'nama' => $nama,
             'jumlahPesanan' => $nama ? Order::where('buyer_name', $nama)->count() : 0,
             'jumlahChat' => $nama ? Conversation::where('buyer_name', $nama)->count() : 0]);
     }

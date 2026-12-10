@@ -55,7 +55,7 @@ class KelengkapanTest extends TestCase
 
     public function test_profil_toko_mengubah_ongkir_yang_dikutip_agen_dan_checkout(): void
     {
-        $this->post('/profil-toko', ['name' => 'Berkah Sneakers', 'city' => 'Semarang',
+        $this->post('/profil-toko', ['name' => 'KicksHub Semarang', 'city' => 'Semarang',
             'shipping_local_fee' => 12000, 'shipping_outside_fee' => 20000])->assertRedirect();
         $this->assertSame(12000, (int) Store::first()->shipping_local_fee);
         $sepatu = Product::where('name', 'Sepatu Runner X')->firstOrFail();

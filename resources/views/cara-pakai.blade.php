@@ -18,7 +18,7 @@
 </div>
 <div class="mt-4 rounded-xl bg-white p-6 shadow-sm">
     <p class="font-semibold text-lp-deep">Data dan akses demo</p>
-    <p class="mt-1 text-sm text-slate-500">Aplikasi demo ini tidak memakai login: konsol penjual dan etalase pembeli langsung terbuka supaya mudah diuji. Data contoh adalah toko fiktif Berkah Sneakers (Semarang) dengan 8 produk dan riwayat pesanan sintetis 30 hari.</p>
+    <p class="mt-1 text-sm text-slate-500">LapakPilot adalah marketplace banyak toko. Tanpa login, konsol menampilkan toko demo KicksHub Semarang (8 produk, riwayat pesanan sintetis 30 hari) supaya mudah diuji. Pemilik toko lain bisa mendaftar lewat halaman Akun di etalase dan mengelola tokonya sendiri.</p>
     @if ($resetAktif)
         <form method="POST" action="/demo/reset" class="mt-3" onsubmit="return confirm('Atur ulang seluruh data demo ke kondisi awal?')">
             @csrf

@@ -10,7 +10,8 @@ class DashboardController extends Controller {
     public function index(Request $request) {
         // Chip filter ala daftar transaksi marketplace: semua, oleh agen, selesai, dibatalkan.
         $filter = (string) $request->query('filter', 'semua');
-        $q = Order::with('product')->latest();
+        $toko = $this->tokoAktif();
+        $q = Order::with('product')->where('store_id', $toko->id)->latest();
         if ($filter === 'agen') {
             $q->where('source', 'agent');
         } elseif ($filter === 'selesai') {
@@ -22,18 +23,18 @@ class DashboardController extends Controller {
         }
         return view('dashboard', [
             'title' => 'Ringkasan',
-            'toko' => Store::first(),
-            'produk' => Product::where('is_active', true)->count(),
-            'pesanan' => Order::count(),
-            'omzet' => (int) Order::sum('final_price'),
+            'toko' => $toko,
+            'produk' => Product::where('store_id', $toko->id)->where('is_active', true)->count(),
+            'pesanan' => Order::where('store_id', $toko->id)->count(),
+            'omzet' => (int) Order::where('store_id', $toko->id)->sum('final_price'),
             // Daftar ala menu utama RuteAman: antrean keputusan, pesanan terbaru, stok kritis, aktivitas agen.
-            'menunggu' => Approval::with('conversation.product')->where('status', 'pending')->latest()->take(5)->get(),
-            'menungguCount' => Approval::where('status', 'pending')->count(),
+            'menunggu' => Approval::with('conversation.product')->where('store_id', $toko->id)->where('status', 'pending')->latest()->take(5)->get(),
+            'menungguCount' => Approval::where('store_id', $toko->id)->where('status', 'pending')->count(),
             'pesananTerbaru' => $q->take(5)->get(),
             'filter' => $filter,
-            'stokKritis' => Product::where('is_active', true)->where('stock', '<=', 3)->orderBy('stock')->take(5)->get(),
-            'stokKritisCount' => Product::where('is_active', true)->where('stock', '<=', 3)->count(),
-            'jejak' => AgentLog::latest()->take(5)->get(),
+            'stokKritis' => Product::where('store_id', $toko->id)->where('is_active', true)->where('stock', '<=', 3)->orderBy('stock')->take(5)->get(),
+            'stokKritisCount' => Product::where('store_id', $toko->id)->where('is_active', true)->where('stock', '<=', 3)->count(),
+            'jejak' => AgentLog::where('store_id', $toko->id)->latest()->take(5)->get(),
         ]);
     }
 }

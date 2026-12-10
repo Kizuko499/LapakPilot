@@ -15,7 +15,7 @@ class OrderAdminController extends Controller
 
     public function index(Request $request)
     {
-        $store = Store::firstOrFail();
+        $store = $this->tokoAktif();
         $status = $request->query('status');
         $orders = $store->orders()->with('product')
             ->when($status, fn ($q) => $q->where('status', $status))
@@ -27,6 +27,7 @@ class OrderAdminController extends Controller
 
     public function updateStatus(Request $request, Order $order)
     {
+        $this->pastikanMilikToko($order);
         $data = $request->validate(['status' => ['required', 'in:created,paid,packed,shipped,done,cancelled']]);
         if ($order->status === 'cancelled' || $order->status === 'done') {
             return back()->with('sukses', 'Pesanan #' . $order->id . ' sudah berstatus akhir, tidak diubah.');

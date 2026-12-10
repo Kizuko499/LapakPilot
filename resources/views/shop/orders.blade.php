@@ -17,6 +17,7 @@
                 <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $warnaStatus }}">{{ $labelStatus }}</span>
             </div>
             <p class="mt-1 text-slate-500">{{ $o->qty }} pcs · Rp{{ number_format($o->final_price, 0, ',', '.') }} · {{ $o->created_at->format('d M Y H:i') }}</p>
+            @if ($o->store)<p class="text-xs text-slate-400">Toko: {{ $o->store->name }} · {{ $o->store->city }}</p>@endif
             <p class="text-xs text-slate-400">{{ $o->source === 'agent' ? 'Dibuat oleh agen' : ($o->conversation_id ? 'Dibuat sesudah persetujuan pemilik' : 'Checkout langsung dari etalase') }}</p>
         </div>
     @empty

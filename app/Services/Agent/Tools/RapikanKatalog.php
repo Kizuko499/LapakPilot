@@ -23,11 +23,11 @@ class RapikanKatalog
         if ($p->description) {
             $garis[] = trim($p->description);
         }
-        $garis[] = 'Stok tersedia ' . $p->stock . ' pcs di Berkah Sneakers Semarang.';
+        $garis[] = 'Stok tersedia ' . $p->stock . ' pcs di ' . $p->store->name . ' ' . $p->store->city . '.';
         $garis[] = $p->negotiable
             ? 'Harga bisa dinegosiasikan lewat Chat Agen di etalase ini.'
             : 'Harga pas, tidak dapat ditawar.';
-        $garis[] = 'Pengiriman: ongkir flat Rp' . number_format($p->store->shipping_local_fee, 0, ',', '.') . ' (Semarang) dan Rp' . number_format($p->store->shipping_outside_fee, 0, ',', '.') . ' (luar kota), COD tersedia.';
+        $garis[] = 'Pengiriman: ongkir flat Rp' . number_format($p->store->shipping_local_fee, 0, ',', '.') . ' (' . $p->store->city . ') dan Rp' . number_format($p->store->shipping_outside_fee, 0, ',', '.') . ' (luar kota), COD tersedia.';
         $garis[] = 'Tanya jawab: stok dan harga selalu dijawab agen dari data katalog ini.';
         return implode("\n", $garis);
     }

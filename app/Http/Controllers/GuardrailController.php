@@ -5,7 +5,14 @@ use App\Models\Store;
 use Illuminate\Http\Request;
 class GuardrailController extends Controller {
     public function edit() {
-        $store = Store::with(['guardrail', 'products'])->firstOrFail();
+        $store = $this->tokoAktif()->load(['guardrail', 'products']);
+        if (! $store->guardrail) {
+            $store->setRelation('guardrail', $store->guardrail()->create([
+                'max_discount_percent' => 20, 'auto_order_limit' => 500000, 'allow_orders' => true,
+                'allow_restock_proposals' => true, 'allow_refund_approval' => false,
+                'platform_fee_percent' => 6, 'min_margin_percent' => 15,
+            ]));
+        }
         return view('pagar.edit', [
             'title' => 'Pagar Agen',
             'guardrail' => $store->guardrail,
@@ -25,7 +32,7 @@ class GuardrailController extends Controller {
             'floor.*' => ['nullable', 'integer', 'min:0'],
             'negotiable' => ['array'],
         ]);
-        $store = Store::with('guardrail')->firstOrFail();
+        $store = $this->tokoAktif()->load('guardrail');
         $store->guardrail->update([
             'max_discount_percent' => $data['max_discount_percent'],
             'auto_order_limit' => $data['auto_order_limit'],

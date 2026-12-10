@@ -12,7 +12,9 @@
         <p class="text-slate-500">Subtotal</p>
         <p class="font-semibold text-lp-deep">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
     </div>
-    <p class="text-xs text-slate-400">Ongkir flat: Semarang Rp{{ number_format($store->shipping_local_fee, 0, ',', '.') }}, luar kota Rp{{ number_format($store->shipping_outside_fee, 0, ',', '.') }}. Ditambahkan saat pesanan diproses pemilik.</p>
+    @foreach ($storesToko ?? [] as $ts)
+        <p class="text-xs text-slate-400">Ongkir {{ $ts->name }}: {{ $ts->city }} Rp{{ number_format($ts->shipping_local_fee, 0, ',', '.') }}, luar kota Rp{{ number_format($ts->shipping_outside_fee, 0, ',', '.') }}. Ditambahkan saat pesanan diproses pemilik.</p>
+    @endforeach
 </div>
 <form method="POST" action="/toko/checkout" class="mt-4 space-y-3">
     @csrf
