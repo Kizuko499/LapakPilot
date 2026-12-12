@@ -6,14 +6,14 @@
         ['privasi_personalisasi', 'Personalisasi rekomendasi', 'Umpan Buat kamu disusun dari produk yang pernah kamu beli dan tawar.', 'M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z'],
     ];
 @endphp
-<div class="-mx-5 -mt-4 bg-lp-sidebar px-5 pt-4 pb-10 text-white">
+<div class="-mx-5 -mt-4 bg-lp-sidebar px-5 pt-4 pb-12 text-white md:-mx-8 md:px-8">
     <a href="/toko/pengaturan" class="text-sm font-medium text-lp-sky">← Pengaturan</a>
     <p class="font-display mt-3 text-xl font-semibold text-white">Privasi akun</p>
     <p class="font-display mt-4 text-2xl font-bold text-white">Hai, {{ $nama ?? 'Pembeli' }}</p>
     <p class="mt-1 text-sm text-white/80">Atur penggunaan data di sini.</p>
 </div>
-<div class="relative z-10 -mt-6 rounded-t-3xl bg-white pt-2">
-    <p class="font-display mt-3 text-base font-semibold text-lp-ink">Rekomendasi dan promo</p>
+<div class="relative z-10 -mx-5 -mt-6 rounded-t-3xl bg-white px-5 pt-5 md:-mx-8 md:px-8">
+    <p class="font-display text-base font-semibold text-lp-ink">Rekomendasi dan promo</p>
     <p class="mt-0.5 text-[13px] text-slate-500">Gunakan datamu untuk mendapatkan penawaran yang relevan.</p>
     <div class="mt-1 divide-y divide-slate-100">
         @foreach ($saklar as [$kunci, $judul, $sub, $path])
