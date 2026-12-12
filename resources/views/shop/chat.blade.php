@@ -3,7 +3,7 @@
 {{-- Kepala chat toko pola marketplace --}}
 <div class="flex items-center gap-3">
     <a href="/toko/{{ $store->slug }}" class="flex min-w-0 flex-1 items-center gap-3">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar font-display text-base font-bold text-lp-sky">{{ mb_substr($store->name, 0, 1) }}</span>
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar font-display text-base font-bold text-lp-sky">{{ substr($store->name, 0, 1) }}</span>
         <span class="min-w-0 leading-tight">
             <span class="font-display block truncate text-sm font-semibold text-slate-900">{{ $store->name }}</span>
             @if ($conversation->status === 'waiting_human')
@@ -20,7 +20,7 @@
         @if ($conversation->product->image && file_exists(public_path(ltrim($conversation->product->image, '/'))))
             <img src="{{ $conversation->product->image }}" alt="{{ $conversation->product->name }}" class="h-12 w-12 shrink-0 rounded-lg object-cover">
         @else
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-lp-bg font-bold text-lp-deep">{{ mb_substr($conversation->product->name, 0, 1) }}</div>
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-lp-bg font-bold text-lp-deep">{{ substr($conversation->product->name, 0, 1) }}</div>
         @endif
         <span class="min-w-0 flex-1 leading-tight">
             <span class="block truncate text-sm font-medium text-slate-800">{{ $conversation->product->name }}</span>
@@ -46,7 +46,7 @@
 </div>
 <div class="h-28"></div>
 {{-- Chip tawar cepat dan kolom pesan lengket di atas navigasi bawah --}}
-<div class="fixed bottom-16 left-1/2 z-10 w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white px-4 py-2.5">
+<div class="fixed bottom-16 left-1/2 z-10 w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 border-t border-slate-200 bg-white px-4 py-2.5">
     @if ($conversation->product && $conversation->product->negotiable && $conversation->status === 'agent')
         <div class="mb-2 flex gap-2 overflow-x-auto pb-0.5">
             @foreach ([10, 15, 20] as $persen)

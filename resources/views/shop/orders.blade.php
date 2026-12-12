@@ -19,7 +19,7 @@
         <div class="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
             <div class="flex items-center gap-2">
                 @if ($o->store)
-                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ mb_substr($o->store->name, 0, 1) }}</span>
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ substr($o->store->name, 0, 1) }}</span>
                     <span class="min-w-0 flex-1 truncate font-semibold text-slate-900">{{ $o->store->name }} <span class="font-normal text-slate-400">· {{ $o->store->city }}</span></span>
                 @endif
                 <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold {{ \App\Support\StatusPesanan::warna($o->status) }}">{{ \App\Support\StatusPesanan::label($o->status) }}</span>
@@ -28,7 +28,7 @@
                 @if ($o->product && $o->product->image && file_exists(public_path(ltrim($o->product->image, '/'))))
                     <img src="{{ $o->product->image }}" alt="{{ $o->product->name }}" class="h-14 w-14 shrink-0 rounded-xl object-cover">
                 @else
-                    <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-lp-bg text-lg font-bold text-lp-deep">{{ mb_substr($o->product->name ?? 'P', 0, 1) }}</div>
+                    <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-lp-bg text-lg font-bold text-lp-deep">{{ substr($o->product->name ?? 'P', 0, 1) }}</div>
                 @endif
                 <div class="min-w-0 flex-1">
                     <p class="line-clamp-2 leading-snug text-slate-800">{{ $o->product->name ?? 'Produk' }}</p>

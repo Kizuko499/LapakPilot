@@ -16,7 +16,7 @@
         @foreach ($balasan as $m)
             <a href="/toko/chat/{{ $m->conversation_id }}" class="block rounded-xl border border-lp-sky/60 bg-lp-bg/60 p-3 text-sm">
                 <p class="font-medium text-lp-deep">Balasan agen</p>
-                <p class="mt-0.5 text-slate-600">{{ \Illuminate\Support\Str::limit($m->body, 110) }}</p>
+                <p class="mt-0.5 text-slate-600">{{ strlen($m->body) > 110 ? substr($m->body, 0, 110) . '…' : $m->body }}</p>
                 <p class="mt-0.5 text-xs text-slate-400">{{ $m->created_at->translatedFormat('d M H:i') }} · ketuk untuk membuka chat</p>
             </a>
         @endforeach

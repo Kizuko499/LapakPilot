@@ -88,6 +88,7 @@ Route::post('/toko/chat/{conversation}/pesan', [ShopController::class, 'send']);
 Route::get('/toko/pesanan', [ShopController::class, 'orders']);
 Route::get('/toko/keranjang', [ShopController::class, 'cart']);
 Route::post('/toko/keranjang/{product}', [ShopController::class, 'addToCart']);
+Route::post('/toko/beli/{product}', [ShopController::class, 'beliLangsung']);
 Route::post('/toko/keranjang-ubah', [ShopController::class, 'updateCart']);
 Route::get('/toko/checkout', [ShopController::class, 'checkoutForm']);
 Route::post('/toko/checkout', [ShopController::class, 'checkout']);

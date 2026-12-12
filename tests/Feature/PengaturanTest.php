@@ -41,4 +41,15 @@ class PengaturanTest extends TestCase {
         ])->assertSessionHas('sukses');
         $this->assertTrue(Hash::check('rahasia-baru-1', $rani->fresh()->password));
     }
+
+    public function test_beli_langsung_masuk_keranjang_lalu_checkout(): void
+    {
+        $this->seed();
+        $produk = \App\Models\Product::where('stock', '>', 0)->first();
+        $this->post('/toko/beli/' . $produk->id)
+            ->assertRedirect('/toko/checkout')
+            ->assertSessionHas('cart', fn ($cart) => ($cart[$produk->id] ?? 0) === 1);
+        $this->get('/toko/produk/' . $produk->id)->assertOk()->assertSee('Beli')->assertSee('Tawar ke Agen');
+        $this->get('/toko/akun')->assertOk()->assertSee('aria-label="Pengaturan"', false);
+    }
 }

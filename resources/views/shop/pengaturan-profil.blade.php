@@ -4,7 +4,7 @@
 <p class="font-display mt-2 text-xl font-semibold text-slate-900">Profil</p>
 @auth
 <div class="mt-5 text-center">
-    <span class="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-lp-sidebar font-display text-4xl font-bold text-lp-sky">{{ mb_substr($user->name, 0, 1) }}</span>
+    <span class="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-lp-sidebar font-display text-4xl font-bold text-lp-sky">{{ substr($user->name, 0, 1) }}</span>
     <p class="mt-2 text-sm font-semibold text-lp-primary">{{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</p>
 </div>
 <p class="font-display mt-6 text-base font-semibold text-slate-900">Info profil</p>

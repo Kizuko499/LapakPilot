@@ -13,7 +13,7 @@
 <a href="/" class="text-sm font-medium text-lp-primary">← Semua toko</a>
 {{-- Kepala toko --}}
 <div class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-    <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-xl font-bold text-lp-deep">{{ mb_substr($store->name, 0, 1) }}</span>
+    <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-xl font-bold text-lp-deep">{{ substr($store->name, 0, 1) }}</span>
     <div class="min-w-0 leading-tight">
         <p class="font-display truncate text-base font-semibold text-slate-900">{{ $store->name }}</p>
         <p class="mt-0.5 text-xs text-slate-500">{{ $store->city }}@if ($store->category) · {{ $store->category }}@endif · Jam agen {{ substr($store->agent_open_time, 0, 5) }}–{{ substr($store->agent_close_time, 0, 5) }}</p>

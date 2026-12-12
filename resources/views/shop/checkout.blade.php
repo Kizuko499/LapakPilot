@@ -32,7 +32,7 @@
         @php $tokoGrup = $grupToko->first()['product']->store; @endphp
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
             <div class="flex items-center gap-2">
-                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ mb_substr($tokoGrup->name, 0, 1) }}</span>
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ substr($tokoGrup->name, 0, 1) }}</span>
                 <span class="text-sm font-semibold text-slate-900">{{ $tokoGrup->name }}</span>
                 <span class="text-xs text-slate-400">{{ $tokoGrup->city }}</span>
             </div>
@@ -42,7 +42,7 @@
                     @if ($it['product']->image && file_exists(public_path(ltrim($it['product']->image, '/'))))
                         <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" class="h-12 w-12 shrink-0 rounded-lg object-cover">
                     @else
-                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-lp-bg font-bold text-lp-deep">{{ mb_substr($it['product']->name, 0, 1) }}</div>
+                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-lp-bg font-bold text-lp-deep">{{ substr($it['product']->name, 0, 1) }}</div>
                     @endif
                     <div class="min-w-0 flex-1">
                         <p class="line-clamp-1 text-sm text-slate-800">{{ $it['product']->name }}</p>
@@ -105,7 +105,7 @@
     @endif
     <div class="h-16"></div>
     {{-- Bilah total lengket pola checkout marketplace --}}
-    <div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
+    <div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
         <div class="leading-tight">
             <p class="text-[11px] text-slate-400">Total bayar</p>
             <p class="tnum font-display text-base font-bold text-slate-900">Rp{{ number_format($subtotal + (($ongkirAuto ?? null) ? array_sum(array_column($ongkirAuto, 'fee')) : 0), 0, ',', '.') }}</p>

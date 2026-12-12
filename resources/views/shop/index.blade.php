@@ -67,7 +67,7 @@
 <div class="mt-3 flex gap-3 overflow-x-auto pb-1">
     @foreach ($stores as $t)
         <a href="/toko/{{ $t->slug }}" class="w-36 shrink-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md">
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-lp-sky font-display text-base font-bold text-lp-deep">{{ mb_substr($t->name, 0, 1) }}</span>
+            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-lp-sky font-display text-base font-bold text-lp-deep">{{ substr($t->name, 0, 1) }}</span>
             <p class="mt-2 truncate text-sm font-semibold text-slate-900">{{ $t->name }}</p>
             <p class="truncate text-[11px] text-slate-500">{{ $t->city }}@if ($t->category) · {{ $t->category }}@endif</p>
             <p class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen aktif</p>

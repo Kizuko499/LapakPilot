@@ -43,7 +43,7 @@ class ProductController extends Controller {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120', function (string $attr, mixed $value, \Closure $fail) use ($storeId, $produkLama) {
                 $duplikat = Product::where('store_id', $storeId)->where('is_active', true)
-                    ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim((string) $value))])
+                    ->whereRaw('LOWER(name) = ?', [strtolower(trim((string) $value))])
                     ->when($produkLama, fn ($q) => $q->where('id', '!=', $produkLama->id))
                     ->exists();
                 if ($duplikat) {

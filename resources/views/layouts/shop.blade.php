@@ -10,8 +10,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
-<div class="mx-auto min-h-screen w-full max-w-md bg-white shadow-sm">
-    <main class="px-5 py-4 pb-28">
+<div class="mx-auto min-h-screen w-full max-w-md md:max-w-3xl lg:max-w-5xl bg-white shadow-sm">
+    <main class="px-5 py-4 pb-28 md:px-8">
         @if (session('sukses'))
             <div class="mb-3 rounded-lg border border-lp-green/60 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('sukses') }}</div>
         @endif
@@ -42,7 +42,7 @@
         $bahasaEn = (session('preferensi.bahasa') ?? auth()->user()?->preferences['bahasa'] ?? 'id') === 'en';
         $labelEn = ['Beranda' => 'Home', 'Keranjang' => 'Cart', 'Pesanan' => 'Orders', 'Notifikasi' => 'Notifications', 'Akun' => 'Account'];
     @endphp
-    <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white">
+    <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 border-t border-slate-200 bg-white">
         @foreach ($nav as [$url, $label, $aktif])
             <a href="{{ $url }}" class="relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] {{ $aktif ? 'font-medium text-lp-primary' : 'text-slate-400' }}">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko[$label] !!}</svg>

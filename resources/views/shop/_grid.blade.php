@@ -10,14 +10,14 @@
         @endif
         <span class="tnum text-xs text-slate-400">{{ $products->count() }} produk</span>
     </div>
-    <div class="mt-3 grid grid-cols-2 gap-3">
+    <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         @forelse ($products as $p)
             <div class="rise overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-md" style="--d: {{ $loop->index * 50 }}ms">
             <a href="/toko/produk/{{ $p->id }}" class="block">
                 @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))) && (session('preferensi.mode_tampilan') ?? 'normal') !== 'hemat')
                     <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
                 @else
-                    <div class="flex aspect-square items-center justify-center bg-lp-bg text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
+                    <div class="flex aspect-square items-center justify-center bg-lp-bg text-4xl font-bold text-lp-deep">{{ substr($p->name, 0, 1) }}</div>
                 @endif
                 <div class="p-3 pb-0">
                     <p class="line-clamp-2 min-h-10 text-sm leading-snug text-slate-800">{{ $p->name }}</p>
@@ -35,7 +35,7 @@
                     <p class="tnum mt-1.5 text-[11px] text-slate-400">Terjual {{ $p->sold_count }}@if (($tampilToko ?? false) && $p->store) · {{ $p->store->city }}@endif</p>
                     @if (($tampilToko ?? false) && $p->store)
                         <p class="mt-0.5 flex items-center gap-1 truncate text-[11px] text-slate-500">
-                            <span class="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded bg-lp-sidebar text-[8px] font-bold text-lp-sky">{{ mb_substr($p->store->name, 0, 1) }}</span>
+                            <span class="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded bg-lp-sidebar text-[8px] font-bold text-lp-sky">{{ substr($p->store->name, 0, 1) }}</span>
                             {{ $p->store->name }}
                         </p>
                     @endif

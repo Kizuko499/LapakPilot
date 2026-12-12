@@ -1,12 +1,16 @@
 @extends('layouts.shop')
 @section('content')
 <a href="/" class="text-sm font-medium text-lp-primary">← Semua produk</a>
+<div class="md:mt-3 md:grid md:grid-cols-2 md:items-start md:gap-6">
+<div>
 {{-- Galeri produk --}}
 @if ($product->image && file_exists(public_path(ltrim($product->image, '/'))))
     <img src="{{ $product->image }}" alt="{{ $product->name }}" class="mt-3 aspect-square w-full rounded-2xl object-cover">
 @else
-    <div class="mt-3 flex aspect-square items-center justify-center rounded-2xl bg-lp-bg text-6xl font-bold text-lp-deep">{{ mb_substr($product->name, 0, 1) }}</div>
+    <div class="mt-3 flex aspect-square items-center justify-center rounded-2xl bg-lp-bg text-6xl font-bold text-lp-deep">{{ substr($product->name, 0, 1) }}</div>
 @endif
+</div>
+<div>
 {{-- Blok harga pola detail marketplace --}}
 <p class="tnum font-display mt-4 text-2xl font-bold text-slate-900">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
 <h1 class="mt-1 text-base leading-snug text-slate-800">{{ $product->name }}</h1>
@@ -60,6 +64,8 @@
     </form>
 </div>
 @endif
+</div>
+</div>
 {{-- Detail dan spesifikasi --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
     <p class="font-display text-sm font-semibold text-slate-900">Detail produk</p>
@@ -75,7 +81,7 @@
 </div>
 {{-- Kartu toko pola marketplace --}}
 <a href="/toko/{{ $store->slug }}" class="mt-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:shadow-md">
-    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lp-sky font-display text-lg font-bold text-lp-deep">{{ mb_substr($store->name, 0, 1) }}</span>
+    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lp-sky font-display text-lg font-bold text-lp-deep">{{ substr($store->name, 0, 1) }}</span>
     <span class="min-w-0 flex-1 leading-tight">
         <span class="font-display block truncate text-sm font-semibold text-slate-900">{{ $store->name }}</span>
         <span class="mt-0.5 block text-xs text-slate-500">{{ $store->city }}@if ($store->category) · {{ $store->category }}@endif</span>
@@ -92,7 +98,7 @@
             @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
                 <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
             @else
-                <div class="flex aspect-square items-center justify-center bg-lp-bg text-3xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
+                <div class="flex aspect-square items-center justify-center bg-lp-bg text-3xl font-bold text-lp-deep">{{ substr($p->name, 0, 1) }}</div>
             @endif
             <div class="p-2.5">
                 <p class="line-clamp-2 min-h-8 text-xs leading-snug text-slate-800">{{ $p->name }}</p>
@@ -105,16 +111,19 @@
 @endif
 <div class="h-16"></div>
 {{-- Bilah aksi lengket pola detail marketplace, di atas navigasi bawah --}}
-<div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
+<div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
     <a href="#nego" aria-label="Chat agen toko" class="btn-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-lp-primary">
         <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/></svg>
     </a>
     @if ($product->negotiable)
-        <a href="#nego" class="btn-press flex-1 rounded-xl border border-lp-primary px-3 py-3 text-center text-sm font-semibold text-lp-primary">Tawar ke Agen</a>
+        <a href="#nego" class="btn-press flex-1 rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-center text-[13px] font-semibold text-lp-primary sm:text-sm">Tawar ke Agen</a>
     @endif
     @if ($product->stock > 0)
+        <form method="POST" action="/toko/beli/{{ $product->id }}" class="flex-1">@csrf
+            <button class="btn-press w-full rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-lp-primary sm:text-sm">Beli</button>
+        </form>
         <form method="POST" action="/toko/keranjang/{{ $product->id }}" class="flex-1">@csrf
-            <button class="btn-press w-full rounded-xl bg-lp-primary px-3 py-3 text-sm font-semibold text-white">+ Keranjang</button>
+            <button class="btn-press w-full rounded-xl bg-lp-primary whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-white sm:text-sm">+ Keranjang</button>
         </form>
     @else
         <p class="flex-1 rounded-xl bg-slate-100 px-3 py-3 text-center text-sm font-semibold text-slate-500">Stok habis</p>

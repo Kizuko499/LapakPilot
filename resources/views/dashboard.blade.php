@@ -24,7 +24,7 @@
 {{-- Kepala toko dan kartu omzet, pola halaman akun marketplace --}}
 <div class="rise rounded-2xl bg-white p-6 shadow-sm">
     <div class="flex items-center gap-3">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sky text-lg font-bold text-lp-deep">{{ mb_substr($toko->name ?? 'T', 0, 1) }}</span>
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sky text-lg font-bold text-lp-deep">{{ substr($toko->name ?? 'T', 0, 1) }}</span>
         <div class="min-w-0 flex-1">
             <p class="font-display font-semibold">Halo, {{ $toko->name ?? 'Toko kamu' }}</p>
             <p class="text-sm text-slate-500">{{ $toko->city ?? '' }} · Jam kerja agen {{ substr($toko->agent_open_time ?? '07:00', 0, 5) }}–{{ substr($toko->agent_close_time ?? '23:00', 0, 5) }} <span class="ml-1 inline-flex translate-y-0.5 items-center gap-1.5 rounded-full bg-lp-green/25 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-lp-deep"><span class="h-2 w-2 rounded-full bg-lp-green"></span>Agen aktif</span></p>

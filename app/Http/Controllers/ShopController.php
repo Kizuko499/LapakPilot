@@ -133,6 +133,20 @@ class ShopController extends Controller {
         return back()->with('sukses', $product->name . ' masuk keranjang.');
     }
 
+    // Beli langsung: masuk keranjang lalu lompat ke checkout.
+    public function beliLangsung(Product $product) {
+        if (!$product->is_active) {
+            return back()->with('gagal', $product->name . ' sedang tidak dijual.');
+        }
+        if ($product->stock < 1) {
+            return back()->with('gagal', 'Stok ' . $product->name . ' sedang habis. Chat agen untuk kabar restock.');
+        }
+        $cart = session('cart', []);
+        $cart[$product->id] = min(($cart[$product->id] ?? 0) + 1, max($product->stock, 1));
+        session(['cart' => $cart]);
+        return redirect('/toko/checkout');
+    }
+
     public function updateCart(Request $request) {
         $data = $request->validate([
             'product_id' => ['required', 'integer'],
@@ -160,7 +174,7 @@ class ShopController extends Controller {
             $toko = $it['product']->store;
             if (! $toko || isset($perToko[$toko->id])) continue;
             if ($kotaPembeli) {
-                $lokal = mb_strtolower(trim($kotaPembeli)) === mb_strtolower(trim($toko->city));
+                $lokal = strtolower(trim($kotaPembeli)) === strtolower(trim($toko->city));
                 $perToko[$toko->id] = ['toko' => $toko, 'fee' => $lokal ? $toko->shipping_local_fee : $toko->shipping_outside_fee,
                     'label' => $lokal ? 'dalam kota ' . $toko->city . ' (otomatis dari kotamu)' : 'luar kota (otomatis dari kotamu)'];
             } else {
