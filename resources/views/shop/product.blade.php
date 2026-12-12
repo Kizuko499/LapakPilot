@@ -1,36 +1,39 @@
 @extends('layouts.shop')
 @section('content')
 <a href="/" class="text-sm font-medium text-lp-primary">← Semua produk</a>
+{{-- Galeri produk --}}
 @if ($product->image && file_exists(public_path(ltrim($product->image, '/'))))
-    <img src="{{ $product->image }}" alt="{{ $product->name }}" class="mt-3 h-56 w-full rounded-xl object-cover">
+    <img src="{{ $product->image }}" alt="{{ $product->name }}" class="mt-3 aspect-square w-full rounded-2xl object-cover">
 @else
-    <div class="mt-3 flex h-28 items-center justify-center rounded-xl bg-lp-bg text-4xl font-semibold text-lp-deep">{{ mb_substr($product->name, 0, 1) }}</div>
+    <div class="mt-3 flex aspect-square items-center justify-center rounded-2xl bg-lp-bg text-6xl font-bold text-lp-deep">{{ mb_substr($product->name, 0, 1) }}</div>
 @endif
-<h1 class="font-display mt-3 text-lg font-semibold text-slate-900">{{ $product->name }}</h1>
-<p class="tnum font-display text-xl font-bold text-slate-900">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
-<p class="mt-1 text-sm whitespace-pre-line text-slate-500">{{ $product->description }}</p>
-<p class="mt-1 text-sm text-slate-500">{{ $product->stock > 0 ? 'Stok: ' . $product->stock . ' pcs' : 'Stok habis' }} · {{ $product->negotiable ? 'Bisa Nego lewat agen' : 'Harga Pas' }}</p>
-<p class="mt-1 flex items-center gap-2 text-sm text-slate-500">
-    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-lp-sky text-[10px] font-bold text-lp-deep">{{ mb_substr($store->name, 0, 1) }}</span>
-    Dijual oleh <a href="/toko/{{ $store->slug }}" class="font-semibold text-lp-primary hover:underline">{{ $store->name }}</a> · {{ $store->city }}
-</p>
-<form method="POST" action="/toko/chat" class="mt-4 space-y-3">
-    @csrf
-    <input type="hidden" name="product_id" value="{{ $product->id }}">
-    <input name="buyer_name" required placeholder="Nama kamu" value="{{ old('buyer_name', session('buyer_name')) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-    <button class="btn-press w-full rounded-lg bg-lp-primary px-4 py-2.5 font-semibold text-white">Chat Agen</button>
-</form>
-@if ($product->stock > 0)
-    <form method="POST" action="/toko/keranjang/{{ $product->id }}" class="mt-2">
+{{-- Blok harga pola detail marketplace --}}
+<p class="tnum font-display mt-4 text-2xl font-bold text-slate-900">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
+<h1 class="mt-1 text-base leading-snug text-slate-800">{{ $product->name }}</h1>
+<p class="tnum mt-1.5 text-xs text-slate-500">Terjual {{ $product->sold_count }} · {{ $product->stock > 0 ? 'Stok ' . $product->stock . ' pcs' : 'Stok habis' }} · Dikirim dari {{ $store->city }}</p>
+<div class="mt-2 flex flex-wrap gap-1.5">
+    @if ($product->negotiable)
+        <span class="rounded-md bg-lp-sky/20 px-2 py-1 text-[11px] font-semibold text-lp-deep">Bisa Nego ke Agen</span>
+    @else
+        <span class="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-500">Harga Pas</span>
+    @endif
+    <span class="rounded-md bg-lp-bg px-2 py-1 text-[11px] font-semibold text-lp-deep">COD tersedia</span>
+    <span class="rounded-md bg-lp-bg px-2 py-1 text-[11px] font-semibold text-lp-deep">Ongkir dalam kota Rp{{ number_format($store->shipping_local_fee, 0, ',', '.') }}</span>
+</div>
+{{-- Kartu keunggulan nego, pembeda LapakPilot dari marketplace biasa --}}
+@if ($product->negotiable)
+<div id="nego" class="mt-4 rounded-2xl border border-lp-sky bg-lp-sky/10 p-4">
+    <p class="font-display text-sm font-semibold text-lp-sidebar">Harga ini bisa turun. Tawar ke agen toko.</p>
+    <p class="mt-1 text-[13px] leading-snug text-slate-600">Agen membalas langsung dan menurunkan harga bertahap sampai batas terendah yang diizinkan pemilik. Di bawah batas itu agen berhenti dan meminta keputusan pemilik, jadi tidak ada harga yang dijanjikan sepihak.</p>
+    <form method="POST" action="/toko/chat" class="mt-3 flex gap-2">
         @csrf
-        <button class="btn-press w-full rounded-lg border border-lp-primary px-4 py-2.5 font-semibold text-lp-primary">+ Tambah ke Keranjang</button>
+        <input type="hidden" name="product_id" value="{{ $product->id }}">
+        <input name="buyer_name" required placeholder="Nama kamu" value="{{ old('buyer_name', session('buyer_name')) }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Chat Agen</button>
     </form>
-@else
-    <p class="mt-2 w-full rounded-lg bg-slate-100 px-4 py-2.5 text-center font-semibold text-slate-500">Stok habis, chat agen untuk kabar restock</p>
-@endif
-@if ($product->negotiable && $product->stock > 0)
-    <p class="mt-4 text-sm font-medium">Atau tawar langsung:</p>
-    <div class="mt-2 grid grid-cols-3 gap-2">
+    @if ($product->stock > 0)
+    <p class="mt-3 text-xs font-semibold text-slate-500">TAWAR CEPAT</p>
+    <div class="mt-1.5 grid grid-cols-3 gap-2">
         @foreach ([10, 15, 20] as $persen)
             @php $tawaran = (int) round($product->price * (100 - $persen) / 100, -3); @endphp
             <form method="POST" action="/toko/chat">
@@ -38,14 +41,83 @@
                 <input type="hidden" name="product_id" value="{{ $product->id }}">
                 <input type="hidden" name="buyer_name" value="{{ session('buyer_name') ?: 'Pembeli' }}">
                 <input type="hidden" name="pesan_awal" value="{{ number_format($tawaran, 0, ',', '.') }} bisa?">
-                <button class="w-full rounded-lg border border-lp-deep px-2 py-2 text-sm font-semibold text-lp-deep">Rp{{ number_format($tawaran, 0, ',', '.') }}</button>
+                <button class="btn-press tnum w-full rounded-xl border border-lp-primary bg-white px-2 py-2 text-sm font-semibold text-lp-primary">Rp{{ number_format($tawaran, 0, ',', '.') }}</button>
             </form>
         @endforeach
     </div>
-    @if (session('buyer_name'))
-        <p class="mt-1 text-[11px] text-slate-400">Tombol tawar memakai namamu, {{ session('buyer_name') }}.</p>
-    @else
-        <p class="mt-1 text-[11px] text-slate-400">Tombol tawar memakai nama "Pembeli". Isi nama kamu di formulir Chat Agen untuk nama asli.</p>
+    <p class="mt-1.5 text-[11px] text-slate-400">Tombol tawar memakai nama {{ session('buyer_name') ? '"' . session('buyer_name') . '"' : '"Pembeli", isi namamu di atas untuk nama asli' }}.</p>
     @endif
+</div>
+@else
+<div id="nego" class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <p class="font-display text-sm font-semibold text-lp-sidebar">Harga pas, tetap bisa tanya agen.</p>
+    <p class="mt-1 text-[13px] leading-snug text-slate-600">Produk ini tidak bisa ditawar, tetapi agen toko tetap menjawab pertanyaan stok, ongkir, dan COD saat itu juga.</p>
+    <form method="POST" action="/toko/chat" class="mt-3 flex gap-2">
+        @csrf
+        <input type="hidden" name="product_id" value="{{ $product->id }}">
+        <input name="buyer_name" required placeholder="Nama kamu" value="{{ old('buyer_name', session('buyer_name')) }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Chat Agen</button>
+    </form>
+</div>
 @endif
+{{-- Detail dan spesifikasi --}}
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <p class="font-display text-sm font-semibold text-slate-900">Detail produk</p>
+    <dl class="mt-2 space-y-1.5 text-sm">
+        <div class="flex justify-between gap-4"><dt class="text-slate-400">Stok</dt><dd class="tnum font-medium">{{ $product->stock > 0 ? $product->stock . ' pcs' : 'Habis' }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-400">Harga</dt><dd class="font-medium">{{ $product->negotiable ? 'Bisa ditawar ke agen' : 'Harga pas' }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-400">Dikirim dari</dt><dd class="font-medium">{{ $store->city }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-400">Jam agen</dt><dd class="tnum font-medium">{{ substr($store->agent_open_time, 0, 5) }} sampai {{ substr($store->agent_close_time, 0, 5) }}</dd></div>
+    </dl>
+    @if ($product->description)
+        <p class="mt-3 border-t border-slate-100 pt-3 text-sm whitespace-pre-line text-slate-600">{{ $product->description }}</p>
+    @endif
+</div>
+{{-- Kartu toko pola marketplace --}}
+<a href="/toko/{{ $store->slug }}" class="mt-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:shadow-md">
+    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lp-sky font-display text-lg font-bold text-lp-deep">{{ mb_substr($store->name, 0, 1) }}</span>
+    <span class="min-w-0 flex-1 leading-tight">
+        <span class="font-display block truncate text-sm font-semibold text-slate-900">{{ $store->name }}</span>
+        <span class="mt-0.5 block text-xs text-slate-500">{{ $store->city }}@if ($store->category) · {{ $store->category }}@endif</span>
+        <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI aktif, nego di dalam pagar pemilik</span>
+    </span>
+    <span class="shrink-0 rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-primary">Kunjungi toko</span>
+</a>
+{{-- Lainnya di toko ini, geser menyamping --}}
+@if (($lainnya ?? collect())->isNotEmpty())
+<p class="font-display mt-5 text-base font-semibold text-slate-900">Lainnya di toko ini</p>
+<div class="mt-3 flex gap-3 overflow-x-auto pb-1">
+    @foreach ($lainnya as $p)
+        <a href="/toko/produk/{{ $p->id }}" class="w-36 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md">
+            @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
+                <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
+            @else
+                <div class="flex aspect-square items-center justify-center bg-lp-bg text-3xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
+            @endif
+            <div class="p-2.5">
+                <p class="line-clamp-2 min-h-8 text-xs leading-snug text-slate-800">{{ $p->name }}</p>
+                <p class="tnum font-display mt-0.5 text-sm font-bold text-slate-900">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
+                <p class="tnum mt-0.5 text-[11px] text-slate-400">Terjual {{ $p->sold_count }}</p>
+            </div>
+        </a>
+    @endforeach
+</div>
+@endif
+<div class="h-16"></div>
+{{-- Bilah aksi lengket pola detail marketplace, di atas navigasi bawah --}}
+<div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
+    <a href="#nego" aria-label="Chat agen toko" class="btn-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-lp-primary">
+        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/></svg>
+    </a>
+    @if ($product->negotiable)
+        <a href="#nego" class="btn-press flex-1 rounded-xl border border-lp-primary px-3 py-3 text-center text-sm font-semibold text-lp-primary">Tawar ke Agen</a>
+    @endif
+    @if ($product->stock > 0)
+        <form method="POST" action="/toko/keranjang/{{ $product->id }}" class="flex-1">@csrf
+            <button class="btn-press w-full rounded-xl bg-lp-primary px-3 py-3 text-sm font-semibold text-white">+ Keranjang</button>
+        </form>
+    @else
+        <p class="flex-1 rounded-xl bg-slate-100 px-3 py-3 text-center text-sm font-semibold text-slate-500">Stok habis</p>
+    @endif
+</div>
 @endsection

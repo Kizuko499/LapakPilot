@@ -1,65 +1,116 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-semibold text-lp-deep">Checkout</p>
-<div class="mt-3 space-y-2 rounded-xl border border-slate-200 p-3 text-sm">
-    @foreach ($items as $it)
-        <div class="flex items-center justify-between">
-            <p>{{ $it['product']->name }} × {{ $it['qty'] }}</p>
-            <p class="font-medium">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
-        </div>
-    @endforeach
-    <div class="flex items-center justify-between border-t border-slate-200 pt-2">
-        <p class="text-slate-500">Subtotal</p>
-        <p class="font-semibold text-lp-deep">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
-    </div>
-    @if ($ongkirAuto ?? null)
-        @foreach ($ongkirAuto as $o)
-            <p class="text-xs text-slate-500">Ongkir {{ $o['toko']->name }}: <span class="font-medium text-lp-deep">Rp{{ number_format($o['fee'], 0, ',', '.') }}</span> ({{ $o['label'] }})</p>
-        @endforeach
-        <div class="flex items-center justify-between border-t border-slate-200 pt-2">
-            <p class="text-slate-500">Total ongkir</p>
-            <p class="font-semibold text-lp-deep">Rp{{ number_format(array_sum(array_column($ongkirAuto, 'fee')), 0, ',', '.') }}</p>
-        </div>
-    @else
-        @foreach ($storesToko ?? [] as $ts)
-            <p class="text-xs text-slate-400">Ongkir {{ $ts->name }}: dalam kota {{ $ts->city }} Rp{{ number_format($ts->shipping_local_fee, 0, ',', '.') }}, luar kota Rp{{ number_format($ts->shipping_outside_fee, 0, ',', '.') }}. Ditambahkan saat pesanan diproses pemilik.</p>
-        @endforeach
-    @endif
-</div>
-<form method="POST" action="/toko/checkout" class="mt-4 space-y-3">
+<p class="font-display text-lg font-semibold text-slate-900">Checkout</p>
+<form method="POST" action="/toko/checkout" class="mt-3 space-y-3">
     @csrf
-    <label class="block">
-        <span class="text-sm font-medium">Nama penerima</span>
-        <input name="buyer_name" required value="{{ old('buyer_name', $profil->name ?? session('buyer_name')) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-    </label>
-    <label class="block">
-        <span class="text-sm font-medium">Alamat lengkap</span>
-        <textarea name="alamat" required rows="2" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('alamat', $profil->address ?? '') }}</textarea>
-    </label>
-    @if ($profil ?? null)
-        <p class="text-xs text-slate-400">Nama dan alamat terisi dari profil akunmu ({{ $profil->email }}). @if ($profil->phone) WhatsApp {{ $profil->phone }}. @endif @if ($profil->city) Kotamu {{ $profil->city }}, ongkir terdeteksi otomatis. @else Isi kotamu di menu Akun supaya ongkir terdeteksi otomatis. @endif</p>
-    @endif
-    <div class="grid grid-cols-2 gap-3">
+    {{-- Kartu alamat pola checkout marketplace --}}
+    <div class="rounded-2xl border border-slate-200 bg-white p-4">
+        <p class="text-[11px] font-bold tracking-[0.12em] text-slate-400">ALAMAT PENGIRIMAN</p>
+        <label class="mt-2 block">
+            <span class="text-xs font-medium text-slate-500">Nama penerima</span>
+            <input name="buyer_name" required value="{{ old('buyer_name', $profil->name ?? session('buyer_name')) }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        </label>
+        <label class="mt-3 block">
+            <span class="text-xs font-medium text-slate-500">Alamat lengkap</span>
+            <textarea name="alamat" required rows="2" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">{{ old('alamat', $profil->address ?? '') }}</textarea>
+        </label>
+        @if ($profil ?? null)
+            <p class="mt-2 text-xs text-slate-400">Terisi dari profil akunmu ({{ $profil->email }}).@if ($profil->phone) WhatsApp {{ $profil->phone }}.@endif @if ($profil->city) Kotamu {{ $profil->city }}, ongkir terdeteksi otomatis. @else Isi kotamu di menu Akun supaya ongkir terdeteksi otomatis. @endif</p>
+        @endif
         @unless ($ongkirAuto ?? null)
-        <label class="block">
-            <span class="text-sm font-medium">Tujuan</span>
-            <select name="tujuan" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <label class="mt-3 block">
+            <span class="text-xs font-medium text-slate-500">Tujuan pengiriman</span>
+            <select name="tujuan" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                 <option value="semarang">Dalam kota toko</option>
                 <option value="luar">Luar kota</option>
             </select>
         </label>
         @endunless
-        <label class="block">
-            <span class="text-sm font-medium">Pembayaran</span>
-            <select name="metode" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                <option value="cod">COD (bayar di tempat)</option>
-                <option value="transfer">Transfer</option>
-            </select>
-        </label>
+    </div>
+    {{-- Barang per toko --}}
+    @foreach (collect($items)->groupBy(fn ($it) => $it['product']->store_id) as $grupToko)
+        @php $tokoGrup = $grupToko->first()['product']->store; @endphp
+        <div class="rounded-2xl border border-slate-200 bg-white p-4">
+            <div class="flex items-center gap-2">
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ mb_substr($tokoGrup->name, 0, 1) }}</span>
+                <span class="text-sm font-semibold text-slate-900">{{ $tokoGrup->name }}</span>
+                <span class="text-xs text-slate-400">{{ $tokoGrup->city }}</span>
+            </div>
+            <div class="mt-3 divide-y divide-slate-100">
+            @foreach ($grupToko as $it)
+                <div class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    @if ($it['product']->image && file_exists(public_path(ltrim($it['product']->image, '/'))))
+                        <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" class="h-12 w-12 shrink-0 rounded-lg object-cover">
+                    @else
+                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-lp-bg font-bold text-lp-deep">{{ mb_substr($it['product']->name, 0, 1) }}</div>
+                    @endif
+                    <div class="min-w-0 flex-1">
+                        <p class="line-clamp-1 text-sm text-slate-800">{{ $it['product']->name }}</p>
+                        <p class="tnum text-[11px] text-slate-400">{{ $it['qty'] }} pcs × Rp{{ number_format($it['product']->price, 0, ',', '.') }}</p>
+                    </div>
+                    <p class="tnum text-sm font-semibold text-slate-900">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
+                </div>
+            @endforeach
+            </div>
+        </div>
+    @endforeach
+    {{-- Metode pembayaran sebagai kartu radio --}}
+    <div class="rounded-2xl border border-slate-200 bg-white p-4">
+        <p class="font-display text-sm font-semibold text-slate-900">Metode pembayaran</p>
+        <div class="mt-3 space-y-2">
+            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 has-checked:border-lp-primary has-checked:bg-lp-sky/10">
+                <input type="radio" name="metode" value="cod" checked class="h-4 w-4 accent-lp-primary">
+                <span class="flex-1">
+                    <span class="block text-sm font-semibold text-slate-900">COD</span>
+                    <span class="block text-xs text-slate-500">Bayar di tempat saat barang tiba</span>
+                </span>
+            </label>
+            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 has-checked:border-lp-primary has-checked:bg-lp-sky/10">
+                <input type="radio" name="metode" value="transfer" class="h-4 w-4 accent-lp-primary">
+                <span class="flex-1">
+                    <span class="block text-sm font-semibold text-slate-900">Transfer</span>
+                    <span class="block text-xs text-slate-500">Petunjuk transfer dikirim sesudah pesanan dibuat</span>
+                </span>
+            </label>
+        </div>
+    </div>
+    {{-- Ringkasan pembayaran --}}
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+        <p class="font-display text-sm font-semibold text-slate-900">Ringkasan pembayaran</p>
+        <div class="mt-3 space-y-2">
+            <div class="flex items-center justify-between">
+                <p class="text-slate-500">Subtotal barang</p>
+                <p class="tnum font-medium">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
+            </div>
+            @if ($ongkirAuto ?? null)
+                @foreach ($ongkirAuto as $o)
+                    <div class="flex items-center justify-between">
+                        <p class="text-slate-500">Ongkir {{ $o['toko']->name }} <span class="text-xs text-slate-400">({{ $o['label'] }})</span></p>
+                        <p class="tnum font-medium">Rp{{ number_format($o['fee'], 0, ',', '.') }}</p>
+                    </div>
+                @endforeach
+                <div class="flex items-center justify-between border-t border-slate-100 pt-2">
+                    <p class="font-semibold text-slate-900">Total bayar</p>
+                    <p class="tnum font-display text-base font-bold text-slate-900">Rp{{ number_format($subtotal + array_sum(array_column($ongkirAuto, 'fee')), 0, ',', '.') }}</p>
+                </div>
+            @else
+                @foreach ($storesToko ?? [] as $ts)
+                    <p class="text-xs text-slate-400">Ongkir {{ $ts->name }}: dalam kota {{ $ts->city }} Rp{{ number_format($ts->shipping_local_fee, 0, ',', '.') }}, luar kota Rp{{ number_format($ts->shipping_outside_fee, 0, ',', '.') }}. Ditambahkan saat pesanan diproses pemilik.</p>
+                @endforeach
+            @endif
+        </div>
     </div>
     @if ($errors->any())
-        <p class="rounded-lg bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ $errors->first() }}</p>
+        <p class="rounded-xl bg-lp-bg px-3 py-2.5 text-sm font-medium text-lp-deep">{{ $errors->first() }}</p>
     @endif
-    <button class="w-full rounded-lg bg-lp-primary px-4 py-2.5 font-semibold text-white">Buat Pesanan</button>
+    <div class="h-16"></div>
+    {{-- Bilah total lengket pola checkout marketplace --}}
+    <div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
+        <div class="leading-tight">
+            <p class="text-[11px] text-slate-400">Total bayar</p>
+            <p class="tnum font-display text-base font-bold text-slate-900">Rp{{ number_format($subtotal + (($ongkirAuto ?? null) ? array_sum(array_column($ongkirAuto, 'fee')) : 0), 0, ',', '.') }}</p>
+        </div>
+        <button class="btn-press ml-auto rounded-xl bg-lp-primary px-6 py-3 text-sm font-semibold text-white">Buat Pesanan</button>
+    </div>
 </form>
 @endsection

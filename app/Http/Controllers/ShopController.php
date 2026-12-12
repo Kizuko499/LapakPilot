@@ -24,11 +24,8 @@ class ShopController extends Controller {
         } elseif ($kat !== 'laris') {
             $kat = 'semua';
         }
-        if ($kat === 'laris') {
-            $query->orderByDesc('sold_count')->orderBy('name');
-        } else {
-            $query->orderBy('name');
-        }
+        // Umpan "Buat kamu" menaruh yang paling laris di depan, pola beranda marketplace.
+        $query->orderByDesc('sold_count')->orderBy('name');
         return [$query->get(), $q, $kat];
     }
 
@@ -47,7 +44,9 @@ class ShopController extends Controller {
     }
 
     public function product(Product $product) {
-        return view('shop.product', ['store' => $product->store, 'product' => $product]);
+        $lainnya = $product->store->products()->where('is_active', true)
+            ->whereKeyNot($product->id)->orderByDesc('sold_count')->limit(6)->get();
+        return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya]);
     }
     public function startChat(Request $request, AgentService $agent) {
         $data = $request->validate([
@@ -89,8 +88,13 @@ class ShopController extends Controller {
 
     public function orders(Request $request) {
         $nama = $request->query('nama', session('buyer_name'));
-        $orders = $this->milikPembeli(Order::with(['product', 'store']), auth()->check() ? null : $nama)->latest()->get();
-        return view('shop.orders', ['store' => null, 'orders' => $orders, 'nama' => auth()->user()?->name ?? $nama]);
+        $status = $request->query('status');
+        $orders = $this->milikPembeli(Order::with(['product', 'store']), auth()->check() ? null : $nama)
+            ->when(in_array($status, ['created', 'paid', 'packed', 'shipped', 'done', 'cancelled'], true),
+                fn ($q) => $q->where('status', $status))
+            ->latest()->get();
+        return view('shop.orders', ['store' => null, 'orders' => $orders, 'status' => $status,
+            'nama' => auth()->user()?->name ?? $nama]);
     }
 
     /** Isi keranjang dari sesi: [product_id => qty] beserta produk dan subtotalnya. */
@@ -226,8 +230,14 @@ class ShopController extends Controller {
         $nama = session('buyer_name') ?? $user?->name;
         $chatAktif = $this->milikPembeli(Conversation::with(['product', 'store']), $user ? null : $nama)
             ->latest()->limit(5)->get();
+        $pesananSaya = $this->milikPembeli(Order::with('product'), $user ? null : $nama)->get();
+        // Hemat dari nego: selisih harga katalog dan harga final yang benar-benar dibayar.
+        $hematNego = $pesananSaya->sum(fn ($o) => $o->product
+            ? max(0, $o->product->price * $o->qty - $o->final_price) : 0);
         return view('shop.account', ['store' => null, 'nama' => $nama, 'user' => $user, 'chatAktif' => $chatAktif,
-            'jumlahPesanan' => $this->milikPembeli(Order::query(), $user ? null : $nama)->count(),
+            'hematNego' => $hematNego,
+            'statusCounts' => $pesananSaya->countBy('status'),
+            'jumlahPesanan' => $pesananSaya->count(),
             'jumlahChat' => $this->milikPembeli(Conversation::query(), $user ? null : $nama)->count()]);
     }
 

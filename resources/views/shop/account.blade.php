@@ -1,55 +1,158 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-semibold text-lp-deep">Akun</p>
-@auth
-<div class="mt-3 rounded-xl border border-slate-200 p-4">
-    <div class="flex items-center gap-3">
-        <span class="flex h-12 w-12 items-center justify-center rounded-full bg-lp-sidebar text-lg font-semibold text-lp-sky">{{ mb_substr($user->name, 0, 1) }}</span>
-        <div>
-            <p class="font-semibold">{{ $user->name }}</p>
-            <p class="text-xs text-slate-400">{{ $user->email }} · {{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</p>
+@php
+    $transaksi = [
+        ['created', 'Dibuat', 'M9 12h6M9 16h4M7 3h7l4 4v14H7zM14 3v4h4'],
+        ['paid', 'Dibayar', 'M3 8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18'],
+        ['packed', 'Dikemas', 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8'],
+        ['shipped', 'Dikirim', 'M3 7h11v10H3zM14 10h4l3 3v4h-7zM5.5 20a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 20a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z'],
+        ['done', 'Selesai', 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
+    ];
+@endphp
+{{-- Kepala akun pola marketplace --}}
+<div class="flex items-center gap-3">
+    @auth
+        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-lp-sidebar font-display text-xl font-bold text-lp-sky">{{ mb_substr($user->name, 0, 1) }}</span>
+        <div class="min-w-0 leading-tight">
+            <p class="font-display truncate text-base font-semibold text-slate-900">{{ $user->name }}</p>
+            <p class="truncate text-xs text-slate-500">{{ $user->email }} · {{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</p>
         </div>
+    @else
+        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-lp-sidebar font-display text-xl font-bold text-lp-sky">{{ $nama ? mb_substr($nama, 0, 1) : '?' }}</span>
+        <div class="min-w-0 leading-tight">
+            <p class="font-display truncate text-base font-semibold text-slate-900">{{ $nama ?? 'Belum ada nama' }}</p>
+            <p class="text-xs text-slate-500">Tamu di LapakPilot</p>
+        </div>
+    @endauth
+</div>
+{{-- Kartu hemat dari nego, keunggulan yang tidak ada di marketplace biasa --}}
+<div class="mt-4 rounded-2xl bg-lp-sidebar p-4 text-white">
+    <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">HEMATMU DARI NEGO AGEN</p>
+    <p class="tnum font-display mt-1 text-3xl font-bold">Rp{{ number_format($hematNego ?? 0, 0, ',', '.') }}</p>
+    <p class="mt-1 text-[13px] leading-snug text-white/80">Selisih harga katalog dan harga final yang kamu bayar. Di LapakPilot harga turun karena kamu menawar, bukan karena voucher.</p>
+    <div class="mt-3 grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-3 text-center">
+        <a href="/toko/pesanan" class="px-1">
+            <p class="tnum font-display text-lg font-bold">{{ $jumlahPesanan }}</p>
+            <p class="text-[11px] text-white/70">Pesanan saya</p>
+        </a>
+        <a href="/toko/notifikasi" class="px-1">
+            <p class="tnum font-display text-lg font-bold">{{ $jumlahChat }}</p>
+            <p class="text-[11px] text-white/70">Chat dengan agen</p>
+        </a>
+        <a href="/" class="px-1">
+            <p class="tnum font-display text-lg font-bold">{{ $statusCounts['done'] ?? 0 }}</p>
+            <p class="text-[11px] text-white/70">Pesanan selesai</p>
+        </a>
     </div>
-    <form method="POST" action="/toko/akun/profil" class="mt-4 space-y-3">
+</div>
+{{-- Baris status transaksi pola marketplace --}}
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <div class="flex items-baseline justify-between">
+        <p class="font-display text-sm font-semibold text-slate-900">Transaksi</p>
+        <a href="/toko/pesanan" class="text-xs font-semibold text-lp-primary">Lihat semua</a>
+    </div>
+    <div class="mt-3 flex">
+        @foreach ($transaksi as [$kunci, $label, $path])
+            <a href="/toko/pesanan?status={{ $kunci }}" class="group relative min-w-0 flex-1 text-center">
+                <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+                <span class="mt-1 block text-[11px] font-medium text-slate-600 group-hover:text-lp-deep">{{ $label }}</span>
+                @if (($statusCounts[$kunci] ?? 0) > 0)
+                    <span class="tnum absolute top-0 right-1/2 translate-x-6 rounded-full bg-lp-deep px-1.5 py-px text-[10px] font-bold text-white">{{ $statusCounts[$kunci] }}</span>
+                @endif
+            </a>
+        @endforeach
+    </div>
+</div>
+{{-- Menu lainnya --}}
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <p class="font-display text-sm font-semibold text-slate-900">Menu lainnya</p>
+    <div class="mt-3 grid grid-cols-4 gap-y-4 text-center">
+        @auth
+            @if ($user->store)
+                <a href="/konsol" class="group">
+                    <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6"/></svg>
+                    <span class="mt-1 block text-[11px] font-medium text-slate-600">Konsol toko</span>
+                </a>
+            @else
+                <a href="/buka-toko" class="group">
+                    <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
+                    <span class="mt-1 block text-[11px] font-medium text-slate-600">Buka toko</span>
+                </a>
+            @endif
+        @else
+            <a href="/toko/daftar" class="group">
+                <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
+                <span class="mt-1 block text-[11px] font-medium text-slate-600">Buka toko</span>
+            </a>
+        @endauth
+        <a href="/toko/keranjang" class="group">
+            <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>
+            <span class="mt-1 block text-[11px] font-medium text-slate-600">Keranjang</span>
+        </a>
+        <a href="/toko/notifikasi" class="group">
+            <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0"/></svg>
+            <span class="mt-1 block text-[11px] font-medium text-slate-600">Notifikasi</span>
+        </a>
+        <a href="/developers" class="group">
+            <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>
+            <span class="mt-1 block text-[11px] font-medium text-slate-600">API publik</span>
+        </a>
+    </div>
+</div>
+@if ($chatAktif->isNotEmpty())
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+    <p class="font-display text-sm font-semibold text-slate-900">Chat Nego Aktif</p>
+    <div class="mt-2 space-y-2">
+        @foreach ($chatAktif as $c)
+            <a href="/toko/chat/{{ $c->id }}" class="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2.5 hover:border-lp-sky">
+                <span class="min-w-0">
+                    <span class="block truncate font-medium">{{ $c->product->name ?? 'Chat toko' }}</span>
+                    <span class="block text-xs text-slate-400">{{ $c->store->name }} · {{ $c->store->city }}</span>
+                </span>
+                <span class="shrink-0 text-xs font-semibold {{ $c->status === 'agent' ? 'text-lp-primary' : 'text-slate-400' }}">{{ $c->status === 'agent' ? 'Dilayani agen' : 'Menunggu pemilik' }}</span>
+            </a>
+        @endforeach
+    </div>
+</div>
+@endif
+{{-- Profil dan alamat --}}
+@auth
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <p class="font-display text-sm font-semibold text-slate-900">Profil dan alamat</p>
+    <form method="POST" action="/toko/akun/profil" class="mt-3 space-y-3">
         @csrf
         <label class="block">
             <span class="text-xs font-medium text-slate-500">Nama</span>
-            <input name="name" required value="{{ old('name', $user->name) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <input name="name" required value="{{ old('name', $user->name) }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
         </label>
         <label class="block">
             <span class="text-xs font-medium text-slate-500">Nomor WhatsApp</span>
-            <input name="phone" value="{{ old('phone', $user->phone) }}" placeholder="0812xxxxxxx" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <input name="phone" value="{{ old('phone', $user->phone) }}" placeholder="0812xxxxxxx" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
         </label>
         <label class="block">
             <span class="text-xs font-medium text-slate-500">Kota atau kabupaten</span>
-            <input name="city" value="{{ old('city', $user->city) }}" placeholder="Misalnya: Semarang" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <input name="city" value="{{ old('city', $user->city) }}" placeholder="Misalnya: Semarang" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
         </label>
         <label class="block">
             <span class="text-xs font-medium text-slate-500">Alamat lengkap pengiriman</span>
-            <textarea name="address" rows="2" placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kecamatan" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('address', $user->address) }}</textarea>
+            <textarea name="address" rows="2" placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kecamatan" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">{{ old('address', $user->address) }}</textarea>
         </label>
-        <button class="btn-press w-full rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">Simpan Profil</button>
+        <button class="btn-press w-full rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Simpan Profil</button>
     </form>
     <p class="mt-2 text-xs text-slate-400">Kota dan alamatmu terisi otomatis saat checkout, dan ongkir dalam atau luar kota terdeteksi dari kotamu.</p>
 </div>
 @else
-<div class="mt-3 rounded-xl border border-slate-200 p-4">
-    <div class="flex items-center gap-3">
-        <span class="flex h-12 w-12 items-center justify-center rounded-full bg-lp-sidebar text-lg font-semibold text-lp-sky">{{ $nama ? mb_substr($nama, 0, 1) : '?' }}</span>
-        <div>
-            <p class="font-semibold">{{ $nama ?? 'Belum ada nama' }}</p>
-            <p class="text-xs text-slate-400">Tamu di LapakPilot</p>
-        </div>
-    </div>
-    <form method="POST" action="/toko/akun" class="mt-4 flex gap-2">
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <p class="font-display text-sm font-semibold text-slate-900">Nama kamu sebagai tamu</p>
+    <form method="POST" action="/toko/akun" class="mt-3 flex gap-2">
         @csrf
-        <input name="buyer_name" required value="{{ $nama }}" placeholder="Nama kamu" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-        <button class="shrink-0 rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">Simpan</button>
+        <input name="buyer_name" required value="{{ $nama }}" placeholder="Nama kamu" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Simpan</button>
     </form>
     <p class="mt-2 text-xs text-slate-400">Sebagai tamu, identitasmu hanya nama di perangkat ini. Nama yang sama dipakai untuk chat, checkout, pesanan, dan notifikasi.</p>
     <div class="mt-3 flex gap-2 border-t border-slate-100 pt-3">
-        <a href="/toko/masuk" class="btn-press flex-1 rounded-lg bg-lp-primary px-4 py-2 text-center text-sm font-semibold text-white">Masuk</a>
-        <a href="/toko/daftar" class="btn-press flex-1 rounded-lg border border-lp-primary px-4 py-2 text-center text-sm font-semibold text-lp-primary">Daftar Pembeli</a>
+        <a href="/toko/masuk" class="btn-press flex-1 rounded-xl bg-lp-primary px-4 py-2.5 text-center text-sm font-semibold text-white">Masuk</a>
+        <a href="/toko/daftar" class="btn-press flex-1 rounded-xl border border-lp-primary px-4 py-2.5 text-center text-sm font-semibold text-lp-primary">Daftar Pembeli</a>
     </div>
     <form method="POST" action="/toko/masuk/demo" class="mt-2">
         @csrf
@@ -57,58 +160,32 @@
     </form>
 </div>
 @endauth
-<div class="mt-4 grid grid-cols-2 gap-3 text-center">
-    <a href="/toko/pesanan" class="rounded-xl border border-slate-200 p-4">
-        <p class="text-xl font-semibold text-lp-deep">{{ $jumlahPesanan }}</p>
-        <p class="text-xs text-slate-500">Pesanan saya</p>
-    </a>
-    <a href="/toko/notifikasi" class="rounded-xl border border-slate-200 p-4">
-        <p class="text-xl font-semibold text-lp-deep">{{ $jumlahChat }}</p>
-        <p class="text-xs text-slate-500">Percakapan dengan agen</p>
-    </a>
-</div>
-@if ($chatAktif->isNotEmpty())
-<div class="mt-4 rounded-xl border border-slate-200 p-4 text-sm">
-    <p class="font-semibold text-lp-deep">Chat Nego Aktif</p>
-    <div class="mt-2 space-y-2">
-        @foreach ($chatAktif as $c)
-            <a href="/toko/chat/{{ $c->id }}" class="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2 hover:border-lp-sky">
-                <span>
-                    <span class="block font-medium">{{ $c->product->name ?? 'Chat toko' }}</span>
-                    <span class="block text-xs text-slate-400">{{ $c->store->name }} · {{ $c->store->city }}</span>
-                </span>
-                <span class="shrink-0 text-xs font-medium {{ $c->status === 'agent' ? 'text-lp-primary' : 'text-slate-400' }}">{{ $c->status === 'agent' ? 'Dilayani agen' : 'Diambil alih pemilik' }}</span>
-            </a>
-        @endforeach
-    </div>
-</div>
-@endif
-<div class="mt-4 rounded-xl border border-slate-200 p-4 text-sm">
-    <p class="font-semibold text-lp-deep">Untuk pemilik toko</p>
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+    <p class="font-display text-sm font-semibold text-slate-900">Untuk pemilik toko</p>
     @auth
         @if ($user->store)
             <p class="mt-1 text-slate-500">Kamu masuk sebagai penjual, mengelola {{ $user->store->name }}.</p>
             <div class="mt-3 flex gap-2">
-                <a href="/konsol" class="btn-press rounded-lg bg-lp-primary px-4 py-2 font-semibold text-white">Buka Konsol</a>
-                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-lg border border-lp-primary px-4 py-2 font-semibold text-lp-primary">Keluar</button></form>
+                <a href="/konsol" class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 font-semibold text-white">Buka Konsol</a>
+                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-primary">Keluar</button></form>
             </div>
         @else
             <p class="mt-1 text-slate-500">Kamu masuk sebagai pembeli. Mau jualan juga? Buka tokomu sendiri dan biarkan agen AI melayani pembelimu di dalam pagarmu.</p>
             <div class="mt-3 flex gap-2">
-                <a href="/buka-toko" class="btn-press rounded-lg bg-lp-primary px-4 py-2 font-semibold text-white">Buka Toko</a>
-                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-lg border border-lp-primary px-4 py-2 font-semibold text-lp-primary">Keluar</button></form>
+                <a href="/buka-toko" class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 font-semibold text-white">Buka Toko</a>
+                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-primary">Keluar</button></form>
             </div>
         @endif
     @else
         <p class="mt-1 text-slate-500">Punya toko online? Buat akun dulu, lalu buka tokomu dari sini. Konsol penjual hanya bisa dibuka sesudah masuk sebagai penjual.</p>
         <div class="mt-3 flex gap-2">
-            <a href="/toko/daftar" class="btn-press rounded-lg bg-lp-primary px-4 py-2 font-semibold text-white">Daftar & Buka Toko</a>
-            <a href="/konsol/login" class="btn-press rounded-lg border border-lp-primary px-4 py-2 font-semibold text-lp-primary">Masuk Penjual</a>
+            <a href="/toko/daftar" class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 font-semibold text-white">Daftar dan Buka Toko</a>
+            <a href="/konsol/login" class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-primary">Masuk Penjual</a>
         </div>
     @endauth
 </div>
-<div class="mt-4 rounded-xl border border-slate-200 p-4 text-sm">
-    <p class="font-semibold text-lp-deep">Tentang LapakPilot</p>
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+    <p class="font-display text-sm font-semibold text-slate-900">Tentang LapakPilot</p>
     <p class="mt-1 text-slate-500">LapakPilot adalah marketplace tempat tiap toko dilayani agen AI-nya sendiri. Keputusan sensitif seperti refund selalu oleh pemilik toko masing-masing.</p>
 </div>
 @endsection

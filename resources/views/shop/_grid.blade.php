@@ -1,46 +1,62 @@
-{{-- Umpan produk, dipakai halaman utama marketplace dan halaman per toko --}}
-<div id="katalog" class="mt-4">
-    @if ($q !== '')
-        <p class="font-display font-semibold text-slate-900">Hasil untuk "{{ $q }}"</p>
-    @elseif ($kategori !== 'semua')
-        <p class="font-display font-semibold text-slate-900">{{ $judulKategori ?? 'Produk' }}</p>
-    @else
-        <p class="font-display font-semibold text-slate-900">{{ $judulUmpan ?? 'Buat kamu' }}</p>
-    @endif
+{{-- Umpan produk pola marketplace: kartu foto penuh, harga pahlawan, chip keunggulan, terjual dan kota --}}
+<div id="katalog" class="mt-5">
+    <div class="flex items-baseline gap-2">
+        @if ($q !== '')
+            <p class="font-display text-base font-semibold text-slate-900">Hasil untuk "{{ $q }}"</p>
+        @elseif ($kategori !== 'semua')
+            <p class="font-display text-base font-semibold text-slate-900">{{ $judulKategori ?? 'Produk' }}</p>
+        @else
+            <p class="font-display text-base font-semibold text-slate-900">{{ $judulUmpan ?? 'Buat kamu' }}</p>
+        @endif
+        <span class="tnum text-xs text-slate-400">{{ $products->count() }} produk</span>
+    </div>
     <div class="mt-3 grid grid-cols-2 gap-3">
         @forelse ($products as $p)
-            <div class="rise rounded-xl border border-slate-200 bg-white p-3 transition duration-200 hover:-translate-y-0.5 hover:shadow-md" style="--d: {{ $loop->index * 50 }}ms">
-            <a href="/toko/produk/{{ $p->id }}" class="block hover:opacity-90">
+            <div class="rise overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-md" style="--d: {{ $loop->index * 50 }}ms">
+            <a href="/toko/produk/{{ $p->id }}" class="block">
                 @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
-                    <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full rounded-lg object-cover" loading="lazy">
+                    <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
                 @else
-                    <div class="flex aspect-square items-center justify-center rounded-lg bg-lp-bg text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
+                    <div class="flex aspect-square items-center justify-center bg-lp-bg text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>
                 @endif
-                <p class="font-display mt-2 line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-slate-900">{{ $p->name }}</p>
-                <p class="tnum font-display mt-0.5 text-[15px] font-bold text-slate-900">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
-                <div class="mt-1 flex flex-wrap items-center gap-1">
-                    @if ($p->negotiable)
-                        <span class="rounded-full bg-lp-sky/20 px-2 py-0.5 text-[11px] font-medium text-lp-deep">Bisa Nego</span>
-                    @else
-                        <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">Harga Pas</span>
+                <div class="p-3 pb-0">
+                    <p class="line-clamp-2 min-h-10 text-sm leading-snug text-slate-800">{{ $p->name }}</p>
+                    <p class="tnum font-display mt-1 text-base font-bold text-slate-900">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                        @if ($p->negotiable)
+                            <span class="rounded-md bg-lp-sky/20 px-1.5 py-0.5 text-[11px] font-semibold text-lp-deep">Bisa Nego</span>
+                        @else
+                            <span class="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">Harga Pas</span>
+                        @endif
+                        @if ($p->stock > 0 && $p->stock <= 3)
+                            <span class="rounded-md bg-lp-bg px-1.5 py-0.5 text-[11px] font-semibold text-lp-deep">Sisa {{ $p->stock }}</span>
+                        @endif
+                    </div>
+                    <p class="tnum mt-1.5 text-[11px] text-slate-400">Terjual {{ $p->sold_count }}@if (($tampilToko ?? false) && $p->store) · {{ $p->store->city }}@endif</p>
+                    @if (($tampilToko ?? false) && $p->store)
+                        <p class="mt-0.5 flex items-center gap-1 truncate text-[11px] text-slate-500">
+                            <span class="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded bg-lp-sidebar text-[8px] font-bold text-lp-sky">{{ mb_substr($p->store->name, 0, 1) }}</span>
+                            {{ $p->store->name }}
+                        </p>
                     @endif
-                    @if ($p->stock > 0 && $p->stock <= 3)<span class="text-[11px] font-medium text-lp-deep">Sisa {{ $p->stock }}</span>@endif
                 </div>
-                <p class="tnum mt-1 text-[11px] text-slate-400">Terjual {{ $p->sold_count }}</p>
-                @if (($tampilToko ?? false) && $p->store)
-                    <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ $p->store->name }} · {{ $p->store->city }}</p>
-                @endif
             </a>
+            <div class="p-3 pt-2">
             @if ($p->stock > 0)
-                <form method="POST" action="/toko/keranjang/{{ $p->id }}" class="mt-2">@csrf
+                <form method="POST" action="/toko/keranjang/{{ $p->id }}">@csrf
                     <button class="btn-press w-full rounded-lg border border-lp-primary bg-white px-2 py-1.5 text-xs font-semibold text-lp-primary">+ Keranjang</button>
                 </form>
             @else
-                <p class="mt-2 rounded-lg bg-slate-100 px-2 py-1.5 text-center text-xs font-medium text-slate-500">Stok habis</p>
+                <p class="rounded-lg bg-slate-100 px-2 py-1.5 text-center text-xs font-medium text-slate-500">Stok habis</p>
             @endif
             </div>
+            </div>
         @empty
-            <p class="col-span-2 py-2 text-sm text-slate-500">@if ($q !== '' || $kategori !== 'semua')Tidak ada produk yang cocok. Coba kata kunci lain, kategori Semua, atau tanya langsung ke agen lewat halaman produk.@elseBelum ada produk yang dijual di sini.@endif</p>
+            <div class="col-span-2 rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center">
+                <p class="font-display font-semibold text-slate-900">Tidak ada produk yang cocok</p>
+                <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Coba kata kunci lain atau kategori Semua. Di LapakPilot kamu juga bisa tanya langsung ke agen toko lewat halaman produk.</p>
+                <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Lihat semua produk</a>
+            </div>
         @endforelse
     </div>
 </div>
