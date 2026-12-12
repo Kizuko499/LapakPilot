@@ -11,7 +11,7 @@
 @endphp
 {{-- Bar platform: halaman utama adalah marketplace banyak toko, bukan satu toko --}}
 <div class="mb-3 flex items-center gap-2.5">
-    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar font-display text-sm font-bold text-lp-sky">L</span>
+    @include('partials.logo')
     <div class="min-w-0 leading-tight">
         <p class="font-display truncate text-sm font-semibold text-slate-900">LapakPilot</p>
         <p class="flex items-center gap-1.5 text-xs whitespace-nowrap text-slate-500">Marketplace agen AI <span class="inline-flex items-center gap-1 font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>{{ $stores->count() }} toko</span></p>

@@ -46,7 +46,7 @@
     {{-- Bilah atas + navigasi gulir untuk layar kecil --}}
     <div class="bg-lp-sidebar text-white md:hidden">
         <div class="flex items-center gap-2 px-4 pt-4 pb-2">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-lp-sky font-semibold text-lp-sidebar">L</span>
+            @include('partials.logo')
             <div class="min-w-0">
                 <p class="leading-tight font-medium">LapakPilot</p>
                 <p class="truncate text-xs text-white/60">{{ $lpStore->name ?? 'Toko' }} · {{ $lpStore->city ?? '' }}</p>
