@@ -1,11 +1,11 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-primary">← Pengaturan</a>
+<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Profil</p>
 @auth
 <div class="mt-5 text-center">
     <span class="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-lp-sidebar font-display text-4xl font-bold text-lp-sky">{{ substr($user->name, 0, 1) }}</span>
-    <p class="mt-2 text-sm font-semibold text-lp-primary">{{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</p>
+    <p class="mt-2 text-sm font-semibold text-lp-deep">{{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</p>
 </div>
 <p class="font-display mt-6 text-base font-semibold text-lp-ink">Info profil</p>
 <form method="POST" action="/toko/akun/profil" class="mt-2">
@@ -28,7 +28,7 @@
             <textarea name="address" rows="2" placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kecamatan" class="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none">{{ old('address', $user->address) }}</textarea>
         </label>
     </div>
-    <button class="btn-press mt-4 w-full rounded-xl bg-lp-primary px-4 py-3 text-sm font-semibold text-white">Simpan Profil</button>
+    <button class="btn-press mt-4 w-full rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-3 text-sm font-semibold text-white">Simpan Profil</button>
 </form>
 <p class="font-display mt-7 text-base font-semibold text-lp-ink">Info pribadi</p>
 <div class="mt-2 divide-y divide-slate-100 text-sm">
@@ -51,8 +51,8 @@
     <p class="font-display font-semibold text-lp-ink">Masuk dulu untuk mengubah profil</p>
     <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Sebagai tamu identitasmu hanya nama di perangkat ini{{ $nama ? ', saat ini "' . $nama . '"' : '' }}.</p>
     <div class="mt-4 flex justify-center gap-2">
-        <a href="/toko/masuk" class="btn-press rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Masuk</a>
-        <a href="/toko/daftar" class="btn-press rounded-xl border border-lp-primary px-5 py-2.5 text-sm font-semibold text-lp-primary">Daftar</a>
+        <a href="/toko/masuk" class="btn-press rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Masuk</a>
+        <a href="/toko/daftar" class="btn-press rounded-xl border border-lp-primary px-5 py-2.5 text-sm font-semibold text-lp-deep">Daftar</a>
     </div>
 </div>
 @endauth

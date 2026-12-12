@@ -35,7 +35,7 @@
             <input type="number" name="shipping_outside_fee" min="0" value="{{ old('shipping_outside_fee', 20000) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
         </label>
     </div>
-    <button class="btn-press w-full rounded-lg bg-lp-primary px-4 py-2.5 font-semibold text-white hover:bg-lp-deep">Buka Tokoku</button>
+    <button class="btn-press w-full rounded-lg bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 font-semibold text-white hover:bg-lp-deep">Buka Tokoku</button>
 </form>
 <p class="mt-3 text-xs text-slate-400">Sesudah toko dibuka, akunmu menjadi akun Penjual dan kamu langsung diarahkan ke Konsol. Harga lantai dan aturan agen bisa diubah kapan pun di Pagar Agen.</p>
 @endsection

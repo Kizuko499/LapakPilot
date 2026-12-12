@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-primary">← Pengaturan</a>
+<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Keamanan akun</p>
 @auth
 <div class="mt-2 divide-y divide-slate-100 text-sm">
@@ -35,14 +35,14 @@
     @if ($errors->any())
         <p class="rounded-xl bg-lp-bg px-3 py-2.5 text-sm font-medium text-lp-deep">{{ $errors->first() }}</p>
     @endif
-    <button class="btn-press w-full rounded-xl bg-lp-primary px-4 py-3 text-sm font-semibold text-white">Simpan Kata Sandi Baru</button>
+    <button class="btn-press w-full rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-3 text-sm font-semibold text-white">Simpan Kata Sandi Baru</button>
 </form>
 <p class="mt-4 text-xs leading-relaxed text-slate-400">LapakPilot tidak memakai PIN atau sidik jari. Keamanan akunmu bertumpu pada kata sandi ini, dan keputusan sensitif toko seperti refund selalu menunggu persetujuan pemilik, bukan agen.</p>
 @else
 <div class="mt-6 rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center">
     <p class="font-display font-semibold text-lp-ink">Masuk dulu untuk mengatur keamanan</p>
     <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Akun tamu tidak punya kata sandi.</p>
-    <a href="/toko/masuk" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Masuk</a>
+    <a href="/toko/masuk" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Masuk</a>
 </div>
 @endauth
 @endsection

@@ -132,7 +132,7 @@
             <p class="text-[11px] text-slate-400">Total bayar</p>
             <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal + (($ongkirAuto ?? null) ? array_sum(array_column($ongkirAuto, 'fee')) : 0), 0, ',', '.') }}</p>
         </div>
-        <button class="btn-press ml-auto rounded-xl bg-lp-primary px-6 py-3 text-sm font-semibold text-white">Buat Pesanan</button>
+        <button class="btn-press ml-auto rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-6 py-3 text-sm font-semibold text-white">Buat Pesanan</button>
     </div>
 </form>
 @endsection

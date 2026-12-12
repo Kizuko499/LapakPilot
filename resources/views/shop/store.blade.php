@@ -10,7 +10,7 @@
     ];
     $dasar = '/toko/' . $store->slug;
 @endphp
-<a href="/" class="text-sm font-medium text-lp-primary">← Semua toko</a>
+<a href="/" class="text-sm font-medium text-lp-deep">← Semua toko</a>
 {{-- Kepala toko --}}
 <div class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
     <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-xl font-bold text-lp-deep">{{ substr($store->name, 0, 1) }}</span>
@@ -27,13 +27,13 @@
         <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
         <input name="q" value="{{ $q }}" placeholder="Cari produk di {{ $store->name }}..." class="min-w-0 flex-1 bg-transparent text-sm outline-none">
     </label>
-    <button class="btn-press shrink-0 rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Cari</button>
+    <button class="btn-press shrink-0 rounded-full bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Cari</button>
 </form>
 {{-- Baris ikon kategori khusus toko ini --}}
 <div class="mt-3 flex rounded-2xl bg-white px-2 py-3 shadow-sm">
     @foreach ($kategoriIkon as [$kunci, $label, $path])
         <a href="{{ $dasar }}?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group min-w-0 flex-1 text-center">
-            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
+            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
             </span>
             <span class="mt-1 block whitespace-nowrap text-[10px] font-medium {{ $kategori === $kunci ? 'text-lp-deep' : 'text-slate-600' }}">{{ $label }}</span>

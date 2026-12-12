@@ -140,3 +140,31 @@
         transform: none;
     }
 }
+
+/* Polesan biru: warna tetap, perannya yang dirapikan.
+   Garis tepi bertinta biru muda menyatukan kartu, fokus keyboard terlihat,
+   kolom isian menyala biru langit saat aktif, bilah gulir tipis senada. */
+@layer base {
+    *, ::before, ::after {
+        border-color: #dbe7f5;
+    }
+    :focus-visible {
+        outline: 2px solid var(--color-lp-sky);
+        outline-offset: 2px;
+    }
+    input, textarea, select {
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    input:focus, textarea:focus, select:focus {
+        border-color: var(--color-lp-primary);
+        box-shadow: 0 0 0 3px rgb(125 211 252 / 0.35);
+        outline: none;
+    }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb {
+        background: #bcd6f7;
+        border-radius: 8px;
+        border: 2px solid var(--color-lp-bg);
+    }
+    ::-webkit-scrollbar-thumb:hover { background: var(--color-lp-sky); }
+}

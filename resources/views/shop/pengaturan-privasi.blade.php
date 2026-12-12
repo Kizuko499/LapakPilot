@@ -25,7 +25,7 @@
                 </span>
                 <form method="POST" action="/toko/pengaturan/saklar">@csrf
                     <input type="hidden" name="{{ $kunci }}" value="{{ $pref[$kunci] ? 0 : 1 }}">
-                    <button role="switch" aria-checked="{{ $pref[$kunci] ? 'true' : 'false' }}" aria-label="{{ $judul }}" class="relative h-8 w-14 shrink-0 rounded-full transition {{ $pref[$kunci] ? 'bg-lp-primary' : 'bg-slate-300' }}">
+                    <button role="switch" aria-checked="{{ $pref[$kunci] ? 'true' : 'false' }}" aria-label="{{ $judul }}" class="relative h-8 w-14 shrink-0 rounded-full transition {{ $pref[$kunci] ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep' : 'bg-slate-300' }}">
                         <span class="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all {{ $pref[$kunci] ? 'left-7' : 'left-1' }}"></span>
                     </button>
                 </form>
@@ -39,6 +39,6 @@
         <li>Isi chat negomu hanya terlihat kamu dan toko yang kamu ajak bicara.</li>
         <li>API publik LapakPilot hanya membuka katalog dan status stok kasar, tanpa data pribadi.</li>
     </ul>
-    <a href="/toko/pemberitahuan-privasi" class="btn-press mt-5 block rounded-xl border border-lp-primary px-4 py-3 text-center text-sm font-semibold text-lp-primary">Baca Pemberitahuan Privasi</a>
+    <a href="/toko/pemberitahuan-privasi" class="btn-press mt-5 block rounded-xl border border-lp-primary px-4 py-3 text-center text-sm font-semibold text-lp-deep">Baca Pemberitahuan Privasi</a>
 </div>
 @endsection

@@ -15,14 +15,14 @@
     <p class="font-display truncate text-lg font-bold text-lp-ink">LapakPilot</p>
     @auth
         @if (auth()->user()->store)
-            <a href="/konsol" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Konsolku →</a>
+            <a href="/konsol" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-deep hover:underline">Konsolku →</a>
         @else
-            <a href="/buka-toko" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Buka Toko →</a>
+            <a href="/buka-toko" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-deep hover:underline">Buka Toko →</a>
         @endif
     @else
         <span class="ml-auto flex shrink-0 items-center gap-3">
-            <a href="/toko/masuk" class="text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Masuk</a>
-            <a href="/konsol/login" class="text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Masuk Penjual →</a>
+            <a href="/toko/masuk" class="text-xs font-semibold whitespace-nowrap text-lp-deep hover:underline">Masuk</a>
+            <a href="/konsol/login" class="text-xs font-semibold whitespace-nowrap text-lp-deep hover:underline">Masuk Penjual →</a>
         </span>
     @endauth
 </div>
@@ -32,7 +32,7 @@
         <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
         <input name="q" value="{{ $q }}" placeholder="Cari produk di LapakPilot..." class="min-w-0 flex-1 bg-transparent text-sm outline-none">
     </label>
-    <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Cari</button>
+    <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Cari</button>
 </form>
 {{-- Hero keunggulan: layar pertama membuktikan ide produk, contoh nego nyata sampai deal --}}
 <div class="rise mt-3 rounded-2xl bg-lp-sidebar p-4 text-white">
@@ -75,7 +75,7 @@
 <div class="mt-4 flex rounded-2xl bg-white px-2 py-3 shadow-sm">
     @foreach ($kategoriIkon as [$kunci, $label, $path])
         <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group min-w-0 flex-1 text-center">
-            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
+            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
             </span>
             <span class="mt-1 block whitespace-nowrap text-[10px] font-medium {{ $kategori === $kunci ? 'text-lp-deep' : 'text-slate-600' }}">{{ $label }}</span>

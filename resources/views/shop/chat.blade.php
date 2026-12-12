@@ -13,7 +13,7 @@
             @endif
         </span>
     </a>
-    <a href="/toko/{{ $store->slug }}" class="shrink-0 text-xs font-semibold text-lp-primary">Lihat toko</a>
+    <a href="/toko/{{ $store->slug }}" class="shrink-0 text-xs font-semibold text-lp-deep">Lihat toko</a>
 </div>
 @if ($conversation->product)
     <a href="/toko/produk/{{ $conversation->product->id }}" class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
@@ -35,7 +35,7 @@
 <div class="mt-3 space-y-2 pb-2">
     @foreach ($messages as $m)
         @if ($m->sender === 'buyer')
-            <div class="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-lp-primary px-3.5 py-2.5 text-sm leading-relaxed text-white">{{ $m->body }}</div>
+            <div class="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-3.5 py-2.5 text-sm leading-relaxed text-white">{{ $m->body }}</div>
         @else
             <div class="w-fit max-w-[85%] rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-3.5 py-2.5 text-sm leading-relaxed">
                 <p class="text-[10px] font-bold tracking-wide text-lp-deep">{{ $m->sender === 'owner' ? 'PEMILIK TOKO' : 'AGEN AI' }}</p>
@@ -67,7 +67,7 @@
     <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="flex gap-2">
         @csrf
         <input name="body" required placeholder="Tulis pesan atau nominal tawaran..." class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
-        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Kirim</button>
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Kirim</button>
     </form>
 </div>
 @endsection

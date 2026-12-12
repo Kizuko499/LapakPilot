@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/" class="text-sm font-medium text-lp-primary">← Semua produk</a>
+<a href="/" class="text-sm font-medium text-lp-deep">← Semua produk</a>
 <div class="md:mt-3 md:grid md:grid-cols-2 md:items-start md:gap-6">
 <div>
 {{-- Galeri produk --}}
@@ -33,7 +33,7 @@
         @csrf
         <input type="hidden" name="product_id" value="{{ $product->id }}">
         <input name="buyer_name" required placeholder="Nama kamu" value="{{ old('buyer_name', session('buyer_name')) }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
-        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Chat Agen</button>
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Chat Agen</button>
     </form>
     @if ($product->stock > 0)
     <p class="mt-3 text-xs font-semibold text-slate-500">TAWAR CEPAT</p>
@@ -45,7 +45,7 @@
                 <input type="hidden" name="product_id" value="{{ $product->id }}">
                 <input type="hidden" name="buyer_name" value="{{ session('buyer_name') ?: 'Pembeli' }}">
                 <input type="hidden" name="pesan_awal" value="{{ number_format($tawaran, 0, ',', '.') }} bisa?">
-                <button class="btn-press tnum w-full rounded-xl border border-lp-primary bg-white px-2 py-2 text-sm font-semibold text-lp-primary">Rp{{ number_format($tawaran, 0, ',', '.') }}</button>
+                <button class="btn-press tnum w-full rounded-xl border border-lp-primary bg-white px-2 py-2 text-sm font-semibold text-lp-deep">Rp{{ number_format($tawaran, 0, ',', '.') }}</button>
             </form>
         @endforeach
     </div>
@@ -60,7 +60,7 @@
         @csrf
         <input type="hidden" name="product_id" value="{{ $product->id }}">
         <input name="buyer_name" required placeholder="Nama kamu" value="{{ old('buyer_name', session('buyer_name')) }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
-        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Chat Agen</button>
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Chat Agen</button>
     </form>
 </div>
 @endif
@@ -87,7 +87,7 @@
         <span class="mt-0.5 block text-xs text-slate-500">{{ $store->city }}@if ($store->category) · {{ $store->category }}@endif</span>
         <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI aktif, nego di dalam pagar pemilik</span>
     </span>
-    <span class="shrink-0 rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-primary">Kunjungi toko</span>
+    <span class="shrink-0 rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Kunjungi toko</span>
 </a>
 {{-- Lainnya di toko ini, geser menyamping --}}
 @if (($lainnya ?? collect())->isNotEmpty())
@@ -112,18 +112,18 @@
 <div class="h-16"></div>
 {{-- Bilah aksi lengket pola detail marketplace, di atas navigasi bawah --}}
 <div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
-    <a href="#nego" aria-label="Chat agen toko" class="btn-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-lp-primary">
+    <a href="#nego" aria-label="Chat agen toko" class="btn-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-lp-deep">
         <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/></svg>
     </a>
     @if ($product->negotiable)
-        <a href="#nego" class="btn-press flex-1 rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-center text-[13px] font-semibold text-lp-primary sm:text-sm">Tawar ke Agen</a>
+        <a href="#nego" class="btn-press flex-1 rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-center text-[13px] font-semibold text-lp-deep sm:text-sm">Tawar ke Agen</a>
     @endif
     @if ($product->stock > 0)
         <form method="POST" action="/toko/beli/{{ $product->id }}" class="flex-1">@csrf
-            <button class="btn-press w-full rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-lp-primary sm:text-sm">Beli</button>
+            <button class="btn-press w-full rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-lp-deep sm:text-sm">Beli</button>
         </form>
         <form method="POST" action="/toko/keranjang/{{ $product->id }}" class="flex-1">@csrf
-            <button class="btn-press w-full rounded-xl bg-lp-primary whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-white sm:text-sm">+ Keranjang</button>
+            <button class="btn-press w-full rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-white sm:text-sm">+ Keranjang</button>
         </form>
     @else
         <p class="flex-1 rounded-xl bg-slate-100 px-3 py-3 text-center text-sm font-semibold text-slate-500">Stok habis</p>

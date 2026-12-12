@@ -3,7 +3,7 @@
 <p class="font-semibold text-lp-deep">Notifikasi</p>
 @if (!$nama)
     <p class="mt-3 text-sm text-slate-500">Notifikasi mengikuti nama pembeli. Isi namamu dulu di halaman Akun, atau mulai chat dengan agen.</p>
-    <a href="/toko/akun" class="mt-3 inline-block rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">Ke Akun</a>
+    <a href="/toko/akun" class="mt-3 inline-block rounded-lg bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2 text-sm font-semibold text-white">Ke Akun</a>
 @else
     <p class="mt-1 text-sm text-slate-500">Untuk {{ $nama }}: kabar pesanan dan balasan agen terbaru.</p>
     <div class="mt-4 space-y-3">

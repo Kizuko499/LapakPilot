@@ -6,12 +6,12 @@
         <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
         <input name="nama" value="{{ $nama }}" placeholder="Nama yang dipakai saat pesan" class="min-w-0 flex-1 bg-transparent text-sm outline-none">
     </label>
-    <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Cari</button>
+    <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Cari</button>
 </form>
 {{-- Chip filter status pola daftar transaksi marketplace --}}
 <div class="mt-3 flex gap-2 overflow-x-auto pb-1">
     @foreach ([null => 'Semua', 'created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas', 'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan'] as $kunci => $label)
-        <a href="/toko/pesanan{{ $kunci ? '?status=' . $kunci : '' }}" class="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold {{ ($status ?? null) === $kunci ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-300 bg-white text-slate-600' }}">{{ $label }}</a>
+        <a href="/toko/pesanan{{ $kunci ? '?status=' . $kunci : '' }}" class="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold {{ ($status ?? null) === $kunci ? 'border-lp-primary bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'border-slate-300 bg-white text-slate-600' }}">{{ $label }}</a>
     @endforeach
 </div>
 <div class="mt-3 space-y-3">
@@ -44,7 +44,7 @@
                 </div>
                 @if ($o->product && $o->product->stock > 0)
                     <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" class="ml-auto">@csrf
-                        <button class="btn-press rounded-xl border border-lp-primary px-4 py-2 text-xs font-semibold text-lp-primary">Beli lagi</button>
+                        <button class="btn-press rounded-xl border border-lp-primary px-4 py-2 text-xs font-semibold text-lp-deep">Beli lagi</button>
                     </form>
                 @endif
             </div>
@@ -54,7 +54,7 @@
             <svg class="mx-auto h-14 w-14 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.3"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/></svg>
             <p class="font-display mt-3 font-semibold text-lp-ink">Belum ada pesanan di sini</p>
             <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">@if ($nama) Tidak ada pesanan yang cocok. Cek ejaan namanya, atau ganti filter statusnya. @else Isi namamu di halaman Akun atau selesaikan checkout, lalu pesananmu muncul di sini. @endif</p>
-            <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Mulai belanja</a>
+            <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Mulai belanja</a>
         </div>
     @endforelse
 </div>

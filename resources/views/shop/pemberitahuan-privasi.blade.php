@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-primary">← Pengaturan</a>
+<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Pemberitahuan Privasi</p>
 <div class="teks-baca mt-3 space-y-4 text-sm leading-relaxed text-slate-600">
     <p>Pemberitahuan ini menjelaskan data apa yang dipakai LapakPilot dan untuk apa.</p>

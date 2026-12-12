@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-primary">← Pengaturan</a>
+<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Syarat dan Ketentuan</p>
 <div class="teks-baca mt-3 space-y-4 text-sm leading-relaxed text-slate-600">
     <p>LapakPilot adalah marketplace tempat setiap toko dilayani agen AI-nya sendiri. Dengan memakai LapakPilot kamu menyetujui ketentuan berikut.</p>

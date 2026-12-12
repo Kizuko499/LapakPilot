@@ -24,7 +24,7 @@
             <p class="text-xs text-slate-500">Tamu di LapakPilot</p>
         </div>
     @endauth
-    <a href="/toko/pengaturan" aria-label="Pengaturan" class="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 text-lp-primary">
+    <a href="/toko/pengaturan" aria-label="Pengaturan" class="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 text-lp-deep">
         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.9 2.9l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.9-2.9l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.9-2.9l.1.1a1.7 1.7 0 001.9.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.9 2.9l-.1.1a1.7 1.7 0 00-.3 1.9v0a1.7 1.7 0 001.5 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
     </a>
 </div>
@@ -52,12 +52,12 @@
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
     <div class="flex items-baseline justify-between">
         <p class="font-display text-sm font-semibold text-lp-ink">Transaksi</p>
-        <a href="/toko/pesanan" class="text-xs font-semibold text-lp-primary">Lihat semua</a>
+        <a href="/toko/pesanan" class="text-xs font-semibold text-lp-deep">Lihat semua</a>
     </div>
     <div class="mt-3 flex">
         @foreach ($transaksi as [$kunci, $label, $path])
             <a href="/toko/pesanan?status={{ $kunci }}" class="group relative min-w-0 flex-1 text-center">
-                <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+                <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
                 <span class="mt-1 block text-[11px] font-medium text-slate-600 group-hover:text-lp-deep">{{ $label }}</span>
                 @if (($statusCounts[$kunci] ?? 0) > 0)
                     <span class="tnum absolute top-0 right-1/2 translate-x-6 rounded-full bg-lp-deep px-1.5 py-px text-[10px] font-bold text-white">{{ $statusCounts[$kunci] }}</span>
@@ -73,31 +73,31 @@
         @auth
             @if ($user->store)
                 <a href="/konsol" class="group">
-                    <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6"/></svg>
+                    <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6"/></svg>
                     <span class="mt-1 block text-[11px] font-medium text-slate-600">Konsol toko</span>
                 </a>
             @else
                 <a href="/buka-toko" class="group">
-                    <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
+                    <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
                     <span class="mt-1 block text-[11px] font-medium text-slate-600">Buka toko</span>
                 </a>
             @endif
         @else
             <a href="/toko/daftar" class="group">
-                <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
+                <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
                 <span class="mt-1 block text-[11px] font-medium text-slate-600">Buka toko</span>
             </a>
         @endauth
         <a href="/toko/keranjang" class="group">
-            <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>
+            <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Keranjang</span>
         </a>
         <a href="/toko/notifikasi" class="group">
-            <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0"/></svg>
+            <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0"/></svg>
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Notifikasi</span>
         </a>
         <a href="/developers" class="group">
-            <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>
+            <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>
             <span class="mt-1 block text-[11px] font-medium text-slate-600">API publik</span>
         </a>
     </div>
@@ -112,7 +112,7 @@
                     <span class="block truncate font-medium">{{ $c->product->name ?? 'Chat toko' }}</span>
                     <span class="block text-xs text-slate-400">{{ $c->store->name }} · {{ $c->store->city }}</span>
                 </span>
-                <span class="shrink-0 text-xs font-semibold {{ $c->status === 'agent' ? 'text-lp-primary' : 'text-slate-400' }}">{{ $c->status === 'agent' ? 'Dilayani agen' : 'Menunggu pemilik' }}</span>
+                <span class="shrink-0 text-xs font-semibold {{ $c->status === 'agent' ? 'text-lp-deep' : 'text-slate-400' }}">{{ $c->status === 'agent' ? 'Dilayani agen' : 'Menunggu pemilik' }}</span>
             </a>
         @endforeach
     </div>
@@ -140,7 +140,7 @@
             <span class="text-xs font-medium text-slate-500">Alamat lengkap pengiriman</span>
             <textarea name="address" rows="2" placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kecamatan" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">{{ old('address', $user->address) }}</textarea>
         </label>
-        <button class="btn-press w-full rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Simpan Profil</button>
+        <button class="btn-press w-full rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Simpan Profil</button>
     </form>
     <p class="mt-2 text-xs text-slate-400">Kota dan alamatmu terisi otomatis saat checkout, dan ongkir dalam atau luar kota terdeteksi dari kotamu.</p>
 </div>
@@ -150,12 +150,12 @@
     <form method="POST" action="/toko/akun" class="mt-3 flex gap-2">
         @csrf
         <input name="buyer_name" required value="{{ $nama }}" placeholder="Nama kamu" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Simpan</button>
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Simpan</button>
     </form>
     <p class="mt-2 text-xs text-slate-400">Sebagai tamu, identitasmu hanya nama di perangkat ini. Nama yang sama dipakai untuk chat, checkout, pesanan, dan notifikasi.</p>
     <div class="mt-3 flex gap-2 border-t border-slate-100 pt-3">
-        <a href="/toko/masuk" class="btn-press flex-1 rounded-xl bg-lp-primary px-4 py-2.5 text-center text-sm font-semibold text-white">Masuk</a>
-        <a href="/toko/daftar" class="btn-press flex-1 rounded-xl border border-lp-primary px-4 py-2.5 text-center text-sm font-semibold text-lp-primary">Daftar Pembeli</a>
+        <a href="/toko/masuk" class="btn-press flex-1 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-center text-sm font-semibold text-white">Masuk</a>
+        <a href="/toko/daftar" class="btn-press flex-1 rounded-xl border border-lp-primary px-4 py-2.5 text-center text-sm font-semibold text-lp-deep">Daftar Pembeli</a>
     </div>
     <form method="POST" action="/toko/masuk/demo" class="mt-2">
         @csrf
@@ -169,21 +169,21 @@
         @if ($user->store)
             <p class="mt-1 text-slate-500">Kamu masuk sebagai penjual, mengelola {{ $user->store->name }}.</p>
             <div class="mt-3 flex gap-2">
-                <a href="/konsol" class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 font-semibold text-white">Buka Konsol</a>
-                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-primary">Keluar</button></form>
+                <a href="/konsol" class="btn-press rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 font-semibold text-white">Buka Konsol</a>
+                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Keluar</button></form>
             </div>
         @else
             <p class="mt-1 text-slate-500">Kamu masuk sebagai pembeli. Mau jualan juga? Buka tokomu sendiri dan biarkan agen AI melayani pembelimu di dalam pagarmu.</p>
             <div class="mt-3 flex gap-2">
-                <a href="/buka-toko" class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 font-semibold text-white">Buka Toko</a>
-                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-primary">Keluar</button></form>
+                <a href="/buka-toko" class="btn-press rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 font-semibold text-white">Buka Toko</a>
+                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Keluar</button></form>
             </div>
         @endif
     @else
         <p class="mt-1 text-slate-500">Punya toko online? Buat akun dulu, lalu buka tokomu dari sini. Konsol penjual hanya bisa dibuka sesudah masuk sebagai penjual.</p>
         <div class="mt-3 flex gap-2">
-            <a href="/toko/daftar" class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 font-semibold text-white">Daftar dan Buka Toko</a>
-            <a href="/konsol/login" class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-primary">Masuk Penjual</a>
+            <a href="/toko/daftar" class="btn-press rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 font-semibold text-white">Daftar dan Buka Toko</a>
+            <a href="/konsol/login" class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Masuk Penjual</a>
         </div>
     @endauth
 </div>

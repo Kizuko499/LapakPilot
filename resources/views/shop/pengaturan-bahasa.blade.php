@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-primary">← Pengaturan</a>
+<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Bahasa</p>
 <form method="POST" action="/toko/pengaturan/bahasa" class="mt-4">
     @csrf
@@ -15,6 +15,6 @@
         </label>
     </div>
     <p class="mt-2 text-xs leading-relaxed text-slate-400">Pilihan bahasa menerjemahkan menu utama aplikasi. Isi toko, chat agen, dan dokumen tetap Bahasa Indonesia.</p>
-    <button class="btn-press mt-6 w-full rounded-xl bg-lp-primary px-4 py-3 text-sm font-semibold text-white">Simpan</button>
+    <button class="btn-press mt-6 w-full rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-3 text-sm font-semibold text-white">Simpan</button>
 </form>
 @endsection

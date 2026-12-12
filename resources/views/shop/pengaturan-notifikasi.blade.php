@@ -7,7 +7,7 @@
         ['notif_promo', 'Promo dan produk baru', 'Kabar produk baru dari toko yang pernah kamu beli.', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z'],
     ];
 @endphp
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-primary">← Pengaturan</a>
+<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Notifikasi</p>
 <p class="mt-1 text-sm text-slate-500">Atur bagaimana kamu menerima notifikasi belanja dan aktivitas di LapakPilot. Notifikasi tampil di menu Notifikasi dalam aplikasi.</p>
 <div class="mt-2 divide-y divide-slate-100">
@@ -20,12 +20,12 @@
             </span>
             <form method="POST" action="/toko/pengaturan/saklar">@csrf
                 <input type="hidden" name="{{ $kunci }}" value="{{ $pref[$kunci] ? 0 : 1 }}">
-                <button role="switch" aria-checked="{{ $pref[$kunci] ? 'true' : 'false' }}" aria-label="{{ $judul }}" class="relative h-8 w-14 shrink-0 rounded-full transition {{ $pref[$kunci] ? 'bg-lp-primary' : 'bg-slate-300' }}">
+                <button role="switch" aria-checked="{{ $pref[$kunci] ? 'true' : 'false' }}" aria-label="{{ $judul }}" class="relative h-8 w-14 shrink-0 rounded-full transition {{ $pref[$kunci] ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep' : 'bg-slate-300' }}">
                     <span class="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all {{ $pref[$kunci] ? 'left-7' : 'left-1' }}"></span>
                 </button>
             </form>
         </div>
     @endforeach
 </div>
-<a href="/toko/notifikasi" class="btn-press mt-4 block rounded-xl border border-lp-primary px-4 py-3 text-center text-sm font-semibold text-lp-primary">Buka menu Notifikasi</a>
+<a href="/toko/notifikasi" class="btn-press mt-4 block rounded-xl border border-lp-primary px-4 py-3 text-center text-sm font-semibold text-lp-deep">Buka menu Notifikasi</a>
 @endsection

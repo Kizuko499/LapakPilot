@@ -6,7 +6,7 @@
         <svg class="mx-auto h-14 w-14 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.3"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>
         <p class="font-display mt-3 font-semibold text-lp-ink">Keranjangmu masih kosong</p>
         <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Lihat produk di Beranda, atau nego dulu lewat Chat Agen untuk harga spesial.</p>
-        <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Lihat produk</a>
+        <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Lihat produk</a>
     </div>
 @else
     <div class="mt-3 space-y-3">
@@ -37,7 +37,7 @@
                                     <button class="text-xs font-medium text-slate-400 underline">Hapus</button>
                                 </form>
                                 @if ($it['product']->negotiable)
-                                    <a href="/toko/produk/{{ $it['product']->id }}#nego" class="text-xs font-semibold text-lp-primary">Nego dulu</a>
+                                    <a href="/toko/produk/{{ $it['product']->id }}#nego" class="text-xs font-semibold text-lp-deep">Nego dulu</a>
                                 @endif
                                 <span class="ml-auto flex items-center rounded-full border border-slate-300">
                                     <form method="POST" action="/toko/keranjang-ubah">@csrf
@@ -47,7 +47,7 @@
                                     <span class="tnum w-7 text-center text-sm font-semibold">{{ $it['qty'] }}</span>
                                     <form method="POST" action="/toko/keranjang-ubah">@csrf
                                         <input type="hidden" name="product_id" value="{{ $it['product']->id }}"><input type="hidden" name="aksi" value="tambah">
-                                        <button class="flex h-8 w-8 items-center justify-center font-semibold text-lp-primary" aria-label="Tambah">+</button>
+                                        <button class="flex h-8 w-8 items-center justify-center font-semibold text-lp-deep" aria-label="Tambah">+</button>
                                     </form>
                                 </span>
                             </div>
@@ -66,7 +66,7 @@
             <p class="text-[11px] text-slate-400">Subtotal, belum ongkir</p>
             <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
         </div>
-        <a href="/toko/checkout" class="btn-press ml-auto rounded-xl bg-lp-primary px-8 py-3 text-sm font-semibold text-white">Checkout</a>
+        <a href="/toko/checkout" class="btn-press ml-auto rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-8 py-3 text-sm font-semibold text-white">Checkout</a>
     </div>
 @endif
 @endsection

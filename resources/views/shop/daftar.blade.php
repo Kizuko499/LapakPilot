@@ -29,8 +29,8 @@
             <input type="password" name="password_confirmation" required placeholder="Ketik lagi" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
         </label>
     </div>
-    <button class="btn-press w-full rounded-lg bg-lp-primary px-4 py-2.5 font-semibold text-white hover:bg-lp-deep">Buat Akun Pembeli</button>
+    <button class="btn-press w-full rounded-lg bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 font-semibold text-white hover:bg-lp-deep">Buat Akun Pembeli</button>
 </form>
-<p class="mt-4 text-center text-sm text-slate-500">Sudah punya akun? <a href="/toko/masuk" class="font-semibold text-lp-primary hover:underline">Masuk di sini</a></p>
+<p class="mt-4 text-center text-sm text-slate-500">Sudah punya akun? <a href="/toko/masuk" class="font-semibold text-lp-deep hover:underline">Masuk di sini</a></p>
 <p class="mt-2 text-center text-sm text-slate-500">Mau jualan? Sesudah punya akun pembeli, buka tokomu sendiri dari menu Akun lewat tombol Buka Toko.</p>
 @endsection

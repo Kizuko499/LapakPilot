@@ -16,7 +16,7 @@
         ['/developers', 'API publik untuk pengembang', 'M8 6l-6 6 6 6M16 6l6 6-6 6'],
     ];
 @endphp
-<a href="/toko/akun" class="text-sm font-medium text-lp-primary">← Akun</a>
+<a href="/toko/akun" class="text-sm font-medium text-lp-deep">← Akun</a>
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Pengaturan</p>
 <div class="mt-2 divide-y divide-slate-100">
     @foreach ($menu as [$url, $judul, $sub, $path])
@@ -42,7 +42,7 @@
         </span>
         <form method="POST" action="/toko/pengaturan/saklar">@csrf
             <input type="hidden" name="safe_mode" value="{{ $pref['safe_mode'] ? 0 : 1 }}">
-            <button role="switch" aria-checked="{{ $pref['safe_mode'] ? 'true' : 'false' }}" aria-label="Safe mode" class="relative h-8 w-14 shrink-0 rounded-full transition {{ $pref['safe_mode'] ? 'bg-lp-primary' : 'bg-slate-300' }}">
+            <button role="switch" aria-checked="{{ $pref['safe_mode'] ? 'true' : 'false' }}" aria-label="Safe mode" class="relative h-8 w-14 shrink-0 rounded-full transition {{ $pref['safe_mode'] ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep' : 'bg-slate-300' }}">
                 <span class="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all {{ $pref['safe_mode'] ? 'left-7' : 'left-1' }}"></span>
             </button>
         </form>
@@ -54,8 +54,8 @@
             <span class="mt-0.5 block text-[13px] text-slate-500">Mode hemat menyembunyikan foto produk di umpan.</span>
         </span>
         <form method="POST" action="/toko/pengaturan/saklar" class="flex shrink-0 rounded-full border border-slate-300 p-0.5 text-xs font-semibold">@csrf
-            <button name="mode_tampilan" value="normal" class="rounded-full px-3 py-1.5 {{ $pref['mode_tampilan'] === 'normal' ? 'bg-lp-primary text-white' : 'text-slate-500' }}">Normal</button>
-            <button name="mode_tampilan" value="hemat" class="rounded-full px-3 py-1.5 {{ $pref['mode_tampilan'] === 'hemat' ? 'bg-lp-primary text-white' : 'text-slate-500' }}">Hemat</button>
+            <button name="mode_tampilan" value="normal" class="rounded-full px-3 py-1.5 {{ $pref['mode_tampilan'] === 'normal' ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'text-slate-500' }}">Normal</button>
+            <button name="mode_tampilan" value="hemat" class="rounded-full px-3 py-1.5 {{ $pref['mode_tampilan'] === 'hemat' ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'text-slate-500' }}">Hemat</button>
         </form>
     </div>
     <div class="flex items-center gap-4 py-4">
@@ -64,7 +64,7 @@
             <span class="block font-semibold text-lp-ink">Bersihkan cache</span>
             <span class="mt-0.5 block text-[13px] text-slate-500">Solusi cepat untuk atasi masalah aplikasi.</span>
         </span>
-        <button id="bersih-cache" class="shrink-0 text-sm font-semibold text-lp-primary">Bersihkan</button>
+        <button id="bersih-cache" class="shrink-0 text-sm font-semibold text-lp-deep">Bersihkan</button>
     </div>
 </div>
 {{-- Seputar LapakPilot --}}
