@@ -49,6 +49,7 @@ class MarketplaceTest extends TestCase
 
     public function test_chat_produk_dilayani_agen_toko_pemiliknya(): void
     {
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $tws = Product::where('name', 'TWS Earbuds Pro')->firstOrFail();
         $this->post('/toko/chat', ['buyer_name' => 'Rani', 'product_id' => $tws->id])->assertRedirect();
         $conv = Conversation::where('buyer_name', 'Rani')->firstOrFail();
@@ -57,6 +58,7 @@ class MarketplaceTest extends TestCase
 
     public function test_checkout_lintas_toko_mencatat_store_yang_benar(): void
     {
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $sepatu = Product::where('name', 'Sepatu Runner X')->firstOrFail();
         $tws = Product::where('name', 'TWS Earbuds Pro')->firstOrFail();
         $this->post('/toko/keranjang/' . $sepatu->id);

@@ -38,7 +38,23 @@ class FiturBaruTest extends TestCase
         $this->getJson('/api/v1/produk/' . $produk->id)->assertOk()
             ->assertJsonPath('data.harga', 250000)
             ->assertJsonPath('data.bisa_nego', true)
-            ->assertDontSee('200000')->assertDontSee('165000');
+            ->assertDontSee('200000')->assertDontSee('165000')
+            // Stok hanya status kasar, angka persis tidak dibuka.
+            ->assertJsonPath('data.status_stok', 'tersedia')
+            ->assertJsonMissingPath('data.stok')
+            ->assertHeader('cache-control', 'max-age=60, public');
+        // Produk stok kritis tampil menipis, bukan angka.
+        $kyo = Product::where('name', 'Sepatu Kanvas Kyo')->firstOrFail();
+        $this->getJson('/api/v1/produk/' . $kyo->id)->assertOk()
+            ->assertJsonPath('data.status_stok', 'menipis');
+        // Pagination daftar toko dan produk.
+        $this->getJson('/api/v1/toko?per_page=2&page=2')->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 4)
+            ->assertJsonPath('meta.total_pages', 2);
+        $this->getJson('/api/v1/toko/kickshub-semarang?per_page=3')->assertOk()
+            ->assertJsonCount(3, 'data.produk')
+            ->assertJsonPath('data.meta_produk.total', 8);
         $this->getJson('/api/v1/toko/toko-hantu')->assertNotFound();
         // Halaman dokumentasi publik tampil.
         $this->get('/developers')->assertOk()->assertSee('API Publik LapakPilot');
@@ -82,6 +98,7 @@ class FiturBaruTest extends TestCase
 
     public function test_linimasa_pesanan_tampil_di_sisi_pembeli_dan_penjual(): void
     {
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $order = Order::where('buyer_name', 'Rani')->where('status', 'done')->firstOrFail();
         $this->get('/toko/pesanan?nama=Rani')->assertOk()
             ->assertSee('Linimasa status pesanan', false)

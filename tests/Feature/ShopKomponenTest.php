@@ -25,6 +25,7 @@ class ShopKomponenTest extends TestCase
 
     public function test_keranjang_dan_checkout_membuat_pesanan_dan_mengurangi_stok(): void
     {
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $sepatu = Product::where('name', 'Sepatu Runner X')->firstOrFail();
         $this->post('/toko/keranjang/' . $sepatu->id);
         $this->post('/toko/keranjang/' . $sepatu->id);
@@ -40,6 +41,7 @@ class ShopKomponenTest extends TestCase
 
     public function test_checkout_ditolak_bila_stok_kurang(): void
     {
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $tas = Product::where('name', 'Sepatu Kanvas Kyo')->firstOrFail(); // stok 3
         session(['cart' => [$tas->id => 5]]);
         $this->post('/toko/checkout', [

@@ -45,11 +45,22 @@ class PengaturanTest extends TestCase {
     public function test_beli_langsung_masuk_keranjang_lalu_checkout(): void
     {
         $this->seed();
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $produk = \App\Models\Product::where('stock', '>', 0)->first();
         $this->post('/toko/beli/' . $produk->id)
             ->assertRedirect('/toko/checkout')
             ->assertSessionHas('cart', fn ($cart) => ($cart[$produk->id] ?? 0) === 1);
         $this->get('/toko/produk/' . $produk->id)->assertOk()->assertSee('Beli')->assertSee('Tawar ke Agen');
         $this->get('/toko/akun')->assertOk()->assertSee('aria-label="Pengaturan"', false);
+    }
+
+    public function test_tamu_beli_dan_chat_harus_masuk_dulu(): void
+    {
+        $this->seed();
+        $produk = \App\Models\Product::where('stock', '>', 0)->first();
+        $this->post('/toko/beli/' . $produk->id)->assertRedirect('/toko/masuk');
+        $this->post('/toko/chat', ['buyer_name' => 'Rani', 'product_id' => $produk->id])->assertRedirect('/toko/masuk');
+        $this->get('/toko/checkout')->assertRedirect('/toko/masuk');
+        $this->get('/cara-pakai')->assertOk()->assertSee('Skenario demo terpandu')->assertDontSee('Agen AI toko kamu');
     }
 }
