@@ -17,13 +17,13 @@
     ];
 @endphp
 <a href="/toko/akun" class="text-sm font-medium text-lp-primary">← Akun</a>
-<p class="font-display mt-2 text-xl font-semibold text-slate-900">Pengaturan</p>
+<p class="font-display mt-2 text-xl font-semibold text-lp-ink">Pengaturan</p>
 <div class="mt-2 divide-y divide-slate-100">
     @foreach ($menu as [$url, $judul, $sub, $path])
         <a href="{{ $url }}" class="flex items-center gap-4 py-4">
             <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
             <span class="min-w-0 flex-1 leading-tight">
-                <span class="block font-semibold text-slate-900">{{ $judul }}</span>
+                <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
                 <span class="mt-0.5 block text-[13px] text-slate-500">{{ $sub }}</span>
             </span>
             <span class="text-slate-300">›</span>
@@ -32,12 +32,12 @@
 </div>
 {{-- Pengaturan aplikasi --}}
 <div class="-mx-5 mt-2 h-2 bg-lp-bg"></div>
-<p class="font-display mt-4 text-base font-semibold text-slate-900">Pengaturan aplikasi</p>
+<p class="font-display mt-4 text-base font-semibold text-lp-ink">Pengaturan aplikasi</p>
 <div class="mt-1 divide-y divide-slate-100">
     <div class="flex items-center gap-4 py-4">
         <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4.6-3 7.7-7 9-4-1.3-7-4.4-7-9V6zM12 8v6M9 11h6"/></svg>
         <span class="min-w-0 flex-1 leading-tight">
-            <span class="block font-semibold text-slate-900">Safe mode</span>
+            <span class="block font-semibold text-lp-ink">Safe mode</span>
             <span class="mt-0.5 block text-[13px] text-slate-500">Hanya tampilkan produk yang masih berstok.</span>
         </span>
         <form method="POST" action="/toko/pengaturan/saklar">@csrf
@@ -50,7 +50,7 @@
     <div class="flex items-center gap-4 py-4">
         <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 17a5 5 0 100-10 5 5 0 000 10zM12 2v2M12 20v2M2 12h2M20 12h2M4.5 4.5l1.5 1.5M18 18l1.5 1.5M19.5 4.5L18 6M6 18l-1.5 1.5"/></svg>
         <span class="min-w-0 flex-1 leading-tight">
-            <span class="block font-semibold text-slate-900">Mode tampilan</span>
+            <span class="block font-semibold text-lp-ink">Mode tampilan</span>
             <span class="mt-0.5 block text-[13px] text-slate-500">Mode hemat menyembunyikan foto produk di umpan.</span>
         </span>
         <form method="POST" action="/toko/pengaturan/saklar" class="flex shrink-0 rounded-full border border-slate-300 p-0.5 text-xs font-semibold">@csrf
@@ -61,7 +61,7 @@
     <div class="flex items-center gap-4 py-4">
         <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 21h12M8 21l1-9h6l1 9M10 12V7a2 2 0 014 0v5M5 7h14"/></svg>
         <span class="min-w-0 flex-1 leading-tight">
-            <span class="block font-semibold text-slate-900">Bersihkan cache</span>
+            <span class="block font-semibold text-lp-ink">Bersihkan cache</span>
             <span class="mt-0.5 block text-[13px] text-slate-500">Solusi cepat untuk atasi masalah aplikasi.</span>
         </span>
         <button id="bersih-cache" class="shrink-0 text-sm font-semibold text-lp-primary">Bersihkan</button>
@@ -69,12 +69,12 @@
 </div>
 {{-- Seputar LapakPilot --}}
 <div class="-mx-5 mt-2 h-2 bg-lp-bg"></div>
-<p class="font-display mt-4 text-base font-semibold text-slate-900">Seputar LapakPilot</p>
+<p class="font-display mt-4 text-base font-semibold text-lp-ink">Seputar LapakPilot</p>
 <div class="mt-1 divide-y divide-slate-100">
     @foreach ($seputar as [$url, $judul, $path])
         <a href="{{ $url }}" class="flex items-center gap-4 py-4">
             <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
-            <span class="min-w-0 flex-1 font-semibold text-slate-900">{{ $judul }}</span>
+            <span class="min-w-0 flex-1 font-semibold text-lp-ink">{{ $judul }}</span>
             <span class="text-slate-300">›</span>
         </a>
     @endforeach
@@ -82,13 +82,13 @@
 <div class="-mx-5 mt-2 h-2 bg-lp-bg"></div>
 @auth
     <form method="POST" action="/keluar" class="py-4">@csrf
-        <button class="flex items-center gap-4 font-semibold text-slate-900">
+        <button class="flex items-center gap-4 font-semibold text-lp-ink">
             <svg class="h-7 w-7 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15 4h4v16h-4M10 8l4 4-4 4M14 12H3"/></svg>
             Keluar akun
         </button>
     </form>
 @else
-    <a href="/toko/masuk" class="flex items-center gap-4 py-4 font-semibold text-slate-900">
+    <a href="/toko/masuk" class="flex items-center gap-4 py-4 font-semibold text-lp-ink">
         <svg class="h-7 w-7 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15 4h4v16h-4M10 8l4 4-4 4M14 12H3"/></svg>
         Masuk akun
     </a>

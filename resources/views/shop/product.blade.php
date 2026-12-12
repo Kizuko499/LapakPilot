@@ -12,7 +12,7 @@
 </div>
 <div>
 {{-- Blok harga pola detail marketplace --}}
-<p class="tnum font-display mt-4 text-2xl font-bold text-slate-900">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
+<p class="tnum font-display mt-4 text-2xl font-bold text-lp-ink">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
 <h1 class="mt-1 text-base leading-snug text-slate-800">{{ $product->name }}</h1>
 <p class="tnum mt-1.5 text-xs text-slate-500">Terjual {{ $product->sold_count }} · {{ $product->stock > 0 ? 'Stok ' . $product->stock . ' pcs' : 'Stok habis' }} · Dikirim dari {{ $store->city }}</p>
 <div class="mt-2 flex flex-wrap gap-1.5">
@@ -68,7 +68,7 @@
 </div>
 {{-- Detail dan spesifikasi --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-    <p class="font-display text-sm font-semibold text-slate-900">Detail produk</p>
+    <p class="font-display text-sm font-semibold text-lp-ink">Detail produk</p>
     <dl class="mt-2 space-y-1.5 text-sm">
         <div class="flex justify-between gap-4"><dt class="text-slate-400">Stok</dt><dd class="tnum font-medium">{{ $product->stock > 0 ? $product->stock . ' pcs' : 'Habis' }}</dd></div>
         <div class="flex justify-between gap-4"><dt class="text-slate-400">Harga</dt><dd class="font-medium">{{ $product->negotiable ? 'Bisa ditawar ke agen' : 'Harga pas' }}</dd></div>
@@ -83,7 +83,7 @@
 <a href="/toko/{{ $store->slug }}" class="mt-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:shadow-md">
     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lp-sky font-display text-lg font-bold text-lp-deep">{{ substr($store->name, 0, 1) }}</span>
     <span class="min-w-0 flex-1 leading-tight">
-        <span class="font-display block truncate text-sm font-semibold text-slate-900">{{ $store->name }}</span>
+        <span class="font-display block truncate text-sm font-semibold text-lp-ink">{{ $store->name }}</span>
         <span class="mt-0.5 block text-xs text-slate-500">{{ $store->city }}@if ($store->category) · {{ $store->category }}@endif</span>
         <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI aktif, nego di dalam pagar pemilik</span>
     </span>
@@ -91,7 +91,7 @@
 </a>
 {{-- Lainnya di toko ini, geser menyamping --}}
 @if (($lainnya ?? collect())->isNotEmpty())
-<p class="font-display mt-5 text-base font-semibold text-slate-900">Lainnya di toko ini</p>
+<p class="font-display mt-5 text-base font-semibold text-lp-ink">Lainnya di toko ini</p>
 <div class="mt-3 flex gap-3 overflow-x-auto pb-1">
     @foreach ($lainnya as $p)
         <a href="/toko/produk/{{ $p->id }}" class="w-36 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md">
@@ -102,7 +102,7 @@
             @endif
             <div class="p-2.5">
                 <p class="line-clamp-2 min-h-8 text-xs leading-snug text-slate-800">{{ $p->name }}</p>
-                <p class="tnum font-display mt-0.5 text-sm font-bold text-slate-900">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
+                <p class="tnum font-display mt-0.5 text-sm font-bold text-lp-ink">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
                 <p class="tnum mt-0.5 text-[11px] text-slate-400">Terjual {{ $p->sold_count }}</p>
             </div>
         </a>

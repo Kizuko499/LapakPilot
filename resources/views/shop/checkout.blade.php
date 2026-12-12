@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-display text-lg font-semibold text-slate-900">Checkout</p>
+<p class="font-display text-lg font-semibold text-lp-ink">Checkout</p>
 <form method="POST" action="/toko/checkout" class="mt-3 space-y-3">
     @csrf
     {{-- Kartu alamat pola checkout marketplace --}}
@@ -33,7 +33,7 @@
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
             <div class="flex items-center gap-2">
                 <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ substr($tokoGrup->name, 0, 1) }}</span>
-                <span class="text-sm font-semibold text-slate-900">{{ $tokoGrup->name }}</span>
+                <span class="text-sm font-semibold text-lp-ink">{{ $tokoGrup->name }}</span>
                 <span class="text-xs text-slate-400">{{ $tokoGrup->city }}</span>
             </div>
             <div class="mt-3 divide-y divide-slate-100">
@@ -48,7 +48,7 @@
                         <p class="line-clamp-1 text-sm text-slate-800">{{ $it['product']->name }}</p>
                         <p class="tnum text-[11px] text-slate-400">{{ $it['qty'] }} pcs × Rp{{ number_format($it['product']->price, 0, ',', '.') }}</p>
                     </div>
-                    <p class="tnum text-sm font-semibold text-slate-900">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
+                    <p class="tnum text-sm font-semibold text-lp-ink">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
                 </div>
             @endforeach
             </div>
@@ -78,7 +78,7 @@
         ];
     @endphp
     <div class="rounded-2xl border border-slate-200 bg-white p-4">
-        <p class="font-display text-sm font-semibold text-slate-900">Metode pembayaran</p>
+        <p class="font-display text-sm font-semibold text-lp-ink">Metode pembayaran</p>
         @foreach ($grupMetode as $grup => $daftar)
             <p class="mt-4 text-xs font-bold tracking-wide text-slate-500 uppercase">{{ $grup }}</p>
             <div class="mt-2 space-y-2">
@@ -86,7 +86,7 @@
                     <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 has-checked:border-lp-primary has-checked:bg-lp-sky/10">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-lp-bg text-[11px] font-bold text-lp-deep">{{ $inisial }}</span>
                         <span class="min-w-0 flex-1">
-                            <span class="block text-sm font-semibold text-slate-900">{{ $nama }}</span>
+                            <span class="block text-sm font-semibold text-lp-ink">{{ $nama }}</span>
                             <span class="block truncate text-xs text-slate-500">{{ $ket }}</span>
                         </span>
                         <input type="radio" name="metode" value="{{ $nilai }}" @checked($nilai === 'cod') class="h-4 w-4 shrink-0 accent-lp-primary">
@@ -98,7 +98,7 @@
     </div>
     {{-- Ringkasan pembayaran --}}
     <div class="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
-        <p class="font-display text-sm font-semibold text-slate-900">Ringkasan pembayaran</p>
+        <p class="font-display text-sm font-semibold text-lp-ink">Ringkasan pembayaran</p>
         <div class="mt-3 space-y-2">
             <div class="flex items-center justify-between">
                 <p class="text-slate-500">Subtotal barang</p>
@@ -112,8 +112,8 @@
                     </div>
                 @endforeach
                 <div class="flex items-center justify-between border-t border-slate-100 pt-2">
-                    <p class="font-semibold text-slate-900">Total bayar</p>
-                    <p class="tnum font-display text-base font-bold text-slate-900">Rp{{ number_format($subtotal + array_sum(array_column($ongkirAuto, 'fee')), 0, ',', '.') }}</p>
+                    <p class="font-semibold text-lp-ink">Total bayar</p>
+                    <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal + array_sum(array_column($ongkirAuto, 'fee')), 0, ',', '.') }}</p>
                 </div>
             @else
                 @foreach ($storesToko ?? [] as $ts)
@@ -130,7 +130,7 @@
     <div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
         <div class="leading-tight">
             <p class="text-[11px] text-slate-400">Total bayar</p>
-            <p class="tnum font-display text-base font-bold text-slate-900">Rp{{ number_format($subtotal + (($ongkirAuto ?? null) ? array_sum(array_column($ongkirAuto, 'fee')) : 0), 0, ',', '.') }}</p>
+            <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal + (($ongkirAuto ?? null) ? array_sum(array_column($ongkirAuto, 'fee')) : 0), 0, ',', '.') }}</p>
         </div>
         <button class="btn-press ml-auto rounded-xl bg-lp-primary px-6 py-3 text-sm font-semibold text-white">Buat Pesanan</button>
     </div>

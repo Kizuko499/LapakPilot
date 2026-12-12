@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-display text-lg font-semibold text-slate-900">Buka Toko</p>
+<p class="font-display text-lg font-semibold text-lp-ink">Buka Toko</p>
 <p class="mt-1 text-sm text-slate-500">Halo {{ auth()->user()->name }}, satu langkah lagi jadi penjual. Tokomu langsung dibuatkan Agen AI dengan Pagar Agen bawaan yang aman.</p>
 @if ($errors->any())
     <div class="mt-3 rounded-lg border border-lp-deep/40 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep" role="alert">{{ $errors->first() }}</div>

@@ -1,10 +1,10 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-display text-lg font-semibold text-slate-900">Keranjang</p>
+<p class="font-display text-lg font-semibold text-lp-ink">Keranjang</p>
 @if ($items === [])
     <div class="mt-6 rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center">
         <svg class="mx-auto h-14 w-14 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.3"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>
-        <p class="font-display mt-3 font-semibold text-slate-900">Keranjangmu masih kosong</p>
+        <p class="font-display mt-3 font-semibold text-lp-ink">Keranjangmu masih kosong</p>
         <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Lihat produk di Beranda, atau nego dulu lewat Chat Agen untuk harga spesial.</p>
         <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Lihat produk</a>
     </div>
@@ -15,7 +15,7 @@
             <div class="rounded-2xl border border-slate-200 bg-white p-4">
                 <a href="/toko/{{ $tokoGrup->slug }}" class="flex items-center gap-2">
                     <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ substr($tokoGrup->name, 0, 1) }}</span>
-                    <span class="text-sm font-semibold text-slate-900">{{ $tokoGrup->name }}</span>
+                    <span class="text-sm font-semibold text-lp-ink">{{ $tokoGrup->name }}</span>
                     <span class="text-xs text-slate-400">{{ $tokoGrup->city }}</span>
                 </a>
                 <p class="mt-1 text-[11px] text-slate-400">Checkout dan ongkir dihitung per toko.</p>
@@ -29,7 +29,7 @@
                         @endif
                         <div class="min-w-0 flex-1">
                             <p class="line-clamp-2 text-sm leading-snug text-slate-800">{{ $it['product']->name }}</p>
-                            <p class="tnum font-display mt-1 text-[15px] font-bold text-slate-900">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
+                            <p class="tnum font-display mt-1 text-[15px] font-bold text-lp-ink">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
                             <p class="tnum text-[11px] text-slate-400">Rp{{ number_format($it['product']->price, 0, ',', '.') }}/pcs · stok {{ $it['product']->stock }}</p>
                             <div class="mt-2 flex items-center gap-3">
                                 <form method="POST" action="/toko/keranjang-ubah">@csrf
@@ -64,7 +64,7 @@
     <div class="fixed bottom-16 left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
         <div class="leading-tight">
             <p class="text-[11px] text-slate-400">Subtotal, belum ongkir</p>
-            <p class="tnum font-display text-base font-bold text-slate-900">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
+            <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
         </div>
         <a href="/toko/checkout" class="btn-press ml-auto rounded-xl bg-lp-primary px-8 py-3 text-sm font-semibold text-white">Checkout</a>
     </div>

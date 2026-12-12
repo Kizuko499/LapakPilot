@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-display text-lg font-semibold text-slate-900">Daftar Pembeli</p>
+<p class="font-display text-lg font-semibold text-lp-ink">Daftar Pembeli</p>
 <p class="mt-1 text-sm text-slate-500">Satu akun untuk belanja di semua toko LapakPilot. Pesanan dan chat negomu tersimpan rapi dan tidak tertukar dengan pembeli lain.</p>
 @if ($errors->any())
     <div class="mt-3 rounded-lg border border-lp-deep/40 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep" role="alert">{{ $errors->first() }}</div>

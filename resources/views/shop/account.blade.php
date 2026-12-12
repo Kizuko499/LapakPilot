@@ -14,13 +14,13 @@
     @auth
         <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-lp-sidebar font-display text-xl font-bold text-lp-sky">{{ substr($user->name, 0, 1) }}</span>
         <div class="min-w-0 leading-tight">
-            <p class="font-display truncate text-base font-semibold text-slate-900">{{ $user->name }}</p>
+            <p class="font-display truncate text-base font-semibold text-lp-ink">{{ $user->name }}</p>
             <p class="truncate text-xs text-slate-500">{{ $user->email }} · {{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</p>
         </div>
     @else
         <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-lp-sidebar font-display text-xl font-bold text-lp-sky">{{ $nama ? substr($nama, 0, 1) : '?' }}</span>
         <div class="min-w-0 leading-tight">
-            <p class="font-display truncate text-base font-semibold text-slate-900">{{ $nama ?? 'Belum ada nama' }}</p>
+            <p class="font-display truncate text-base font-semibold text-lp-ink">{{ $nama ?? 'Belum ada nama' }}</p>
             <p class="text-xs text-slate-500">Tamu di LapakPilot</p>
         </div>
     @endauth
@@ -31,19 +31,19 @@
 {{-- Kartu hemat dari nego, keunggulan yang tidak ada di marketplace biasa --}}
 <div class="mt-4 rounded-2xl bg-lp-sidebar p-4 text-white">
     <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">HEMATMU DARI NEGO AGEN</p>
-    <p class="tnum font-display mt-1 text-3xl font-bold">Rp{{ number_format($hematNego ?? 0, 0, ',', '.') }}</p>
+    <p class="tnum font-display mt-1 text-3xl font-bold text-white">Rp{{ number_format($hematNego ?? 0, 0, ',', '.') }}</p>
     <p class="mt-1 text-[13px] leading-snug text-white/80">Selisih harga katalog dan harga final yang kamu bayar. Di LapakPilot harga turun karena kamu menawar, bukan karena voucher.</p>
     <div class="mt-3 grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-3 text-center">
         <a href="/toko/pesanan" class="px-1">
-            <p class="tnum font-display text-lg font-bold">{{ $jumlahPesanan }}</p>
+            <p class="tnum font-display text-lg font-bold text-white">{{ $jumlahPesanan }}</p>
             <p class="text-[11px] text-white/70">Pesanan saya</p>
         </a>
         <a href="/toko/notifikasi" class="px-1">
-            <p class="tnum font-display text-lg font-bold">{{ $jumlahChat }}</p>
+            <p class="tnum font-display text-lg font-bold text-white">{{ $jumlahChat }}</p>
             <p class="text-[11px] text-white/70">Chat dengan agen</p>
         </a>
         <a href="/" class="px-1">
-            <p class="tnum font-display text-lg font-bold">{{ $statusCounts['done'] ?? 0 }}</p>
+            <p class="tnum font-display text-lg font-bold text-white">{{ $statusCounts['done'] ?? 0 }}</p>
             <p class="text-[11px] text-white/70">Pesanan selesai</p>
         </a>
     </div>
@@ -51,7 +51,7 @@
 {{-- Baris status transaksi pola marketplace --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
     <div class="flex items-baseline justify-between">
-        <p class="font-display text-sm font-semibold text-slate-900">Transaksi</p>
+        <p class="font-display text-sm font-semibold text-lp-ink">Transaksi</p>
         <a href="/toko/pesanan" class="text-xs font-semibold text-lp-primary">Lihat semua</a>
     </div>
     <div class="mt-3 flex">
@@ -68,7 +68,7 @@
 </div>
 {{-- Menu lainnya --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-    <p class="font-display text-sm font-semibold text-slate-900">Menu lainnya</p>
+    <p class="font-display text-sm font-semibold text-lp-ink">Menu lainnya</p>
     <div class="mt-3 grid grid-cols-4 gap-y-4 text-center">
         @auth
             @if ($user->store)
@@ -104,7 +104,7 @@
 </div>
 @if ($chatAktif->isNotEmpty())
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
-    <p class="font-display text-sm font-semibold text-slate-900">Chat Nego Aktif</p>
+    <p class="font-display text-sm font-semibold text-lp-ink">Chat Nego Aktif</p>
     <div class="mt-2 space-y-2">
         @foreach ($chatAktif as $c)
             <a href="/toko/chat/{{ $c->id }}" class="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2.5 hover:border-lp-sky">
@@ -121,7 +121,7 @@
 {{-- Profil dan alamat --}}
 @auth
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-    <p class="font-display text-sm font-semibold text-slate-900">Profil dan alamat</p>
+    <p class="font-display text-sm font-semibold text-lp-ink">Profil dan alamat</p>
     <form method="POST" action="/toko/akun/profil" class="mt-3 space-y-3">
         @csrf
         <label class="block">
@@ -146,7 +146,7 @@
 </div>
 @else
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-    <p class="font-display text-sm font-semibold text-slate-900">Nama kamu sebagai tamu</p>
+    <p class="font-display text-sm font-semibold text-lp-ink">Nama kamu sebagai tamu</p>
     <form method="POST" action="/toko/akun" class="mt-3 flex gap-2">
         @csrf
         <input name="buyer_name" required value="{{ $nama }}" placeholder="Nama kamu" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
@@ -164,7 +164,7 @@
 </div>
 @endauth
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
-    <p class="font-display text-sm font-semibold text-slate-900">Untuk pemilik toko</p>
+    <p class="font-display text-sm font-semibold text-lp-ink">Untuk pemilik toko</p>
     @auth
         @if ($user->store)
             <p class="mt-1 text-slate-500">Kamu masuk sebagai penjual, mengelola {{ $user->store->name }}.</p>
@@ -188,7 +188,7 @@
     @endauth
 </div>
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
-    <p class="font-display text-sm font-semibold text-slate-900">Tentang LapakPilot</p>
+    <p class="font-display text-sm font-semibold text-lp-ink">Tentang LapakPilot</p>
     <p class="mt-1 text-slate-500">LapakPilot adalah marketplace tempat tiap toko dilayani agen AI-nya sendiri. Keputusan sensitif seperti refund selalu oleh pemilik toko masing-masing.</p>
 </div>
 @endsection

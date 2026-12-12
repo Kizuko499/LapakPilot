@@ -18,6 +18,8 @@ COPY --from=aset /app/node_modules/@fontsource-variable/plus-jakarta-sans/files/
 COPY --from=aset /app/node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2 ./public/fonts/poppins-500.woff2
 COPY --from=aset /app/node_modules/@fontsource/poppins/files/poppins-latin-600-normal.woff2 ./public/fonts/poppins-600.woff2
 COPY --from=aset /app/node_modules/@fontsource/poppins/files/poppins-latin-700-normal.woff2 ./public/fonts/poppins-700.woff2
+COPY --from=aset /app/node_modules/@fontsource-variable/sora/files/sora-latin-wght-normal.woff2 ./public/fonts/sora-var.woff2
+COPY --from=aset /app/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2 ./public/fonts/jetbrains-mono-var.woff2
 RUN composer install --no-dev --optimize-autoloader \
     && touch database/database.sqlite \
     && chmod -R 775 storage bootstrap/cache database

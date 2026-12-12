@@ -8,14 +8,14 @@
     ];
 @endphp
 <a href="/toko/pengaturan" class="text-sm font-medium text-lp-primary">← Pengaturan</a>
-<p class="font-display mt-2 text-xl font-semibold text-slate-900">Notifikasi</p>
+<p class="font-display mt-2 text-xl font-semibold text-lp-ink">Notifikasi</p>
 <p class="mt-1 text-sm text-slate-500">Atur bagaimana kamu menerima notifikasi belanja dan aktivitas di LapakPilot. Notifikasi tampil di menu Notifikasi dalam aplikasi.</p>
 <div class="mt-2 divide-y divide-slate-100">
     @foreach ($saklar as [$kunci, $judul, $sub, $path])
         <div class="flex items-center gap-4 py-4">
             <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
             <span class="min-w-0 flex-1 leading-tight">
-                <span class="block font-semibold text-slate-900">{{ $judul }}</span>
+                <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
                 <span class="mt-0.5 block text-[13px] text-slate-500">{{ $sub }}</span>
             </span>
             <form method="POST" action="/toko/pengaturan/saklar">@csrf

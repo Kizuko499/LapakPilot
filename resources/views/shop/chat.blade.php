@@ -5,7 +5,7 @@
     <a href="/toko/{{ $store->slug }}" class="flex min-w-0 flex-1 items-center gap-3">
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar font-display text-base font-bold text-lp-sky">{{ substr($store->name, 0, 1) }}</span>
         <span class="min-w-0 leading-tight">
-            <span class="font-display block truncate text-sm font-semibold text-slate-900">{{ $store->name }}</span>
+            <span class="font-display block truncate text-sm font-semibold text-lp-ink">{{ $store->name }}</span>
             @if ($conversation->status === 'waiting_human')
                 <span class="block text-xs font-medium text-lp-deep">Menunggu keputusan pemilik toko</span>
             @else
@@ -24,7 +24,7 @@
         @endif
         <span class="min-w-0 flex-1 leading-tight">
             <span class="block truncate text-sm font-medium text-slate-800">{{ $conversation->product->name }}</span>
-            <span class="tnum font-display block text-sm font-bold text-slate-900">Rp{{ number_format($conversation->product->price, 0, ',', '.') }}</span>
+            <span class="tnum font-display block text-sm font-bold text-lp-ink">Rp{{ number_format($conversation->product->price, 0, ',', '.') }}</span>
         </span>
         @if ($conversation->product->negotiable)
             <span class="shrink-0 rounded-md bg-lp-sky/20 px-2 py-1 text-[11px] font-semibold text-lp-deep">Bisa Nego</span>

@@ -2,11 +2,11 @@
 <div id="katalog" class="mt-5">
     <div class="flex items-baseline gap-2">
         @if ($q !== '')
-            <p class="font-display text-base font-semibold text-slate-900">Hasil untuk "{{ $q }}"</p>
+            <p class="font-display text-base font-semibold text-lp-ink">Hasil untuk "{{ $q }}"</p>
         @elseif ($kategori !== 'semua')
-            <p class="font-display text-base font-semibold text-slate-900">{{ $judulKategori ?? 'Produk' }}</p>
+            <p class="font-display text-base font-semibold text-lp-ink">{{ $judulKategori ?? 'Produk' }}</p>
         @else
-            <p class="font-display text-base font-semibold text-slate-900">{{ $judulUmpan ?? 'Buat kamu' }}</p>
+            <p class="font-display text-base font-semibold text-lp-ink">{{ $judulUmpan ?? 'Buat kamu' }}</p>
         @endif
         <span class="tnum text-xs text-slate-400">{{ $products->count() }} produk</span>
     </div>
@@ -21,7 +21,7 @@
                 @endif
                 <div class="p-3 pb-0">
                     <p class="line-clamp-2 min-h-10 text-sm leading-snug text-slate-800">{{ $p->name }}</p>
-                    <p class="tnum font-display mt-1 text-base font-bold text-slate-900">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
+                    <p class="tnum font-display mt-1 text-base font-bold text-lp-ink">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
                     <div class="mt-1.5 flex flex-wrap items-center gap-1">
                         @if ($p->negotiable)
                             <span class="rounded-md bg-lp-sky/20 px-1.5 py-0.5 text-[11px] font-semibold text-lp-deep">Bisa Nego</span>
@@ -53,7 +53,7 @@
             </div>
         @empty
             <div class="col-span-2 rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center">
-                <p class="font-display font-semibold text-slate-900">Tidak ada produk yang cocok</p>
+                <p class="font-display font-semibold text-lp-ink">Tidak ada produk yang cocok</p>
                 <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Coba kata kunci lain atau kategori Semua. Di LapakPilot kamu juga bisa tanya langsung ke agen toko lewat halaman produk.</p>
                 <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Lihat semua produk</a>
             </div>

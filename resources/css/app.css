@@ -14,9 +14,12 @@
     font-display: swap;
 }
 
-/* Poppins untuk judul dan angka pahlawan, pasangan kontras bagi Plus Jakarta Sans di badan teks.
-   Sistem tipografi mengikuti 7 aturan tipografi web (Learn UI Design): maksimal 3 keluarga huruf,
-   skala rem, hierarki jelas, line-height longgar, panjang baris dibatasi, teks dipecah agar mudah dipindai. */
+/* Kombinasi tiga keluarga huruf LapakPilot:
+   Sora untuk judul, harga, dan angka pahlawan. Bentuk geometrisnya terasa teknologi dan
+   nyambung dengan logo pesawat kertas.
+   Plus Jakarta Sans untuk badan teks. Huruf asli Jakarta, terbaca enak di ukuran kecil HP.
+   JetBrains Mono untuk jurnal agen, endpoint API, dan label teknis.
+   Poppins lama tetap dimuat sebagai cadangan. */
 @font-face {
     font-family: 'Poppins';
     src: url('/fonts/poppins-500.woff2') format('woff2');
@@ -39,9 +42,25 @@
     font-display: swap;
 }
 
+@font-face {
+    font-family: 'Sora';
+    src: url('/fonts/sora-var.woff2') format('woff2');
+    font-weight: 400 800;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('/fonts/jetbrains-mono-var.woff2') format('woff2');
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 @theme {
     --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'Poppins', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+    --font-display: 'Sora', 'Poppins', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     /* Rampa netral bertinta tinta biru brand; permukaan tenang, warna tinggal di aksen dan momen. */
     --color-lp-sidebar: #172554;
     --color-lp-deep: #1e40af;
@@ -49,6 +68,12 @@
     --color-lp-sky: #7dd3fc;
     --color-lp-bg: #f6f8fa;
     --color-lp-green: #4ade80;
+    /* Pewarnaan teks: tinta navy untuk judul dan harga, abu kebiruan untuk badan,
+       abu redup untuk keterangan, hijau tua terbaca untuk status positif di atas putih. */
+    --color-lp-ink: #172554;
+    --color-lp-body: #334155;
+    --color-lp-muted: #64748b;
+    --color-lp-positif: #15803d;
     --color-lp-ungu: #7c3aed;
 }
 
@@ -57,9 +82,20 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Aturan ruang: badan teks bernafas di 1.55 kali ukuran huruf, judul besar justru rapat. */
-body {
-    line-height: 1.55;
+/* Aturan ruang: badan teks bernafas di 1.55 kali ukuran huruf, judul besar justru rapat.
+   Warna dasar di layer base supaya kelas utilitas seperti text-white tetap menang. */
+@layer base {
+    body {
+        line-height: 1.55;
+        color: var(--color-lp-body);
+    }
+    h1, h2, h3, .font-display {
+        color: var(--color-lp-ink);
+    }
+    ::selection {
+        background: var(--color-lp-sky);
+        color: var(--color-lp-sidebar);
+    }
 }
 .font-display {
     letter-spacing: -0.01em;

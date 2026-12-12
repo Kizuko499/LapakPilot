@@ -12,10 +12,7 @@
 {{-- Bar platform: halaman utama adalah marketplace banyak toko, bukan satu toko --}}
 <div class="mb-3 flex items-center gap-2.5">
     @include('partials.logo')
-    <div class="min-w-0 leading-tight">
-        <p class="font-display truncate text-sm font-semibold text-slate-900">LapakPilot</p>
-        <p class="flex items-center gap-1.5 text-xs whitespace-nowrap text-slate-500">Marketplace agen AI <span class="inline-flex items-center gap-1 font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>{{ $stores->count() }} toko</span></p>
-    </div>
+    <p class="font-display truncate text-lg font-bold text-lp-ink">LapakPilot</p>
     @auth
         @if (auth()->user()->store)
             <a href="/konsol" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-primary hover:underline">Konsolku →</a>
@@ -40,7 +37,7 @@
 {{-- Hero keunggulan: layar pertama membuktikan ide produk, contoh nego nyata sampai deal --}}
 <div class="rise mt-3 rounded-2xl bg-lp-sidebar p-4 text-white">
     <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">AGEN TOKO 24 JAM</p>
-    <p class="font-display mt-1 text-xl font-bold leading-snug">Tawar langsung, agen toko yang menjawab.</p>
+    <p class="font-display mt-1 text-xl font-bold leading-snug text-white">Tawar langsung, agen toko yang menjawab.</p>
     <p class="mt-1 text-[13px] leading-snug text-white/80">Setiap toko punya agen AI yang bernegosiasi di dalam pagar harga pemiliknya. Kamu menawar, agen membalas saat itu juga.</p>
     <div class="mt-3 rounded-2xl bg-white p-3 text-slate-800">
         <div class="flex"><p class="ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-lp-sky/20 px-3 py-2 text-[13px] text-lp-deep">Kak, Runner X bisa <b class="tnum">Rp180.000</b>?</p></div>
@@ -61,14 +58,14 @@
 </div>
 {{-- Toko pilihan: kartu toko yang bisa digeser, pola strip toko marketplace --}}
 <div class="mt-5 flex items-baseline gap-2">
-    <p class="font-display text-base font-semibold text-slate-900">Toko pilihan</p>
+    <p class="font-display text-base font-semibold text-lp-ink">Toko pilihan</p>
     <span class="text-xs text-slate-400">semua dilayani agen AI</span>
 </div>
 <div class="mt-3 flex gap-3 overflow-x-auto pb-1">
     @foreach ($stores as $t)
         <a href="/toko/{{ $t->slug }}" class="w-36 shrink-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md">
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-lp-sky font-display text-base font-bold text-lp-deep">{{ substr($t->name, 0, 1) }}</span>
-            <p class="mt-2 truncate text-sm font-semibold text-slate-900">{{ $t->name }}</p>
+            <p class="mt-2 truncate text-sm font-semibold text-lp-ink">{{ $t->name }}</p>
             <p class="truncate text-[11px] text-slate-500">{{ $t->city }}@if ($t->category) · {{ $t->category }}@endif</p>
             <p class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen aktif</p>
         </a>
