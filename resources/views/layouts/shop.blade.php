@@ -38,12 +38,15 @@
             ['/toko/akun', 'Akun', request()->is('toko/akun')],
         ];
         $isiKeranjang = collect(session('cart', []))->sum();
+        // Bahasa dari Pengaturan menerjemahkan menu utama.
+        $bahasaEn = (session('preferensi.bahasa') ?? auth()->user()?->preferences['bahasa'] ?? 'id') === 'en';
+        $labelEn = ['Beranda' => 'Home', 'Keranjang' => 'Cart', 'Pesanan' => 'Orders', 'Notifikasi' => 'Notifications', 'Akun' => 'Account'];
     @endphp
     <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white">
         @foreach ($nav as [$url, $label, $aktif])
             <a href="{{ $url }}" class="relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] {{ $aktif ? 'font-medium text-lp-primary' : 'text-slate-400' }}">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko[$label] !!}</svg>
-                {{ $label }}
+                {{ $bahasaEn ? $labelEn[$label] : $label }}
                 @if ($label === 'Keranjang' && $isiKeranjang > 0)
                     <span class="tnum absolute top-1.5 right-1/2 translate-x-6 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
                 @endif

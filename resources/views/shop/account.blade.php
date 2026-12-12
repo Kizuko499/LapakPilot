@@ -65,7 +65,12 @@
 </div>
 {{-- Menu lainnya --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-    <p class="font-display text-sm font-semibold text-slate-900">Menu lainnya</p>
+    <p class="font-display flex items-center text-sm font-semibold text-slate-900">Menu lainnya
+        <a href="/toko/pengaturan" class="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-lp-primary">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.9 2.9l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.9-2.9l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.9-2.9l.1.1a1.7 1.7 0 001.9.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.9 2.9l-.1.1a1.7 1.7 0 00-.3 1.9v0a1.7 1.7 0 001.5 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+            Pengaturan
+        </a>
+    </p>
     <div class="mt-3 grid grid-cols-4 gap-y-4 text-center">
         @auth
             @if ($user->store)
@@ -93,9 +98,9 @@
             <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0"/></svg>
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Notifikasi</span>
         </a>
-        <a href="/developers" class="group">
-            <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>
-            <span class="mt-1 block text-[11px] font-medium text-slate-600">API publik</span>
+        <a href="/toko/pengaturan" class="group">
+            <svg class="mx-auto h-7 w-7 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.9 2.9l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.9-2.9l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.9-2.9l.1.1a1.7 1.7 0 001.9.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.9 2.9l-.1.1a1.7 1.7 0 00-.3 1.9v0a1.7 1.7 0 001.5 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+            <span class="mt-1 block text-[11px] font-medium text-slate-600">Pengaturan</span>
         </a>
     </div>
 </div>

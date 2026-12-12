@@ -24,6 +24,10 @@ class ShopController extends Controller {
         } elseif ($kat !== 'laris') {
             $kat = 'semua';
         }
+        // Safe mode dari Pengaturan: hanya produk yang masih berstok yang ditampilkan.
+        if ($this->preferensi()['safe_mode']) {
+            $query->where('stock', '>', 0);
+        }
         // Umpan "Buat kamu" menaruh yang paling laris di depan, pola beranda marketplace.
         $query->orderByDesc('sold_count')->orderBy('name');
         return [$query->get(), $q, $kat];
@@ -257,5 +261,85 @@ class ShopController extends Controller {
         $data = $request->validate(['buyer_name' => ['required', 'string', 'max:60']]);
         session(['buyer_name' => $data['buyer_name']]);
         return back()->with('sukses', 'Nama tersimpan. Pesanan dan notifikasi akan memakai nama ini.');
+    }
+
+    /** Preferensi pembeli: tersimpan di akun bila masuk, di sesi bila tamu. */
+    public function preferensi(): array {
+        $bawaan = ['bahasa' => 'id', 'safe_mode' => false, 'mode_tampilan' => 'normal',
+            'notif_pesanan' => true, 'notif_chat' => true, 'notif_promo' => false,
+            'privasi_kota' => true, 'privasi_personalisasi' => true];
+        $tersimpan = auth()->user()?->preferences ?? session('preferensi', []);
+        return array_merge($bawaan, is_array($tersimpan) ? $tersimpan : []);
+    }
+
+    private function simpanPreferensi(array $ubah): void {
+        $baru = array_merge($this->preferensi(), $ubah);
+        if (auth()->check()) {
+            auth()->user()->update(['preferences' => $baru]);
+        }
+        session(['preferensi' => $baru]);
+    }
+
+    public function pengaturan() {
+        return view('shop.pengaturan', ['store' => null, 'user' => auth()->user(),
+            'nama' => session('buyer_name') ?? auth()->user()?->name, 'pref' => $this->preferensi()]);
+    }
+    public function pengaturanProfil() {
+        return view('shop.pengaturan-profil', ['store' => null, 'user' => auth()->user(),
+            'nama' => session('buyer_name') ?? auth()->user()?->name]);
+    }
+    public function pengaturanAlamat() {
+        return view('shop.pengaturan-alamat', ['store' => null, 'user' => auth()->user(),
+            'nama' => session('buyer_name') ?? auth()->user()?->name]);
+    }
+    public function pengaturanKeamanan() {
+        return view('shop.pengaturan-keamanan', ['store' => null, 'user' => auth()->user()]);
+    }
+    public function ubahSandi(Request $request) {
+        $data = $request->validate([
+            'sandi_lama' => ['required', 'string'],
+            'sandi_baru' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi_lama'], auth()->user()->password)) {
+            return back()->withErrors(['sandi_lama' => 'Kata sandi lama tidak cocok.']);
+        }
+        auth()->user()->update(['password' => $data['sandi_baru']]);
+        return back()->with('sukses', 'Kata sandi berhasil diubah.');
+    }
+    public function pengaturanBahasa() {
+        return view('shop.pengaturan-bahasa', ['store' => null, 'pref' => $this->preferensi()]);
+    }
+    public function simpanBahasa(Request $request) {
+        $data = $request->validate(['bahasa' => ['required', 'in:id,en']]);
+        $this->simpanPreferensi(['bahasa' => $data['bahasa']]);
+        return back()->with('sukses', $data['bahasa'] === 'en'
+            ? 'Language saved. Main menus now use English.'
+            : 'Bahasa tersimpan. Menu utama memakai Bahasa Indonesia.');
+    }
+    public function pengaturanNotifikasi() {
+        return view('shop.pengaturan-notifikasi', ['store' => null, 'pref' => $this->preferensi()]);
+    }
+    public function pengaturanPrivasi() {
+        return view('shop.pengaturan-privasi', ['store' => null, 'user' => auth()->user(),
+            'nama' => session('buyer_name') ?? auth()->user()?->name, 'pref' => $this->preferensi()]);
+    }
+    /** Satu pintu simpan saklar Pengaturan: notifikasi, privasi, safe mode, mode tampilan. */
+    public function simpanSaklar(Request $request) {
+        $kunci = ['safe_mode', 'notif_pesanan', 'notif_chat', 'notif_promo', 'privasi_kota', 'privasi_personalisasi'];
+        $ubah = [];
+        foreach ($kunci as $k) {
+            if ($request->has($k)) $ubah[$k] = $request->boolean($k);
+        }
+        if ($request->has('mode_tampilan')) {
+            $ubah['mode_tampilan'] = $request->validate(['mode_tampilan' => ['in:normal,hemat']])['mode_tampilan'];
+        }
+        $this->simpanPreferensi($ubah);
+        return back()->with('sukses', 'Pengaturan tersimpan.');
+    }
+    public function syarat() {
+        return view('shop.syarat', ['store' => null]);
+    }
+    public function pemberitahuanPrivasi() {
+        return view('shop.pemberitahuan-privasi', ['store' => null]);
     }
 }

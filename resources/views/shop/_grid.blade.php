@@ -14,7 +14,7 @@
         @forelse ($products as $p)
             <div class="rise overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-md" style="--d: {{ $loop->index * 50 }}ms">
             <a href="/toko/produk/{{ $p->id }}" class="block">
-                @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
+                @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))) && (session('preferensi.mode_tampilan') ?? 'normal') !== 'hemat')
                     <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
                 @else
                     <div class="flex aspect-square items-center justify-center bg-lp-bg text-4xl font-bold text-lp-deep">{{ mb_substr($p->name, 0, 1) }}</div>

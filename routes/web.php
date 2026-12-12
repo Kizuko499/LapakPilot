@@ -94,5 +94,18 @@ Route::post('/toko/checkout', [ShopController::class, 'checkout']);
 Route::get('/toko/notifikasi', [ShopController::class, 'notifications']);
 Route::get('/toko/akun', [ShopController::class, 'account']);
 Route::post('/toko/akun', [ShopController::class, 'setAccount']);
+// Pengaturan pembeli ala marketplace: profil, alamat, keamanan, bahasa, notifikasi, privasi.
+Route::get('/toko/pengaturan', [ShopController::class, 'pengaturan']);
+Route::get('/toko/pengaturan/profil', [ShopController::class, 'pengaturanProfil']);
+Route::get('/toko/pengaturan/alamat', [ShopController::class, 'pengaturanAlamat']);
+Route::get('/toko/pengaturan/keamanan', [ShopController::class, 'pengaturanKeamanan']);
+Route::post('/toko/pengaturan/keamanan/sandi', [ShopController::class, 'ubahSandi'])->middleware('auth');
+Route::get('/toko/pengaturan/bahasa', [ShopController::class, 'pengaturanBahasa']);
+Route::post('/toko/pengaturan/bahasa', [ShopController::class, 'simpanBahasa']);
+Route::get('/toko/pengaturan/notifikasi', [ShopController::class, 'pengaturanNotifikasi']);
+Route::get('/toko/pengaturan/privasi', [ShopController::class, 'pengaturanPrivasi']);
+Route::post('/toko/pengaturan/saklar', [ShopController::class, 'simpanSaklar']);
+Route::get('/toko/syarat', [ShopController::class, 'syarat']);
+Route::get('/toko/pemberitahuan-privasi', [ShopController::class, 'pemberitahuanPrivasi']);
 // Halaman etalase per toko; ditaruh paling akhir supaya tidak menelan rute /toko/* yang khusus.
 Route::get('/toko/{store:slug}', [ShopController::class, 'storefront']);
