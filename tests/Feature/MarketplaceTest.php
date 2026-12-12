@@ -62,7 +62,7 @@ class MarketplaceTest extends TestCase
         $this->post('/toko/keranjang/' . $sepatu->id);
         $this->post('/toko/keranjang/' . $tws->id);
         $this->post('/toko/checkout', [
-            'buyer_name' => 'Rani', 'alamat' => 'Jl. Uji No. 1', 'tujuan' => 'luar', 'metode' => 'transfer',
+            'buyer_name' => 'Rani', 'alamat' => 'Jl. Uji No. 1', 'tujuan' => 'luar', 'metode' => 'va_bca',
         ])->assertRedirect();
         $this->assertDatabaseHas('orders', ['buyer_name' => 'Rani', 'product_id' => $sepatu->id, 'store_id' => $sepatu->store_id]);
         $this->assertDatabaseHas('orders', ['buyer_name' => 'Rani', 'product_id' => $tws->id, 'store_id' => $tws->store_id]);

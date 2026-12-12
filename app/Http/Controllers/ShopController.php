@@ -201,7 +201,7 @@ class ShopController extends Controller {
             'buyer_name' => ['required', 'string', 'max:60'],
             'alamat' => ['required', 'string', 'max:300'],
             'tujuan' => ['nullable', 'in:semarang,luar'],
-            'metode' => ['required', 'in:cod,transfer'],
+            'metode' => ['required', 'in:cod,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata'],
         ]);
         [$items] = $this->isiKeranjang();
         if ($items === []) return redirect('/');
@@ -227,10 +227,19 @@ class ShopController extends Controller {
         if ($user && ! $user->address) {
             $user->update(['address' => $data['alamat']]);
         }
+        $labelMetode = [
+            'cod' => 'di tempat (COD)',
+            'ewallet_gopay' => 'lewat e-wallet GoPay', 'ewallet_ovo' => 'lewat e-wallet OVO',
+            'ewallet_dana' => 'lewat e-wallet DANA', 'ewallet_shopeepay' => 'lewat e-wallet ShopeePay',
+            'ewallet_linkaja' => 'lewat e-wallet LinkAja',
+            'va_bca' => 'lewat Virtual Account BCA', 'va_mandiri' => 'lewat Virtual Account Mandiri',
+            'va_bri' => 'lewat Virtual Account BRI', 'va_bni' => 'lewat Virtual Account BNI',
+            'va_bsi' => 'lewat Virtual Account BSI', 'va_permata' => 'lewat Virtual Account Permata',
+        ][$data['metode']];
         session()->forget('cart');
         session(['buyer_name' => $data['buyer_name']]);
         return redirect('/toko/pesanan?nama=' . urlencode($data['buyer_name']))
-            ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Total ongkir Rp' . number_format($totalOngkir, 0, ',', '.') . ($user?->city ? ' terdeteksi otomatis dari kota profilmu' : '') . ', dibayar ' . ($data['metode'] === 'cod' ? 'di tempat (COD)' : 'lewat transfer') . '.');
+            ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Total ongkir Rp' . number_format($totalOngkir, 0, ',', '.') . ($user?->city ? ' terdeteksi otomatis dari kota profilmu' : '') . ', dibayar ' . $labelMetode . '. Petunjuk pembayaran dikirim sesudah pesanan dibuat.');
     }
 
     public function notifications() {

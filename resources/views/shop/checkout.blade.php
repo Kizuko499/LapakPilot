@@ -54,25 +54,47 @@
             </div>
         </div>
     @endforeach
-    {{-- Metode pembayaran sebagai kartu radio --}}
+    {{-- Metode pembayaran berkelompok ala marketplace: COD, e-wallet, virtual account bank --}}
+    @php
+        $grupMetode = [
+            'Bayar di Tempat' => [
+                ['cod', 'COD', 'Bayar di tempat saat barang tiba', 'C'],
+            ],
+            'E-Wallet' => [
+                ['ewallet_gopay', 'GoPay', 'Saldo e-wallet GoPay', 'G'],
+                ['ewallet_ovo', 'OVO', 'Saldo e-wallet OVO', 'O'],
+                ['ewallet_dana', 'DANA', 'Saldo e-wallet DANA', 'D'],
+                ['ewallet_shopeepay', 'ShopeePay', 'Saldo e-wallet ShopeePay', 'S'],
+                ['ewallet_linkaja', 'LinkAja', 'Saldo e-wallet LinkAja', 'L'],
+            ],
+            'Virtual Account' => [
+                ['va_bca', 'BCA Virtual Account', 'Nomor VA dikirim sesudah pesanan dibuat', 'BCA'],
+                ['va_mandiri', 'Mandiri Virtual Account', 'Nomor VA dikirim sesudah pesanan dibuat', 'M'],
+                ['va_bri', 'BRI Virtual Account', 'Nomor VA dikirim sesudah pesanan dibuat', 'BRI'],
+                ['va_bni', 'BNI Virtual Account', 'Nomor VA dikirim sesudah pesanan dibuat', 'BNI'],
+                ['va_bsi', 'BSI Virtual Account', 'Nomor VA dikirim sesudah pesanan dibuat', 'BSI'],
+                ['va_permata', 'Permata Virtual Account', 'Nomor VA dikirim sesudah pesanan dibuat', 'P'],
+            ],
+        ];
+    @endphp
     <div class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="font-display text-sm font-semibold text-slate-900">Metode pembayaran</p>
-        <div class="mt-3 space-y-2">
-            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 has-checked:border-lp-primary has-checked:bg-lp-sky/10">
-                <input type="radio" name="metode" value="cod" checked class="h-4 w-4 accent-lp-primary">
-                <span class="flex-1">
-                    <span class="block text-sm font-semibold text-slate-900">COD</span>
-                    <span class="block text-xs text-slate-500">Bayar di tempat saat barang tiba</span>
-                </span>
-            </label>
-            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 has-checked:border-lp-primary has-checked:bg-lp-sky/10">
-                <input type="radio" name="metode" value="transfer" class="h-4 w-4 accent-lp-primary">
-                <span class="flex-1">
-                    <span class="block text-sm font-semibold text-slate-900">Transfer</span>
-                    <span class="block text-xs text-slate-500">Petunjuk transfer dikirim sesudah pesanan dibuat</span>
-                </span>
-            </label>
-        </div>
+        @foreach ($grupMetode as $grup => $daftar)
+            <p class="mt-4 text-xs font-bold tracking-wide text-slate-500 uppercase">{{ $grup }}</p>
+            <div class="mt-2 space-y-2">
+                @foreach ($daftar as [$nilai, $nama, $ket, $inisial])
+                    <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3 has-checked:border-lp-primary has-checked:bg-lp-sky/10">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-lp-bg text-[11px] font-bold text-lp-deep">{{ $inisial }}</span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-semibold text-slate-900">{{ $nama }}</span>
+                            <span class="block truncate text-xs text-slate-500">{{ $ket }}</span>
+                        </span>
+                        <input type="radio" name="metode" value="{{ $nilai }}" @checked($nilai === 'cod') class="h-4 w-4 shrink-0 accent-lp-primary">
+                    </label>
+                @endforeach
+            </div>
+        @endforeach
+        <p class="mt-3 text-[11px] text-slate-400">Pembayaran di LapakPilot masih simulasi demo. Petunjuk e-wallet dan nomor Virtual Account dikirim sesudah pesanan dibuat, tidak ada saldo yang dipotong.</p>
     </div>
     {{-- Ringkasan pembayaran --}}
     <div class="rounded-2xl border border-slate-200 bg-white p-4 text-sm">

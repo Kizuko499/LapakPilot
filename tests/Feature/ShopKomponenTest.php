@@ -43,7 +43,7 @@ class ShopKomponenTest extends TestCase
         $tas = Product::where('name', 'Sepatu Kanvas Kyo')->firstOrFail(); // stok 3
         session(['cart' => [$tas->id => 5]]);
         $this->post('/toko/checkout', [
-            'buyer_name' => 'Rani', 'alamat' => 'Jl. X', 'tujuan' => 'luar', 'metode' => 'transfer',
+            'buyer_name' => 'Rani', 'alamat' => 'Jl. X', 'tujuan' => 'luar', 'metode' => 'ewallet_dana',
         ]);
         $this->assertSame(66, Order::where('store_id', $tas->store_id)->count());
     }
