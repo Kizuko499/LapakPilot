@@ -57,14 +57,16 @@ class RekapController extends Controller {
         return response()->streamDownload(function () use ($orders) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8 dengan benar
-            fputcsv($out, ['Tanggal', 'ID Pesanan', 'Produk', 'Pembeli', 'Qty', 'Harga Final (Rp)', 'Sumber', 'Status'], ';');
+            fwrite($out, "sep=;\r\n"); // Excel langsung memisah kolom tanpa wizard impor
+            fputcsv($out, ['Tanggal', 'Jam', 'ID Pesanan', 'Produk', 'Pembeli', 'Qty', 'Harga Final (Rp)', 'Sumber', 'Status'], ';');
             foreach ($orders as $o) {
                 fputcsv($out, [
-                    $o->created_at->format('Y-m-d H:i'), $o->id, $o->product->name ?? 'Produk',
-                    $o->buyer_name, $o->qty, $o->final_price,
+                    $o->created_at->format('d/m/Y'), $o->created_at->format('H:i'), $o->id,
+                    $o->product->name ?? 'Produk', $o->buyer_name, $o->qty, $o->final_price,
                     $o->source === 'agent' ? 'Agen' : 'Manual', \App\Support\StatusPesanan::label($o->status),
                 ], ';');
             }
+            fputcsv($out, ['', '', '', '', 'TOTAL', (int) $orders->sum('qty'), (int) $orders->sum('final_price'), '', $orders->count() . ' pesanan'], ';');
             fclose($out);
         }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }

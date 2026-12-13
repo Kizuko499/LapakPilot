@@ -18,19 +18,21 @@
             'Keranjang' => '<path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h7.9a1.5 1.5 0 0 0 1.5-1.2L20 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
             'Pesanan' => '<path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8"/><path d="M12 12.5V20"/>',
             'Notifikasi' => '<path d="M6 16v-4a6 6 0 1112 0v4l1 3H5z"/><path d="M10.3 21a1.9 1.9 0 003.4 0"/>',
+            'Asisten' => '<path d="M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/>',
             'Akun' => '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/>',
         ];
         $nav = [
             ['/', 'Beranda', request()->is('/')],
             ['/toko/keranjang', 'Keranjang', request()->is('toko/keranjang') || request()->is('toko/checkout')],
             ['/toko/pesanan', 'Pesanan', request()->is('toko/pesanan')],
+            ['/toko/asisten', 'Asisten', request()->is('toko/asisten')],
             ['/toko/notifikasi', 'Notifikasi', request()->is('toko/notifikasi')],
             ['/toko/akun', 'Akun', request()->is('toko/akun')],
         ];
         $isiKeranjang = collect(session('cart', []))->sum();
         // Bahasa dari Pengaturan menerjemahkan menu utama.
         $bahasaEn = (session('preferensi.bahasa') ?? auth()->user()?->preferences['bahasa'] ?? 'id') === 'en';
-        $labelEn = ['Beranda' => 'Home', 'Keranjang' => 'Cart', 'Pesanan' => 'Orders', 'Notifikasi' => 'Notifications', 'Akun' => 'Account'];
+        $labelEn = ['Beranda' => 'Home', 'Keranjang' => 'Cart', 'Pesanan' => 'Orders', 'Asisten' => 'Assistant', 'Notifikasi' => 'Notifications', 'Akun' => 'Account'];
     @endphp
     <header class="sticky top-0 z-20 hidden border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:block">
         <div class="flex items-center gap-6 px-8 py-3">

@@ -1,0 +1,43 @@
+@extends('layouts.shop')
+@section('content')
+<div class="mx-auto w-full max-w-2xl">
+    <p class="font-display text-lg font-semibold text-lp-ink">Asisten Belanja</p>
+    <p class="mt-1 text-sm text-slate-500">Sebut barang dan anggaranmu, asisten mencarikan yang paling mendekati dari katalog semua toko. Asisten ini hanya membantu belanja dan tidak bisa membuka data toko.</p>
+    <div class="mt-4 space-y-3">
+        @forelse ($riwayat as $r)
+            <div class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-white text-slate-700 border border-slate-200' }} w-fit max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}</div>
+            @if (! empty($r['produk']))
+                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    @foreach ($r['produk'] as $x)
+                        <a href="/toko/produk/{{ $x['id'] }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md">
+                            @if ($x['image'] && file_exists(public_path(ltrim($x['image'], '/'))))
+                                <img src="{{ $x['image'] }}" alt="{{ $x['name'] }}" class="aspect-square w-full object-cover" loading="lazy">
+                            @endif
+                            <div class="p-2.5">
+                                <p class="line-clamp-2 min-h-8 text-xs leading-snug text-slate-800">{{ $x['name'] }}</p>
+                                <p class="tnum font-display mt-0.5 text-sm font-bold text-lp-ink">Rp{{ number_format($x['price'], 0, ',', '.') }}</p>
+                                <p class="mt-0.5 text-[11px] text-slate-400">{{ $x['store'] }}{{ $x['negotiable'] ? ' · bisa nego' : '' }}</p>
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
+        @empty
+            <p class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">Halo, lagi cari apa? Misalnya: cari sepatu lari sekitar 200 ribu.</p>
+        @endforelse
+    </div>
+    <div class="mt-4 flex flex-wrap gap-1.5">
+        @foreach (['Cari sepatu lari sekitar 200 ribu', 'Sepatu putih di bawah 150 ribu', 'Yang bisa nego sekitar 100 ribu'] as $cepat)
+            <form method="POST" action="/toko/asisten">@csrf
+                <input type="hidden" name="pesan" value="{{ $cepat }}">
+                <button class="btn-press rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-lp-primary hover:text-lp-deep">{{ $cepat }}</button>
+            </form>
+        @endforeach
+    </div>
+    <form method="POST" action="/toko/asisten" class="mt-3 flex gap-2">
+        @csrf
+        <input name="pesan" required maxlength="500" placeholder="Cari barang sesuai anggaranmu..." class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
+    </form>
+</div>
+@endsection

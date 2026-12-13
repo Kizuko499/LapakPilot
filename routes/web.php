@@ -60,6 +60,8 @@ Route::middleware('penjual')->group(function () {
     Route::put('/pemasok/{supplier}', [SupplierController::class, 'update']);
     Route::delete('/pemasok/{supplier}', [SupplierController::class, 'destroy']);
     Route::post('/profil-toko', [StoreProfileController::class, 'update']);
+    Route::get('/asisten', [\App\Http\Controllers\AsistenController::class, 'penjual']);
+    Route::post('/asisten', [\App\Http\Controllers\AsistenController::class, 'tanyaPenjual']);
     Route::get('/rekap', [RekapController::class, 'index']);
     Route::get('/rekap/ekspor.csv', [RekapController::class, 'eksporCsv']);
     Route::get('/rekap/ekspor.pdf', [RekapController::class, 'eksporPdf']);
@@ -87,6 +89,8 @@ Route::post('/toko/chat', [ShopController::class, 'startChat'])->middleware('aut
 Route::get('/toko/chat/{conversation}', [ShopController::class, 'chat'])->middleware('auth');
 Route::post('/toko/chat/{conversation}/pesan', [ShopController::class, 'send'])->middleware('auth');
 Route::get('/toko/pesanan', [ShopController::class, 'orders'])->middleware('auth');
+Route::get('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'pembeli'])->middleware('auth');
+Route::post('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'tanyaPembeli'])->middleware('auth');
 Route::get('/toko/keranjang', [ShopController::class, 'cart'])->middleware('auth');
 Route::post('/toko/keranjang/{product}', [ShopController::class, 'addToCart'])->middleware('auth');
 Route::post('/toko/beli/{product}', [ShopController::class, 'beliLangsung'])->middleware('auth');
