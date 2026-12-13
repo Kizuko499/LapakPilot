@@ -84,7 +84,7 @@ class UjiBugTest extends TestCase
 
     public function test_sapuan_semua_halaman_utama_200(): void
     {
-        $conv = Conversation::create(['store_id' => Store::first()->id, 'buyer_name' => 'Rani', 'status' => 'agent']);
+        $conv = Conversation::create(['store_id' => Store::first()->id, 'user_id' => auth()->id(), 'buyer_name' => 'Rani', 'status' => 'agent']);
         $produk = Product::firstOrFail();
         foreach (['/', '/kotak-masuk', '/kotak-masuk/' . $conv->id, '/persetujuan', '/katalog', '/katalog/baru',
             '/katalog/' . $produk->id . '/ubah', '/margin', '/pagar', '/rekap', '/cara-pakai', '/pesanan', '/pemasok',

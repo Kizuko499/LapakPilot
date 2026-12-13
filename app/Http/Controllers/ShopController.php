@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Store;
 use App\Services\Agent\AgentService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 class ShopController extends Controller {
     /** Saring produk ala marketplace: pencarian nama + kategori ikon (nego, harga pas, stok menipis, terlaris). */
     private function saringProduk(Request $request, $query): array {
@@ -42,12 +43,14 @@ class ShopController extends Controller {
     }
 
     public function storefront(Request $request, Store $store) {
+        abort_unless($store->is_active, 404);
         [$products, $q, $kat] = $this->saringProduk($request,
             $store->products()->where('is_active', true));
         return view('shop.store', ['store' => $store, 'products' => $products, 'q' => $q, 'kategori' => $kat]);
     }
 
     public function product(Product $product) {
+        abort_unless($product->is_active && $product->store?->is_active, 404);
         $lainnya = $product->store->products()->where('is_active', true)
             ->whereKeyNot($product->id)->orderByDesc('sold_count')->limit(6)->get();
         return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya]);
@@ -59,7 +62,10 @@ class ShopController extends Controller {
             'pesan_awal' => ['nullable', 'string', 'max:300'],
         ]);
         // Chat dilayani agen toko pemilik produk; tanpa produk, pakai toko pertama.
-        $produkChat = !empty($data['product_id']) ? Product::find($data['product_id']) : null;
+        $produkChat = !empty($data['product_id']) ? Product::with('store')->find($data['product_id']) : null;
+        if (!empty($data['product_id'])) {
+            abort_unless($produkChat && $produkChat->is_active && $produkChat->store?->is_active, 404);
+        }
         $conv = Conversation::create(['store_id' => $produkChat->store_id ?? Store::firstOrFail()->id,
             'user_id' => auth()->id(),
             'buyer_name' => $data['buyer_name'], 'product_id' => $data['product_id'] ?? null, 'status' => 'agent']);
@@ -68,10 +74,13 @@ class ShopController extends Controller {
         return redirect('/toko/chat/' . $conv->id);
     }
     public function chat(Conversation $conversation) {
+        // Hanya pemilik percakapan; data lama tanpa user_id tidak dibuka ke akun mana pun.
+        abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
         return view('shop.chat', ['store' => $conversation->store, 'conversation' => $conversation,
             'messages' => $conversation->messages()->orderBy('id')->get()]);
     }
     public function send(Request $request, Conversation $conversation, AgentService $agent) {
+        abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
         $data = $request->validate(['body' => ['required', 'string', 'max:1000']]);
         if ($conversation->status === 'agent') {
             $agent->handle($conversation, $data['body']);
@@ -84,9 +93,11 @@ class ShopController extends Controller {
     private function milikPembeli($query, ?string $nama) {
         $user = auth()->user();
         return $query->where(function ($q) use ($user, $nama) {
-            if ($user) $q->where('user_id', $user->id)->orWhere('buyer_name', $user->name);
-            if ($nama) $q->orWhere('buyer_name', $nama);
-            if (! $user && ! $nama) $q->whereRaw('1 = 0');
+            // Login: murni user_id, nama sama tidak lagi mencampur riwayat antar akun.
+            if ($user) { $q->where('user_id', $user->id); return; }
+            // Tamu: nama sesi hanya untuk record lama tanpa pemilik akun.
+            if ($nama) $q->whereNull('user_id')->where('buyer_name', $nama);
+            else $q->whereRaw('1 = 0');
         });
     }
 
@@ -208,24 +219,31 @@ class ShopController extends Controller {
         ]);
         [$items] = $this->isiKeranjang();
         if ($items === []) return redirect('/');
-        foreach ($items as $it) {
-            if ($it['qty'] > $it['product']->stock) {
-                return back()->with('gagal', 'Stok ' . $it['product']->name . ' tinggal ' . $it['product']->stock . ' pcs, kurangi jumlahnya dulu ya.');
-            }
-        }
         $user = auth()->user();
         $ongkir = $this->ongkirPerToko($items, $user?->city, $data['tujuan'] ?? null);
         $totalOngkir = array_sum(array_column($ongkir, 'fee'));
-        $dibuat = [];
-        foreach ($items as $it) {
-            $order = Order::create([
-                'store_id' => $it['product']->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
-                'product_id' => $it['product']->id, 'buyer_name' => $data['buyer_name'],
-                'qty' => $it['qty'], 'final_price' => $it['total'], 'source' => 'human', 'status' => 'created',
-            ]);
-            $it['product']->decrement('stock', $it['qty']);
-            $dibuat[] = $order->id;
-        }
+        // Transaksi + kunci baris produk: stok dicek ulang di dalam kunci,
+        // jadi dua checkout bersamaan tidak bisa membuat stok minus.
+        $hasil = DB::transaction(function () use ($items, $data, $user) {
+            $dibuat = [];
+            foreach ($items as $it) {
+                $produk = Product::whereKey($it['product']->id)->lockForUpdate()->first();
+                if (! $produk || $it['qty'] > $produk->stock) {
+                    return ['gagal' => 'Stok ' . $it['product']->name . ' tinggal ' . ($produk->stock ?? 0) . ' pcs, kurangi jumlahnya dulu ya.'];
+                }
+                $order = Order::create([
+                    'store_id' => $produk->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
+                    'product_id' => $produk->id, 'buyer_name' => $data['buyer_name'],
+                    'qty' => $it['qty'], 'final_price' => $it['total'], 'source' => 'human', 'status' => 'created',
+                ]);
+                $produk->decrement('stock', $it['qty']);
+                $produk->increment('sold_count', $it['qty']);
+                $dibuat[] = $order->id;
+            }
+            return ['dibuat' => $dibuat];
+        });
+        if (isset($hasil['gagal'])) return back()->with('gagal', $hasil['gagal']);
+        $dibuat = $hasil['dibuat'];
         // Alamat checkout pertama disimpan ke profil agar checkout berikutnya terisi sendiri.
         if ($user && ! $user->address) {
             $user->update(['address' => $data['alamat']]);

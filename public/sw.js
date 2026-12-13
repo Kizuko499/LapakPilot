@@ -1,10 +1,11 @@
 // LapakPilot service worker: halaman selalu dari jaringan lebih dulu,
 // aset statis dari cache. Data akun dan pesanan tidak pernah disimpan di cache.
-const CACHE = 'lapakpilot-v1';
+const CACHE = 'lapakpilot-v2';
 const STATIS = ['/offline', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png', '/favicon.svg'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(STATIS)).then(() => self.skipWaiting()));
+  // Per item dengan allSettled: satu aset 404 tidak menggagalkan seluruh instalasi.
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(STATIS.map((u) => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

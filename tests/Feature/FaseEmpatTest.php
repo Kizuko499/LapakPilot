@@ -34,7 +34,7 @@ class FaseEmpatTest extends TestCase {
     }
     public function test_refund_selalu_eskalasi_ke_pemilik(): void {
         $store = Store::first();
-        $conv = Conversation::create(['store_id' => $store->id, 'buyer_name' => 'Bima', 'status' => 'agent']);
+        $conv = Conversation::create(['store_id' => $store->id, 'user_id' => auth()->id(), 'buyer_name' => 'Bima', 'status' => 'agent']);
         $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => 'Barangnya rusak, saya mau refund uang kembali']);
         $this->assertDatabaseHas('approvals', ['type' => 'refund', 'status' => 'pending']);
         $this->assertSame('waiting_human', $conv->fresh()->status);
@@ -44,7 +44,7 @@ class FaseEmpatTest extends TestCase {
     }
     public function test_komplain_eskalasi(): void {
         $store = Store::first();
-        $conv = Conversation::create(['store_id' => $store->id, 'buyer_name' => 'Sari', 'status' => 'agent']);
+        $conv = Conversation::create(['store_id' => $store->id, 'user_id' => auth()->id(), 'buyer_name' => 'Sari', 'status' => 'agent']);
         $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => 'Saya mau komplain, barangnya cacat']);
         $this->assertDatabaseHas('approvals', ['type' => 'complaint', 'status' => 'pending']);
     }
