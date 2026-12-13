@@ -18,6 +18,9 @@ class IntentStub {
         if (preg_match('/\b(\d{3}\.\d{3}|\d{5,6})\b/', $t, $m)) {
             return ['type' => 'negotiate', 'offer' => (int) str_replace('.', '', $m[1])];
         }
+        if (preg_match('/\b(deal|setuju|sepakat|ambil|gas|oke|ok|iya|boleh)\b/', $t) && !preg_match('/\d/', $t)) return ['type' => 'accept', 'offer' => null];
+        if (preg_match('/^(halo|hai|hello|permisi|assalamualaikum|selamat (pagi|siang|sore|malam)|pagi|siang|sore|malam)[\s!.,]*$/', trim($t))) return ['type' => 'greeting', 'offer' => null];
+        if (str_contains($t, 'terima kasih') || str_contains($t, 'makasih') || str_contains($t, 'thanks')) return ['type' => 'thanks', 'offer' => null];
         if (str_contains($t, 'ongkir') || str_contains($t, 'kirim')) return ['type' => 'shipping', 'offer' => null];
         if (str_contains($t, 'cod') || str_contains($t, 'bayar di tempat')) return ['type' => 'cod', 'offer' => null];
         return ['type' => 'product_question', 'offer' => null];

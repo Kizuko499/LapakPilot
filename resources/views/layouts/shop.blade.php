@@ -10,17 +10,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
-<div class="mx-auto min-h-screen w-full max-w-md md:max-w-3xl lg:max-w-5xl bg-white shadow-sm">
-    <main class="px-5 py-4 pb-28 md:px-8">
-        @if (session('sukses'))
-            <div class="mb-3 rounded-lg border border-lp-green/60 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('sukses') }}</div>
-        @endif
-        @if (session('gagal'))
-            <div class="mb-3 rounded-lg border border-lp-deep/40 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('gagal') }}</div>
-        @endif
-        @yield('content')
-    </main>
-    <footer class="px-5 pb-28 text-center text-[11px] text-slate-400">Ditenagai LapakPilot · Agen AI toko ini bisa membuat pesanan, keputusan sensitif selalu oleh pemilik. · <a href="/developers" class="font-semibold text-lp-primary">API Publik</a></footer>
+<div class="mx-auto min-h-screen w-full max-w-md bg-lp-bg shadow-sm md:max-w-3xl lg:max-w-5xl">
     @php
         // Satu set ikon garis yang sama dengan konsol penjual.
         $ikonToko = [
@@ -42,18 +32,73 @@
         $bahasaEn = (session('preferensi.bahasa') ?? auth()->user()?->preferences['bahasa'] ?? 'id') === 'en';
         $labelEn = ['Beranda' => 'Home', 'Keranjang' => 'Cart', 'Pesanan' => 'Orders', 'Notifikasi' => 'Notifications', 'Akun' => 'Account'];
     @endphp
-    <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 border-t border-slate-200 bg-white">
+    <header class="sticky top-0 z-20 hidden border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:block">
+        <div class="flex items-center gap-6 px-8 py-3">
+            <a href="/" class="flex items-center gap-2.5">
+                @include('partials.logo')
+                <span class="font-display text-lg font-bold text-lp-ink">LapakPilot</span>
+            </a>
+            <nav class="ml-auto flex items-center gap-1">
+                @foreach ($nav as [$url, $label, $aktif])
+                    <a href="{{ $url }}" class="relative rounded-xl px-3.5 py-2 text-sm {{ $aktif ? 'bg-lp-sky/20 font-semibold text-lp-deep' : 'font-medium text-slate-500 hover:bg-white hover:text-lp-deep' }}">
+                        {{ $bahasaEn ? $labelEn[$label] : $label }}
+                        @if ($label === 'Keranjang' && $isiKeranjang > 0)
+                            <span data-badge-keranjang class="tnum absolute -top-1 -right-1 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
+                        @endif
+                    </a>
+                @endforeach
+            </nav>
+            @auth
+                <a href="/toko/akun" class="flex items-center gap-2 text-sm font-semibold text-lp-deep">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-lp-sidebar font-display text-xs font-bold text-lp-sky">{{ substr(auth()->user()->name, 0, 1) }}</span>
+                    {{ auth()->user()->name }}
+                </a>
+            @else
+                <a href="/toko/masuk" class="rounded-xl bg-lp-primary px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Masuk</a>
+            @endauth
+        </div>
+    </header>
+    <main class="px-5 py-4 pb-28 md:px-8 md:pb-12">
+        @if (session('sukses'))
+            <div class="mb-3 rounded-lg border border-lp-green/60 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('sukses') }}</div>
+        @endif
+        @if (session('gagal'))
+            <div class="mb-3 rounded-lg border border-lp-deep/40 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('gagal') }}</div>
+        @endif
+        @yield('content')
+    </main>
+    <footer class="px-5 pb-28 md:pb-10 text-center text-[11px] text-slate-400">Ditenagai LapakPilot · Agen AI toko ini bisa membuat pesanan, keputusan sensitif selalu oleh pemilik. · <a href="/developers" class="font-semibold text-lp-primary">API Publik</a></footer>
+    <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white md:hidden">
         @foreach ($nav as [$url, $label, $aktif])
             <a href="{{ $url }}" class="relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] {{ $aktif ? 'font-medium text-lp-primary' : 'text-slate-400' }}">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko[$label] !!}</svg>
                 {{ $bahasaEn ? $labelEn[$label] : $label }}
                 @if ($label === 'Keranjang' && $isiKeranjang > 0)
-                    <span class="tnum absolute top-1.5 right-1/2 translate-x-6 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
+                    <span data-badge-keranjang class="tnum absolute top-1.5 right-1/2 translate-x-6 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
                 @endif
             </a>
         @endforeach
     </nav>
 </div>
+    <div id="toast-keranjang" class="pointer-events-none fixed bottom-24 left-1/2 z-30 hidden -translate-x-1/2 rounded-full bg-lp-sidebar px-4 py-2.5 text-sm font-medium text-white shadow-lg md:bottom-8" role="status">Ditambahkan ke keranjang</div>
+    <script>
+    document.querySelectorAll('form[data-keranjang]').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            fetch(form.action, {method: 'POST', headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}, body: new FormData(form)})
+                .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+                .then(function (data) {
+                    document.querySelectorAll('[data-badge-keranjang]').forEach(function (b) { b.textContent = data.total; });
+                    var toast = document.getElementById('toast-keranjang');
+                    toast.textContent = data.pesan || 'Ditambahkan ke keranjang';
+                    toast.classList.remove('hidden');
+                    clearTimeout(window.__toastTimer);
+                    window.__toastTimer = setTimeout(function () { toast.classList.add('hidden'); }, 2200);
+                })
+                .catch(function () { form.submit(); });
+        });
+    });
+    </script>
     <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function () {}); }</script>
 </body>
 </html>

@@ -10,7 +10,7 @@
     ];
 @endphp
 {{-- Bar platform: halaman utama adalah marketplace banyak toko, bukan satu toko --}}
-<div class="mb-3 flex items-center gap-2.5">
+<div class="mb-3 flex items-center gap-2.5 md:hidden">
     @include('partials.logo')
     <p class="font-display truncate text-lg font-bold text-lp-ink">LapakPilot</p>
     @auth
@@ -32,14 +32,17 @@
         <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
         <input name="q" value="{{ $q }}" placeholder="Cari produk di LapakPilot..." class="min-w-0 flex-1 bg-transparent text-sm outline-none">
     </label>
-    <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Cari</button>
+    <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Cari</button>
 </form>
 {{-- Hero keunggulan: layar pertama membuktikan ide produk, contoh nego nyata sampai deal --}}
-<div class="rise mt-3 rounded-2xl bg-lp-sidebar p-4 text-white">
+<div class="rise mt-3 rounded-2xl bg-lp-sidebar p-3.5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-6 lg:p-6">
+    <div class="lg:col-span-6">
     <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">AGEN TOKO 24 JAM</p>
     <p class="font-display mt-1 text-xl font-bold leading-snug text-white">Tawar langsung, agen toko yang menjawab.</p>
     <p class="mt-1 text-[13px] leading-snug text-white/80">Setiap toko punya agen AI yang bernegosiasi di dalam pagar harga pemiliknya. Kamu menawar, agen membalas saat itu juga.</p>
-    <div class="mt-3 rounded-2xl bg-white p-3 text-slate-800">
+        <a href="/?kategori=nego#katalog" class="btn-press mt-3 inline-block rounded-full bg-lp-sky px-4 py-2 text-[13px] font-semibold text-lp-deep">Lihat produk yang bisa ditawar</a>
+    </div>
+    <div class="mt-3 rounded-2xl bg-white p-3 text-slate-800 lg:col-span-6 lg:mt-0">
         <div class="flex"><p class="ml-auto max-w-[85%] rounded-xl rounded-br-sm bg-lp-sky/20 px-3 py-2 text-[13px] text-lp-deep">Kak, Runner X bisa <b class="tnum">Rp180.000</b>?</p></div>
         <div class="mt-1.5 flex"><p class="max-w-[85%] rounded-xl rounded-bl-sm bg-lp-bg px-3 py-2 text-[13px]">Belum bisa segitu kak, saya kasih <b class="tnum">Rp215.000</b> ya.</p></div>
         <div class="mt-2.5 flex items-center gap-2 border-t border-dashed border-slate-200 pt-2.5 text-[13px]">
@@ -48,7 +51,6 @@
             <span class="ml-auto rounded-full bg-lp-green/25 px-2.5 py-0.5 text-[11px] font-bold text-lp-deep">DEAL</span>
         </div>
     </div>
-    <a href="/?kategori=nego#katalog" class="btn-press mt-3 inline-block rounded-full bg-lp-sky px-4 py-2 text-[13px] font-semibold text-lp-deep">Lihat produk yang bisa ditawar</a>
 </div>
 {{-- Chip keunggulan platform, semuanya benar-benar jalan di produk ini --}}
 <div class="mt-3 flex flex-wrap gap-2 text-xs font-medium">
@@ -78,7 +80,7 @@
             <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
             </span>
-            <span class="mt-1 block whitespace-nowrap text-[10px] font-medium {{ $kategori === $kunci ? 'text-lp-deep' : 'text-slate-600' }}">{{ $label }}</span>
+            <span class="mt-1 block whitespace-nowrap text-[11px] font-medium {{ $kategori === $kunci ? 'text-lp-deep' : 'text-slate-600' }}">{{ $label }}</span>
         </a>
     @endforeach
 </div>

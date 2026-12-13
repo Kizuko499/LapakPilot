@@ -19,28 +19,7 @@
    nyambung dengan logo pesawat kertas.
    Plus Jakarta Sans untuk badan teks. Huruf asli Jakarta, terbaca enak di ukuran kecil HP.
    JetBrains Mono untuk jurnal agen, endpoint API, dan label teknis.
-   Poppins lama tetap dimuat sebagai cadangan. */
-@font-face {
-    font-family: 'Poppins';
-    src: url('/fonts/poppins-500.woff2') format('woff2');
-    font-weight: 500;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: 'Poppins';
-    src: url('/fonts/poppins-600.woff2') format('woff2');
-    font-weight: 600;
-    font-style: normal;
-    font-display: swap;
-}
-@font-face {
-    font-family: 'Poppins';
-    src: url('/fonts/poppins-700.woff2') format('woff2');
-    font-weight: 700;
-    font-style: normal;
-    font-display: swap;
-}
+ */
 
 @font-face {
     font-family: 'Sora';
@@ -59,7 +38,7 @@
 
 @theme {
     --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'Sora', 'Poppins', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+    --font-display: 'Sora', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     /* Rampa netral bertinta tinta biru brand; permukaan tenang, warna tinggal di aksen dan momen. */
     --color-lp-sidebar: #172554;
@@ -100,6 +79,10 @@
 .font-display {
     letter-spacing: -0.01em;
     line-height: 1.2;
+}
+/* Judul besar Sora lebih tajam dengan tracking rapat editorial. */
+.font-display.text-xl, .font-display.text-2xl, .font-display.text-3xl {
+    letter-spacing: -0.025em;
 }
 
 /* Aturan panjang baris: teks bacaan panjang dibatasi sekitar 66 karakter per baris. */

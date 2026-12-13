@@ -120,7 +120,7 @@ class ShopController extends Controller {
         return view('shop.cart', ['store' => null, 'items' => $items, 'subtotal' => $subtotal]);
     }
 
-    public function addToCart(Product $product) {
+    public function addToCart(\Illuminate\Http\Request $request, Product $product) {
         if (!$product->is_active) {
             return back()->with('gagal', $product->name . ' sedang tidak dijual.');
         }
@@ -130,6 +130,9 @@ class ShopController extends Controller {
         $cart = session('cart', []);
         $cart[$product->id] = min(($cart[$product->id] ?? 0) + 1, max($product->stock, 1));
         session(['cart' => $cart]);
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'total' => array_sum($cart), 'pesan' => $product->name . ' ditambahkan ke keranjang']);
+        }
         return back()->with('sukses', $product->name . ' masuk keranjang.');
     }
 

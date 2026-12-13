@@ -69,4 +69,19 @@ class MarketplaceTest extends TestCase
         $this->assertDatabaseHas('orders', ['buyer_name' => 'Rani', 'product_id' => $sepatu->id, 'store_id' => $sepatu->store_id]);
         $this->assertDatabaseHas('orders', ['buyer_name' => 'Rani', 'product_id' => $tws->id, 'store_id' => $tws->store_id]);
     }
+
+    public function test_pesan_acak_diarahkan_ke_konteks_dan_deal_membuat_pesanan(): void
+    {
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
+        $kyo = Product::where('name', 'Sepatu Kanvas Kyo')->firstOrFail();
+        $this->post('/toko/chat', ['buyer_name' => 'Rani', 'product_id' => $kyo->id])->assertRedirect();
+        $conv = Conversation::where('buyer_name', 'Rani')->where('product_id', $kyo->id)->firstOrFail();
+        $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => '158.000 bisa?']);
+        $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => 'khkh']);
+        $balasan = $conv->messages()->where('sender', 'agent')->latest('id')->first();
+        $this->assertStringContainsString('belum paham', $balasan->body);
+        $this->assertStringNotContainsString('Produk yang tersedia', $balasan->body);
+        $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => 'deal']);
+        $this->assertDatabaseHas('orders', ['buyer_name' => 'Rani', 'product_id' => $kyo->id, 'source' => 'agent']);
+    }
 }

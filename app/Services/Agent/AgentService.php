@@ -65,7 +65,24 @@ class AgentService {
         $det ??= $this->intent->detect($buyerText);
         $tools = [];
         $extraMeta = [];
-        if ($det['type'] === 'negotiate' && $det['offer']) {
+        if ($det['type'] === 'accept') {
+            // Pembeli menyetujui harga terakhir agen; tanpa tawaran sebelumnya, harga katalog yang dipakai.
+            $hargaTerakhir = $conv->messages()->where('sender', 'agent')->get()
+                ->filter(fn ($m) => isset($m->meta['agent_price']))->last()?->meta['agent_price'] ?? $conv->product?->price;
+            if ($hargaTerakhir) {
+                [$reply, $tools, $extraMeta] = $this->negotiate($conv, $store, (int) $hargaTerakhir);
+            } else {
+                $reply = 'Siap, Kak. Produknya yang mana dulu? Sebutkan nama produknya, nanti saya bantu.';
+            }
+        } elseif ($det['type'] === 'greeting') {
+            $reply = $conv->product
+                ? 'Halo, Kak. Kita lagi bahas ' . $conv->product->name . ' harga Rp' . number_format($conv->product->price, 0, ',', '.') . '. Mau tawar, tanya stok, atau tanya ongkir?'
+                : 'Halo, Kak. Selamat datang di ' . $store->name . '. Lagi cari produk apa?';
+            $tools[] = $this->log($conv, 'tool:sapa', ['tanya' => $buyerText], 'Sapaan dijawab sesuai konteks produk chat.', 'sapaan');
+        } elseif ($det['type'] === 'thanks') {
+            $reply = 'Sama sama, Kak. Kalau ada yang mau ditanyakan lagi soal produk atau ongkir, tulis saja ya.';
+            $tools[] = $this->log($conv, 'tool:sapa', ['tanya' => $buyerText], 'Ucapan terima kasih dijawab sopan.', 'terima kasih');
+        } elseif ($det['type'] === 'negotiate' && $det['offer']) {
             [$reply, $tools, $extraMeta] = $this->negotiate($conv, $store, $det['offer']);
         } elseif ($det['type'] === 'shipping') {
             $reply = 'Ongkir flat Rp' . number_format($conv->store->shipping_local_fee, 0, ',', '.') . ' untuk Semarang dan Rp' . number_format($conv->store->shipping_outside_fee, 0, ',', '.') . ' untuk luar kota, Kak. Gratis ongkir bila pemilik menyetujui promo khusus.';
@@ -76,9 +93,17 @@ class AgentService {
         } else {
             $res = $this->cariProduk->cari($store, $buyerText);
             if ($res['found'] && !$conv->product_id) $conv->update(['product_id' => $res['product']->id]);
-            [$reply, $hasil] = $res['found']
-                ? $this->jawabProduk($res['product'], $buyerText)
-                : [$res['answer'], 'tidak ketemu'];
+            if ($res['found']) {
+                [$reply, $hasil] = $this->jawabProduk($res['product'], $buyerText);
+            } elseif ($conv->product) {
+                // Pesan tidak dikenali di chat produk: jangan lempar daftar katalog, arahkan ke konteks.
+                $reply = 'Maaf Kak, saya belum paham maksudnya. Kita sedang membahas ' . $conv->product->name
+                    . ' harga Rp' . number_format($conv->product->price, 0, ',', '.')
+                    . '. Kakak bisa ajukan tawaran nominal, tanya stok, ukuran, atau ongkir. Kalau setuju harga terakhir, tulis saja deal.';
+                $hasil = 'tidak paham, diarahkan ke konteks produk';
+            } else {
+                [$reply, $hasil] = [$res['answer'], 'tidak ketemu'];
+            }
             $tools[] = $this->log($conv, 'tool:cari_produk', ['tanya' => $buyerText], 'Jawaban wajib dari katalog, bukan karangan.', $hasil);
         }
         return Message::create([

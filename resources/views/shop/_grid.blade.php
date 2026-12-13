@@ -43,16 +43,25 @@
             </a>
             <div class="p-3 pt-2">
             @if ($p->stock > 0)
-                <form method="POST" action="/toko/keranjang/{{ $p->id }}">@csrf
-                    <button class="btn-press w-full rounded-lg border border-lp-primary bg-white px-2 py-1.5 text-xs font-semibold text-lp-deep">+ Keranjang</button>
-                </form>
+                <div class="flex gap-1.5">
+                    @if ($p->negotiable)
+                        <form method="POST" action="/toko/chat" class="shrink-0">@csrf
+                            <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? 'Pembeli' }}">
+                            <input type="hidden" name="product_id" value="{{ $p->id }}">
+                            <button class="btn-press rounded-xl bg-lp-sky/25 px-2.5 py-1.5 text-xs font-semibold text-lp-deep" aria-label="Nego {{ $p->name }} dengan agen AI">Nego</button>
+                        </form>
+                    @endif
+                    <form method="POST" action="/toko/keranjang/{{ $p->id }}" data-keranjang class="min-w-0 flex-1">@csrf
+                        <button class="btn-press w-full rounded-xl border border-lp-primary bg-white px-2 py-1.5 text-xs font-semibold text-lp-deep">+ Keranjang</button>
+                    </form>
+                </div>
             @else
-                <p class="rounded-lg bg-slate-100 px-2 py-1.5 text-center text-xs font-medium text-slate-500">Stok habis</p>
+                <p class="rounded-xl bg-slate-100 px-2 py-1.5 text-center text-xs font-medium text-slate-500">Stok habis</p>
             @endif
             </div>
             </div>
         @empty
-            <div class="col-span-2 rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center">
+            <div class="col-span-full rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center">
                 <p class="font-display font-semibold text-lp-ink">Tidak ada produk yang cocok</p>
                 <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Coba kata kunci lain atau kategori Semua. Di LapakPilot kamu juga bisa tanya langsung ke agen toko lewat halaman produk.</p>
                 <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Lihat semua produk</a>

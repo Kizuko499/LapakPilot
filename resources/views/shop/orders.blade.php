@@ -43,7 +43,7 @@
                     <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($o->final_price, 0, ',', '.') }}</p>
                 </div>
                 @if ($o->product && $o->product->stock > 0)
-                    <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" class="ml-auto">@csrf
+                    <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" data-keranjang class="ml-auto">@csrf
                         <button class="btn-press rounded-xl border border-lp-primary px-4 py-2 text-xs font-semibold text-lp-deep">Beli lagi</button>
                     </form>
                 @endif
