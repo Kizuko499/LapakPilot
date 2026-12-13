@@ -151,7 +151,12 @@ class AsistenToko {
             : ($mintaMurah ? 'Sudah saya carikan yang paling murah dari beberapa toko:' : 'Sudah saya carikan, ini beberapa opsi dari toko yang berbeda:');
         $baris = $produk->map(fn ($x) => $x->name . ' di ' . $x->store->name . ' seharga ' . $this->rp($x->price)
             . ($x->negotiable ? ', bisa ditawar ke agen toko' : ', harga pas'))->implode('. ');
-        return ['teks' => $awal . ' ' . $baris . '. Ketuk kartunya untuk melihat detail atau mulai nego.', 'produk' => $produk];
+        // Gemini yang menyusun jawaban akhir dari data katalog, bukan template tetap.
+        $susun = $this->jawabGeminiUmum('Pengguna bertanya: "' . $pesan . '". Hasil pencarian katalog LapakPilot: '
+            . $baris . '. Susun jawaban alami Bahasa Indonesia santai sesuai pertanyaan pengguna, sebutkan opsi yang relevan '
+            . 'beserta harga dan tokonya persis seperti data, jangan mengarang barang atau harga lain, akhiri dengan ajakan '
+            . 'mengetuk kartu untuk detail atau nego. Maksimal 5 kalimat.', 'pembeli');
+        return ['teks' => $susun ?? ($awal . ' ' . $baris . '. Ketuk kartunya untuk melihat detail atau mulai nego.'), 'produk' => $produk];
     }
 
     /** Pertanyaan umum seputar LapakPilot dijawab sesuai konteks, bukan dilempar ke pencarian produk. */
