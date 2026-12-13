@@ -5,7 +5,13 @@
     <p class="mt-1 text-sm text-slate-500">Sebut barang dan anggaranmu, asisten mencarikan yang paling mendekati dari katalog semua toko. Asisten ini hanya membantu belanja dan tidak bisa membuka data toko.</p>
     <div class="mt-4 space-y-3">
         @forelse ($riwayat as $r)
-            <div class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-white text-slate-700 border border-slate-200' }} w-fit max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}</div>
+            <div class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-white text-slate-700 border border-slate-200' }} w-fit max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}
+                @if (! empty($r['langkah']))
+                    <span class="mt-2 block space-y-0.5 border-t border-slate-200/70 pt-2 text-[11px] leading-snug opacity-75">
+                        @foreach ($r['langkah'] as $langkah)<span class="block">{{ $langkah }}</span>@endforeach
+                    </span>
+                @endif
+            </div>
             @if (! empty($r['produk']))
                 <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                     @foreach ($r['produk'] as $x)

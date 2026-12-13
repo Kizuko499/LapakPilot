@@ -5,7 +5,13 @@
     <p class="mt-1 text-sm text-slate-500">Tanya soal tokomu sendiri, misalnya ringkasan laba setahun, omzet bulan ini, stok menipis, produk terlaris, atau pesanan yang menunggu. Asisten ini hanya membaca data tokomu dan tidak bisa dipakai untuk hal di luar toko.</p>
     <div class="mt-4 space-y-3">
         @forelse ($riwayat as $r)
-            <div class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-lp-bg text-slate-700' }} w-fit max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}</div>
+            <div class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-lp-bg text-slate-700' }} w-fit max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}
+                @if (! empty($r['langkah']))
+                    <span class="mt-2 block space-y-0.5 border-t border-slate-200/70 pt-2 text-[11px] leading-snug opacity-75">
+                        @foreach ($r['langkah'] as $langkah)<span class="block">{{ $langkah }}</span>@endforeach
+                    </span>
+                @endif
+            </div>
         @empty
             <p class="rounded-xl bg-lp-bg px-4 py-3 text-sm text-slate-600">Halo, saya asisten pengelola {{ $store->name }}. Mau mulai dari ringkasan laba setahun atau cek stok menipis?</p>
         @endforelse

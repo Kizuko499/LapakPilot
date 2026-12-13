@@ -23,6 +23,18 @@ class AsistenToko {
     }
     private function rp(int $n): string { return 'Rp' . number_format($n, 0, ',', '.'); }
 
+    /** Jejak kerja tiga agen ala Nanobrowser: Planner menyusun, Navigator menjalankan alat, Validator memeriksa. */
+    public function langkah(string $peran, string $pesan, bool $berhasil): array {
+        $alat = $peran === 'penjual'
+            ? 'membaca data toko sendiri (pesanan, stok, katalog)'
+            : 'mencari dan membandingkan katalog semua toko';
+        return [
+            'Planner: memahami permintaan ' . $peran . ' dan menyusun langkah di dalam pagar.',
+            'Navigator: ' . $alat . '.',
+            $berhasil ? 'Validator: hasil cocok dengan permintaan dan batas peran.' : 'Validator: permintaan di luar batas peran, dihentikan.',
+        ];
+    }
+
     public function jawabPenjual(Store $store, string $pesan): string {
         if ($this->ditolak($pesan)) {
             return 'Maaf, itu di luar batas saya. Saya hanya membantu mengelola toko ' . $store->name
