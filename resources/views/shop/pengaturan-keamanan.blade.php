@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
+@include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Keamanan akun</p>
 @auth
 <div class="mt-2 divide-y divide-slate-100 text-sm">

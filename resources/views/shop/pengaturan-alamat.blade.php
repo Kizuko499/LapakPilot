@@ -1,7 +1,7 @@
 @extends('layouts.shop')
 @section('content')
 <div class="flex items-center gap-3">
-    <a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
+    @include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
     <a href="/toko/pengaturan/profil" class="ml-auto text-sm font-semibold text-lp-deep">Ubah alamat</a>
 </div>
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Daftar alamat</p>

@@ -7,7 +7,7 @@
     ];
 @endphp
 <div class="-mx-5 -mt-4 bg-lp-sidebar px-5 pt-4 pb-12 text-white md:-mx-8 md:px-8">
-    <a href="/toko/pengaturan" class="text-sm font-medium text-lp-sky">← Pengaturan</a>
+    @include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
     <p class="font-display mt-3 text-xl font-semibold text-white">Privasi akun</p>
     <p class="font-display mt-4 text-2xl font-bold text-white">Hai, {{ $nama ?? 'Pembeli' }}</p>
     <p class="mt-1 text-sm text-white/80">Atur penggunaan data di sini.</p>

@@ -7,7 +7,7 @@
         ['notif_promo', 'Promo dan produk baru', 'Kabar produk baru dari toko yang pernah kamu beli.', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z'],
     ];
 @endphp
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
+@include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Notifikasi</p>
 <p class="mt-1 text-sm text-slate-500">Atur bagaimana kamu menerima notifikasi belanja dan aktivitas di LapakPilot. Notifikasi tampil di menu Notifikasi dalam aplikasi.</p>
 <div class="mt-2 divide-y divide-slate-100">

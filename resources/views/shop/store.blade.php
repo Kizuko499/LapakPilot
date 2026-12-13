@@ -10,7 +10,7 @@
     ];
     $dasar = '/toko/' . $store->slug;
 @endphp
-<a href="/" class="text-sm font-medium text-lp-deep">← Semua toko</a>
+@include('partials.tombol-kembali', ['href' => '/', 'label' => 'Semua toko'])
 {{-- Kepala toko --}}
 <div class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
     <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-xl font-bold text-lp-deep">{{ substr($store->name, 0, 1) }}</span>

@@ -1,9 +1,9 @@
 @extends('layouts.shop')
 @section('content')
 <div class="mx-auto max-w-2xl px-4 py-6">
-    <a href="/" class="text-sm font-semibold text-lp-primary">← Kembali ke Beranda</a>
+    @include('partials.tombol-kembali', ['href' => '/', 'label' => 'Kembali ke Beranda'])
     <p class="font-display mt-3 text-xl font-bold text-lp-deep">API Publik LapakPilot</p>
-    <p class="teks-baca mt-1 text-sm text-slate-500">Katalog marketplace LapakPilot terbuka untuk dibaca mesin lain lewat API JSON baca-saja. Tanpa kunci, tanpa login, dibatasi 60 permintaan per menit. Yang dibuka hanya data yang memang tampil di etalase. Batas harga terendah, harga modal, dan data pribadi tidak pernah keluar lewat API.</p>
+    <p class="teks-baca mt-1 text-sm text-slate-500">Katalog marketplace LapakPilot terbuka untuk dibaca mesin lain lewat API JSON baca-saja. Tanpa kunci, tanpa login, dibatasi 60 permintaan per menit dan di-cache 60 detik. Daftar memakai pagination lewat parameter page dan per_page, maksimal 50 per halaman. Yang dibuka hanya data yang memang tampil di etalase. Batas harga terendah, harga modal, dan data pribadi tidak pernah keluar lewat API.</p>
 
     <div class="mt-5 space-y-4">
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
@@ -18,7 +18,7 @@
         </div>
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
             <p class="font-mono text-sm font-semibold text-lp-deep">GET /api/v1/produk/{id}</p>
-            <p class="mt-1 text-sm text-slate-500">Detail satu produk: nama, harga, status bisa nego, stok, deskripsi, dan toko pemiliknya. Contoh: <span class="font-mono text-xs">/api/v1/produk/1</span></p>
+            <p class="mt-1 text-sm text-slate-500">Detail satu produk: nama, harga, status bisa nego, status stok kasar (tersedia, menipis, atau habis), deskripsi, dan toko pemiliknya. Contoh: <span class="font-mono text-xs">/api/v1/produk/1</span></p>
             <a href="/api/v1/produk/1" target="_blank" rel="noopener" class="mt-2 inline-block text-sm font-semibold text-lp-primary underline decoration-lp-sky decoration-2 underline-offset-4">Coba langsung →</a>
         </div>
     </div>
@@ -30,7 +30,7 @@
     "nama": "Sepatu Runner X",
     "harga": 250000,
     "bisa_nego": true,
-    "stok": 14,
+    "status_stok": "tersedia",
     "toko": { "nama": "KicksHub Semarang",
               "kota": "Semarang" },
     "url": ".../toko/produk/1"

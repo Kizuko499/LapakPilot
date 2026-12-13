@@ -318,11 +318,13 @@ class ShopController extends Controller {
 
     /** Preferensi pembeli: tersimpan di akun bila masuk, di sesi bila tamu. */
     public function preferensi(): array {
-        $bawaan = ['bahasa' => 'id', 'safe_mode' => false, 'mode_tampilan' => 'normal',
+        $bawaan = ['bahasa' => 'id', 'safe_mode' => false, 'mode_tampilan' => 'terang',
             'notif_pesanan' => true, 'notif_chat' => true, 'notif_promo' => false,
             'privasi_kota' => true, 'privasi_personalisasi' => true];
         $tersimpan = auth()->user()?->preferences ?? session('preferensi', []);
-        return array_merge($bawaan, is_array($tersimpan) ? $tersimpan : []);
+        $hasil = array_merge($bawaan, is_array($tersimpan) ? $tersimpan : []);
+        if (! in_array($hasil['mode_tampilan'], ['terang', 'gelap'], true)) $hasil['mode_tampilan'] = 'terang';
+        return $hasil;
     }
 
     private function simpanPreferensi(array $ubah): void {
@@ -384,7 +386,7 @@ class ShopController extends Controller {
             if ($request->has($k)) $ubah[$k] = $request->boolean($k);
         }
         if ($request->has('mode_tampilan')) {
-            $ubah['mode_tampilan'] = $request->validate(['mode_tampilan' => ['in:normal,hemat']])['mode_tampilan'];
+            $ubah['mode_tampilan'] = $request->validate(['mode_tampilan' => ['in:terang,gelap']])['mode_tampilan'];
         }
         $this->simpanPreferensi($ubah);
         return back()->with('sukses', 'Pengaturan tersimpan.');

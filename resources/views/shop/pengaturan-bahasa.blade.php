@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<a href="/toko/pengaturan" class="text-sm font-medium text-lp-deep">← Pengaturan</a>
+@include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Bahasa</p>
 <form method="POST" action="/toko/pengaturan/bahasa" class="mt-4">
     @csrf

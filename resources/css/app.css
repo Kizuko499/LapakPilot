@@ -151,3 +151,16 @@
     }
     ::-webkit-scrollbar-thumb:hover { background: var(--color-lp-sky); }
 }
+
+/* Mode gelap pembeli: permukaan putih dan teks slate dibalik, biru merek tetap. */
+html.gelap body { background: #0b1220; }
+html.gelap .bg-lp-bg { background-color: #0b1220 !important; }
+html.gelap .bg-white { background-color: #131e33 !important; }
+html.gelap .bg-white\/85 { background-color: rgb(19 30 51 / 0.9) !important; }
+html.gelap .bg-slate-100 { background-color: #1c2a45 !important; }
+html.gelap .text-lp-ink, html.gelap .text-slate-800, html.gelap .text-slate-700 { color: #e8eef9 !important; }
+html.gelap .text-slate-600, html.gelap .text-slate-500 { color: #a9b8d0 !important; }
+html.gelap .text-slate-400 { color: #7e90ad !important; }
+html.gelap .border-slate-200, html.gelap .border-slate-300, html.gelap .border-slate-100 { border-color: #263650 !important; }
+html.gelap input, html.gelap textarea, html.gelap select { background-color: #0f1930; color: #e8eef9; }
+html.gelap .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #263650 !important; }

@@ -16,7 +16,7 @@
         ['/developers', 'API publik untuk pengembang', 'M8 6l-6 6 6 6M16 6l6 6-6 6'],
     ];
 @endphp
-<a href="/toko/akun" class="text-sm font-medium text-lp-deep">← Akun</a>
+@include('partials.tombol-kembali', ['href' => '/toko/akun', 'label' => 'Akun'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Pengaturan</p>
 <div class="mt-2 divide-y divide-slate-100">
     @foreach ($menu as [$url, $judul, $sub, $path])
@@ -51,11 +51,11 @@
         <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 17a5 5 0 100-10 5 5 0 000 10zM12 2v2M12 20v2M2 12h2M20 12h2M4.5 4.5l1.5 1.5M18 18l1.5 1.5M19.5 4.5L18 6M6 18l-1.5 1.5"/></svg>
         <span class="min-w-0 flex-1 leading-tight">
             <span class="block font-semibold text-lp-ink">Mode tampilan</span>
-            <span class="mt-0.5 block text-[13px] text-slate-500">Mode hemat menyembunyikan foto produk di umpan.</span>
+            <span class="mt-0.5 block text-[13px] text-slate-500">Pilih tampilan terang atau gelap untuk seluruh halaman pembeli.</span>
         </span>
         <form method="POST" action="/toko/pengaturan/saklar" class="flex shrink-0 rounded-full border border-slate-300 p-0.5 text-xs font-semibold">@csrf
-            <button name="mode_tampilan" value="normal" class="rounded-full px-3 py-1.5 {{ $pref['mode_tampilan'] === 'normal' ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'text-slate-500' }}">Normal</button>
-            <button name="mode_tampilan" value="hemat" class="rounded-full px-3 py-1.5 {{ $pref['mode_tampilan'] === 'hemat' ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'text-slate-500' }}">Hemat</button>
+            <button name="mode_tampilan" value="terang" class="rounded-full px-3 py-1.5 {{ $pref['mode_tampilan'] === 'terang' ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'text-slate-500' }}">Terang</button>
+            <button name="mode_tampilan" value="gelap" class="rounded-full px-3 py-1.5 {{ $pref['mode_tampilan'] === 'gelap' ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'text-slate-500' }}">Gelap</button>
         </form>
     </div>
     <div class="flex items-center gap-4 py-4">

@@ -22,11 +22,11 @@ class PengaturanTest extends TestCase {
     public function test_saklar_dan_bahasa_tersimpan_di_akun(): void {
         $this->seed();
         $rani = User::where('email', 'pembeli@contoh.id')->firstOrFail();
-        $this->actingAs($rani)->post('/toko/pengaturan/saklar', ['safe_mode' => 1, 'mode_tampilan' => 'hemat']);
+        $this->actingAs($rani)->post('/toko/pengaturan/saklar', ['safe_mode' => 1, 'mode_tampilan' => 'gelap']);
         $this->actingAs($rani)->post('/toko/pengaturan/bahasa', ['bahasa' => 'en']);
         $pref = $rani->fresh()->preferences;
         $this->assertTrue($pref['safe_mode']);
-        $this->assertSame('hemat', $pref['mode_tampilan']);
+        $this->assertSame('gelap', $pref['mode_tampilan']);
         $this->assertSame('en', $pref['bahasa']);
     }
 
