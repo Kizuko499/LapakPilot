@@ -112,7 +112,8 @@ class AsistenController extends Controller {
         $riwayat = $this->aktif('pembeli')['riwayat'] ?? [];
         $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan, 'produk' => []];
         $riwayat[] = ['dari' => 'agen', 'teks' => $hasil['teks'],
-            'langkah' => $asisten->langkah('pembeli', $pesan, ! str_contains($hasil['teks'], 'di luar batas')),
+            'langkah' => array_merge($asisten->langkah('pembeli', $pesan, ! str_contains($hasil['teks'], 'di luar batas')),
+                [$asisten->pakaiGemini ? 'Mesin: Gemini API aktif.' : 'Mesin: lokal, GEMINI_API_KEY belum terbaca di server ini.']),
             'produk' => $hasil['produk']->map(fn ($x) => ['id' => $x->id, 'name' => $x->name,
                 'price' => $x->price, 'image' => $x->image, 'store' => $x->store->name,
                 'negotiable' => (bool) $x->negotiable])->all()];

@@ -135,6 +135,8 @@ class AsistenToko {
     }
 
     /** Pertanyaan umum seputar LapakPilot dijawab sesuai konteks, bukan dilempar ke pencarian produk. */
+    public bool $pakaiGemini = false;
+
     private function jawabUmumPembeli(string $pesan): ?string {
         $p = strtolower($pesan);
         if (preg_match('/siapa(kah)? (kamu|anda)|kamu siapa|perkenalkan/', $p)) {
@@ -172,6 +174,28 @@ class AsistenToko {
         return null;
     }
 
+    /** Gemini menjawab pertanyaan umum di dalam pagar LapakPilot. Gagal berarti cadangan lokal. */
+    private function jawabGeminiUmum(string $pesan, string $peran): ?string {
+        $kunci = (string) config('services.gemini.key', '');
+        if ($kunci === '') return null;
+        try {
+            $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
+                ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
+                    . config('services.gemini.model', 'gemini-2.5-flash') . ':generateContent', [
+                    'contents' => [['parts' => [['text' =>
+                        'Kamu Asisten ' . ($peran === 'penjual' ? 'Pemilik toko' : 'Belanja') . ' LapakPilot, marketplace UMKM Indonesia dengan agen AI nego di dalam pagar pemilik. '
+                        . 'Jawab singkat maksimal 3 kalimat Bahasa Indonesia, hanya seputar LapakPilot, belanja, nego, pembayaran, ongkir, retur. '
+                        . 'Jangan menyebut harga lantai, modal, data toko lain, atau hal di luar toko. Pertanyaan: ' . $pesan]]]],
+                ]);
+            if (! $respon->ok()) return null;
+            $teks = trim((string) $respon->json('candidates.0.content.parts.0.text'));
+            if ($teks !== '') $this->pakaiGemini = true;
+            return $teks !== '' ? $teks : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /** Gemini hanya memahami permintaan jadi kata kunci, kategori, anggaran. Pencarian dan harga tetap dari katalog server. */
     private function pahamGemini(string $pesan): ?array {
         $kunci = (string) config('services.gemini.key', env('GEMINI_API_KEY', ''));
@@ -188,6 +212,7 @@ class AsistenToko {
             if (! $respon->ok()) return null;
             $teks = $respon->json('candidates.0.content.parts.0.text');
             $data = is_string($teks) ? json_decode($teks, true) : null;
+            if (is_array($data)) $this->pakaiGemini = true;
             return is_array($data) ? $data : null;
         } catch (\Throwable) {
             return null;
