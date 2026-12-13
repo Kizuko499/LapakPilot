@@ -15,14 +15,15 @@
     <p class="font-display truncate text-lg font-bold text-lp-ink">LapakPilot</p>
     @auth
         @if (auth()->user()->store)
-            <a href="/konsol" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-deep hover:underline">Konsolku →</a>
+            <a href="/konsol" class="btn-press ml-auto shrink-0 rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Konsolku</a>
         @else
-            <a href="/buka-toko" class="ml-auto shrink-0 text-xs font-semibold whitespace-nowrap text-lp-deep hover:underline">Buka Toko →</a>
+            <a href="/buka-toko" class="btn-press ml-auto shrink-0 rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Buka Toko</a>
         @endif
     @else
-        <span class="ml-auto flex shrink-0 items-center gap-3">
-            <a href="/toko/masuk" class="text-xs font-semibold whitespace-nowrap text-lp-deep hover:underline">Masuk</a>
-            <a href="/konsol/login" class="text-xs font-semibold whitespace-nowrap text-lp-deep hover:underline">Masuk Penjual →</a>
+        {{-- Bar masuk minimalis: satu pill, Masuk terisi, Penjual polos --}}
+        <span class="ml-auto flex shrink-0 items-center rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+            <a href="/toko/masuk" class="btn-press rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Masuk</a>
+            <a href="/konsol/login" class="btn-press rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-lp-deep transition hover:bg-lp-sky/20">Penjual</a>
         </span>
     @endauth
 </div>
