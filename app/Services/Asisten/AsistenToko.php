@@ -125,7 +125,11 @@ class AsistenToko {
             ->sortBy(fn ($x) => $mintaMurah && ! $anggaran ? $x['produk']->price : -$x['skor'])
             ->take(6)->map(fn ($x) => $x['produk'])->values();
         if ($produk->isEmpty()) {
-            return ['teks' => 'Belum ketemu yang cocok. Coba sebut jenis barang dan anggarannya, misalnya: cari sepatu lari sekitar 200 ribu.', 'produk' => collect()];
+            // Tidak ketemu produk bukan berarti gagal: Gemini menjawab sesuai konteks pertanyaan,
+            // termasuk typo seperti "siapa kmau". Cadangan lokal hanya bila Gemini tidak menjawab.
+            $gemini = $this->jawabGeminiUmum($pesan, 'pembeli');
+            return ['teks' => $gemini ?? 'Belum ketemu yang cocok. Coba sebut jenis barang dan anggarannya, misalnya: cari sepatu lari sekitar 200 ribu.',
+                'produk' => collect()];
         }
         $awal = $anggaran ? 'Sudah saya carikan, ini yang paling mendekati anggaran ' . $this->rp($anggaran) . ' kamu dari beberapa toko:'
             : ($mintaMurah ? 'Sudah saya carikan yang paling murah dari beberapa toko:' : 'Sudah saya carikan, ini beberapa opsi dari toko yang berbeda:');
@@ -139,7 +143,7 @@ class AsistenToko {
 
     private function jawabUmumPembeli(string $pesan): ?string {
         $p = strtolower($pesan);
-        if (preg_match('/siapa(kah)? (kamu|anda)|kamu siapa|perkenalkan/', $p)) {
+        if (preg_match('/siapa(kah)? (kamu|kmau|anda)|kamu siapa|perkenalkan/', $p)) {
             return 'Saya Asisten Belanja LapakPilot. Saya membantu mencarikan produk dari semua toko sesuai anggaranmu, membandingkan opsi, dan memasukkan pilihanmu ke keranjang. Untuk menawar harga, saya arahkan ke agen AI tiap toko yang bernegosiasi di dalam pagar pemiliknya.';
         }
         if (preg_match('/^(halo|hai|hei|selamat|assalamu)/', $p)) {
