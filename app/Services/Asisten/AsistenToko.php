@@ -128,13 +128,22 @@ class AsistenToko {
                 if ($kata === [] && ! $kategori && ! $anggaran && $mintaMurah) $skor = max($skor, 1);
                 return ['produk' => $x, 'skor' => $skor];
             })
-            ->filter(fn ($x) => $x['skor'] > 0)
+            ->filter(function ($x) use ($kata, $kategori) {
+                // Barang spesifik yang disebut pengguna wajib benar benar cocok namanya.
+                // Kategori saja tidak cukup, supaya "kasur" tidak dijawab panci.
+                if ($kata !== []) {
+                    $nama = strtolower($x['produk']->name . ' ' . $x['produk']->description);
+                    $cocok = collect($kata)->contains(fn ($w) => str_contains($nama, $w));
+                    if (! $cocok) return false;
+                }
+                return $x['skor'] > 0;
+            })
             ->sortBy(fn ($x) => $mintaMurah && ! $anggaran ? $x['produk']->price : -$x['skor'])
             ->take(6)->map(fn ($x) => $x['produk'])->values();
         if ($produk->isEmpty()) {
             // Tidak ketemu produk bukan berarti gagal: Gemini menjawab sesuai konteks pertanyaan,
             // termasuk typo seperti "siapa kmau". Cadangan lokal hanya bila Gemini tidak menjawab.
-            $gemini = $this->jawabGeminiUmum($pesan, 'pembeli');
+            $gemini = $this->jawabGeminiUmum($pesan . ' Barang itu tidak ada di katalog LapakPilot saat ini, sampaikan dengan jujur dan tawarkan kategori terdekat yang ada.', 'pembeli');
             return ['teks' => $gemini ?? 'Belum ketemu yang cocok. Coba sebut jenis barang dan anggarannya, misalnya: cari sepatu lari sekitar 200 ribu.',
                 'produk' => collect()];
         }
