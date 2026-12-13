@@ -10,10 +10,11 @@
             <div class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-white text-slate-700 border border-slate-200' }} w-fit max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}
                 @if (! empty($r['langkah']))
                     <span class="mt-2 block space-y-0.5 border-t border-slate-200/70 pt-2 text-[11px] leading-snug opacity-75">
-                        <span class="block font-semibold">Aktivitas Agen</span>
+                        <details><summary class="cursor-pointer font-semibold">Aktivitas Agen</summary>
                         @foreach ($r['langkah'] as $i => $langkah)
                             <span class="flex items-start gap-1.5"><span class="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-lp-positif text-[9px] font-bold text-white">✓</span><span>Langkah {{ $i + 1 }}. {{ $langkah }}</span></span>
                         @endforeach
+                    </details>
                     </span>
                 @endif
             </div>
