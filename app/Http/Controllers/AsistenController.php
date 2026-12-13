@@ -66,6 +66,14 @@ class AsistenController extends Controller {
     }
     public function tanyaPembeli(Request $request, AsistenToko $asisten) {
         $pesan = trim((string) $request->validate(['pesan' => ['required', 'string', 'max:500']])['pesan']);
+        // Konteks obrolan: "coba cari lagi" dan sejenisnya mengulang pencarian terakhir.
+        if (preg_match('/^(coba )?(cari|ulang|ulangi|lagi|yang lain|lainnya|tampilkan lagi)/i', $pesan)
+            && ! preg_match('/sepatu|elektronik|fashion|rumah|murah|ribu|juta/i', $pesan)) {
+            $sebelumnya = collect($this->aktif('pembeli')['riwayat'] ?? [])
+                ->where('dari', 'kamu')->pluck('teks')
+                ->reject(fn ($x) => preg_match('/^(coba )?(cari|ulang|lagi|yang lain)/i', $x))->last();
+            if ($sebelumnya) $pesan = $sebelumnya;
+        }
         // Aksi Navigator pembeli: memasukkan produk ke keranjang atas perintah chat.
         if (preg_match('/(masukkan|tambah|taruh).*(keranjang)/i', $pesan)) {
             $produk = \App\Models\Product::where('is_active', true)->where('stock', '>', 0)->get()
