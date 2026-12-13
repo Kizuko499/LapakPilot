@@ -3,22 +3,66 @@ namespace App\Http\Controllers;
 use App\Services\Asisten\AsistenToko;
 use Illuminate\Http\Request;
 class AsistenController extends Controller {
+    /** Banyak obrolan per peran di sesi: daftar riwayat chat dan chat baru. */
+    private function chats(string $peran): array {
+        $chats = session('asisten_' . $peran . '_chats', []);
+        if ($chats === [] && session('asisten_' . $peran)) {
+            $chats = [['id' => 'lama', 'judul' => 'Obrolan sebelumnya', 'riwayat' => session('asisten_' . $peran)]];
+            session(['asisten_' . $peran . '_chats' => $chats, 'asisten_' . $peran . '_aktif' => 'lama']);
+        }
+        return $chats;
+    }
+    private function aktif(string $peran): ?array {
+        $id = session('asisten_' . $peran . '_aktif');
+        foreach ($this->chats($peran) as $c) if ($c['id'] === $id) return $c;
+        return null;
+    }
+    private function simpan(string $peran, array $riwayat, string $pesanPertama): void {
+        $chats = $this->chats($peran);
+        $id = session('asisten_' . $peran . '_aktif');
+        $ketemu = false;
+        foreach ($chats as $i => $c) {
+            if ($c['id'] === $id) { $chats[$i]['riwayat'] = array_slice($riwayat, -20); $ketemu = true; }
+        }
+        if (! $ketemu) {
+            $id = uniqid('chat');
+            array_unshift($chats, ['id' => $id, 'judul' => mb_substr($pesanPertama, 0, 42),
+                'riwayat' => array_slice($riwayat, -20)]);
+            session(['asisten_' . $peran . '_aktif' => $id]);
+        }
+        session(['asisten_' . $peran . '_chats' => array_slice($chats, 0, 8)]);
+    }
+    public function hapusPenjual(string $id) { return $this->hapus('penjual', $id, '/asisten'); }
+    public function hapusPembeli(string $id) { return $this->hapus('pembeli', $id, '/toko/asisten'); }
+    private function hapus(string $peran, string $id, string $tujuan) {
+        $chats = array_values(array_filter($this->chats($peran), fn ($c) => $c['id'] !== $id));
+        session(['asisten_' . $peran . '_chats' => $chats]);
+        if (session('asisten_' . $peran . '_aktif') === $id) session(['asisten_' . $peran . '_aktif' => null]);
+        return redirect($tujuan)->with('sukses', 'Riwayat chat dihapus.');
+    }
+    public function baruPenjual() { session(['asisten_penjual_aktif' => null]); return redirect('/asisten'); }
+    public function bukaPenjual(string $id) { session(['asisten_penjual_aktif' => $id]); return redirect('/asisten'); }
+    public function baruPembeli() { session(['asisten_pembeli_aktif' => null]); return redirect('/toko/asisten'); }
+    public function bukaPembeli(string $id) { session(['asisten_pembeli_aktif' => $id]); return redirect('/toko/asisten'); }
+
     public function penjual() {
         return view('asisten.penjual', ['title' => 'Asisten Pemilik', 'store' => $this->tokoAktif(),
-            'riwayat' => session('asisten_penjual', [])]);
+            'riwayat' => $this->aktif('penjual')['riwayat'] ?? [], 'chats' => $this->chats('penjual'),
+            'aktifId' => session('asisten_penjual_aktif')]);
     }
     public function tanyaPenjual(Request $request, AsistenToko $asisten) {
         $pesan = trim((string) $request->validate(['pesan' => ['required', 'string', 'max:500']])['pesan']);
-        $riwayat = session('asisten_penjual', []);
+        $riwayat = $this->aktif('penjual')['riwayat'] ?? [];
         $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan];
         $jawaban = $asisten->jawabPenjual($this->tokoAktif(), $pesan);
         $riwayat[] = ['dari' => 'agen', 'teks' => $jawaban,
             'langkah' => $asisten->langkah('penjual', $pesan, ! str_contains($jawaban, 'di luar batas'))];
-        session(['asisten_penjual' => array_slice($riwayat, -20)]);
+        $this->simpan('penjual', $riwayat, $pesan);
         return redirect('/asisten');
     }
     public function pembeli() {
-        return view('shop.asisten', ['riwayat' => session('asisten_pembeli', [])]);
+        return view('shop.asisten', ['riwayat' => $this->aktif('pembeli')['riwayat'] ?? [],
+            'chats' => $this->chats('pembeli'), 'aktifId' => session('asisten_pembeli_aktif')]);
     }
     public function tanyaPembeli(Request $request, AsistenToko $asisten) {
         $pesan = trim((string) $request->validate(['pesan' => ['required', 'string', 'max:500']])['pesan']);
@@ -40,14 +84,14 @@ class AsistenController extends Controller {
         } else {
             $hasil = $asisten->jawabPembeli($pesan);
         }
-        $riwayat = session('asisten_pembeli', []);
+        $riwayat = $this->aktif('pembeli')['riwayat'] ?? [];
         $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan, 'produk' => []];
         $riwayat[] = ['dari' => 'agen', 'teks' => $hasil['teks'],
             'langkah' => $asisten->langkah('pembeli', $pesan, ! str_contains($hasil['teks'], 'di luar batas')),
             'produk' => $hasil['produk']->map(fn ($x) => ['id' => $x->id, 'name' => $x->name,
                 'price' => $x->price, 'image' => $x->image, 'store' => $x->store->name,
                 'negotiable' => (bool) $x->negotiable])->all()];
-        session(['asisten_pembeli' => array_slice($riwayat, -20)]);
+        $this->simpan('pembeli', $riwayat, $pesan);
         return redirect('/toko/asisten');
     }
 }
