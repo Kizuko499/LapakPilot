@@ -6,6 +6,7 @@
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar font-display text-base font-bold text-lp-sky">{{ substr($store->name, 0, 1) }}</span>
         <span class="min-w-0 leading-tight">
             <span class="font-display block truncate text-sm font-semibold text-lp-ink">{{ $store->name }}</span>
+            @if ($conversation->messages->where('sender','agent')->last() && str_contains($conversation->messages->where('sender','agent')->last()->body, 'Deal di'))<a href="/toko/pesanan" class="block rounded-2xl bg-lp-primary px-4 py-3 text-center font-semibold text-white">Lihat Pesanan / Bayar Sekarang</a>@endif
             @if ($conversation->status === 'waiting_human')
                 <span class="block text-xs font-medium text-lp-deep">Menunggu keputusan pemilik toko</span>
             @else
@@ -70,4 +71,5 @@
         <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Kirim</button>
     </form>
 </div>
+<script>document.querySelectorAll("form").forEach(f=>f.addEventListener("submit",()=>{const d=document.createElement("div");d.textContent="Agen sedang mengetik...";d.className="text-sm text-slate-400 px-4 py-2";f.parentElement.appendChild(d);}));window.scrollTo(0,document.body.scrollHeight);</script>
 @endsection

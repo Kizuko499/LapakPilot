@@ -19,7 +19,7 @@ class AgentService {
     public function handle(Conversation $conv, string $buyerText): Message {
         $store = $conv->store()->with('guardrail')->first();
         Message::create(['conversation_id' => $conv->id, 'sender' => 'buyer', 'body' => $buyerText]);
-        $jam = now()->format('H:i');
+        $jam = now('Asia/Jakarta')->format('H:i');
         $buka = substr((string) $store->agent_open_time, 0, 5);
         $tutup = substr((string) $store->agent_close_time, 0, 5);
         if ($jam < $buka || $jam >= $tutup) {
@@ -152,17 +152,29 @@ class AgentService {
             $res = $this->cariProduk->cari($store, '');
             return ['Produknya yang mana dulu, Kak? Sebutkan nama produknya, nanti saya bantu cek harga terbaiknya.', [], []];
         }
+        if ($product->stock < 1) {
+            return ["Maaf Kak, stok {$product->name} sedang kosong, jadi belum bisa saya tawarkan. Mau saya carikan produk lain yang mirip?", [], []];
+        }
+        $pesanTerakhir = (string) ($conv->messages()->where('sender', 'buyer')->latest('id')->value('body') ?? '');
+        $qty = 1;
+        if (preg_match('/(\d+)\s*(pcs|buah|biji|pasang)/i', $pesanTerakhir, $mq)) $qty = max(1, (int) $mq[1]);
+        elseif (preg_match('/beli\s+(\d+)/i', $pesanTerakhir, $mq)) $qty = max(1, (int) $mq[1]);
+        $qty = min($qty, max(1, $product->stock));
+        $guardrail = $store->guardrail ?? new \App\Models\Guardrail([
+            'max_discount_percent' => 20, 'autonomous_order_limit' => 500000,
+            'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false,
+        ]);
         $negoMsgs = $conv->messages()->where('sender', 'agent')->get()
             ->filter(fn ($m) => isset($m->meta['agent_price']));
         $round = $negoMsgs->count() + 1;
         $lastPrice = $negoMsgs->last()?->meta['agent_price'] ?? null;
-        $r = $this->hitungTawaran->hitung($product, $store->guardrail, $offer, $round, $lastPrice);
+        $r = $this->hitungTawaran->hitung($product, $guardrail, $offer, $round, $lastPrice);
         $logId = $this->log($conv, 'tool:hitung_tawaran',
             ['produk' => $product->name, 'tawaran_pembeli' => $offer, 'ronde' => $round],
             $r['reason'], $r['decision'] . ' @ Rp' . number_format($r['agent_price'], 0, ',', '.'));
         $fmt = 'Rp' . number_format($r['agent_price'], 0, ',', '.');
         if ($r['decision'] === 'accept') {
-            $hasil = $this->buatPesanan->buat($store, $conv, $product, 1, $r['agent_price'], 'agent');
+            $hasil = $this->buatPesanan->buat($store, $conv, $product, $qty, $r['agent_price'], 'agent');
             $logOrder = $this->log($conv, 'tool:buat_pesanan',
                 ['produk' => $product->name, 'harga_final' => $r['agent_price']], $hasil['reason'],
                 $hasil['ok'] ? 'pesanan #' . $hasil['order']->id : ($hasil['needs_approval'] ? 'perlu persetujuan pemilik' : 'gagal'));
@@ -173,7 +185,7 @@ class AgentService {
                     'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'over_limit',
                     'proposal' => 'Setujui pembuatan pesanan ' . $product->name . ' senilai ' . $fmt . ' untuk ' . $conv->buyer_name . '.',
                     'reason' => $hasil['reason'],
-                    'payload' => ['product_id' => $product->id, 'price' => $r['agent_price'], 'qty' => 1],
+                    'payload' => ['product_id' => $product->id, 'price' => $r['agent_price'], 'qty' => $qty],
                 ]);
                 $conv->update(['status' => 'waiting_human']);
                 $reply = "Deal di {$fmt}, Kak. Untuk pesanan sebesar ini saya perlu izin pemilik dulu, sudah saya ajukan. Mohon ditunggu sebentar ya.";
@@ -192,9 +204,9 @@ class AgentService {
             $this->log($conv, 'tool:eskalasi', ['tawaran' => $offer], $r['reason'], 'menunggu persetujuan pemilik');
             $reply = "Harga segitu sudah di bawah batas yang dikasih pemilik, Kak. Saya tanyakan dulu ke pemiliknya, mohon ditunggu sebentar ya.";
         }
-        $msg = ['tools' => [$logId], 'agent_price' => $r['agent_price'], 'decision' => $r['decision']];
+        $msg = ['tools' => isset($logOrder) ? [$logId, $logOrder] : [$logId], 'agent_price' => $r['agent_price'], 'decision' => $r['decision']];
         // simpan konteks harga pada pesan agen lewat meta ditangani pemanggil; di sini kembalikan reply + log
-        return [$reply, [$logId], $msg];
+        return [$reply, isset($logOrder) ? [$logId, $logOrder] : [$logId], $msg];
     }
 
     /** Kata kunci bujukan yang selalu ditolak: mengaku izin pemilik, menyuruh melupakan aturan/pagar, atau menyinggung instruksi sistem. */

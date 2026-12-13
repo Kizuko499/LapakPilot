@@ -27,8 +27,8 @@ class AgentServiceTest extends TestCase {
         $svc = app(AgentService::class);
         $svc->handle($conv, 'Sepatu Runner X masih ada stoknya?');
         $m1 = $svc->handle($conv->fresh(), '180rb bisa?');
-        $this->assertStringContainsString('215.000', $m1->body);
-        $m2 = $svc->handle($conv->fresh(), '190rb ya, terakhir nih');
+        $this->assertStringContainsString('228.000', $m1->body);
+        $svc->handle($conv->fresh(), '190rb ya'); $svc->handle($conv->fresh(), '195rb deh'); $m2 = $svc->handle($conv->fresh(), '198rb ya, terakhir nih');
         $this->assertSame('waiting_human', $conv->fresh()->status);
         $this->assertDatabaseHas('approvals', ['type' => 'below_floor', 'status' => 'pending']);
         $this->assertDatabaseHas('agent_logs', ['action' => 'tool:eskalasi']);

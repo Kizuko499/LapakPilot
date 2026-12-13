@@ -24,8 +24,8 @@ class HitungTawaran {
             return ['decision' => 'accept', 'agent_price' => $offer, 'effective_min' => $effMin,
                 'reason' => 'Tawaran masih di dalam pagar (di atas harga lantai efektif).', 'proposal' => null];
         }
-        if ($round <= 1) {
-            $counter = max($effMin, $asking - 35000);
+        if ($round <= 3) {
+            $counter = max($effMin, (int) round($asking - ($asking - $effMin) * 0.45, -3));
             return ['decision' => 'counter', 'agent_price' => $counter, 'effective_min' => $effMin,
                 'reason' => 'Tawaran di bawah lantai, agen turun satu langkah tetapi tidak melewati lantai.', 'proposal' => null];
         }

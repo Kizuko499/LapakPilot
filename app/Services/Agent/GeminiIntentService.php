@@ -39,7 +39,7 @@ class GeminiIntentService
                         'parameters' => [
                             'type' => 'OBJECT',
                             'properties' => [
-                                'intent' => ['type' => 'STRING', 'enum' => ['negotiate', 'shipping', 'cod', 'product_question']],
+                                'intent' => ['type' => 'STRING', 'enum' => ['negotiate', 'shipping', 'cod', 'product_question', 'accept', 'greeting', 'thanks']],
                                 'offer' => ['type' => 'INTEGER', 'description' => 'Nominal tawaran dalam rupiah penuh, hanya untuk intent negotiate.'],
                             ],
                             'required' => ['intent'],
@@ -52,12 +52,13 @@ class GeminiIntentService
             }
             foreach ($res->json('candidates.0.content.parts') ?? [] as $part) {
                 $args = $part['functionCall']['args'] ?? null;
-                if ($args && in_array($args['intent'] ?? '', ['negotiate', 'shipping', 'cod', 'product_question'], true)) {
+                if ($args && in_array($args['intent'] ?? '', ['negotiate', 'shipping', 'cod', 'product_question', 'accept', 'greeting', 'thanks'], true)) {
                     return ['type' => $args['intent'], 'offer' => isset($args['offer']) ? (int) $args['offer'] : null];
                 }
             }
             return null;
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('GeminiIntentService gagal', ['error' => $e->getMessage()]);
             return null;
         }
     }

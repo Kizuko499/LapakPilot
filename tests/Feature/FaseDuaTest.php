@@ -25,7 +25,7 @@ class FaseDuaTest extends TestCase {
         $conv = $this->convRani();
         $svc = app(AgentService::class);
         $svc->handle($conv, '180rb bisa?');
-        $svc->handle($conv->fresh(), '190rb ya, terakhir nih');
+        $svc->handle($conv->fresh(), '190rb ya'); $svc->handle($conv->fresh(), '195rb deh'); $svc->handle($conv->fresh(), '198rb ya, terakhir nih');
         return Approval::where('type', 'below_floor')->firstOrFail();
     }
     public function test_setujui_below_floor_membuat_pesanan_dan_stok_berkurang(): void {
@@ -45,7 +45,7 @@ class FaseDuaTest extends TestCase {
         $this->assertSame($sebelum, Order::count());
         $conv = Conversation::find($a->conversation_id);
         $this->assertSame('agent', $conv->status);
-        $this->assertStringContainsString('215.000', $conv->messages()->where('sender', 'agent')->orderByDesc('id')->first()->body);
+        $this->assertStringContainsString('208.000', $conv->messages()->where('sender', 'agent')->orderByDesc('id')->first()->body);
     }
     private function jumlahPesananHariIni(): int {
         return Order::whereDate('created_at', today())->count();

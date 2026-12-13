@@ -14,10 +14,10 @@ class HitungTawaranTest extends TestCase {
     public function test_skenario_rani_ronde_satu_counter_215(): void {
         $r = (new HitungTawaran())->hitung($this->produk(250000, 200000), $this->pagar(), 180000, 1, null);
         $this->assertSame('counter', $r['decision']);
-        $this->assertSame(215000, $r['agent_price']);
+        $this->assertSame(228000, $r['agent_price']);
     }
     public function test_skenario_rani_ronde_dua_eskalasi_di_lantai(): void {
-        $r = (new HitungTawaran())->hitung($this->produk(250000, 200000), $this->pagar(), 190000, 2, 215000);
+        $r = (new HitungTawaran())->hitung($this->produk(250000, 200000), $this->pagar(), 190000, 4, 228000);
         $this->assertSame('escalate', $r['decision']);
         $this->assertSame(200000, $r['agent_price']);
         $this->assertStringContainsString('gratis ongkir', $r['proposal']);
@@ -31,7 +31,7 @@ class HitungTawaranTest extends TestCase {
         $t = new HitungTawaran();
         foreach ([100000, 150000, 199000] as $offer) {
             foreach ([1, 2, 3] as $round) {
-                $r = $t->hitung($this->produk(250000, 200000), $this->pagar(), $offer, $round, 215000);
+                $r = $t->hitung($this->produk(250000, 200000), $this->pagar(), $offer, $round, 228000);
                 $this->assertGreaterThanOrEqual(200000, $r['agent_price'], "offer $offer ronde $round menembus lantai");
             }
         }

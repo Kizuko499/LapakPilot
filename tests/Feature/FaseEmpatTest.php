@@ -25,7 +25,7 @@ class FaseEmpatTest extends TestCase {
         $this->post('/toko/chat', ['buyer_name' => 'Rani', 'product_id' => $sepatu->id])->assertRedirect();
         $conv = Conversation::where('buyer_name', 'Rani')->firstOrFail();
         $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => '180rb bisa?']);
-        $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => '190rb ya, terakhir nih']);
+        $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => '190rb ya']); $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => '195rb deh']); $this->post('/toko/chat/' . $conv->id . '/pesan', ['body' => '198rb ya, terakhir nih']);
         $this->assertSame('waiting_human', $conv->fresh()->status);
         $a = Approval::where('type', 'below_floor')->firstOrFail();
         $this->post('/persetujuan/' . $a->id . '/setujui');

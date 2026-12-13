@@ -61,7 +61,7 @@ class GeminiIntentTest extends TestCase
         $conv = Conversation::create(['store_id' => $store->id, 'buyer_name' => 'Rani', 'product_id' => $sepatu->id, 'status' => 'agent']);
         $msg = app(AgentService::class)->handle($conv, 'bisa kurang jauh nggak kak');
         $this->assertSame('gemini', $msg->meta['mesin']);
-        $this->assertStringContainsString('215.000', $msg->body);
+        $this->assertStringContainsString('228.000', $msg->body);
     }
 
     public function test_api_jatuh_agen_tetap_menjawab_lewat_stub(): void
