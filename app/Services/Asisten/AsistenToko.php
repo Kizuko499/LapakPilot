@@ -80,24 +80,65 @@ class AsistenToko {
         } elseif (preg_match('/rp\s*([\d.]+)/', $p, $m)) {
             $anggaran = (int) str_replace('.', '', $m[1]);
         }
+        // Pemahaman permintaan: Gemini bila kuncinya terpasang, mesin lokal bila tidak.
+        $paham = $this->pahamGemini($pesan);
+        if ($paham) {
+            $anggaran = $paham['anggaran'] ?? $anggaran;
+        }
+        $kataGemini = $paham['kata_kunci'] ?? [];
+        $kategori = $paham['kategori'] ?? null;
+        foreach (['elektronik' => 'Elektronik', 'fashion' => 'Fashion', 'olahraga' => 'Olahraga',
+                  'rumah tangga' => 'Rumah Tangga', 'sepatu' => 'Olahraga', 'baju' => 'Fashion',
+                  'pakaian' => 'Fashion', 'gadget' => 'Elektronik', 'dapur' => 'Rumah Tangga'] as $kataKat => $namaKat) {
+            if (str_contains($p, $kataKat)) { $kategori = $namaKat; break; }
+        }
+        $mintaMurah = str_contains($p, 'murah') || str_contains($p, 'termurah') || ($paham['urut_murah'] ?? false);
         $kata = array_values(array_filter(preg_split('/[^a-z0-9]+/', $p), fn ($w) =>
-            strlen($w) >= 3 && ! in_array($w, ['cari','carikan','mau','ingin','yang','untuk','dengan','harga','sekitar','budget','anggaran','di','ke','dan','atau','ribu','juta','tolong','ada','barang','produk','beli','murah','bagus'])));
+            strlen($w) >= 3 && ! in_array($w, ['cari','carikan','mau','ingin','yang','untuk','dengan','harga','sekitar','budget','anggaran','di','ke','dan','atau','ribu','juta','tolong','ada','barang','produk','beli','murah','bagus','penting','elektronik','fashion','olahraga','gadget'])));
+        $kata = array_values(array_unique(array_merge($kata, array_map('strtolower', $kataGemini))));
         $produk = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
             ->whereHas('store', fn ($q) => $q->where('is_active', true))->get()
-            ->map(function ($x) use ($kata, $anggaran) {
+            ->map(function ($x) use ($kata, $anggaran, $kategori, $mintaMurah) {
                 $skor = 0;
                 foreach ($kata as $w) if (str_contains(strtolower($x->name . ' ' . $x->description), $w)) $skor += 2;
+                if ($kategori && $x->store->category === $kategori) $skor += 4;
                 if ($anggaran) $skor += $x->price <= $anggaran ? 3 : max(0, 3 - (int) (($x->price - $anggaran) / max($anggaran, 1) * 10));
+                if ($mintaMurah) $skor += max(0, 4 - (int) ($x->price / 100000));
+                if ($kata === [] && ! $kategori && ! $anggaran && $mintaMurah) $skor = max($skor, 1);
                 return ['produk' => $x, 'skor' => $skor];
             })
             ->filter(fn ($x) => $x['skor'] > 0)
-            ->sortByDesc('skor')->take(4)->map(fn ($x) => $x['produk'])->values();
+            ->sortBy(fn ($x) => $mintaMurah && ! $anggaran ? $x['produk']->price : -$x['skor'])
+            ->take(6)->map(fn ($x) => $x['produk'])->values();
         if ($produk->isEmpty()) {
             return ['teks' => 'Belum ketemu yang cocok. Coba sebut jenis barang dan anggarannya, misalnya: cari sepatu lari sekitar 200 ribu.', 'produk' => collect()];
         }
-        $awal = $anggaran ? 'Yang paling mendekati anggaran ' . $this->rp($anggaran) . ' kamu:' : 'Yang paling cocok dengan permintaanmu:';
+        $awal = $anggaran ? 'Sudah saya carikan, ini yang paling mendekati anggaran ' . $this->rp($anggaran) . ' kamu dari beberapa toko:'
+            : ($mintaMurah ? 'Sudah saya carikan yang paling murah dari beberapa toko:' : 'Sudah saya carikan, ini beberapa opsi dari toko yang berbeda:');
         $baris = $produk->map(fn ($x) => $x->name . ' di ' . $x->store->name . ' seharga ' . $this->rp($x->price)
             . ($x->negotiable ? ', bisa ditawar ke agen toko' : ', harga pas'))->implode('. ');
         return ['teks' => $awal . ' ' . $baris . '. Ketuk kartunya untuk melihat detail atau mulai nego.', 'produk' => $produk];
+    }
+
+    /** Gemini hanya memahami permintaan jadi kata kunci, kategori, anggaran. Pencarian dan harga tetap dari katalog server. */
+    private function pahamGemini(string $pesan): ?array {
+        $kunci = (string) config('services.gemini.key', env('GEMINI_API_KEY', ''));
+        if ($kunci === '') return null;
+        try {
+            $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
+                ->timeout(8)->post('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', [
+                    'contents' => [['parts' => [['text' =>
+                        'Ubah permintaan belanja ini jadi JSON saja tanpa markdown: '
+                        . '{"kata_kunci":["..."],"kategori":"Elektronik|Fashion|Olahraga|Rumah Tangga|null","anggaran":angka rupiah atau null,"urut_murah":true/false}. '
+                        . 'Permintaan: ' . $pesan]]]],
+                    'generationConfig' => ['responseMimeType' => 'application/json'],
+                ]);
+            if (! $respon->ok()) return null;
+            $teks = $respon->json('candidates.0.content.parts.0.text');
+            $data = is_string($teks) ? json_decode($teks, true) : null;
+            return is_array($data) ? $data : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

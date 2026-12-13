@@ -27,4 +27,12 @@ class AsistenTest extends TestCase {
         $this->assertStringContainsString('Tanggal;Jam;"ID Pesanan";Produk;Pembeli;Qty;"Harga Final (Rp)";Sumber;Status', $isi);
         $this->assertStringContainsString('TOTAL', $isi);
     }
+
+    public function test_asisten_pembeli_paham_kategori_dan_minta_murah(): void {
+        $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $this->actingAs($pembeli)->post('/toko/asisten', ['pesan' => 'carikan barang elektronik'])->assertRedirect('/toko/asisten');
+        $this->actingAs($pembeli)->get('/toko/asisten')->assertOk()->assertSee('GadgetKita')->assertDontSee('Belum ketemu');
+        $this->actingAs($pembeli)->post('/toko/asisten', ['pesan' => 'yang penting yang murah'])->assertRedirect('/toko/asisten');
+        $this->actingAs($pembeli)->get('/toko/asisten')->assertSee('paling murah');
+    }
 }

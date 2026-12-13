@@ -18,10 +18,26 @@
             </form>
         @endforeach
     </div>
-    <form method="POST" action="/asisten" class="mt-3 flex gap-2">
+    <form method="POST" action="/asisten" data-berpikir class="mt-3 flex gap-2">
         @csrf
         <input name="pesan" required maxlength="500" placeholder="Tulis pertanyaan soal tokomu..." class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
         <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
     </form>
 </div>
+<script>
+// Agen berpikir dulu: gelembung titik bergerak tampil sebelum jawaban datang.
+document.querySelectorAll('form[data-berpikir], form[action="/asisten"]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+        if (document.getElementById('agen-berpikir')) return;
+        var gelembung = document.createElement('div');
+        gelembung.id = 'agen-berpikir';
+        gelembung.className = 'mr-auto w-fit rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-500';
+        gelembung.innerHTML = 'Agen sedang berpikir dan mencari<span class="animate-pulse">...</span>';
+        var daftar = document.querySelector('.space-y-3');
+        if (daftar) { daftar.appendChild(gelembung); gelembung.scrollIntoView({behavior: 'smooth', block: 'center'}); }
+        var tombol = form.querySelector('button');
+        if (tombol) { tombol.disabled = true; tombol.textContent = 'Mencari...'; }
+    });
+});
+</script>
 @endsection
