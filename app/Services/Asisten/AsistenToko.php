@@ -84,6 +84,13 @@ class AsistenToko {
                 . 'Saya tidak bisa membuka data toko, harga modal, kredensial, atau membantu pembobolan dan serangan siber.',
                 'produk' => collect()];
         }
+        // Alur: pertanyaan dioper ke Gemini dulu. Gemini menentukan maksudnya,
+        // database hanya dibuka bila maksudnya mencari atau menanyakan barang.
+        $maksud = $this->maksudGemini($pesan, 'pembeli');
+        if ($maksud && ($maksud['jenis'] ?? '') === 'umum') {
+            return ['teks' => $maksud['jawaban'] ?? 'Saya Asisten Belanja LapakPilot, siap mencarikan barang sesuai anggaranmu.',
+                'produk' => collect()];
+        }
         $p = strtolower($pesan);
         $anggaran = null;
         if (preg_match('/(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)\b/', $p, $m)) {
@@ -176,6 +183,33 @@ class AsistenToko {
             return 'Agen AI tiap toko membalas sesuai jam kerja yang dipasang pemiliknya, di luar jam itu pesanmu tetap tercatat dan dibalas saat agen aktif lagi.';
         }
         return null;
+    }
+
+    /** Gemini memahami maksud pertanyaan: cari barang, tanya barang, atau umum. */
+    private function maksudGemini(string $pesan, string $peran): ?array {
+        $kunci = (string) config('services.gemini.key', '');
+        if ($kunci === '') return null;
+        try {
+            $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
+                ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
+                    . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent', [
+                    'contents' => [['parts' => [['text' =>
+                        'Kamu otak Asisten ' . ($peran === 'penjual' ? 'Pemilik toko' : 'Belanja') . ' LapakPilot, marketplace UMKM dengan agen nego berpagar. '
+                        . 'Pahami maksud pesan pengguna, termasuk typo dan bahasa santai, lalu balas JSON saja tanpa markdown: '
+                        . '{"jenis":"cari|umum","jawaban":"jawaban singkat Bahasa Indonesia bila jenis umum, kosong bila cari"}. '
+                        . 'Jenis cari hanya bila pengguna ingin dicarikan, direkomendasikan, dibandingkan, atau menanyakan harga stok barang. '
+                        . 'Selain itu jenis umum, jawab sesuai pertanyaan di dalam batas LapakPilot, maksimal 3 kalimat, '
+                        . 'jangan menyebut harga lantai, modal, data toko lain, atau hal di luar toko. Pesan: ' . $pesan]]]],
+                    'generationConfig' => ['responseMimeType' => 'application/json'],
+                ]);
+            if (! $respon->ok()) return null;
+            $teks = $respon->json('candidates.0.content.parts.0.text');
+            $data = is_string($teks) ? json_decode($teks, true) : null;
+            if (is_array($data)) $this->pakaiGemini = true;
+            return is_array($data) ? $data : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /** Gemini menjawab pertanyaan umum di dalam pagar LapakPilot. Gagal berarti cadangan lokal. */
