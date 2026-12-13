@@ -183,12 +183,60 @@
     </span>
     <span class="shrink-0 rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Kunjungi toko</span>
 </a>
-{{-- Lainnya di toko ini, geser menyamping --}}
+{{-- Ulasan pembeli dengan filter rating --}}
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
+    <div class="flex flex-wrap items-baseline gap-2">
+        <p class="font-display text-base font-semibold text-lp-ink">Ulasan Pembeli</p>
+        @if ($rataUlasan)
+            <span class="tnum text-sm font-semibold text-lp-deep">{{ number_format($rataUlasan, 1, ',', '.') }} dari 5</span>
+            <span class="tnum text-xs text-slate-400">{{ $ulasan->count() }} ulasan</span>
+        @endif
+    </div>
+    @if ($ulasan->isEmpty())
+        <p class="mt-2 text-sm text-slate-500">Belum ada ulasan untuk produk ini. Jadilah pembeli pertama yang bercerita.</p>
+    @else
+        <div class="mt-3 flex flex-wrap gap-1.5" aria-label="Filter rating">
+            <button type="button" data-filter-rating="semua" class="btn-press rounded-full bg-lp-primary px-3 py-1.5 text-xs font-semibold text-white">Semua</button>
+            @foreach ([5, 4, 3, 2, 1] as $bintang)
+                <button type="button" data-filter-rating="{{ $bintang }}" class="btn-press tnum rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-lp-primary hover:text-lp-deep">{{ $bintang }} bintang</button>
+            @endforeach
+        </div>
+        <div class="mt-2 divide-y divide-slate-100">
+            @foreach ($ulasan as $u)
+                <article data-ulasan-rating="{{ $u->rating }}" class="py-3.5">
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-lp-sky/25 font-display text-xs font-bold text-lp-deep">{{ substr($u->buyer_name, 0, 1) }}</span>
+                        <span class="text-sm font-semibold text-lp-ink">{{ $u->buyer_name }}</span>
+                        <span class="tnum ml-auto text-xs text-slate-400">{{ $u->created_at->translatedFormat('d M Y') }}</span>
+                    </div>
+                    <p class="mt-1.5 text-sm tracking-wide text-amber-500" aria-label="{{ $u->rating }} dari 5 bintang">{{ str_repeat('★', $u->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $u->rating) }}</span></p>
+                    <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ $u->body }}</p>
+                </article>
+            @endforeach
+        </div>
+        <script>
+        document.querySelectorAll('[data-filter-rating]').forEach(function (tombol) {
+            tombol.addEventListener('click', function () {
+                document.querySelectorAll('[data-filter-rating]').forEach(function (x) {
+                    x.classList.remove('bg-lp-primary', 'text-white');
+                    x.classList.add('border', 'border-slate-300', 'text-slate-600');
+                });
+                tombol.classList.add('bg-lp-primary', 'text-white');
+                tombol.classList.remove('border', 'border-slate-300', 'text-slate-600');
+                document.querySelectorAll('[data-ulasan-rating]').forEach(function (item) {
+                    item.classList.toggle('hidden', tombol.dataset.filterRating !== 'semua' && item.dataset.ulasanRating !== tombol.dataset.filterRating);
+                });
+            });
+        });
+        </script>
+    @endif
+</div>
+{{-- Lainnya di toko ini: geser di mobile, grid di desktop --}}
 @if (($lainnya ?? collect())->isNotEmpty())
 <p class="font-display mt-5 text-base font-semibold text-lp-ink">Lainnya di toko ini</p>
-<div class="mt-3 flex gap-3 overflow-x-auto pb-1">
+<div class="mt-3 flex gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-6 lg:overflow-visible">
     @foreach ($lainnya as $p)
-        <a href="/toko/produk/{{ $p->id }}" class="w-36 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md">
+        <a href="/toko/produk/{{ $p->id }}" class="w-36 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md lg:w-auto">
             @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
                 <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
             @else

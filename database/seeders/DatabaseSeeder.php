@@ -193,6 +193,19 @@ class DatabaseSeeder extends Seeder {
             'panduan' => "Panduan ukuran: ukur panjang kaki dari tumit sampai ujung jari terpanjang, lalu tambahkan 0,5 cm.\nSize 40 untuk 25,0 cm, size 41 untuk 25,7 cm, size 42 untuk 26,0 cm, size 43 untuk 27,0 cm.\nPerawatan: sikat kering sesudah dipakai, jangan dijemur langsung di bawah matahari.",
             'info_penting' => "Syarat dan ketentuan garansi: tukar ukuran gratis dalam 7 hari selama sepatu belum dipakai di luar rumah dan label masih terpasang.\nOngkir dalam kota Semarang Rp10.000, luar kota Rp15.000. COD tersedia untuk semua wilayah.",
         ]);
+        foreach ([
+            ['Sepatu Runner X', 'Dimas', 5, 'Solnya empuk, dipakai lari pagi 5 km tetap nyaman. Ukuran sesuai panduan, ambil size biasa saja.'],
+            ['Sepatu Runner X', 'Sinta', 5, 'Nego ke agennya cepat, harga turun bertahap dan jelas batasnya. Barang sampai sesuai foto.'],
+            ['Sepatu Runner X', 'Bima', 4, 'Ringan dan adem. Pengiriman dua hari, dus agak penyok tetapi sepatu aman.'],
+            ['Sepatu Kanvas Kyo', 'Lala', 5, 'Kanvasnya tebal, jahitan rapi. Cocok buat harian dan gampang dibersihkan.'],
+            ['Sepatu Court Putih', 'Putri', 5, 'Putih bersih, tidak gampang kotor. Sudah dua minggu dipakai masih kinclong.'],
+        ] as [$namaProduk, $pembeli, $bintang, $isi]) {
+            $produkUlasan = Product::where('name', $namaProduk)->first();
+            if ($produkUlasan) {
+                \App\Models\Review::create(['product_id' => $produkUlasan->id, 'buyer_name' => $pembeli,
+                    'rating' => $bintang, 'body' => $isi]);
+            }
+        }
         Order::where('buyer_name', 'Rani')->update(['user_id' => $pembeliDemo->id]);
         Conversation::where('buyer_name', 'Rani')->update(['user_id' => $pembeliDemo->id]);
     }

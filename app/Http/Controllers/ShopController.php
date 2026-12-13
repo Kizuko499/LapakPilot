@@ -53,7 +53,9 @@ class ShopController extends Controller {
         abort_unless($product->is_active && $product->store?->is_active, 404);
         $lainnya = $product->store->products()->where('is_active', true)
             ->whereKeyNot($product->id)->orderByDesc('sold_count')->limit(6)->get();
-        return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya]);
+        $ulasan = $product->reviews()->latest()->get();
+        return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya,
+            'ulasan' => $ulasan, 'rataUlasan' => $ulasan->isNotEmpty() ? round($ulasan->avg('rating'), 1) : null]);
     }
     public function startChat(Request $request, AgentService $agent) {
         $data = $request->validate([
