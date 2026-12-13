@@ -101,7 +101,9 @@ class AsistenToko {
         $kategori = $paham['kategori'] ?? null;
         foreach (['elektronik' => 'Elektronik', 'fashion' => 'Fashion', 'olahraga' => 'Olahraga',
                   'rumah tangga' => 'Rumah Tangga', 'sepatu' => 'Olahraga', 'baju' => 'Fashion',
-                  'pakaian' => 'Fashion', 'gadget' => 'Elektronik', 'dapur' => 'Rumah Tangga'] as $kataKat => $namaKat) {
+                  'pakaian' => 'Fashion', 'gadget' => 'Elektronik', 'dapur' => 'Rumah Tangga', 'rumahan' => 'Rumah Tangga',
+                  'perabot' => 'Rumah Tangga', 'rumah' => 'Rumah Tangga', 'tas' => 'Fashion',
+                  'jaket' => 'Fashion', 'kaos' => 'Fashion', 'hp' => 'Elektronik', 'earbuds' => 'Elektronik'] as $kataKat => $namaKat) {
             if (str_contains($p, $kataKat)) { $kategori = $namaKat; break; }
         }
         $mintaMurah = str_contains($p, 'murah') || str_contains($p, 'termurah') || ($paham['urut_murah'] ?? false);
@@ -130,6 +132,44 @@ class AsistenToko {
         $baris = $produk->map(fn ($x) => $x->name . ' di ' . $x->store->name . ' seharga ' . $this->rp($x->price)
             . ($x->negotiable ? ', bisa ditawar ke agen toko' : ', harga pas'))->implode('. ');
         return ['teks' => $awal . ' ' . $baris . '. Ketuk kartunya untuk melihat detail atau mulai nego.', 'produk' => $produk];
+    }
+
+    /** Pertanyaan umum seputar LapakPilot dijawab sesuai konteks, bukan dilempar ke pencarian produk. */
+    private function jawabUmumPembeli(string $pesan): ?string {
+        $p = strtolower($pesan);
+        if (preg_match('/siapa(kah)? (kamu|anda)|kamu siapa|perkenalkan/', $p)) {
+            return 'Saya Asisten Belanja LapakPilot. Saya membantu mencarikan produk dari semua toko sesuai anggaranmu, membandingkan opsi, dan memasukkan pilihanmu ke keranjang. Untuk menawar harga, saya arahkan ke agen AI tiap toko yang bernegosiasi di dalam pagar pemiliknya.';
+        }
+        if (preg_match('/^(halo|hai|hei|selamat|assalamu)/', $p)) {
+            return 'Halo! Mau cari barang apa hari ini? Sebut jenis barang dan anggarannya, misalnya: cari sepatu lari sekitar 200 ribu.';
+        }
+        if (str_contains($p, 'terima kasih') || str_contains($p, 'makasih')) {
+            return 'Sama sama, senang bisa membantu. Kalau mau lanjut cari barang lain atau menawar harga, tinggal bilang.';
+        }
+        if (preg_match('/cara (nego|menawar|tawar)|bagaimana.*nego/', $p)) {
+            return 'Cara nego: buka produk bertanda bisa nego, tekan Tawar ke Agen AI, lalu sebut harga tawaranmu. Agen toko membalas saat itu juga dan berhenti di batas harga terendah pemilik. Tawaran di bawah batas itu diteruskan ke pemilik untuk diputuskan.';
+        }
+        if (preg_match('/cara (beli|checkout|pesan|order)/', $p)) {
+            return 'Cara beli: pilih produk, tekan Beli Langsung atau masukkan ke Keranjang, lalu checkout dan pilih pembayaran. Bisa juga perintah saya, misalnya: masukkan Sepatu Runner X ke keranjang.';
+        }
+        if (preg_match('/bayar|pembayaran|cod|e-wallet|ewallet|transfer/', $p)) {
+            return 'Pembayaran yang tersedia: Bayar di Tempat (COD), E-Wallet (GoPay, OVO, DANA, ShopeePay, LinkAja), dan Virtual Account bank. Di versi demo ini pembayarannya simulasi.';
+        }
+        if (preg_match('/ongkir|pengiriman|kirim|dikirim/', $p)) {
+            return 'Ongkir dihitung otomatis dari kota toko ke kota alamatmu saat checkout. Lengkapi kota dan alamat di menu Akun supaya hitungannya tepat.';
+        }
+        if (preg_match('/retur|refund|komplain|barang rusak|tidak sesuai/', $p)) {
+            return 'Untuk retur, refund, atau komplain, keputusan selalu di tangan pemilik toko, agen tidak bisa menyetujuinya sendiri. Buka chat toko dari halaman produk dan jelaskan masalahnya, pemilik akan meninjaunya.';
+        }
+        if (preg_match('/toko apa|ada toko|daftar toko|toko saja/', $p)) {
+            $toko = \App\Models\Store::where('is_active', true)->get()
+                ->map(fn ($s) => $s->name . ' (' . $s->category . ', ' . $s->city . ')')->implode(', ');
+            return 'Toko yang sedang buka: ' . $toko . '. Mau saya carikan barang dari salah satunya?';
+        }
+        if (preg_match('/jam|buka.*kapan|kapan.*buka/', $p)) {
+            return 'Agen AI tiap toko membalas sesuai jam kerja yang dipasang pemiliknya, di luar jam itu pesanmu tetap tercatat dan dibalas saat agen aktif lagi.';
+        }
+        return null;
     }
 
     /** Gemini hanya memahami permintaan jadi kata kunci, kategori, anggaran. Pencarian dan harga tetap dari katalog server. */
