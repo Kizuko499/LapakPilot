@@ -130,7 +130,7 @@ class AuthController extends Controller
         if (auth()->check()) {
             return redirect(auth()->user()->penjual() ? '/konsol' : '/');
         }
-        return view('shop.daftar', ['store' => null]);
+        return view('shop.daftar', ['store' => null, 'peran' => request('peran') === 'penjual' ? 'penjual' : 'pembeli']);
     }
 
     public function buyerRegister(Request $request)
@@ -151,6 +151,10 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         session(['buyer_name' => $user->name]);
+        if ($request->input('peran') === 'penjual') {
+            return redirect('/buka-toko')
+                ->with('sukses', 'Akun atas nama ' . $user->name . ' berhasil dibuat. Satu langkah lagi, beri nama tokomu.');
+        }
         return redirect('/')
             ->with('sukses', 'Akun pembeli atas nama ' . $user->name . ' berhasil dibuat. Lengkapi kota dan alamatmu di menu Akun supaya ongkir terdeteksi otomatis saat checkout.');
     }
