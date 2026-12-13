@@ -189,6 +189,10 @@ class DatabaseSeeder extends Seeder {
             'phone' => '081234567890', 'city' => 'Semarang', 'address' => 'Jl. Kenanga No. 8, Semarang',
         ]);
         // Riwayat atas nama Rani diikat ke akun pembeli demo agar terlihat saat ia masuk.
+        Product::where('name', 'Sepatu Runner X')->update([
+            'panduan' => "Panduan ukuran: ukur panjang kaki dari tumit sampai ujung jari terpanjang, lalu tambahkan 0,5 cm.\nSize 40 untuk 25,0 cm, size 41 untuk 25,7 cm, size 42 untuk 26,0 cm, size 43 untuk 27,0 cm.\nPerawatan: sikat kering sesudah dipakai, jangan dijemur langsung di bawah matahari.",
+            'info_penting' => "Syarat dan ketentuan garansi: tukar ukuran gratis dalam 7 hari selama sepatu belum dipakai di luar rumah dan label masih terpasang.\nOngkir dalam kota Semarang Rp10.000, luar kota Rp15.000. COD tersedia untuk semua wilayah.",
+        ]);
         Order::where('buyer_name', 'Rani')->update(['user_id' => $pembeliDemo->id]);
         Conversation::where('buyer_name', 'Rani')->update(['user_id' => $pembeliDemo->id]);
     }

@@ -13,6 +13,25 @@
             <span class="text-sm font-medium">Deskripsi (sumber jawaban agen: bahan, ukuran, warna)</span>
             <textarea name="description" rows="3" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">{{ old('description', $product->description) }}</textarea>
         </label>
+        <div class="space-y-3 rounded-xl border border-slate-200 p-4">
+            <label class="flex items-center justify-between gap-3">
+                <span class="text-sm font-medium">Tambahkan Panduan <span class="block text-xs font-normal text-slate-400">Tab Panduan di halaman produk, misalnya cara pakai atau panduan ukuran. Mati berarti tab tidak tampil.</span></span>
+                <input type="checkbox" name="pakai_panduan" value="1" data-saklar="panduan" @checked(old('pakai_panduan', filled($product->panduan))) class="h-5 w-5 shrink-0 rounded accent-lp-primary">
+            </label>
+            <textarea name="panduan" data-isi="panduan" rows="4" placeholder="Tulis panduan produk ini..." class="w-full rounded-lg border border-slate-300 px-3 py-2">{{ old('panduan', $product->panduan) }}</textarea>
+            <label class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                <span class="text-sm font-medium">Tambahkan Info Penting <span class="block text-xs font-normal text-slate-400">Tab Info Penting, misalnya syarat garansi, ongkir, atau bonus. Mati berarti tab tidak tampil.</span></span>
+                <input type="checkbox" name="pakai_info" value="1" data-saklar="info" @checked(old('pakai_info', filled($product->info_penting))) class="h-5 w-5 shrink-0 rounded accent-lp-primary">
+            </label>
+            <textarea name="info_penting" data-isi="info" rows="4" placeholder="Tulis info penting produk ini..." class="w-full rounded-lg border border-slate-300 px-3 py-2">{{ old('info_penting', $product->info_penting) }}</textarea>
+        </div>
+        <script>
+        document.querySelectorAll('[data-saklar]').forEach(function (saklar) {
+            var isi = document.querySelector('[data-isi="' + saklar.dataset.saklar + '"]');
+            function segar() { isi.classList.toggle('hidden', !saklar.checked); }
+            saklar.addEventListener('change', segar); segar();
+        });
+        </script>
         <div class="grid grid-cols-2 gap-4">
             <label class="block">
                 <span class="text-sm font-medium">Harga jual (Rp)</span>

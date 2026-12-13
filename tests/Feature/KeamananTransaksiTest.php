@@ -65,4 +65,14 @@ class KeamananTransaksiTest extends TestCase {
         $this->assertStringContainsString('Promise.allSettled', $sw);
         $this->assertStringNotContainsString('addAll', $sw);
     }
+
+    public function test_panduan_dan_info_hanya_tampil_bila_diaktifkan_pemilik(): void {
+        $produk = Product::where('name', 'Sepatu Runner X')->firstOrFail();
+        $this->get('/toko/produk/' . $produk->id)->assertOk()
+            ->assertSee('Detail Produk')->assertSee('Panduan')->assertSee('Info Penting')
+            ->assertSee('Panduan ukuran')->assertSee('Syarat dan ketentuan garansi');
+        $produk->update(['panduan' => null, 'info_penting' => null]);
+        $this->get('/toko/produk/' . $produk->id)->assertOk()
+            ->assertDontSee('Panduan ukuran')->assertDontSee('data-tab="panduan"', false);
+    }
 }

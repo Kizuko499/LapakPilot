@@ -139,7 +139,8 @@ class ShopController extends Controller {
             return back()->with('gagal', 'Stok ' . $product->name . ' sedang habis. Chat agen untuk kabar restock.');
         }
         $cart = session('cart', []);
-        $cart[$product->id] = min(($cart[$product->id] ?? 0) + 1, max($product->stock, 1));
+        $qty = max(1, min((int) $request->input('qty', 1), max($product->stock, 1)));
+        $cart[$product->id] = min(($cart[$product->id] ?? 0) + $qty, max($product->stock, 1));
         session(['cart' => $cart]);
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'total' => array_sum($cart), 'pesan' => $product->name . ' ditambahkan ke keranjang']);
@@ -148,7 +149,7 @@ class ShopController extends Controller {
     }
 
     // Beli langsung: masuk keranjang lalu lompat ke checkout.
-    public function beliLangsung(Product $product) {
+    public function beliLangsung(\Illuminate\Http\Request $request, Product $product) {
         if (!$product->is_active) {
             return back()->with('gagal', $product->name . ' sedang tidak dijual.');
         }
@@ -156,7 +157,8 @@ class ShopController extends Controller {
             return back()->with('gagal', 'Stok ' . $product->name . ' sedang habis. Chat agen untuk kabar restock.');
         }
         $cart = session('cart', []);
-        $cart[$product->id] = min(($cart[$product->id] ?? 0) + 1, max($product->stock, 1));
+        $qty = max(1, min((int) $request->input('qty', 1), max($product->stock, 1)));
+        $cart[$product->id] = min(($cart[$product->id] ?? 0) + $qty, max($product->stock, 1));
         session(['cart' => $cart]);
         return redirect('/toko/checkout');
     }

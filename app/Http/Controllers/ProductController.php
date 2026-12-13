@@ -51,6 +51,8 @@ class ProductController extends Controller {
                 }
             }],
             'description' => ['nullable', 'string', 'max:1200'],
+            'panduan' => ['nullable', 'string', 'max:3000'],
+            'info_penting' => ['nullable', 'string', 'max:3000'],
             'price' => ['required', 'integer', 'min:1000'],
             'cost_price' => ['nullable', 'integer', 'min:0'],
             'floor_price' => ['nullable', 'integer', 'min:0', 'lte:price'],
@@ -71,6 +73,9 @@ class ProductController extends Controller {
             'stock.integer' => 'Stok harus berupa angka bulat.',
             'stock.min' => 'Stok tidak boleh negatif.',
         ]);
+        // Saklar pemilik: panduan dan info penting hanya tersimpan bila diaktifkan.
+        if (! $request->boolean('pakai_panduan')) $data['panduan'] = null;
+        if (! $request->boolean('pakai_info')) $data['info_penting'] = null;
         $data['negotiable'] = $request->boolean('negotiable') && !empty($data['floor_price']);
         if (!$data['negotiable']) $data['floor_price'] = null;
         $data['is_active'] = $request->boolean('is_active', true);
