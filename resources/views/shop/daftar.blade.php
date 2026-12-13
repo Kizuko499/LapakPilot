@@ -3,7 +3,7 @@
 <div class="mx-auto grid w-full max-w-4xl items-center gap-8 pt-6 md:pt-12 lg:grid-cols-2">
     {{-- Sisi ilustrasi desktop pola halaman daftar marketplace --}}
     <div class="hidden text-center lg:block">
-        @include('partials.ilustrasi-daftar')
+        @include('partials.ilustrasi-register')
         <p class="font-display mt-6 text-2xl font-bold text-lp-ink">Jual Beli Mudah, Nego Dibantu Agen</p>
         <p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-500">Satu akun untuk semua toko LapakPilot. Tawar harga ke agen AI toko, agen membalas saat itu juga di dalam pagar pemiliknya.</p>
     </div>
