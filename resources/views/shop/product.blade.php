@@ -253,7 +253,7 @@
 @endif
 <div class="h-16"></div>
 {{-- Bilah aksi lengket pola detail marketplace, di atas navigasi bawah --}}
-<div class="fixed bottom-16 left-1/2 md:bottom-0 z-10 flex lg:hidden w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
+<div class="fixed bottom-16 left-1/2 md:bottom-0 z-10 flex lg:hidden w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
     <a href="#nego" aria-label="Chat agen toko" class="btn-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-lp-deep">
         <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/></svg>
     </a>

@@ -10,7 +10,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
-<div class="mx-auto min-h-screen w-full max-w-md bg-lp-bg shadow-sm md:max-w-3xl lg:max-w-5xl">
+<div class="mx-auto min-h-screen w-full max-w-md bg-lp-bg shadow-sm md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px]">
     @php
         // Satu set ikon garis yang sama dengan konsol penjual.
         $ikonToko = [
@@ -42,12 +42,20 @@
             </a>
             <details class="relative">
                 <summary class="cursor-pointer list-none rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-lp-deep">Kategori</summary>
-                <div class="absolute left-0 z-30 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                <div class="absolute left-0 z-30 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                    <p class="px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-wide text-slate-400">KATEGORI PRODUK</p>
+                    <a href="/?kategori=elektronik#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Elektronik</a>
+                    <a href="/?kategori=fashion#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Fashion</a>
+                    <a href="/?kategori=olahraga#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Olahraga</a>
+                    <a href="/?kategori=rumah-tangga#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Rumah Tangga</a>
+                    <div class="my-1.5 border-t border-slate-100"></div>
+                    <p class="px-3 pt-1 pb-1 text-[11px] font-bold tracking-wide text-slate-400">JELAJAHI</p>
                     <a href="/?kategori=nego#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Bisa Nego ke Agen</a>
                     <a href="/?kategori=pas#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Harga Pas</a>
                     <a href="/?kategori=menipis#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Stok Menipis</a>
                     <a href="/?kategori=laris#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Terlaris</a>
                     <div class="my-1.5 border-t border-slate-100"></div>
+                    <p class="px-3 pt-1 pb-1 text-[11px] font-bold tracking-wide text-slate-400">TOKO</p>
                     @foreach (\App\Models\Store::where('is_active', true)->orderBy('name')->get() as $tokoNav)
                         <a href="/toko/{{ $tokoNav->slug }}" class="block rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-lp-bg">{{ $tokoNav->name }} <span class="text-xs text-slate-400">{{ $tokoNav->category }}</span></a>
                     @endforeach

@@ -85,5 +85,5 @@
         </a>
     @endforeach
 </div>
-@include('shop._grid', ['tampilToko' => true, 'judulKategori' => collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? 'Produk'])
+@include('shop._grid', ['tampilToko' => true, 'judulKategori' => collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? ['elektronik' => 'Elektronik', 'fashion' => 'Fashion', 'olahraga' => 'Olahraga', 'rumah-tangga' => 'Rumah Tangga'][$kategori] ?? 'Produk'])
 @endsection

@@ -22,6 +22,11 @@ class ShopController extends Controller {
             $query->where('negotiable', false);
         } elseif ($kat === 'menipis') {
             $query->where('stock', '>', 0)->where('stock', '<=', 3);
+        } elseif (in_array($kat, ['elektronik', 'fashion', 'olahraga', 'rumah-tangga'], true)) {
+            // Kategori produk mengikuti kategori tokonya: klik Elektronik menampilkan barang elektronik.
+            $namaKategori = ['elektronik' => 'Elektronik', 'fashion' => 'Fashion',
+                'olahraga' => 'Olahraga', 'rumah-tangga' => 'Rumah Tangga'][$kat];
+            $query->whereHas('store', fn ($s) => $s->where('category', $namaKategori));
         } elseif ($kat !== 'laris') {
             $kat = 'semua';
         }

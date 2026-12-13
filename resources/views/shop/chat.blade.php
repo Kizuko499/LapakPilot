@@ -46,7 +46,7 @@
 </div>
 <div class="h-28"></div>
 {{-- Chip tawar cepat dan kolom pesan lengket di atas navigasi bawah --}}
-<div class="fixed bottom-16 left-1/2 md:bottom-0 z-10 w-full max-w-md md:max-w-3xl lg:max-w-5xl -translate-x-1/2 border-t border-slate-200 bg-white px-4 py-2.5">
+<div class="fixed bottom-16 left-1/2 md:bottom-0 z-10 w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 border-t border-slate-200 bg-white px-4 py-2.5">
     @if ($conversation->product && $conversation->product->negotiable && $conversation->status === 'agent')
         <div class="mb-2 flex gap-2 overflow-x-auto pb-0.5">
             @foreach ([10, 15, 20] as $persen)

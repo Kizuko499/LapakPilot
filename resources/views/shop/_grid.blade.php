@@ -10,7 +10,7 @@
         @endif
         <span class="tnum text-xs text-slate-400">{{ $products->count() }} produk</span>
     </div>
-    <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
         @forelse ($products as $p)
             <div class="rise overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-md" style="--d: {{ $loop->index * 50 }}ms">
             <a href="/toko/produk/{{ $p->id }}" class="block">
