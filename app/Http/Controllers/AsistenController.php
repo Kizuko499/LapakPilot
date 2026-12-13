@@ -40,6 +40,23 @@ class AsistenController extends Controller {
         if (session('asisten_' . $peran . '_aktif') === $id) session(['asisten_' . $peran . '_aktif' => null]);
         return redirect($tujuan)->with('sukses', 'Riwayat chat dihapus.');
     }
+    public function ubahPenjual(\Illuminate\Http\Request $request, string $id) { return $this->ubah($request, 'penjual', $id, '/asisten'); }
+    public function ubahPembeli(\Illuminate\Http\Request $request, string $id) { return $this->ubah($request, 'pembeli', $id, '/toko/asisten'); }
+    private function ubah(\Illuminate\Http\Request $request, string $peran, string $id, string $tujuan) {
+        $aksi = $request->input('aksi');
+        $chats = $this->chats($peran);
+        foreach ($chats as $i => $c) {
+            if ($c['id'] !== $id) continue;
+            if ($aksi === 'pin') $chats[$i]['pin'] = ! ($c['pin'] ?? false);
+            if ($aksi === 'arsip') $chats[$i]['arsip'] = ! ($c['arsip'] ?? false);
+            if ($aksi === 'nama' && trim((string) $request->input('judul'))) {
+                $chats[$i]['judul'] = mb_substr(trim((string) $request->input('judul')), 0, 42);
+            }
+        }
+        usort($chats, fn ($a, $b) => (($b['pin'] ?? false) <=> ($a['pin'] ?? false)));
+        session(['asisten_' . $peran . '_chats' => $chats]);
+        return redirect($tujuan);
+    }
     public function baruPenjual() { session(['asisten_penjual_aktif' => null]); return redirect('/asisten'); }
     public function bukaPenjual(string $id) { session(['asisten_penjual_aktif' => $id]); return redirect('/asisten'); }
     public function baruPembeli() { session(['asisten_pembeli_aktif' => null]); return redirect('/toko/asisten'); }

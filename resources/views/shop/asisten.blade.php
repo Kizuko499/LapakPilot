@@ -2,17 +2,7 @@
 @section('content')
 <div class="mx-auto w-full max-w-2xl">
     <p class="font-display text-lg font-semibold text-lp-ink">Asisten Belanja</p>
-<div class="mb-3 flex items-center gap-2 overflow-x-auto pb-1">
-    <form method="POST" action="/toko/asisten/baru">@csrf
-        <button class="btn-press shrink-0 rounded-full bg-lp-primary px-3.5 py-1.5 text-[13px] font-semibold text-white">+ Chat Baru</button>
-    </form>
-    @foreach (($chats ?? []) as $c)
-        <a href="/toko/asisten/buka/{{ $c['id'] }}" class="shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium {{ ($aktifId ?? null) === $c['id'] ? 'border-lp-primary bg-lp-sky/20 text-lp-deep' : 'border-slate-200 bg-white text-slate-600' }}">{{ $c['judul'] }}</a>
-        <form method="POST" action="/toko/asisten/hapus/{{ $c['id'] }}" class="shrink-0" onsubmit="return confirm('Hapus riwayat chat ini?')">@csrf
-            <button title="Hapus riwayat chat" class="rounded-full border border-slate-200 bg-white px-2 py-1.5 text-[12px] text-slate-500 hover:text-lp-deep">Hapus</button>
-        </form>
-    @endforeach
-</div>
+@include('partials.panel-chat', ['baru' => '/toko/asisten/baru', 'buka' => '/toko/asisten/buka', 'hapus' => '/toko/asisten/hapus', 'ubah' => '/toko/asisten/ubah'])
 
     <p class="mt-1 text-sm text-slate-500">Sebut barang dan anggaranmu, asisten mencarikan yang paling mendekati dari katalog semua toko. Asisten ini hanya membantu belanja dan tidak bisa membuka data toko.</p>
     <div class="mt-4 space-y-3">

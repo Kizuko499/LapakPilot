@@ -64,6 +64,7 @@ Route::middleware('penjual')->group(function () {
     Route::post('/asisten', [\App\Http\Controllers\AsistenController::class, 'tanyaPenjual']);
     Route::post('/asisten/baru', [\App\Http\Controllers\AsistenController::class, 'baruPenjual']);
     Route::get('/asisten/buka/{id}', [\App\Http\Controllers\AsistenController::class, 'bukaPenjual']);
+    Route::post('/asisten/ubah/{id}', [\App\Http\Controllers\AsistenController::class, 'ubahPenjual']);
     Route::post('/asisten/hapus/{id}', [\App\Http\Controllers\AsistenController::class, 'hapusPenjual']);
     Route::get('/rekap', [RekapController::class, 'index']);
     Route::get('/rekap/ekspor.csv', [RekapController::class, 'eksporCsv']);
@@ -96,6 +97,7 @@ Route::get('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'pe
 Route::post('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'tanyaPembeli'])->middleware('auth');
 Route::post('/toko/asisten/baru', [\App\Http\Controllers\AsistenController::class, 'baruPembeli'])->middleware('auth');
 Route::get('/toko/asisten/buka/{id}', [\App\Http\Controllers\AsistenController::class, 'bukaPembeli'])->middleware('auth');
+Route::post('/toko/asisten/ubah/{id}', [\App\Http\Controllers\AsistenController::class, 'ubahPembeli'])->middleware('auth');
 Route::post('/toko/asisten/hapus/{id}', [\App\Http\Controllers\AsistenController::class, 'hapusPembeli'])->middleware('auth');
 Route::get('/toko/keranjang', [ShopController::class, 'cart'])->middleware('auth');
 Route::post('/toko/keranjang/{product}', [ShopController::class, 'addToCart'])->middleware('auth');
