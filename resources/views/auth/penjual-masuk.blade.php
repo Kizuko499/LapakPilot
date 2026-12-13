@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<div class="mx-auto w-full max-w-md pt-6 md:pt-12">
+<div class="mx-auto grid w-full max-w-4xl items-center gap-8 lg:grid-cols-2"><div class="hidden text-center lg:block">@include('partials.ilustrasi-daftar')<p class="font-display mt-5 text-xl font-bold text-lp-ink">Jual Beli Mudah, Nego Dibantu Agen</p></div><div class="mx-auto w-full max-w-md pt-6 md:pt-12">
     <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
         <div class="flex justify-center">@include('partials.logo')</div>
         <p class="font-display mt-3 text-center text-xl font-bold text-lp-ink">Masuk Penjual</p>
@@ -41,5 +41,6 @@
         <p class="mt-2.5 text-center text-xs leading-relaxed text-slate-400">Satu klik masuk ke konsol toko contoh KicksHub Semarang, tanpa mengetik kredensial. Kredensial manual demo: pemilik@berkahsneakers.id / password.</p>
     </div>
     <p class="mt-4 text-center text-sm text-slate-500">Belum punya toko? <a href="/toko/daftar" class="font-semibold text-lp-deep hover:underline">Daftar dulu sebagai pembeli</a>, lalu buka toko dari menu Akun.</p>
+</div>
 </div>
 @endsection
