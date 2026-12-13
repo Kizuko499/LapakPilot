@@ -21,7 +21,7 @@ class GeminiIntentService
         if (!$key) {
             return null;
         }
-        $model = config('services.gemini.model', 'gemini-2.5-flash');
+        $model = config('services.gemini.model', 'gemini-3.5-flash-lite');
         try {
             $res = Http::timeout(8)
                 ->withHeaders(['x-goog-api-key' => $key])

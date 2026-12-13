@@ -24,9 +24,9 @@ class TesGemini extends Command
         try {
             $mentah = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
                 ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
-                    . config('services.gemini.model', 'gemini-2.5-flash') . ':generateContent',
+                    . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent',
                     ['contents' => [['parts' => [['text' => 'Balas satu kata: halo']]]]]);
-            $this->line('Model: ' . config('services.gemini.model', 'gemini-2.5-flash') . ', status HTTP: ' . $mentah->status());
+            $this->line('Model: ' . config('services.gemini.model', 'gemini-3.5-flash-lite') . ', status HTTP: ' . $mentah->status());
             if (! $mentah->ok()) {
                 $this->error('Pesan Google: ' . ($mentah->json('error.message') ?? 'tanpa pesan'));
                 return self::FAILURE;

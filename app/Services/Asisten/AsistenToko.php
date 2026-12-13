@@ -181,7 +181,7 @@ class AsistenToko {
         try {
             $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
                 ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
-                    . config('services.gemini.model', 'gemini-2.5-flash') . ':generateContent', [
+                    . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent', [
                     'contents' => [['parts' => [['text' =>
                         'Kamu Asisten ' . ($peran === 'penjual' ? 'Pemilik toko' : 'Belanja') . ' LapakPilot, marketplace UMKM Indonesia dengan agen AI nego di dalam pagar pemilik. '
                         . 'Jawab singkat maksimal 3 kalimat Bahasa Indonesia, hanya seputar LapakPilot, belanja, nego, pembayaran, ongkir, retur. '
@@ -202,7 +202,7 @@ class AsistenToko {
         if ($kunci === '') return null;
         try {
             $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
-                ->timeout(8)->post('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', [
+                ->timeout(8)->post('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', [
                     'contents' => [['parts' => [['text' =>
                         'Ubah permintaan belanja ini jadi JSON saja tanpa markdown: '
                         . '{"kata_kunci":["..."],"kategori":"Elektronik|Fashion|Olahraga|Rumah Tangga|null","anggaran":angka rupiah atau null,"urut_murah":true/false}. '
