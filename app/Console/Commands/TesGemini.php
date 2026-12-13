@@ -20,6 +20,21 @@ class TesGemini extends Command
             $this->error('GEMINI_API_KEY belum terpasang. Agen berjalan dengan IntentStub lokal.');
             return self::FAILURE;
         }
+        // Panggilan mentah dulu supaya status dan pesan error Google terlihat, tanpa mencetak kunci.
+        try {
+            $mentah = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
+                ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
+                    . config('services.gemini.model', 'gemini-2.5-flash') . ':generateContent',
+                    ['contents' => [['parts' => [['text' => 'Balas satu kata: halo']]]]]);
+            $this->line('Model: ' . config('services.gemini.model', 'gemini-2.5-flash') . ', status HTTP: ' . $mentah->status());
+            if (! $mentah->ok()) {
+                $this->error('Pesan Google: ' . ($mentah->json('error.message') ?? 'tanpa pesan'));
+                return self::FAILURE;
+            }
+        } catch (\Throwable $e) {
+            $this->error('Gagal menghubungi Google: ' . $e->getMessage());
+            return self::FAILURE;
+        }
         $hasil = $gemini->detect('Sepatu Runner X 180rb bisa?');
         if ($hasil === null) {
             $this->error('API Gemini tidak menjawab niat yang valid. Periksa kunci, kuota, dan nama model.');
