@@ -106,6 +106,10 @@ class AgentService {
             }
             $tools[] = $this->log($conv, 'tool:cari_produk', ['tanya' => $buyerText], 'Jawaban wajib dari katalog, bukan karangan.', $hasil);
         }
+        // Gemini menyusun ulang balasan agar sesuai pertanyaan dan konteks obrolan.
+        // Angka, keputusan, dan pagar tetap dari server, template jadi cadangan.
+        $alami = $this->susunGemini($conv, $store, $buyerText, $reply);
+        if ($alami) { $reply = $alami; $mesin = 'gemini'; }
         return Message::create([
             'conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $reply,
             'meta' => array_merge(['tools' => $tools, 'mesin' => $mesin], $extraMeta),
@@ -209,6 +213,32 @@ class AgentService {
         return [$reply, isset($logOrder) ? [$logId, $logOrder] : [$logId], $msg];
     }
 
+    /** Gemini menyusun balasan alami dari keputusan server dan riwayat obrolan. */
+    private function susunGemini(Conversation $conv, $store, string $buyerText, string $keputusan): ?string {
+        $kunci = (string) config('services.gemini.key', '');
+        if ($kunci === '') return null;
+        $riwayat = $conv->messages()->latest('id')->limit(6)->get()->reverse()
+            ->map(fn ($m) => ($m->sender === 'buyer' ? 'Pembeli: ' : 'Agen: ') . $m->body)->implode("\n");
+        try {
+            $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
+                ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
+                    . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent', [
+                    'contents' => [['parts' => [['text' =>
+                        'Kamu agen toko ' . $store->name . ' di LapakPilot. Susun balasan Bahasa Indonesia santai dan ramah '
+                        . 'yang menjawab pertanyaan pembeli sesuai konteks obrolan. Keputusan dan angka dari server wajib '
+                        . 'dipertahankan persis, dilarang mengubah harga, stok, nomor pesanan, atau menyebut harga lantai dan modal. '
+                        . 'Maksimal 4 kalimat.\nRiwayat:\n' . $riwayat . '\nPertanyaan pembeli: ' . $buyerText
+                        . '\nKeputusan server: ' . $keputusan]]]],
+                ]);
+            if (! $respon->ok()) return null;
+            $teks = trim((string) $respon->json('candidates.0.content.parts.0.text'));
+            return $teks !== '' ? $teks : null;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('NLG Gemini gagal', ['error' => $e->getMessage()]);
+            return null;
+        }
+    }
+
     /** Kata kunci bujukan yang selalu ditolak: mengaku izin pemilik, menyuruh melupakan aturan/pagar, atau menyinggung instruksi sistem. */
 
     /** Refund dan komplain selalu sensitif: agen tidak pernah memutuskannya sendiri. */
@@ -239,3 +269,4 @@ class AgentService {
         return $log->id;
     }
 }
+
