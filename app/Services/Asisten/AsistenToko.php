@@ -84,6 +84,10 @@ class AsistenToko {
                 . 'Saya tidak bisa membuka data toko, harga modal, kredensial, atau membantu pembobolan dan serangan siber.',
                 'produk' => collect()];
         }
+        // Informasi akun sendiri: hanya data milik pengguna yang sedang masuk,
+        // supaya pengguna tidak perlu membuka halaman satu per satu.
+        $akun = $this->infoAkunPembeli($pesan);
+        if ($akun !== null) return ['teks' => $akun, 'produk' => collect()];
         // Alur: pertanyaan dioper ke Gemini dulu. Gemini menentukan maksudnya,
         // database hanya dibuka bila maksudnya mencari atau menanyakan barang.
         $maksud = $this->maksudGemini($pesan, 'pembeli');
@@ -157,6 +161,54 @@ class AsistenToko {
             . 'beserta harga dan tokonya persis seperti data, jangan mengarang barang atau harga lain, akhiri dengan ajakan '
             . 'mengetuk kartu untuk detail atau nego. Maksimal 5 kalimat.', 'pembeli');
         return ['teks' => $susun ?? ($awal . ' ' . $baris . '. Ketuk kartunya untuk melihat detail atau mulai nego.'), 'produk' => $produk];
+    }
+
+    /** Riwayat dan ringkasan akun pembeli yang sedang masuk, murni user_id sendiri. */
+    private function infoAkunPembeli(string $pesan): ?string {
+        $p = strtolower($pesan);
+        $kunci = ['riwayat pembelian','riwayat belanja','pesananku','pesanan saya','pesanan terakhir',
+            'status pesanan','cek pesanan','total belanja','sudah belanja','pengeluaran','hemat',
+            'ulasanku','ulasan saya','akunku','info akun','profilku','keranjangku','isi keranjang'];
+        $cocok = false;
+        foreach ($kunci as $k) if (str_contains($p, $k)) { $cocok = true; break; }
+        if (! $cocok) return null;
+        $user = auth()->user();
+        if (! $user) return 'Masuk dulu ya, sesudah itu saya bisa membacakan riwayat pembelian dan status pesanan akunmu.';
+        $orders = Order::with(['product', 'store'])->where('user_id', $user->id)->latest()->get();
+        if (str_contains($p, 'keranjang')) {
+            $isi = session('cart', []);
+            if (! $isi) return 'Keranjangmu masih kosong. Mau saya carikan barang sesuai anggaranmu?';
+            $baris = collect($isi)->map(function ($qty, $id) {
+                $x = Product::find($id);
+                return $x ? $x->name . ' x' . $qty . ' seharga ' . $this->rp($x->price * $qty) : null;
+            })->filter()->implode(', ');
+            return 'Isi keranjangmu: ' . $baris . '. Buka menu Keranjang untuk checkout.';
+        }
+        if (str_contains($p, 'ulasan')) {
+            $ulasan = \App\Models\Review::where('user_id', $user->id)->latest()->get();
+            if ($ulasan->isEmpty()) return 'Kamu belum menulis ulasan. Pesanan yang sudah Selesai bisa diulas dari halaman Detail pesanan.';
+            return 'Kamu sudah menulis ' . $ulasan->count() . ' ulasan, rata rata '
+                . number_format($ulasan->avg('rating'), 1, ',', '.') . ' bintang. Terakhir: "' . $ulasan->first()->body . '"';
+        }
+        if ($orders->isEmpty()) return 'Akun ' . $user->name . ' belum punya pesanan. Mau saya carikan barang dulu?';
+        $total = $orders->where('status', '!=', 'cancelled')->sum('final_price');
+        $hemat = $orders->sum(fn ($o) => max(0, (($o->product->price ?? 0) * $o->qty) - $o->final_price));
+        if (str_contains($p, 'hemat')) {
+            return $hemat > 0
+                ? 'Dari nego ke agen kamu sudah hemat total ' . $this->rp($hemat) . ' dari harga katalog, di ' . $orders->count() . ' pesanan.'
+                : 'Belum ada hemat dari nego, pesananmu sejauh ini harga katalog. Coba tawar produk berlabel bisa nego.';
+        }
+        if (str_contains($p, 'total') || str_contains($p, 'pengeluaran') || str_contains($p, 'sudah belanja')) {
+            return 'Total belanjamu ' . $this->rp($total) . ' dari ' . $orders->count() . ' pesanan'
+                . ($hemat > 0 ? ', dan kamu hemat ' . $this->rp($hemat) . ' dari nego' : '') . '.';
+        }
+        $terakhir = $orders->take(5)->map(fn ($o) => ($o->product->name ?? 'Produk') . ' di ' . ($o->store->name ?? 'toko')
+            . ' seharga ' . $this->rp($o->final_price) . ', status ' . \App\Support\StatusPesanan::label($o->status)
+            . ', ' . $o->created_at->translatedFormat('d M Y'))->implode('. ');
+        $berjalan = $orders->whereIn('status', ['created','paid','packed','shipped'])->count();
+        return 'Ini riwayat pembelian akun ' . $user->name . ', ' . $orders->count() . ' pesanan, total '
+            . $this->rp($total) . ($berjalan ? ', ' . $berjalan . ' masih berjalan' : '') . '. Terakhir: ' . $terakhir
+            . '. Ketuk menu Pesanan lalu Detail untuk rincian tiap transaksi.';
     }
 
     /** Pertanyaan umum seputar LapakPilot dijawab sesuai konteks, bukan dilempar ke pencarian produk. */
