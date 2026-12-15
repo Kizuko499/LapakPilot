@@ -121,10 +121,33 @@ class ShopController extends Controller {
 
     public function orderDetail(\App\Models\Order $order) {
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
-        $order->load(['product', 'store']);
+        $order->load(['product', 'store', 'conversation.messages']);
         $rekomendasi = \App\Models\Product::with('store')->where('is_active', true)->where('stock', '>', 0)
             ->where('id', '!=', $order->product_id)->latest('sold_count')->limit(4)->get();
         return view('shop.order-detail', ['store' => null, 'o' => $order, 'rekomendasi' => $rekomendasi]);
+    }
+
+    public function orderInvoice(\App\Models\Order $order) {
+        abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        $order->load(['product', 'store']);
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('shop.invoice', ['o' => $order])->download('invoice-pesanan-' . $order->id . '.pdf');
+    }
+
+    public function orderReview(Request $request, \App\Models\Order $order) {
+        abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        abort_unless($order->status === 'done' && $order->product_id, 403);
+        $data = $request->validate(['rating' => 'required|integer|min:1|max:5', 'body' => 'required|string|max:500']);
+        \App\Models\Review::create(['product_id' => $order->product_id, 'user_id' => auth()->id(),
+            'buyer_name' => auth()->user()->name, 'rating' => $data['rating'], 'body' => $data['body']]);
+        return back()->with('sukses', 'Ulasanmu terkirim. Terima kasih.');
+    }
+
+    public function orderCancel(\App\Models\Order $order) {
+        abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        abort_unless($order->status === 'created', 403);
+        $order->update(['status' => 'cancelled']);
+        if ($order->product) $order->product->increment('stock', $order->qty);
+        return back()->with('sukses', 'Pesanan dibatalkan dan stok dikembalikan.');
     }
 
     /** Isi keranjang dari sesi: [product_id => qty] beserta produk dan subtotalnya. */

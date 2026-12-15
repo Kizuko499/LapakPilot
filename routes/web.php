@@ -94,6 +94,9 @@ Route::get('/toko/chat/{conversation}', [ShopController::class, 'chat'])->middle
 Route::post('/toko/chat/{conversation}/pesan', [ShopController::class, 'send'])->middleware('auth');
 Route::get('/toko/pesanan', [ShopController::class, 'orders'])->middleware('auth');
 Route::get('/toko/pesanan/{order}', [ShopController::class, 'orderDetail'])->middleware('auth');
+Route::get('/toko/pesanan/{order}/invoice', [ShopController::class, 'orderInvoice'])->middleware('auth');
+Route::post('/toko/pesanan/{order}/ulasan', [ShopController::class, 'orderReview'])->middleware('auth');
+Route::post('/toko/pesanan/{order}/batal', [ShopController::class, 'orderCancel'])->middleware('auth');
 Route::get('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'pembeli'])->middleware('auth');
 Route::post('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'tanyaPembeli'])->middleware('auth');
 Route::post('/toko/asisten/baru', [\App\Http\Controllers\AsistenController::class, 'baruPembeli'])->middleware('auth');
