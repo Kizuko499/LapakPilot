@@ -10,7 +10,7 @@
     </div>
 @else
     <form method="POST" action="/toko/keranjang-pilih" id="form-pilih" class="hidden">@csrf</form>
-    <label class="mt-4 flex w-fit cursor-pointer items-center gap-2.5 rounded-full border border-slate-200 bg-white py-2 pl-3 pr-4 text-sm font-semibold text-slate-700 shadow-sm">
+    <label class="mt-4 inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold leading-none text-slate-700 shadow-sm">
         <input type="checkbox" id="pilih-semua" form="form-pilih" class="h-5 w-5 accent-lp-primary" {{ collect($items)->every(fn ($it) => $it['dipilih']) ? 'checked' : '' }}>
         Pilih semua untuk dibeli
     </label>
@@ -37,14 +37,15 @@
                             <p class="line-clamp-2 text-sm leading-snug text-slate-800">{{ $it['product']->name }}</p>
                             <p class="tnum font-display mt-1 text-[15px] font-bold text-lp-ink">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
                             <p class="tnum text-[11px] text-slate-400">Rp{{ number_format($it['product']->price, 0, ',', '.') }}/pcs · stok {{ $it['product']->stock }}</p>
-                            <div class="mt-2 flex items-center gap-3">
+                            <div class="mt-2.5 flex items-center gap-3"><span class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-lp-bg p-1">
                                 <form method="POST" action="/toko/keranjang-ubah">@csrf
                                     <input type="hidden" name="product_id" value="{{ $it['product']->id }}"><input type="hidden" name="aksi" value="hapus">
-                                    <button class="text-xs font-medium text-slate-400 underline">Hapus</button>
+                                    <button class="btn-press rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500">Hapus</button>
                                 </form>
                                 @if ($it['product']->negotiable)
-                                    <a href="/toko/produk/{{ $it['product']->id }}#nego" class="text-xs font-semibold text-lp-deep">Nego dulu</a>
+                                    <a href="/toko/produk/{{ $it['product']->id }}#nego" class="btn-press rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-lp-deep shadow-sm">Nego dulu</a>
                                 @endif
+                                </span>
                                 <span class="ml-auto flex items-center rounded-full border border-slate-300">
                                     <form method="POST" action="/toko/keranjang-ubah">@csrf
                                         <input type="hidden" name="product_id" value="{{ $it['product']->id }}"><input type="hidden" name="aksi" value="kurang">
