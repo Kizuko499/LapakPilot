@@ -223,6 +223,24 @@ class AsistenToko {
                 || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
                     ->every(fn ($w) => str_contains($p, $w)));
 
+        if (str_contains($p, 'rating') || str_contains($p, 'terbagus') || str_contains($p, 'terbaik') || str_contains($p, 'bintang')) {
+            $produk = Product::with(['store', 'reviews'])->where('is_active', true)->get()
+                ->map(fn ($x) => ['produk' => $x, 'rata' => $x->reviews->avg('rating'), 'jumlah' => $x->reviews->count()])
+                ->sortBy(fn ($x) => [$x['jumlah'] > 0 ? 0 : 1, -($x['rata'] ?? 0), -$x['jumlah'], -$x['produk']->sold_count])
+                ->values();
+            $terbaik = $produk->take(6);
+            $baris = $terbaik->map(fn ($x, $i) => ($i + 1) . '. ' . $x['produk']->name . ' rating '
+                . ($x['jumlah'] ? number_format($x['rata'], 1, ',', '.') . ' dari ' . $x['jumlah'] . ' ulasan' : 'belum ada ulasan')
+                . ', ' . $this->rp($x['produk']->price) . ' di ' . $x['produk']->store->name)->implode('. ');
+            $terburuk = $produk->filter(fn ($x) => $x['jumlah'] > 0)->last();
+            $ekor = $terburuk && $produk->filter(fn ($x) => $x['jumlah'] > 0)->count() > 1
+                ? ' Rating terendah saat ini ' . $terburuk['produk']->name . ' '
+                    . number_format($terburuk['rata'], 1, ',', '.') . ' dari ' . $terburuk['jumlah'] . ' ulasan.'
+                : ' Baru sedikit produk yang punya ulasan, jadi urutannya akan makin akurat seiring ulasan masuk.';
+            return ['teks' => 'Bisa. Ini urutan produk dari rating terbagus: ' . $baris . '.' . $ekor
+                . ' Ketuk kartunya untuk melihat ulasan lengkapnya.',
+                'produk' => $terbaik->map(fn ($x) => $x['produk'])->values()];
+        }
         if (str_contains($p, 'beli lagi') || str_contains($p, 'pesan lagi')) {
             if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa membelikan lagi dari riwayatmu.', 'produk' => collect()];
             $terakhir = Order::with('product.store')->where('user_id', $user->id)->where('status', '!=', 'cancelled')->latest()->first();
