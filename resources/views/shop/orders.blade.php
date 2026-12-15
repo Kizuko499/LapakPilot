@@ -42,8 +42,9 @@
                     <p class="text-[11px] text-slate-400">Total belanja</p>
                     <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($o->final_price, 0, ',', '.') }}</p>
                 </div>
+                <a href="/toko/pesanan/{{ $o->id }}" class="btn-press ml-auto rounded-xl bg-lp-primary px-4 py-2 text-xs font-semibold text-white">Detail</a>
                 @if ($o->product && $o->product->stock > 0)
-                    <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" data-keranjang class="ml-auto">@csrf
+                    <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" data-keranjang>@csrf
                         <button class="btn-press rounded-xl border border-lp-primary px-4 py-2 text-xs font-semibold text-lp-deep">Beli lagi</button>
                     </form>
                 @endif

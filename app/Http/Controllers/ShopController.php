@@ -119,6 +119,14 @@ class ShopController extends Controller {
             'nama' => auth()->user()?->name ?? $nama]);
     }
 
+    public function orderDetail(\App\Models\Order $order) {
+        abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        $order->load(['product', 'store']);
+        $rekomendasi = \App\Models\Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+            ->where('id', '!=', $order->product_id)->latest('sold_count')->limit(4)->get();
+        return view('shop.order-detail', ['store' => null, 'o' => $order, 'rekomendasi' => $rekomendasi]);
+    }
+
     /** Isi keranjang dari sesi: [product_id => qty] beserta produk dan subtotalnya. */
     private function isiKeranjang(): array {
         $cart = session('cart', []);

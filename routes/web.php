@@ -93,6 +93,7 @@ Route::post('/toko/chat', [ShopController::class, 'startChat'])->middleware('aut
 Route::get('/toko/chat/{conversation}', [ShopController::class, 'chat'])->middleware('auth');
 Route::post('/toko/chat/{conversation}/pesan', [ShopController::class, 'send'])->middleware('auth');
 Route::get('/toko/pesanan', [ShopController::class, 'orders'])->middleware('auth');
+Route::get('/toko/pesanan/{order}', [ShopController::class, 'orderDetail'])->middleware('auth');
 Route::get('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'pembeli'])->middleware('auth');
 Route::post('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'tanyaPembeli'])->middleware('auth');
 Route::post('/toko/asisten/baru', [\App\Http\Controllers\AsistenController::class, 'baruPembeli'])->middleware('auth');
