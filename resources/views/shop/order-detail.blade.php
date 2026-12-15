@@ -1,7 +1,7 @@
 @extends('layouts.shop')
 @section('content')
 @include('partials.tombol-kembali', ['href' => '/toko/pesanan', 'label' => 'Detail pesanan'])
-<div class="mt-3 rounded-3xl border border-slate-200 bg-white p-5">
+<div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5 md:p-6">
     <div class="flex items-center justify-between gap-3">
         <p class="font-display text-lg font-bold text-lp-ink">{{ \App\Support\StatusPesanan::label($o->status) }}</p>
         <span class="rounded-full px-3 py-1 text-xs font-semibold {{ \App\Support\StatusPesanan::warna($o->status) }}">Pesanan #{{ $o->id }}</span>
@@ -17,9 +17,9 @@
     </div>
     <div class="mt-3 flex items-center gap-4">
         @if ($o->product && $o->product->image && file_exists(public_path(ltrim($o->product->image, '/'))))
-            <img src="{{ $o->product->image }}" alt="{{ $o->product->name }}" class="h-20 w-20 shrink-0 rounded-2xl object-cover">
+            <img src="{{ $o->product->image }}" alt="{{ $o->product->name }}" style="width:88px;height:88px" class="shrink-0 rounded-2xl object-cover">
         @else
-            <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-2xl font-bold text-lp-deep">{{ substr($o->product->name ?? 'P', 0, 1) }}</div>
+            <div style="width:88px;height:88px" class="flex shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-2xl font-bold text-lp-deep">{{ substr($o->product->name ?? 'P', 0, 1) }}</div>
         @endif
         <div class="min-w-0">
             <p class="font-semibold leading-snug text-slate-800">{{ $o->product->name ?? 'Produk' }}</p>
@@ -67,10 +67,17 @@
     <p class="font-display mt-6 text-lg font-bold text-lp-ink">Mungkin kamu suka ini</p>
     <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         @foreach ($rekomendasi as $r)
-            <a href="/toko/produk/{{ $r->id }}" class="rounded-3xl border border-slate-200 bg-white p-3">
+            <a href="/toko/produk/{{ $r->id }}" class="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+                @if ($r->image && file_exists(public_path(ltrim($r->image, '/'))))
+                    <img src="{{ $r->image }}" alt="{{ $r->name }}" class="aspect-square w-full object-cover">
+                @else
+                    <div class="flex aspect-square w-full items-center justify-center bg-lp-bg text-3xl font-bold text-lp-deep">{{ substr($r->name, 0, 1) }}</div>
+                @endif
+                <div class="p-3">
                 <p class="line-clamp-2 text-sm font-semibold leading-snug text-slate-800">{{ $r->name }}</p>
                 <p class="tnum font-display mt-1 font-bold text-lp-ink">Rp{{ number_format($r->price, 0, ',', '.') }}</p>
                 <p class="text-xs text-slate-400">{{ $r->store->name }} · {{ $r->negotiable ? 'bisa nego' : 'harga pas' }}</p>
+                </div>
             </a>
         @endforeach
     </div>
