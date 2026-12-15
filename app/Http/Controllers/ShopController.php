@@ -160,17 +160,26 @@ class ShopController extends Controller {
     }
 
     /** Isi keranjang dari sesi: [product_id => qty] beserta produk dan subtotalnya. */
-    private function isiKeranjang(): array {
+    private function isiKeranjang(bool $hanyaDipilih = false): array {
         $cart = session('cart', []);
+        $pilih = session('cart_pilih');
         $items = [];
         $subtotal = 0;
         foreach ($cart as $pid => $qty) {
             $p = Product::with('store')->find($pid);
             if (!$p || !$p->is_active) continue;
-            $items[] = ['product' => $p, 'qty' => (int) $qty, 'total' => $p->price * (int) $qty];
-            $subtotal += $p->price * (int) $qty;
+            $dipilih = $pilih === null || in_array((int) $pid, array_map('intval', $pilih), true);
+            if ($hanyaDipilih && ! $dipilih) continue;
+            $items[] = ['product' => $p, 'qty' => (int) $qty, 'total' => $p->price * (int) $qty, 'dipilih' => $dipilih];
+            if ($dipilih) $subtotal += $p->price * (int) $qty;
         }
         return [$items, $subtotal];
+    }
+
+    public function pilihKeranjang(Request $request) {
+        $pilih = array_map('intval', (array) $request->input('pilih', []));
+        session(['cart_pilih' => $pilih]);
+        return back();
     }
 
     public function cart() {
@@ -250,8 +259,8 @@ class ShopController extends Controller {
     }
 
     public function checkoutForm() {
-        [$items, $subtotal] = $this->isiKeranjang();
-        if ($items === []) return redirect('/toko/keranjang')->with('gagal', 'Keranjang masih kosong. Tambahkan produk dulu sebelum checkout.');
+        [$items, $subtotal] = $this->isiKeranjang(true);
+        if ($items === []) return redirect('/toko/keranjang')->with('gagal', 'Belum ada barang yang dicentang untuk checkout.')->with('gagal', 'Keranjang masih kosong. Tambahkan produk dulu sebelum checkout.');
         $storesToko = collect($items)->pluck('product.store')->filter()->unique('id')->values();
         $user = auth()->user();
         $ongkirAuto = ($user && $user->city) ? $this->ongkirPerToko($items, $user->city, null) : null;
@@ -266,8 +275,8 @@ class ShopController extends Controller {
             'tujuan' => ['nullable', 'in:semarang,luar'],
             'metode' => ['required', 'in:cod,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata'],
         ]);
-        [$items] = $this->isiKeranjang();
-        if ($items === []) return redirect('/');
+        [$items] = $this->isiKeranjang(true);
+        if ($items === []) return redirect('/toko/keranjang');
         $user = auth()->user();
         $ongkir = $this->ongkirPerToko($items, $user?->city, $data['tujuan'] ?? null);
         $totalOngkir = array_sum(array_column($ongkir, 'fee'));
@@ -306,7 +315,9 @@ class ShopController extends Controller {
             'va_bri' => 'lewat Virtual Account BRI', 'va_bni' => 'lewat Virtual Account BNI',
             'va_bsi' => 'lewat Virtual Account BSI', 'va_permata' => 'lewat Virtual Account Permata',
         ][$data['metode']];
-        session()->forget('cart');
+        $sisa = array_diff_key(session('cart', []), array_flip(array_map(fn ($it) => $it['product']->id, $items)));
+        session(['cart' => $sisa]);
+        session()->forget('cart_pilih');
         session(['buyer_name' => $data['buyer_name']]);
         return redirect('/toko/pesanan?nama=' . urlencode($data['buyer_name']))
             ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Total ongkir Rp' . number_format($totalOngkir, 0, ',', '.') . ($user?->city ? ' terdeteksi otomatis dari kota profilmu' : '') . ', dibayar ' . $labelMetode . '. Petunjuk pembayaran dikirim sesudah pesanan dibuat.');

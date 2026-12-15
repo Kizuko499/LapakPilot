@@ -107,6 +107,7 @@ Route::get('/toko/keranjang', [ShopController::class, 'cart'])->middleware('auth
 Route::post('/toko/keranjang/{product}', [ShopController::class, 'addToCart'])->middleware('auth');
 Route::post('/toko/beli/{product}', [ShopController::class, 'beliLangsung'])->middleware('auth');
 Route::post('/toko/keranjang-ubah', [ShopController::class, 'updateCart'])->middleware('auth');
+Route::post('/toko/keranjang-pilih', [ShopController::class, 'pilihKeranjang'])->middleware('auth');
 Route::get('/toko/checkout', [ShopController::class, 'checkoutForm'])->middleware('auth');
 Route::post('/toko/checkout', [ShopController::class, 'checkout'])->middleware('auth');
 Route::get('/toko/notifikasi', [ShopController::class, 'notifications']);

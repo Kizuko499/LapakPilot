@@ -9,6 +9,11 @@
         <a href="/" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Lihat produk</a>
     </div>
 @else
+    <form method="POST" action="/toko/keranjang-pilih" id="form-pilih" class="hidden">@csrf</form>
+    <label class="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
+        <input type="checkbox" id="pilih-semua" form="form-pilih" class="h-5 w-5 accent-lp-primary" {{ collect($items)->every(fn ($it) => $it['dipilih']) ? 'checked' : '' }}>
+        Pilih semua untuk dibeli
+    </label>
     <div class="mt-3 space-y-3">
         @foreach (collect($items)->groupBy(fn ($it) => $it['product']->store_id) as $grupToko)
             @php $tokoGrup = $grupToko->first()['product']->store; @endphp
@@ -22,6 +27,7 @@
                 <div class="mt-3 divide-y divide-slate-100">
                 @foreach ($grupToko as $it)
                     <div class="flex gap-3 py-3 first:pt-0 last:pb-0">
+                        <input type="checkbox" form="form-pilih" name="pilih[]" value="{{ $it['product']->id }}" data-pilih data-total="{{ $it['total'] }}" class="mt-1 h-5 w-5 shrink-0 accent-lp-primary" {{ $it['dipilih'] ? 'checked' : '' }} aria-label="Pilih {{ $it['product']->name }} untuk dibeli">
                         @if ($it['product']->image && file_exists(public_path(ltrim($it['product']->image, '/'))))
                             <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" class="h-16 w-16 shrink-0 rounded-xl object-cover">
                         @else
@@ -63,10 +69,28 @@
     {{-- Bilah total lengket pola keranjang marketplace --}}
     <div class="fixed bottom-16 left-1/2 md:bottom-0 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
         <div class="leading-tight">
-            <p class="text-[11px] text-slate-400">Subtotal, belum ongkir</p>
-            <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
+            <p class="text-[11px] text-slate-400">Subtotal <span id="jumlah-dipilih">{{ collect($items)->where('dipilih', true)->count() }}</span> barang dipilih, belum ongkir</p>
+            <p id="subtotal-dipilih" class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
         </div>
         <a href="/toko/checkout" class="btn-press ml-auto rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-8 py-3 text-sm font-semibold text-white">Checkout</a>
     </div>
 @endif
+<script>
+(function () {
+    var kotak = document.querySelectorAll('[data-pilih]');
+    var semua = document.getElementById('pilih-semua');
+    function hitung() {
+        var total = 0, jumlah = 0;
+        kotak.forEach(function (k) { if (k.checked) { total += parseInt(k.dataset.total, 10); jumlah++; } });
+        document.getElementById('subtotal-dipilih').textContent = 'Rp' + total.toLocaleString('id-ID');
+        document.getElementById('jumlah-dipilih').textContent = jumlah;
+        if (semua) semua.checked = jumlah === kotak.length && jumlah > 0;
+    }
+    kotak.forEach(function (k) { k.addEventListener('change', function () { hitung(); document.getElementById('form-pilih').submit(); }); });
+    if (semua) semua.addEventListener('change', function () {
+        kotak.forEach(function (k) { k.checked = semua.checked; });
+        hitung(); document.getElementById('form-pilih').submit();
+    });
+})();
+</script>
 @endsection
