@@ -88,6 +88,24 @@ class AsistenToko {
         // supaya pengguna tidak perlu membuka halaman satu per satu.
         $akun = $this->infoAkunPembeli($pesan);
         if ($akun !== null) return ['teks' => $akun, 'produk' => collect()];
+        if (preg_match('/yang tadi|itu tadi|harganya berapa|stoknya|bisa nego|masukkan itu|beli itu/', strtolower($pesan))) {
+            $terakhir = collect($this->memori)->where('dari', 'agen')->last();
+            $namaProduk = collect($terakhir['produk'] ?? [])->first()['name'] ?? null;
+            if ($namaProduk) {
+                $produk = Product::with('store')->where('name', $namaProduk)->first();
+                if ($produk) {
+                    if (preg_match('/masukkan|beli/', strtolower($pesan))) {
+                        $cart = session('cart', []);
+                        $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, max($produk->stock, 1));
+                        session(['cart' => $cart]);
+                        return ['teks' => $produk->name . ' yang tadi sudah saya masukkan ke keranjangmu.', 'produk' => collect([$produk])];
+                    }
+                    return ['teks' => 'Yang tadi itu ' . $produk->name . ' di ' . $produk->store->name . ', harga '
+                        . $this->rp($produk->price) . ', stok ' . $produk->stock . ' pcs, '
+                        . ($produk->negotiable ? 'bisa ditawar ke agen toko.' : 'harga pas.'), 'produk' => collect([$produk])];
+                }
+            }
+        }
         $aksi = $this->aksiPembeli($pesan);
         if ($aksi !== null) return $aksi;
         // Alur: pertanyaan dioper ke Gemini dulu. Gemini menentukan maksudnya,
@@ -311,6 +329,13 @@ class AsistenToko {
 
     /** Pertanyaan umum seputar LapakPilot dijawab sesuai konteks, bukan dilempar ke pencarian produk. */
     public bool $pakaiGemini = false;
+    /** Memori pendek: 2 sampai 3 pertukaran chat sebelumnya dari obrolan aktif. */
+    public array $memori = [];
+    private function teksMemori(): string {
+        if ($this->memori === []) return '';
+        $baris = collect($this->memori)->map(fn ($m) => ($m['dari'] === 'kamu' ? 'Pengguna' : 'Asisten') . ': ' . $m['teks'])->implode("\n");
+        return " Konteks 2 sampai 3 chat sebelumnya:\n" . $baris . "\nGunakan konteks itu bila pesan sekarang merujuk yang tadi, itu, atau lanjutannya.";
+    }
 
     private function jawabUmumPembeli(string $pesan): ?string {
         $p = strtolower($pesan);
@@ -363,7 +388,7 @@ class AsistenToko {
                         . '{"jenis":"cari|umum","jawaban":"jawaban singkat Bahasa Indonesia bila jenis umum, kosong bila cari"}. '
                         . 'Jenis cari hanya bila pengguna ingin dicarikan, direkomendasikan, dibandingkan, atau menanyakan harga stok barang. '
                         . 'Selain itu jenis umum, jawab sesuai pertanyaan di dalam batas LapakPilot, maksimal 3 kalimat, '
-                        . 'jangan menyebut harga lantai, modal, data toko lain, atau hal di luar toko. Pesan: ' . $pesan]]]],
+                        . 'jangan menyebut harga lantai, modal, data toko lain, atau hal di luar toko.' . $this->teksMemori() . ' Pesan: ' . $pesan]]]],
                     'generationConfig' => ['responseMimeType' => 'application/json'],
                 ]);
             if (! $respon->ok()) return null;

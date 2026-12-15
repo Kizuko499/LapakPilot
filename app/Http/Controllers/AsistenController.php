@@ -71,6 +71,7 @@ class AsistenController extends Controller {
         $pesan = trim((string) $request->validate(['pesan' => ['required', 'string', 'max:500']])['pesan']);
         $riwayat = $this->aktif('penjual')['riwayat'] ?? [];
         $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan];
+        $asisten->memori = array_slice($riwayat, -6);
         $jawaban = $asisten->jawabPenjual($this->tokoAktif(), $pesan);
         $riwayat[] = ['dari' => 'agen', 'teks' => $jawaban,
             'langkah' => $asisten->langkah('penjual', $pesan, ! str_contains($jawaban, 'di luar batas'))];
@@ -91,6 +92,7 @@ class AsistenController extends Controller {
                 ->reject(fn ($x) => preg_match('/^(coba )?(cari|ulang|lagi|yang lain)/i', $x))->last();
             if ($sebelumnya) $pesan = $sebelumnya;
         }
+        $asisten->memori = array_slice($this->aktif('pembeli')['riwayat'] ?? [], -6);
         // Aksi Navigator pembeli: memasukkan produk ke keranjang atas perintah chat.
         if (preg_match('/(masukkan|tambah|taruh).*(keranjang)/i', $pesan)) {
             $produk = \App\Models\Product::where('is_active', true)->where('stock', '>', 0)->get()
