@@ -88,6 +88,8 @@ class AsistenToko {
         // supaya pengguna tidak perlu membuka halaman satu per satu.
         $akun = $this->infoAkunPembeli($pesan);
         if ($akun !== null) return ['teks' => $akun, 'produk' => collect()];
+        $aksi = $this->aksiPembeli($pesan);
+        if ($aksi !== null) return $aksi;
         // Alur: pertanyaan dioper ke Gemini dulu. Gemini menentukan maksudnya,
         // database hanya dibuka bila maksudnya mencari atau menanyakan barang.
         $maksud = $this->maksudGemini($pesan, 'pembeli');
@@ -209,6 +211,84 @@ class AsistenToko {
         return 'Ini riwayat pembelian akun ' . $user->name . ', ' . $orders->count() . ' pesanan, total '
             . $this->rp($total) . ($berjalan ? ', ' . $berjalan . ' masih berjalan' : '') . '. Terakhir: ' . $terakhir
             . '. Ketuk menu Pesanan lalu Detail untuk rincian tiap transaksi.';
+    }
+
+    /** Aksi pembeli dari chat: beli lagi, nego, rekomendasi personal, bandingkan, lacak, ulasan. */
+    private function aksiPembeli(string $pesan): ?array {
+        $p = strtolower($pesan);
+        $user = auth()->user();
+        $cariProduk = fn () => Product::with('store')->where('is_active', true)->where('stock', '>', 0)->get()
+            ->sortByDesc(fn ($x) => strlen($x->name))
+            ->first(fn ($x) => str_contains($p, strtolower($x->name))
+                || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
+                    ->every(fn ($w) => str_contains($p, $w)));
+
+        if (str_contains($p, 'beli lagi') || str_contains($p, 'pesan lagi')) {
+            if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa membelikan lagi dari riwayatmu.', 'produk' => collect()];
+            $terakhir = Order::with('product.store')->where('user_id', $user->id)->where('status', '!=', 'cancelled')->latest()->first();
+            $produk = $cariProduk() ?? $terakhir?->product;
+            if (! $produk || $produk->stock < 1) return ['teks' => 'Barang terakhir yang kamu beli sedang habis atau tidak dijual lagi. Mau saya carikan yang mirip?', 'produk' => collect()];
+            $cart = session('cart', []);
+            $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, $produk->stock);
+            session(['cart' => $cart]);
+            return ['teks' => $produk->name . ' sudah saya masukkan lagi ke keranjangmu seharga ' . $this->rp($produk->price)
+                . '. Buka menu Keranjang untuk checkout, atau nego dulu lewat kartu produknya.', 'produk' => collect([$produk])];
+        }
+        if (preg_match('/\b(tawar|nego)\b/', $p)) {
+            $produk = $cariProduk();
+            if ($produk) return ['teks' => 'Siap, ' . $produk->name . ' di ' . $produk->store->name . ' seharga ' . $this->rp($produk->price)
+                . ($produk->negotiable ? '. Ketuk kartunya lalu tombol Nego, agen toko akan menanggapi tawaranmu di dalam pagar pemilik.' : ', harganya pas jadi tidak bisa ditawar. Mau saya carikan yang bisa nego?'),
+                'produk' => collect([$produk])];
+        }
+        if (str_contains($p, 'bandingkan') || str_contains($p, 'perbandingan')) {
+            $dua = Product::with('store')->where('is_active', true)->get()
+                ->filter(fn ($x) => str_contains($p, strtolower($x->name))
+                    || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)->every(fn ($w) => str_contains($p, $w)))
+                ->take(2)->values();
+            if ($dua->count() === 2) {
+                $baris = $dua->map(fn ($x) => $x->name . ': ' . $this->rp($x->price) . ' di ' . $x->store->name
+                    . ', stok ' . $x->stock . ', ' . ($x->negotiable ? 'bisa nego' : 'harga pas')
+                    . ', terjual ' . $x->sold_count)->implode('. ');
+                $murah = $dua->sortBy('price')->first();
+                return ['teks' => 'Perbandingannya. ' . $baris . '. Yang lebih murah ' . $murah->name . '.', 'produk' => $dua];
+            }
+            return ['teks' => 'Sebutkan dua nama barangnya ya, misalnya: bandingkan Sepatu Runner X dan Sepatu Trail Pro.', 'produk' => collect()];
+        }
+        if (str_contains($p, 'lacak') || str_contains($p, 'sampai mana') || str_contains($p, 'estimasi tiba')) {
+            if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa melacak pesananmu.', 'produk' => collect()];
+            $jalan = Order::with(['product', 'store'])->where('user_id', $user->id)
+                ->whereIn('status', ['created','paid','packed','shipped'])->latest()->get();
+            if ($jalan->isEmpty()) return ['teks' => 'Tidak ada pesanan yang sedang berjalan. Semua pesananmu sudah selesai atau dibatalkan.', 'produk' => collect()];
+            $baris = $jalan->map(fn ($o) => ($o->product->name ?? 'Produk') . ' dari ' . ($o->store->name ?? 'toko')
+                . ' status ' . \App\Support\StatusPesanan::label($o->status))->implode('. ');
+            return ['teks' => 'Pesananmu yang berjalan: ' . $baris . '. Estimasi tiba perkiraan demo 2 sampai 4 hari dari kota toko. Rinciannya di menu Pesanan lalu Detail.', 'produk' => collect()];
+        }
+        if (str_contains($p, 'rekomendasi') || str_contains($p, 'sarankan') || str_contains($p, 'cocok untukku') || str_contains($p, 'buat aku')) {
+            $riwayat = $user ? Order::with('product.store')->where('user_id', $user->id)->latest()->get() : collect();
+            $kategoriSering = $riwayat->map(fn ($o) => $o->product->store->category ?? null)->filter()->countBy()->sortDesc()->keys()->first();
+            $sudahBeli = $riwayat->pluck('product_id')->all();
+            $produk = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+                ->whereNotIn('id', $sudahBeli)->get()
+                ->sortBy(fn ($x) => [$kategoriSering && $x->store->category === $kategoriSering ? 0 : 1, -$x->sold_count])
+                ->take(4)->values();
+            $awal = $kategoriSering
+                ? 'Dari riwayatmu kamu sering belanja kategori ' . $kategoriSering . ', ini rekomendasi yang belum pernah kamu beli:'
+                : 'Ini rekomendasi terlaris yang bisa kamu pertimbangkan:';
+            $baris = $produk->map(fn ($x) => $x->name . ' ' . $this->rp($x->price) . ' di ' . $x->store->name
+                . ($x->negotiable ? ', bisa nego' : ''))->implode('. ');
+            return ['teks' => $awal . ' ' . $baris . '. Ketuk kartunya untuk detail atau nego.', 'produk' => $produk];
+        }
+        if (str_contains($p, 'belum diulas') || str_contains($p, 'ingatkan ulasan')) {
+            if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya cek pesanan yang belum kamu ulas.', 'produk' => collect()];
+            $selesai = Order::with('product')->where('user_id', $user->id)->where('status', 'done')->latest()->get();
+            $sudah = \App\Models\Review::where('user_id', $user->id)->pluck('product_id')->all();
+            $belum = $selesai->reject(fn ($o) => in_array($o->product_id, $sudah, true));
+            if ($belum->isEmpty()) return ['teks' => 'Semua pesanan Selesaimu sudah diulas. Terima kasih.', 'produk' => collect()];
+            return ['teks' => 'Ada ' . $belum->count() . ' pesanan Selesai yang belum diulas: '
+                . $belum->map(fn ($o) => $o->product->name ?? 'Produk')->implode(', ')
+                . '. Buka menu Pesanan, ketuk Detail, lalu beri ulasan di sana.', 'produk' => collect()];
+        }
+        return null;
     }
 
     /** Pertanyaan umum seputar LapakPilot dijawab sesuai konteks, bukan dilempar ke pencarian produk. */

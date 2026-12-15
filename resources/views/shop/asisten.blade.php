@@ -39,7 +39,7 @@
         @endforelse
     </div>
     <div class="mt-4 flex flex-wrap gap-1.5">
-        @foreach (['Cari sepatu lari sekitar 200 ribu', 'Sepatu putih di bawah 150 ribu', 'Yang bisa nego sekitar 100 ribu'] as $cepat)
+        @foreach (['Riwayat pembelianku', 'Status pesananku', 'Beli lagi barang terakhirku', 'Rekomendasi untukku', 'Cari sepatu lari sekitar 200 ribu', 'Yang bisa nego sekitar 100 ribu'] as $cepat)
             <form method="POST" action="/toko/asisten">@csrf
                 <input type="hidden" name="pesan" value="{{ $cepat }}">
                 <button class="btn-press rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-lp-primary hover:text-lp-deep">{{ $cepat }}</button>
