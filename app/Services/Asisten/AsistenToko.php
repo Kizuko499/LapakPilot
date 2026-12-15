@@ -188,7 +188,9 @@ class AsistenToko {
         $p = strtolower($pesan);
         $kunci = ['riwayat pembelian','riwayat belanja','riwayat transaksi','transaksi akhir','transaksi terakhir','transaksiku','transaksi saya','pesananku','pesanan saya','pesanan terakhir',
             'status pesanan','cek pesanan','total belanja','sudah belanja','pengeluaran','hemat',
-            'ulasanku','ulasan saya','akunku','info akun','profilku','keranjangku','isi keranjang'];
+            'ulasanku','ulasan saya','akunku','info akun','profilku','keranjangku','isi keranjang',
+            'pernah beli','belanja terakhir','orderanku','pembelian saya','cek transaksi','barangku sudah',
+            'paketku','orderan saya','sudah irit','diskon yang kudapat','diskonku'];
         $cocok = false;
         foreach ($kunci as $k) if (str_contains($p, $k)) { $cocok = true; break; }
         if (! $cocok) return null;
@@ -213,7 +215,7 @@ class AsistenToko {
         if ($orders->isEmpty()) return 'Akun ' . $user->name . ' belum punya pesanan. Mau saya carikan barang dulu?';
         $total = $orders->where('status', '!=', 'cancelled')->sum('final_price');
         $hemat = $orders->sum(fn ($o) => max(0, (($o->product->price ?? 0) * $o->qty) - $o->final_price));
-        if (str_contains($p, 'hemat')) {
+        if (str_contains($p, 'hemat') || str_contains($p, 'irit') || str_contains($p, 'diskon')) {
             return $hemat > 0
                 ? 'Dari nego ke agen kamu sudah hemat total ' . $this->rp($hemat) . ' dari harga katalog, di ' . $orders->count() . ' pesanan.'
                 : 'Belum ada hemat dari nego, pesananmu sejauh ini harga katalog. Coba tawar produk berlabel bisa nego.';
@@ -241,7 +243,9 @@ class AsistenToko {
                 || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
                     ->every(fn ($w) => str_contains($p, $w)));
 
-        if (str_contains($p, 'rating') || str_contains($p, 'terbagus') || str_contains($p, 'terbaik') || str_contains($p, 'bintang')) {
+        if (str_contains($p, 'rating') || str_contains($p, 'terbagus') || str_contains($p, 'terbaik') || str_contains($p, 'bintang')
+            || str_contains($p, 'paling bagus') || str_contains($p, 'review terbaik') || str_contains($p, 'ulasan bagus')
+            || str_contains($p, 'ulasannya bagus') || str_contains($p, 'yang jelek')) {
             $produk = Product::with(['store', 'reviews'])->where('is_active', true)->get()
                 ->map(fn ($x) => ['produk' => $x, 'rata' => $x->reviews->avg('rating'), 'jumlah' => $x->reviews->count()])
                 ->sortBy(fn ($x) => [$x['jumlah'] > 0 ? 0 : 1, -($x['rata'] ?? 0), -$x['jumlah'], -$x['produk']->sold_count])
@@ -259,7 +263,8 @@ class AsistenToko {
                 . ' Ketuk kartunya untuk melihat ulasan lengkapnya.',
                 'produk' => $terbaik->map(fn ($x) => $x['produk'])->values()];
         }
-        if (str_contains($p, 'beli lagi') || str_contains($p, 'pesan lagi')) {
+        if (str_contains($p, 'beli lagi') || str_contains($p, 'pesan lagi') || str_contains($p, 'pesan yang sama')
+            || str_contains($p, 'ulang pesanan') || str_contains($p, 'beli yang itu lagi')) {
             if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa membelikan lagi dari riwayatmu.', 'produk' => collect()];
             $terakhir = Order::with('product.store')->where('user_id', $user->id)->where('status', '!=', 'cancelled')->latest()->first();
             $produk = $cariProduk() ?? $terakhir?->product;
@@ -290,7 +295,8 @@ class AsistenToko {
             }
             return ['teks' => 'Sebutkan dua nama barangnya ya, misalnya: bandingkan Sepatu Runner X dan Sepatu Trail Pro.', 'produk' => collect()];
         }
-        if (str_contains($p, 'lacak') || str_contains($p, 'sampai mana') || str_contains($p, 'estimasi tiba')) {
+        if (str_contains($p, 'lacak') || str_contains($p, 'sampai mana') || str_contains($p, 'estimasi tiba')
+            || str_contains($p, 'sudah dikirim belum') || str_contains($p, 'paketku di mana') || str_contains($p, 'orderan saya gimana')) {
             if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa melacak pesananmu.', 'produk' => collect()];
             $jalan = Order::with(['product', 'store'])->where('user_id', $user->id)
                 ->whereIn('status', ['created','paid','packed','shipped'])->latest()->get();
@@ -299,7 +305,8 @@ class AsistenToko {
                 . ' status ' . \App\Support\StatusPesanan::label($o->status))->implode('. ');
             return ['teks' => 'Pesananmu yang berjalan: ' . $baris . '. Estimasi tiba perkiraan demo 2 sampai 4 hari dari kota toko. Rinciannya di menu Pesanan lalu Detail.', 'produk' => collect()];
         }
-        if (str_contains($p, 'rekomendasi') || str_contains($p, 'sarankan') || str_contains($p, 'cocok untukku') || str_contains($p, 'buat aku')) {
+        if (str_contains($p, 'rekomendasi') || str_contains($p, 'sarankan') || str_contains($p, 'cocok untukku') || str_contains($p, 'buat aku')
+            || str_contains($p, 'cocok buat saya') || str_contains($p, 'kasih saran') || str_contains($p, 'bingung mau beli')) {
             $riwayat = $user ? Order::with('product.store')->where('user_id', $user->id)->latest()->get() : collect();
             $kategoriSering = $riwayat->map(fn ($o) => $o->product->store->category ?? null)->filter()->countBy()->sortDesc()->keys()->first();
             $sudahBeli = $riwayat->pluck('product_id')->all();
@@ -323,6 +330,15 @@ class AsistenToko {
             return ['teks' => 'Ada ' . $belum->count() . ' pesanan Selesai yang belum diulas: '
                 . $belum->map(fn ($o) => $o->product->name ?? 'Produk')->implode(', ')
                 . '. Buka menu Pesanan, ketuk Detail, lalu beri ulasan di sana.', 'produk' => collect()];
+        }
+        $toko = Store::where('is_active', true)->get()->first(fn ($s) => str_contains($p, strtolower($s->name)));
+        if ($toko && (str_contains($p, 'ada apa') || str_contains($p, 'nego') || str_contains($p, 'produk'))) {
+            $produk = $toko->products()->where('is_active', true)->where('stock', '>', 0)
+                ->when(str_contains($p, 'nego'), fn ($q) => $q->where('negotiable', true))
+                ->orderByDesc('sold_count')->limit(6)->get()->each(fn ($x) => $x->setRelation('store', $toko));
+            if ($produk->isEmpty()) return ['teks' => 'Di ' . $toko->name . ' belum ada produk yang cocok dengan permintaan itu.', 'produk' => collect()];
+            $baris = $produk->map(fn ($x) => $x->name . ' ' . $this->rp($x->price) . ($x->negotiable ? ', bisa nego' : ', harga pas'))->implode('. ');
+            return ['teks' => 'Di ' . $toko->name . ' (' . $toko->city . ') ada: ' . $baris . '.', 'produk' => $produk];
         }
         return null;
     }
