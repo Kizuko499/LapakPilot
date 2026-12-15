@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-display text-lg font-semibold text-lp-ink">Keranjang</p>
+<p class="font-display text-xl font-bold text-lp-ink">Keranjang</p>
 @if ($items === [])
     <div class="mt-6 rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center">
         <svg class="mx-auto h-14 w-14 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.3"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>
@@ -10,14 +10,14 @@
     </div>
 @else
     <form method="POST" action="/toko/keranjang-pilih" id="form-pilih" class="hidden">@csrf</form>
-    <label class="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
+    <label class="mt-4 flex w-fit cursor-pointer items-center gap-2.5 rounded-full border border-slate-200 bg-white py-2 pl-3 pr-4 text-sm font-semibold text-slate-700 shadow-sm">
         <input type="checkbox" id="pilih-semua" form="form-pilih" class="h-5 w-5 accent-lp-primary" {{ collect($items)->every(fn ($it) => $it['dipilih']) ? 'checked' : '' }}>
         Pilih semua untuk dibeli
     </label>
     <div class="mt-3 space-y-3">
         @foreach (collect($items)->groupBy(fn ($it) => $it['product']->store_id) as $grupToko)
             @php $tokoGrup = $grupToko->first()['product']->store; @endphp
-            <div class="rounded-2xl border border-slate-200 bg-white p-4">
+            <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                 <a href="/toko/{{ $tokoGrup->slug }}" class="flex items-center gap-2">
                     <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ substr($tokoGrup->name, 0, 1) }}</span>
                     <span class="text-sm font-semibold text-lp-ink">{{ $tokoGrup->name }}</span>
@@ -26,12 +26,12 @@
                 <p class="mt-1 text-[11px] text-slate-400">Checkout dan ongkir dihitung per toko.</p>
                 <div class="mt-3 divide-y divide-slate-100">
                 @foreach ($grupToko as $it)
-                    <div class="flex gap-3 py-3 first:pt-0 last:pb-0">
-                        <input type="checkbox" form="form-pilih" name="pilih[]" value="{{ $it['product']->id }}" data-pilih data-total="{{ $it['total'] }}" class="mt-1 h-5 w-5 shrink-0 accent-lp-primary" {{ $it['dipilih'] ? 'checked' : '' }} aria-label="Pilih {{ $it['product']->name }} untuk dibeli">
+                    <div class="flex items-center gap-4 py-4 first:pt-1 last:pb-1">
+                        <input type="checkbox" form="form-pilih" name="pilih[]" value="{{ $it['product']->id }}" data-pilih data-total="{{ $it['total'] }}" class="h-5 w-5 shrink-0 cursor-pointer accent-lp-primary" {{ $it['dipilih'] ? 'checked' : '' }} aria-label="Pilih {{ $it['product']->name }} untuk dibeli">
                         @if ($it['product']->image && file_exists(public_path(ltrim($it['product']->image, '/'))))
-                            <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" class="h-16 w-16 shrink-0 rounded-xl object-cover">
+                            <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" style="width:72px;height:72px" class="shrink-0 rounded-2xl object-cover">
                         @else
-                            <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-lp-bg text-xl font-bold text-lp-deep">{{ substr($it['product']->name, 0, 1) }}</div>
+                            <div style="width:72px;height:72px" class="flex shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-xl font-bold text-lp-deep">{{ substr($it['product']->name, 0, 1) }}</div>
                         @endif
                         <div class="min-w-0 flex-1">
                             <p class="line-clamp-2 text-sm leading-snug text-slate-800">{{ $it['product']->name }}</p>
