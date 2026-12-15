@@ -122,8 +122,17 @@ class ShopController extends Controller {
     public function orderDetail(\App\Models\Order $order) {
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
         $order->load(['product', 'store', 'conversation.messages']);
+        // Rekomendasi menyesuaikan barang yang dibeli: toko dan kategori sama
+        // didahulukan, lalu harga terdekat, baru terlaris.
+        $hargaAcuan = $order->product->price ?? 0;
         $rekomendasi = \App\Models\Product::with('store')->where('is_active', true)->where('stock', '>', 0)
-            ->where('id', '!=', $order->product_id)->latest('sold_count')->limit(4)->get();
+            ->where('id', '!=', $order->product_id)->get()
+            ->sortBy(fn ($x) => [
+                $x->store_id === $order->store_id ? 0 : 1,
+                ($x->store->category ?? '') === ($order->store->category ?? '') ? 0 : 1,
+                abs($x->price - $hargaAcuan),
+                -$x->sold_count,
+            ])->take(4)->values();
         return view('shop.order-detail', ['store' => null, 'o' => $order, 'rekomendasi' => $rekomendasi]);
     }
 
