@@ -186,7 +186,7 @@ class AsistenToko {
     /** Riwayat dan ringkasan akun pembeli yang sedang masuk, murni user_id sendiri. */
     private function infoAkunPembeli(string $pesan): ?string {
         $p = strtolower($pesan);
-        $kunci = ['riwayat pembelian','riwayat belanja','pesananku','pesanan saya','pesanan terakhir',
+        $kunci = ['riwayat pembelian','riwayat belanja','riwayat transaksi','transaksi akhir','transaksi terakhir','transaksiku','transaksi saya','pesananku','pesanan saya','pesanan terakhir',
             'status pesanan','cek pesanan','total belanja','sudah belanja','pengeluaran','hemat',
             'ulasanku','ulasan saya','akunku','info akun','profilku','keranjangku','isi keranjang'];
         $cocok = false;
