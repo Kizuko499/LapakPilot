@@ -129,6 +129,7 @@ Route::post('/toko/keranjang-pilih', [ShopController::class, 'pilihKeranjang'])-
 Route::get('/toko/checkout', [ShopController::class, 'checkoutForm'])->middleware('auth');
 Route::post('/toko/checkout', [ShopController::class, 'checkout'])->middleware('auth');
 Route::get('/toko/notifikasi', [ShopController::class, 'notifications']);
+Route::post('/toko/notifikasi/tandai', [ShopController::class, 'notifikasiTandai']);
 Route::get('/toko/akun', [ShopController::class, 'account']);
 Route::post('/toko/akun', [ShopController::class, 'setAccount']);
 Route::post('/toko/chat/{conversation}/hapus', [ShopController::class, 'hapusChat']);

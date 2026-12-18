@@ -126,8 +126,8 @@ class FiturBaruTest extends TestCase
         $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $order = Order::where('buyer_name', 'Rani')->where('status', 'done')->firstOrFail();
         $this->get('/toko/pesanan?nama=Rani')->assertOk()
-            ->assertSee('Linimasa status pesanan', false)
-            ->assertSee('Dikemas');
+            ->assertSee('Berikutnya:', false)
+            ->assertSee('Selesai');
         $this->sebagaiPenjualDemo();
         $this->get('/pesanan')->assertOk()->assertSee('Linimasa status pesanan', false);
         $this->assertSame('Selesai', \App\Support\StatusPesanan::label('done'));

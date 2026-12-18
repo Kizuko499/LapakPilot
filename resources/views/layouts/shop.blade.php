@@ -33,7 +33,15 @@
         ];
         $isiKeranjang = collect(session('cart', []))->sum();
         $navBawah = array_values(array_filter($nav, fn ($n) => in_array($n[1], ['Beranda','Keranjang','Pesanan','Asisten','Akun'], true)));
-        $jumlahNotif = auth()->check() ? \App\Models\Order::where('user_id', auth()->id())->whereIn('status', ['created','waiting_approval'])->count() : 0;
+        $jumlahNotif = 0;
+        if (auth()->check()) {
+            $sejak = session('notif_terakhir_dibaca');
+            $jumlahNotif = $sejak
+                ? \App\Models\Order::where('user_id', auth()->id())->where('updated_at', '>', $sejak)->count()
+                    + \App\Models\Message::where('sender', 'agent')->where('created_at', '>', $sejak)
+                        ->whereHas('conversation', fn ($q) => $q->where('user_id', auth()->id()))->count()
+                : \App\Models\Order::where('user_id', auth()->id())->whereIn('status', ['created','waiting_approval'])->count();
+        }
         // Bahasa dari Pengaturan menerjemahkan menu utama.
         $bahasaEn = (session('preferensi.bahasa') ?? auth()->user()?->preferences['bahasa'] ?? 'id') === 'en';
         $labelEn = ['Beranda' => 'Home', 'Keranjang' => 'Cart', 'Pesanan' => 'Orders', 'Asisten' => 'Assistant', 'Notifikasi' => 'Notifications', 'Wishlist' => 'Wishlist', 'Akun' => 'Account'];
@@ -103,7 +111,16 @@
         @endif
         @yield('content')
     </main>
-    <footer class="px-5 pb-28 md:pb-10 text-center text-[11px] text-slate-400">Ditenagai LapakPilot · Agen AI toko ini bisa membuat pesanan, keputusan sensitif selalu oleh pemilik. · <a href="/developers" class="font-semibold text-lp-primary">API Publik</a></footer>
+    <footer class="mt-10 border-t border-slate-200/70 px-5 pt-6 pb-28 md:px-8 md:pb-10">
+        <div class="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center">
+            <a href="/" class="flex items-center gap-2">@include('partials.logo')<span class="font-display text-sm font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></span></a>
+            <nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-semibold text-lp-deep">
+                <a href="/cara-pakai">Cara Pakai</a><a href="/developers">API Publik</a>
+                <a href="/toko/pemberitahuan-privasi">Privasi</a><a href="/toko/syarat">Syarat</a>
+            </nav>
+            <p class="text-[11px] leading-relaxed text-slate-400">Ditenagai LapakPilot. Agen AI tiap toko bisa membuat pesanan, keputusan sensitif selalu oleh pemilik.</p>
+        </div>
+    </footer>
     <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         @foreach ($navBawah as [$url, $label, $aktif])
             <a href="{{ $url }}" class="relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-xs {{ $aktif ? 'font-semibold text-lp-primary' : 'font-medium text-slate-400' }}">

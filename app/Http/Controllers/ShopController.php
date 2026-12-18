@@ -43,8 +43,37 @@ class ShopController extends Controller {
         // Halaman utama adalah marketplace: produk dari semua toko, tiap toko dilayani agennya sendiri.
         [$products, $q, $kat] = $this->saringProduk($request,
             Product::with('store')->where('is_active', true));
+        $semuaProduk = Product::with(['store', 'reviews'])->where('is_active', true)->get();
+        $hematProduk = Order::where('status', 'done')->get()->groupBy('product_id')
+            ->map(fn ($o) => (int) $o->avg(fn ($x) => max(0, (($x->product->price ?? 0) * $x->qty) - $x->final_price)));
+        $kaya = function ($daftar) use ($hematProduk) {
+            return $daftar->each(function ($p) use ($hematProduk) {
+                $p->rating_rata = $p->reviews->count() ? round($p->reviews->avg('rating'), 1) : null;
+                $p->jumlah_ulasan = $p->reviews->count();
+                $p->hemat_nego = $hematProduk[$p->id] ?? 0;
+            });
+        };
+        $products = $kaya($products->load('reviews'));
+        $stores = Store::where('is_active', true)->with(['products' => fn ($x) => $x->where('is_active', true)->with('reviews')])->get()
+            ->each(function ($s) {
+                $ulasan = $s->products->flatMap->reviews;
+                $s->rating = $ulasan->count() ? round($ulasan->avg('rating'), 1) : null;
+                $s->jumlah_produk = $s->products->count();
+            })->sortByDesc(fn ($s) => $s->products->sum('sold_count'))->values();
+        $user = auth()->user();
+        $hematSaya = $user ? Order::with('product')->where('user_id', $user->id)->where('status', 'done')->get()
+            ->sum(fn ($o) => max(0, (($o->product->price ?? 0) * $o->qty) - $o->final_price)) : 0;
         return view('shop.index', ['store' => null, 'products' => $products, 'q' => $q, 'kategori' => $kat,
-            'stores' => Store::where('is_active', true)->orderBy('name')->get()]);
+            'stores' => $stores, 'hematSaya' => $hematSaya,
+            'hitungBar' => ['semua' => $semuaProduk->count(), 'nego' => $semuaProduk->where('negotiable', true)->count(),
+                'pas' => $semuaProduk->where('negotiable', false)->count(),
+                'menipis' => $semuaProduk->whereBetween('stock', [1, 3])->count(),
+                'laris' => $semuaProduk->where('sold_count', '>', 0)->count()],
+            'grupNego' => $kaya($semuaProduk->where('negotiable', true)->sortByDesc('sold_count')->take(10)->values()),
+            'grupLaris' => $kaya($semuaProduk->sortByDesc('sold_count')->take(10)->values()),
+            'saranCari' => $semuaProduk->map(fn ($p) => ['label' => $p->name, 'jenis' => 'Produk', 'url' => '/toko/produk/' . $p->id])
+                ->concat($stores->map(fn ($s) => ['label' => $s->name, 'jenis' => 'Toko · ' . $s->city, 'url' => '/toko/' . $s->slug]))->values(),
+            'kataPopuler' => $semuaProduk->sortByDesc('sold_count')->take(5)->pluck('name')]);
     }
 
     public function semuaToko(Request $request) {
@@ -273,12 +302,25 @@ class ShopController extends Controller {
         \App\Support\DealKedaluwarsa::cek(auth()->id());
         $nama = $request->query('nama', session('buyer_name'));
         $status = $request->query('status');
-        $orders = $this->milikPembeli(Order::with(['product', 'store']), auth()->check() ? null : $nama)
+        $cari = trim((string) $request->query('q', ''));
+        $urut = (string) $request->query('urut', 'terbaru');
+        $tokoId = (int) $request->query('toko', 0);
+        $semua = $this->milikPembeli(Order::with(['product', 'store']), auth()->check() ? null : $nama)->latest()->get();
+        $orders = $semua
             ->when(in_array($status, ['waiting_approval', 'created', 'paid', 'packed', 'shipped', 'done', 'cancelled'], true),
-                fn ($q) => $q->where('status', $status))
-            ->latest()->get();
-        return view('shop.orders', ['store' => null, 'orders' => $orders, 'status' => $status,
-            'nama' => auth()->user()?->name ?? $nama]);
+                fn ($c) => $c->where('status', $status))
+            ->when($tokoId > 0, fn ($c) => $c->where('store_id', $tokoId))
+            ->when($cari !== '', fn ($c) => $c->filter(fn ($o) => str_contains(strtolower(
+                ($o->product->name ?? '') . ' ' . ($o->store->name ?? '') . ' #' . $o->id . ' ' . $o->id), strtolower($cari))));
+        $orders = match ($urut) {
+            'terlama' => $orders->sortBy('created_at'),
+            'total' => $orders->sortByDesc('final_price'),
+            default => $orders->sortByDesc('created_at'),
+        };
+        return view('shop.orders', ['store' => null, 'orders' => $orders->values(), 'status' => $status,
+            'nama' => auth()->user()?->name ?? $nama, 'q' => $cari, 'urut' => $urut, 'tokoId' => $tokoId,
+            'hitungStatus' => $semua->countBy('status'), 'totalSemua' => $semua->count(),
+            'daftarToko' => $semua->pluck('store')->filter()->unique('id')->sortBy('name')->values()]);
     }
 
     public function orderDetail(\App\Models\Order $order) {
@@ -546,9 +588,53 @@ class ShopController extends Controller {
                     ->where('jenis', 'like', 'Masuk%')->latest()->limit(5)->get();
             } catch (\Throwable) {}
         }
+        $terakhirDibaca = session('notif_terakhir_dibaca');
+        $diarsip = session('notif_diarsip', []);
+        $item = collect();
+        foreach ($keamanan as $a) $item->push(['kunci' => 'keamanan-' . $a->id, 'jenis' => 'keamanan', 'judul' => 'Peringatan masuk baru',
+            'isi' => $a->jenis . ($a->ip_address ? ' · IP ' . $a->ip_address : ''), 'waktu' => $a->created_at,
+            'url' => '/toko/pengaturan/keamanan', 'aksi' => 'Keamanan akun', 'gambar' => null]);
+        foreach ($peringatan as $x) $item->push(['kunci' => 'peringatan-' . $x->id . '-' . $x->updated_at->timestamp, 'jenis' => 'harga',
+            'judul' => ($x->jenis === 'stok' ? 'Stok kembali: ' : 'Harga turun: ') . $x->product->name,
+            'isi' => 'Sekarang Rp' . number_format($x->product->price, 0, ',', '.') . ', stok ' . $x->product->stock . ' pcs.',
+            'waktu' => $x->updated_at, 'url' => '/toko/produk/' . $x->product_id, 'aksi' => 'Lihat produk', 'gambar' => $x->product->image]);
+        foreach ($promo as $k) $item->push(['kunci' => 'promo-' . $k->id, 'jenis' => 'promo',
+            'judul' => 'Promo ' . $k->store->name . ': kupon ' . $k->kode,
+            'isi' => 'Diskon ' . $k->persen . ' persen untuk barang dari toko ini. Pakai kodenya saat checkout.',
+            'waktu' => $k->created_at, 'url' => '/toko/' . $k->store->slug, 'aksi' => 'Lihat toko', 'gambar' => null]);
+        foreach ($pesanan as $o) $item->push(['kunci' => 'pesanan-' . $o->id . '-' . $o->status, 'jenis' => 'pesanan',
+            'judul' => 'Pesanan #' . $o->id . ' · ' . ($o->product->name ?? 'Produk'),
+            'isi' => 'Status: ' . \App\Support\StatusPesanan::labelPesanan($o) . ' · Rp' . number_format($o->final_price, 0, ',', '.'),
+            'waktu' => $o->updated_at,
+            'url' => $o->status === 'created' && ! $o->deal_checkout_at ? '/toko/pesanan/' . $o->id . '/checkout' : '/toko/pesanan/' . $o->id,
+            'aksi' => $o->status === 'created' && ! $o->deal_checkout_at ? 'Bayar Sekarang' : 'Lihat pesanan',
+            'gambar' => $o->product->image ?? null]);
+        foreach ($balasan as $m) $item->push(['kunci' => 'chat-' . $m->id, 'jenis' => 'chat', 'judul' => 'Balasan agen',
+            'isi' => strlen($m->body) > 110 ? substr($m->body, 0, 110) . '…' : $m->body,
+            'waktu' => $m->created_at, 'url' => '/toko/chat/' . $m->conversation_id, 'aksi' => 'Buka chat', 'gambar' => null]);
+        $item = $item->reject(fn ($x) => in_array($x['kunci'], $diarsip, true))
+            ->map(fn ($x) => $x + ['belum' => ! $terakhirDibaca || $x['waktu']->gt($terakhirDibaca)])
+            ->sortByDesc('waktu')->values();
+        $saring = (string) request()->query('jenis', 'semua');
         return view('shop.notifications', ['store' => null, 'nama' => $user?->name ?? $nama,
             'pesanan' => $pesanan, 'balasan' => $balasan, 'peringatan' => $peringatan,
-            'promo' => $promo, 'keamanan' => $keamanan, 'pref' => $pref]);
+            'promo' => $promo, 'keamanan' => $keamanan, 'pref' => $pref, 'item' => $item,
+            'saring' => $saring, 'belumDibaca' => $item->where('belum', true)->count(),
+            'hitungJenis' => $item->countBy('jenis')]);
+    }
+
+    public function notifikasiTandai(Request $request) {
+        if ($request->input('aksi') === 'semua') {
+            session(['notif_terakhir_dibaca' => now()]);
+        } elseif ($request->input('aksi') === 'arsip') {
+            $diarsip = session('notif_diarsip', []);
+            $diarsip[] = (string) $request->input('kunci');
+            session(['notif_diarsip' => array_values(array_unique($diarsip))]);
+        } elseif ($request->input('aksi') === 'bersihkan') {
+            $diarsip = array_merge(session('notif_diarsip', []), (array) $request->input('kunci', []));
+            session(['notif_diarsip' => array_values(array_unique($diarsip)), 'notif_terakhir_dibaca' => now()]);
+        }
+        return back()->with('sukses', 'Notifikasi diperbarui.');
     }
 
     public function hapusChat(Conversation $conversation) {
