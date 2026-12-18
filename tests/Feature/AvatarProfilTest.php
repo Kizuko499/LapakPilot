@@ -13,10 +13,10 @@ class AvatarProfilTest extends TestCase {
         $u = $this->pembeli();
         $this->actingAs($u)->get('/toko/pengaturan/profil')->assertOk()
             ->assertSee('Edit foto profil')->assertSee('Pilih karakter bawaan')
-            ->assertSee('Custom avatar sendiri')->assertSee('Dari album foto')->assertSee('Ambil foto sekarang');
+            ->assertSee('Hijab Biru')->assertSee('Topi Biru')->assertSee('Custom avatar sendiri')->assertSee('Dari album foto')->assertSee('Ambil foto sekarang');
         $this->actingAs($u)->post('/toko/akun/avatar', ['preset' => 'robot'])->assertRedirect();
-        $this->assertSame('preset:robot', $u->fresh()->avatar);
-        $this->actingAs($u)->get('/toko/pengaturan/profil')->assertOk()->assertSee('Avatar Robot');
+        $this->assertSame('preset:hoodie-biru', $u->fresh()->avatar);
+        $this->actingAs($u)->get('/toko/pengaturan/profil')->assertOk()->assertSee('Avatar Hoodie Biru');
         Storage::fake('public');
         $this->actingAs($u)->post('/toko/akun/avatar', ['foto' => UploadedFile::fake()->image('wajah.jpg', 200, 200)])->assertRedirect();
         $path = $u->fresh()->avatar;

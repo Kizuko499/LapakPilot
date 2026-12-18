@@ -1,18 +1,39 @@
 <?php
 namespace App\Support;
-/** Delapan karakter avatar bawaan, geometri SVG lokal palet LapakPilot. */
+/** Delapan karakter avatar manusia hasil Gemini dari user, menggantikan preset SVG lokal. */
 class AvatarPreset {
+    /** Nilai preset lama dipetakan ke karakter baru agar avatar terpilih tidak rusak. */
+    private static array $lama = [
+        'pilot' => 'topi-biru', 'astronot' => 'kacamata', 'robot' => 'hoodie-biru',
+        'kucing' => 'hijab-biru', 'ninja' => 'pemuda-biru', 'bintang' => 'perempuan-cokelat',
+        'daun' => 'hijab-krem', 'ombak' => 'bapak-polo',
+    ];
     public static function semua(): array {
-        return [
-            'pilot' => ['nama' => 'Pilot', 'latar' => '#DBEAFE', 'kulit' => '#F2C49B', 'rambut' => '#172554', 'aksen' => '#1D4ED8', 'gaya' => 'topi'],
-            'astronot' => ['nama' => 'Astronot', 'latar' => '#172554', 'kulit' => '#F2C49B', 'rambut' => '#1E40AF', 'aksen' => '#7DD3FC', 'gaya' => 'helm'],
-            'robot' => ['nama' => 'Robot', 'latar' => '#E0F2FE', 'kulit' => '#CBD5E1', 'rambut' => '#1E40AF', 'aksen' => '#4ADE80', 'gaya' => 'robot'],
-            'kucing' => ['nama' => 'Kucing', 'latar' => '#FEF3C7', 'kulit' => '#FDBA74', 'rambut' => '#92400E', 'aksen' => '#1D4ED8', 'gaya' => 'kucing'],
-            'ninja' => ['nama' => 'Ninja', 'latar' => '#E2E8F0', 'kulit' => '#F2C49B', 'rambut' => '#0F172A', 'aksen' => '#7DD3FC', 'gaya' => 'ninja'],
-            'bintang' => ['nama' => 'Bintang', 'latar' => '#1E40AF', 'kulit' => '#FDE68A', 'rambut' => '#F59E0B', 'aksen' => '#FFFFFF', 'gaya' => 'bintang'],
-            'daun' => ['nama' => 'Daun', 'latar' => '#DCFCE7', 'kulit' => '#F2C49B', 'rambut' => '#166534', 'aksen' => '#4ADE80', 'gaya' => 'daun'],
-            'ombak' => ['nama' => 'Ombak', 'latar' => '#BAE6FD', 'kulit' => '#F2C49B', 'rambut' => '#075985', 'aksen' => '#FFFFFF', 'gaya' => 'ombak'],
+        $gambar = AvatarPresetGambar::semua();
+        $nama = [
+            'hijab-biru' => 'Hijab Biru', 'pemuda-biru' => 'Pemuda Biru',
+            'perempuan-cokelat' => 'Perempuan Cokelat', 'kacamata' => 'Kacamata',
+            'hijab-krem' => 'Hijab Krem', 'bapak-polo' => 'Bapak Polo',
+            'hoodie-biru' => 'Hoodie Biru', 'topi-biru' => 'Topi Biru',
         ];
+        $hasil = [];
+        foreach ($nama as $id => $label) {
+            $hasil[$id] = ['nama' => $label, 'gambar' => $gambar[$id] ?? null,
+                'berkas' => 'images/avatar/' . $id . '.jpg'];
+        }
+        return $hasil;
     }
-    public static function ada(?string $id): bool { return $id !== null && isset(self::semua()[$id]); }
+    public static function idResmi(?string $id): ?string {
+        if ($id === null) return null;
+        $id = self::$lama[$id] ?? $id;
+        return isset(self::semua()[$id]) ? $id : null;
+    }
+    public static function cari(?string $id): ?array {
+        $resmi = self::idResmi($id);
+        return $resmi ? self::semua()[$resmi] : null;
+    }
+    public static function ada(?string $id): bool { return self::idResmi($id) !== null; }
+    public static function semuaId(): array {
+        return array_merge(array_keys(self::semua()), array_keys(self::$lama));
+    }
 }

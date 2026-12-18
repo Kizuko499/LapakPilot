@@ -31,7 +31,7 @@
                     <form method="POST" action="/toko/akun/avatar">@csrf
                         <input type="hidden" name="preset" value="{{ $id }}">
                         <button class="group w-full text-center" aria-label="Pakai avatar {{ $preset['nama'] }}">
-                            <span class="mx-auto block h-14 w-14 overflow-hidden rounded-full ring-2 {{ $user->avatar === 'preset:' . $id ? 'ring-lp-primary' : 'ring-transparent group-hover:ring-lp-sky' }}">
+                            <span class="mx-auto block h-14 w-14 overflow-hidden rounded-full ring-2 {{ \App\Support\AvatarPreset::idResmi(str_starts_with($user->avatar ?? '', 'preset:') ? substr($user->avatar, 7) : null) === $id ? 'ring-lp-primary' : 'ring-transparent group-hover:ring-lp-sky' }}">
                                 @include('partials.avatar', ['user' => (object) ['name' => $preset['nama'], 'avatar' => 'preset:' . $id], 'class' => 'h-14 w-14'])
                             </span>
                             <span class="mt-1 block text-[11px] font-medium text-slate-500">{{ $preset['nama'] }}</span>
@@ -81,6 +81,9 @@
     })();
     </script>
 
+    <div class="mt-4">@include('partials.lencana-level')</div>
+    <div class="mt-4">@include('partials.statistik-akun')</div>
+
     {{-- Info profil, label di atas field --}}
     <form method="POST" action="/toko/akun/profil" class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
         @csrf
@@ -110,6 +113,8 @@
         </div>
         <button class="btn-press mt-5 w-full rounded-2xl bg-lp-primary px-4 py-3.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep sm:w-auto sm:px-8">Simpan Profil</button>
     </form>
+
+    <div class="mt-4">@include('partials.alamat-tersimpan')</div>
 
     {{-- Info pribadi --}}
     <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">

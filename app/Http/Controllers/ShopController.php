@@ -143,6 +143,14 @@ class ShopController extends Controller {
         auth()->user()->update(['city' => $alamat->kota, 'address' => $alamat->alamat]);
         return back()->with('sukses', 'Alamat ' . $alamat->label . ' jadi alamat utama.');
     }
+    public function ubahAlamat(Request $request, \App\Models\Alamat $alamat) {
+        abort_unless($alamat->user_id === auth()->id(), 403);
+        $data = $request->validate(['label' => 'required|string|max:30', 'kota' => 'required|string|max:60',
+            'alamat' => 'required|string|max:300']);
+        $alamat->update($data);
+        if ($alamat->utama) auth()->user()->update(['city' => $alamat->kota, 'address' => $alamat->alamat]);
+        return back()->with('sukses', 'Alamat ' . $alamat->label . ' diperbarui.');
+    }
     /** Halaman semua ulasan produk dengan filter rating. */
     public function ulasanProduk(Request $request, Product $product) {
         abort_unless($product->is_active && $product->store?->is_active, 404);
@@ -477,19 +485,44 @@ class ShopController extends Controller {
         \App\Support\DealKedaluwarsa::cek(auth()->id());
         $nama = session('buyer_name');
         $user = auth()->user();
-        $pesanan = $this->milikPembeli(Order::with('product'), $user ? null : $nama)->latest()->limit(5)->get();
-        $balasan = Message::where('sender', 'agent')
-            ->whereHas('conversation', fn ($q) => $this->milikPembeli($q, $user ? null : $nama))
-            ->latest()->limit(5)->get();
+        $pref = $this->preferensi();
+        // Saklar per jenis benar benar menyaring isi halaman ini. Jenis yang
+        // mati tidak ditampilkan dan peringatan harga tidak ikut dinonaktifkan,
+        // jadi kabarnya tetap ada saat saklar dinyalakan lagi.
+        $pesanan = $pref['notif_pesanan']
+            ? $this->milikPembeli(Order::with('product'), $user ? null : $nama)->latest()->limit(5)->get()
+            : collect();
+        $balasan = $pref['notif_chat']
+            ? Message::where('sender', 'agent')
+                ->whereHas('conversation', fn ($q) => $this->milikPembeli($q, $user ? null : $nama))
+                ->latest()->limit(5)->get()
+            : collect();
         $peringatan = collect();
-        if ($user) {
+        if ($user && $pref['notif_peringatan_harga']) {
             $peringatan = \App\Models\PeringatanProduk::with('product')->where('user_id', $user->id)->where('aktif', true)->get()
                 ->filter(fn ($x) => $x->product && (($x->jenis === 'harga' && $x->product->price < $x->harga_awal)
                     || ($x->jenis === 'stok' && $x->product->stock > 0)));
             // Sekali tampil lalu nonaktif, supaya tidak muncul berulang. Demo: dicek saat halaman dibuka.
             $peringatan->each(fn ($x) => $x->update(['aktif' => false]));
         }
-        return view('shop.notifications', ['store' => null, 'nama' => $user?->name ?? $nama, 'pesanan' => $pesanan, 'balasan' => $balasan, 'peringatan' => $peringatan]);
+        // Promo asli: kupon aktif dari toko yang pernah dibeli akun ini.
+        $promo = collect();
+        if ($user && $pref['notif_promo']) {
+            $tokoPernah = Order::where('user_id', $user->id)->distinct()->pluck('store_id');
+            $promo = \App\Models\Kupon::with('store')->whereIn('store_id', $tokoPernah)
+                ->where('aktif', true)->latest()->limit(5)->get();
+        }
+        // Peringatan masuk baru dari catatan keamanan asli akun ini.
+        $keamanan = collect();
+        if ($user && $pref['notif_keamanan']) {
+            try {
+                $keamanan = \App\Models\AktivitasKeamanan::where('user_id', $user->id)
+                    ->where('jenis', 'like', 'Masuk%')->latest()->limit(5)->get();
+            } catch (\Throwable) {}
+        }
+        return view('shop.notifications', ['store' => null, 'nama' => $user?->name ?? $nama,
+            'pesanan' => $pesanan, 'balasan' => $balasan, 'peringatan' => $peringatan,
+            'promo' => $promo, 'keamanan' => $keamanan, 'pref' => $pref]);
     }
 
     public function hapusChat(Conversation $conversation) {
@@ -503,20 +536,41 @@ class ShopController extends Controller {
         return back()->with('sukses', 'Chat nego dihapus dari daftarmu. Pesanan yang sudah jadi tidak ikut terhapus.');
     }
 
+    /** Statistik akun dari data server: pesanan, hemat nego pesanan selesai, ulasan, wishlist, level. */
+    private function statistikPembeli(): array {
+        $user = auth()->user();
+        $nama = session('buyer_name') ?? $user?->name;
+        $pesanan = $this->milikPembeli(Order::with('product'), $user ? null : $nama)->get();
+        $selesai = $pesanan->where('status', 'done');
+        // Hemat nego hanya dari pesanan selesai: selisih harga katalog dan harga final yang dibayar.
+        $hemat = (int) $selesai->sum(fn ($o) => $o->product
+            ? max(0, $o->product->price * $o->qty - $o->final_price) : 0);
+        $ulasan = $user
+            ? \App\Models\Review::where('user_id', $user->id)->count()
+            : ($nama ? \App\Models\Review::whereNull('user_id')->where('buyer_name', $nama)->count() : 0);
+        return [
+            'pesanan' => $pesanan,
+            'jumlahPesanan' => $pesanan->count(),
+            'jumlahSelesai' => $selesai->count(),
+            'hematNego' => $hemat,
+            'jumlahUlasan' => $ulasan,
+            'jumlahWishlist' => $user ? \App\Models\Wishlist::where('user_id', $user->id)->count() : 0,
+            'level' => \App\Support\LevelPembeli::hitung($selesai->count(), $hemat),
+        ];
+    }
+
     public function account() {
         $user = auth()->user();
         $nama = session('buyer_name') ?? $user?->name;
         $urutChat = request('urutChat') === 'terlama' ? 'terlama' : 'terbaru';
         $chatAktif = $this->milikPembeli(Conversation::with(['product', 'store']), $user ? null : $nama)
             ->when($urutChat === 'terlama', fn ($q) => $q->oldest(), fn ($q) => $q->latest())->get();
-        $pesananSaya = $this->milikPembeli(Order::with('product'), $user ? null : $nama)->get();
-        // Hemat dari nego: selisih harga katalog dan harga final yang benar-benar dibayar.
-        $hematNego = $pesananSaya->sum(fn ($o) => $o->product
-            ? max(0, $o->product->price * $o->qty - $o->final_price) : 0);
+        $statistik = $this->statistikPembeli();
         return view('shop.account', ['store' => null, 'nama' => $nama, 'user' => $user, 'chatAktif' => $chatAktif,
-            'hematNego' => $hematNego, 'urutChat' => $urutChat,
-            'statusCounts' => $pesananSaya->countBy('status'),
-            'jumlahPesanan' => $pesananSaya->count(),
+            'hematNego' => $statistik['hematNego'], 'statistik' => $statistik, 'level' => $statistik['level'],
+            'urutChat' => $urutChat,
+            'statusCounts' => $statistik['pesanan']->countBy('status'),
+            'jumlahPesanan' => $statistik['jumlahPesanan'],
             'jumlahChat' => $this->milikPembeli(Conversation::query(), $user ? null : $nama)->count()]);
     }
 
@@ -535,7 +589,7 @@ class ShopController extends Controller {
     /** Foto profil: karakter bawaan, album, atau kamera HP. */
     public function updateAvatar(Request $request) {
         $request->validate([
-            'preset' => ['nullable', 'string', 'in:' . implode(',', array_keys(\App\Support\AvatarPreset::semua()))],
+            'preset' => ['nullable', 'string', 'in:' . implode(',', \App\Support\AvatarPreset::semuaId())],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
         $user = auth()->user();
@@ -551,7 +605,7 @@ class ShopController extends Controller {
             if ($user->avatar && ! str_starts_with($user->avatar, 'preset:')) {
                 \Illuminate\Support\Facades\Storage::disk('public')->delete($user->avatar);
             }
-            $user->update(['avatar' => 'preset:' . $request->input('preset')]);
+            $user->update(['avatar' => 'preset:' . \App\Support\AvatarPreset::idResmi($request->input('preset'))]);
             return back()->with('sukses', 'Avatar karakter tersimpan.');
         }
         return back()->withErrors(['foto' => 'Pilih karakter bawaan atau unggah foto dulu.']);
@@ -567,6 +621,7 @@ class ShopController extends Controller {
     public function preferensi(): array {
         $bawaan = ['bahasa' => 'id', 'safe_mode' => false, 'mode_tampilan' => 'terang',
             'notif_pesanan' => true, 'notif_chat' => true, 'notif_promo' => false,
+            'notif_peringatan_harga' => true, 'notif_keamanan' => true,
             'privasi_kota' => true, 'privasi_personalisasi' => true];
         $tersimpan = auth()->user()?->preferences ?? session('preferensi', []);
         $hasil = array_merge($bawaan, is_array($tersimpan) ? $tersimpan : []);
@@ -587,7 +642,10 @@ class ShopController extends Controller {
             'nama' => session('buyer_name') ?? auth()->user()?->name, 'pref' => $this->preferensi()]);
     }
     public function pengaturanProfil() {
+        $statistik = $this->statistikPembeli();
         return view('shop.pengaturan-profil', ['store' => null, 'user' => auth()->user(),
+            'statistik' => $statistik, 'level' => $statistik['level'],
+            'alamats' => auth()->check() ? \App\Models\Alamat::where('user_id', auth()->id())->orderByDesc('utama')->latest()->get() : collect(),
             'nama' => session('buyer_name') ?? auth()->user()?->name]);
     }
     public function pengaturanAlamat() {
@@ -598,13 +656,59 @@ class ShopController extends Controller {
     public function pengaturanKeamanan(Request $request) {
         $user = auth()->user();
         $sesi = collect(); $aktivitas = collect();
+        $driverSesi = (string) config('session.driver', 'database');
+        // Daftar perangkat hanya jujur bila sesi memang disimpan di database.
+        $sesiTersedia = $driverSesi === 'database';
         if ($user) {
-            try { $sesi = DB::table('sessions')->where('user_id', $user->id)->orderByDesc('last_activity')->get(); } catch (\Throwable) {}
+            if ($sesiTersedia) {
+                try { $sesi = DB::table('sessions')->where('user_id', $user->id)->orderByDesc('last_activity')->get(); }
+                catch (\Throwable) { $sesiTersedia = false; }
+                $sesi->each(fn ($x) => $x->label = $this->labelPerangkat($x->user_agent ?? null));
+            }
             try { $aktivitas = \App\Models\AktivitasKeamanan::where('user_id', $user->id)->latest()->limit(8)->get(); } catch (\Throwable) {}
         }
         return view('shop.pengaturan-keamanan', ['store' => null, 'user' => $user,
             'sesi' => $sesi, 'aktivitas' => $aktivitas, 'sesiIni' => $request->session()->getId(),
+            'sesiTersedia' => $sesiTersedia, 'driverSesi' => $driverSesi,
             'secretPending' => ($user && $user->two_factor_secret && ! $user->two_factor_confirmed_at) ? $user->two_factor_secret : null]);
+    }
+    private function labelPerangkat(?string $ua): string {
+        $ua = (string) $ua;
+        $os = match (true) {
+            str_contains($ua, 'Android') => 'Android',
+            str_contains($ua, 'iPhone') || str_contains($ua, 'iPad') => 'iPhone atau iPad',
+            str_contains($ua, 'Windows') => 'Windows',
+            str_contains($ua, 'Macintosh') || str_contains($ua, 'Mac OS') => 'Mac',
+            str_contains($ua, 'Linux') => 'Linux',
+            default => 'Perangkat lain',
+        };
+        $browser = match (true) {
+            str_contains($ua, 'Edg/') => 'Edge',
+            str_contains($ua, 'Firefox/') => 'Firefox',
+            str_contains($ua, 'Chrome/') || str_contains($ua, 'CriOS') => 'Chrome',
+            str_contains($ua, 'Safari/') => 'Safari',
+            default => 'browser tidak dikenal',
+        };
+        return $os . ' · ' . $browser;
+    }
+    /** Akhiri satu sesi perangkat lain, dari tabel sessions asli. */
+    public function akhiriSesi(Request $request, string $id) {
+        $data = $request->validate(['sandi' => ['required', 'string']]);
+        $user = auth()->user();
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi'], $user->password)) {
+            return back()->withErrors(['sandi' => 'Kata sandi tidak cocok.']);
+        }
+        if ((string) config('session.driver', 'database') !== 'database') {
+            return back()->withErrors(['sandi' => 'Driver sesi saat ini bukan database, sesi per perangkat tidak bisa diakhiri dari sini.']);
+        }
+        if ($id === $request->session()->getId()) {
+            return back()->withErrors(['sandi' => 'Ini perangkat yang sedang kamu pakai. Gunakan tombol Keluar untuk mengakhirinya.']);
+        }
+        $jumlah = 0;
+        try { $jumlah = DB::table('sessions')->where('user_id', $user->id)->where('id', $id)->delete(); } catch (\Throwable) {}
+        if ($jumlah < 1) return back()->withErrors(['sandi' => 'Sesi perangkat itu sudah tidak ditemukan.']);
+        \App\Models\AktivitasKeamanan::catat($user, 'Sesi satu perangkat diakhiri', $request);
+        return back()->with('sukses', 'Sesi perangkat itu diakhiri. Perangkat tersebut harus masuk lagi.');
     }
     public function ubahSandi(Request $request) {
         $data = $request->validate([
@@ -687,7 +791,7 @@ class ShopController extends Controller {
     }
     /** Satu pintu simpan saklar Pengaturan: notifikasi, privasi, safe mode, mode tampilan. */
     public function simpanSaklar(Request $request) {
-        $kunci = ['safe_mode', 'notif_pesanan', 'notif_chat', 'notif_promo', 'privasi_kota', 'privasi_personalisasi'];
+        $kunci = ['safe_mode', 'notif_pesanan', 'notif_chat', 'notif_promo', 'notif_peringatan_harga', 'notif_keamanan', 'privasi_kota', 'privasi_personalisasi'];
         $ubah = [];
         foreach ($kunci as $k) {
             if ($request->has($k)) $ubah[$k] = $request->boolean($k);
