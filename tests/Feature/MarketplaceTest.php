@@ -36,6 +36,20 @@ class MarketplaceTest extends TestCase
         $this->assertSame(13613000, (int) Order::where('store_id', $utama->id)->sum('final_price'));
     }
 
+    public function test_semua_toko_label_saringan_dan_kartu_utuh(): void
+    {
+        $this->get('/semua-toko')->assertOk()
+            ->assertSee('Semua kategori')
+            ->assertSee('Semua kota')
+            ->assertSee('Rating tertinggi')
+            ->assertSee('KicksHub Semarang')
+            ->assertSee('Bisa Nego')
+            ->assertSee('Agen aktif');
+        $this->get('/semua-toko?kategori=Elektronik&kota=Jakarta&urut=rating')->assertOk()
+            ->assertSee('GadgetKita')
+            ->assertDontSee('KicksHub Semarang');
+    }
+
     public function test_halaman_toko_hanya_produknya_sendiri(): void
     {
         $this->get('/toko/gadgetkita')->assertOk()

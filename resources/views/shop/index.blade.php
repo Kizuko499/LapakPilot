@@ -2,43 +2,25 @@
 @section('content')
 @php
     $kategoriIkon = [
-        ['semua', 'Semua', 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
-        ['nego', 'Bisa Nego', 'M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z'],
-        ['pas', 'Harga Pas', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z'],
-        ['menipis', 'Stok Menipis', 'M12 3L2 20h20L12 3zM12 10v4M12 17.5h.01'],
-        ['laris', 'Terlaris', 'M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z'],
+        ['semua', 'Semua', 'kategori', 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
+        ['nego', 'Bisa Nego', 'nego', 'M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z'],
+        ['pas', 'Harga Pas', 'nego', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z'],
+        ['menipis', 'Stok Menipis', 'keamanan', 'M12 3L2 20h20L12 3zM12 10v4M12 17.5h.01'],
+        ['laris', 'Terlaris', 'asisten', 'M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z'],
     ];
 @endphp
-{{-- Bar platform: halaman utama adalah marketplace banyak toko, bukan satu toko --}}
-<div class="mb-3 flex items-center gap-2.5 md:hidden">
-    @include('partials.logo')
-    <p class="font-display truncate text-lg font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></p>
-    @auth
-        @if (auth()->user()->store)
-            <a href="/konsol" class="btn-press ml-auto shrink-0 rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Konsolku</a>
-        @else
-            <a href="/buka-toko" class="btn-press ml-auto shrink-0 rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Buka Toko</a>
-        @endif
-    @else
-        {{-- Bar masuk minimalis: satu pill, Masuk terisi, Penjual polos --}}
-        <span class="ml-auto flex shrink-0 items-center rounded-full border border-slate-200 bg-white p-1 shadow-sm">
-            <a href="/toko/masuk" class="btn-press rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Masuk</a>
-            <a href="/konsol/login" class="btn-press rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-lp-deep transition hover:bg-lp-sky/20">Penjual</a>
-        </span>
-    @endauth
-</div>
 {{-- Bilah pencarian, pola beranda marketplace --}}
 <div class="relative">
-<form method="GET" action="/" class="flex items-center gap-2">
-    <label class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white py-1 pr-4 pl-1.5">
-        @include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-9 w-9'])
-        <input id="cari-beranda" name="q" value="{{ $q }}" autocomplete="off" placeholder="Cari produk atau toko di LapakPilot..." class="min-w-0 flex-1 bg-transparent text-sm outline-none">
+<form method="GET" action="/" class="flex w-full items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm shadow-slate-100 focus-within:border-lp-primary focus-within:ring-4 focus-within:ring-lp-sky/20">
+    <label class="flex min-w-0 flex-1 items-center gap-1.5 pl-1">
+        @include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-9 w-9 shrink-0'])
+        <input id="cari-beranda" name="q" value="{{ $q }}" autocomplete="off" placeholder="Cari produk atau toko..." class="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-slate-400">
     </label>
-    <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Cari</button>
+    <button class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Cari</button>
 </form>
 <div id="saran-cari" class="absolute inset-x-0 top-full z-30 mt-2 hidden overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl shadow-slate-200/60"></div>
-<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400"><span>Populer:</span>
-    @foreach (($kataPopuler ?? collect()) as $kata)<a href="/?q={{ urlencode($kata) }}" class="rounded-full bg-white px-2.5 py-1 font-medium text-lp-deep shadow-sm">{{ $kata }}</a>@endforeach
+<div class="mt-2 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 text-[11px] text-slate-400 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><span class="shrink-0">Populer:</span>
+    @foreach (($kataPopuler ?? collect()) as $kata)<a href="/?q={{ urlencode($kata) }}" class="shrink-0 rounded-full bg-white px-2.5 py-1 font-medium text-lp-deep shadow-sm">{{ $kata }}</a>@endforeach
 </div>
 </div>
 <script>
@@ -90,27 +72,35 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
 <div class="mt-5 flex items-baseline gap-2">
     <p class="font-display text-base font-semibold text-lp-ink">Toko pilihan</p>
     <span class="text-xs text-slate-400">semua dilayani agen AI</span>
-    <a href="/semua-toko" class="ml-auto text-xs font-semibold text-lp-deep">Lihat semua</a>
+    <a href="/semua-toko" class="ml-auto shrink-0 rounded-full bg-lp-sky/15 px-3 py-1.5 text-xs font-semibold text-lp-deep">Lihat semua</a>
 </div>
-<div class="mt-3 flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+<div class="mt-3 flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     @foreach ($stores as $t)
-        <a href="/toko/{{ $t->slug }}" class="w-44 shrink-0 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 transition hover:shadow-md">
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-lp-sky font-display text-base font-bold text-lp-deep">{{ substr($t->name, 0, 1) }}</span>
-            <p class="mt-2 text-sm font-semibold leading-snug text-lp-ink">{{ $t->name }}</p>
-            <p class="truncate text-[11px] text-slate-500">{{ $t->city }}@if ($t->category) · {{ $t->category }}@endif</p>
-            <p class="tnum mt-1.5 text-[11px] text-slate-500">@if ($t->rating ?? null)<span class="font-semibold text-lp-deep">★ {{ number_format($t->rating, 1, ',', '.') }}</span> · @endif {{ $t->jumlah_produk ?? 0 }} produk</p>
-            <p class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen aktif</p>
+        <a href="/toko/{{ $t->slug }}" class="flex w-56 shrink-0 snap-start flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 transition hover:-translate-y-0.5 hover:border-lp-sky hover:shadow-md">
+            <span class="flex min-w-0 items-start gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lp-sidebar font-display text-base font-bold text-lp-sky">{{ substr($t->name, 0, 1) }}</span>
+                <span class="min-w-0 flex-1">
+                    <span class="block break-words text-sm font-semibold leading-snug text-lp-ink">{{ $t->name }}</span>
+                    <span class="mt-1 block break-words text-[12px] leading-snug text-slate-500">{{ $t->category }} · {{ $t->city }}</span>
+                </span>
+            </span>
+            <span class="tnum mt-3.5 flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-600">
+                @if ($t->rating ?? null)<span class="rounded-full bg-slate-50 px-2.5 py-1">★ {{ number_format($t->rating, 1, ',', '.') }}</span>@endif
+                <span class="rounded-full bg-slate-50 px-2.5 py-1">{{ $t->jumlah_produk ?? 0 }} produk</span>
+            </span>
+            <span class="mt-3.5 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-[11px] font-medium text-slate-500"><span class="h-2 w-2 shrink-0 rounded-full bg-lp-green"></span>Agen aktif</span>
         </a>
     @endforeach
 </div>
 {{-- Baris ikon kategori, label wajib satu baris --}}
-<div class="sticky top-[104px] z-10 mt-4 flex rounded-3xl border border-slate-200/80 bg-white/95 px-2 py-3 shadow-sm shadow-slate-100 backdrop-blur-md md:top-[68px]">
-    @foreach ($kategoriIkon as [$kunci, $label, $path])
-        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group min-w-0 flex-1 text-center">
-            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }}">
-                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+<div class="sticky top-[104px] z-10 mt-4 flex justify-around gap-1 rounded-3xl border border-slate-200/80 bg-white/95 px-2 py-2.5 shadow-sm shadow-slate-100 backdrop-blur-md md:top-[68px]">
+    @foreach ($kategoriIkon as [$kunci, $label, $ikon, $path])
+        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 text-center sm:max-w-36 {{ $kategori === $kunci ? 'bg-lp-sky/15' : '' }}">
+            <span class="relative flex h-10 w-10 items-center justify-center">
+                @include('partials.ikon-menu', ['nama' => $ikon, 'class' => 'h-10 w-10 ' . ($kategori === $kunci ? 'ring-2 ring-lp-primary' : 'opacity-80')])
             </span>
-            <span class="mt-1 block whitespace-nowrap text-[11px] font-medium {{ $kategori === $kunci ? 'font-bold text-lp-deep' : 'text-slate-600' }}">{{ $label }} <span class="tnum text-slate-400">{{ $hitungBar[$kunci] ?? '' }}</span></span>
+            <span class="mt-1.5 block max-w-full whitespace-nowrap text-[10px] leading-tight min-[400px]:text-[11px] {{ $kategori === $kunci ? 'font-bold text-lp-deep' : 'font-medium text-slate-600' }}">{{ $label }}</span>
+            <span class="tnum mt-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-500' }}">{{ $hitungBar[$kunci] ?? 0 }}</span>
         </a>
     @endforeach
 </div>

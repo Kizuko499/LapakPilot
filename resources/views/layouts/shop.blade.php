@@ -70,9 +70,9 @@
             @endauth
         </span>
     </header>
-    <div class="sticky top-[57px] z-10 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-1.5 backdrop-blur-md md:hidden">
+    <div class="sticky top-[57px] z-10 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2 backdrop-blur-md md:hidden">
         @include('partials.kategori-menu')
-        <a href="/semua-toko" class="rounded-full px-3 py-2 text-sm font-medium text-slate-600">Semua Toko</a>
+        <a href="/semua-toko" class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-sm font-medium text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6'])Semua Toko</a>
     </div>
     <header class="sticky top-0 z-20 hidden border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:block">
         <div class="flex items-center gap-6 px-8 py-3">
