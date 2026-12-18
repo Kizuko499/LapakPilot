@@ -108,16 +108,29 @@
 </div>
 @if ($chatAktif->isNotEmpty())
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
-    <p class="font-display text-sm font-semibold text-lp-ink">Chat Nego Aktif</p>
-    <div class="mt-2 space-y-2">
+    <div class="flex flex-wrap items-center gap-2">
+        <p class="font-display text-sm font-semibold text-lp-ink">Chat Nego Aktif <span class="tnum text-xs font-medium text-slate-400">{{ $chatAktif->count() }}</span></p>
+        <span class="ml-auto flex rounded-full bg-lp-bg p-0.5 text-xs font-semibold">
+            <a href="/toko/akun?urutChat=terbaru" class="rounded-full px-3 py-1.5 {{ ($urutChat ?? 'terbaru') === 'terbaru' ? 'bg-white text-lp-deep shadow-sm' : 'text-slate-400' }}">Terbaru</a>
+            <a href="/toko/akun?urutChat=terlama" class="rounded-full px-3 py-1.5 {{ ($urutChat ?? '') === 'terlama' ? 'bg-white text-lp-deep shadow-sm' : 'text-slate-400' }}">Terlama</a>
+        </span>
+    </div>
+    <div class="mt-2 max-h-[340px] space-y-2 overflow-y-auto pr-1 [scrollbar-width:thin]">
         @foreach ($chatAktif as $c)
-            <a href="/toko/chat/{{ $c->id }}" class="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2.5 hover:border-lp-sky">
-                <span class="min-w-0">
-                    <span class="block truncate font-medium">{{ $c->product->name ?? 'Chat toko' }}</span>
-                    <span class="block text-xs text-slate-400">{{ $c->store->name }} · {{ $c->store->city }}</span>
-                </span>
-                <span class="shrink-0 text-xs font-semibold {{ $c->status === 'agent' ? 'text-lp-deep' : 'text-slate-400' }}">{{ $c->status === 'agent' ? 'Dilayani agen' : 'Menunggu pemilik' }}</span>
-            </a>
+            <div class="flex items-center gap-1 rounded-xl border border-slate-100 px-3 py-2.5 hover:border-lp-sky">
+                <a href="/toko/chat/{{ $c->id }}" class="flex min-w-0 flex-1 items-center justify-between gap-2">
+                    <span class="min-w-0">
+                        <span class="block truncate font-medium">{{ $c->product->name ?? 'Chat toko' }}</span>
+                        <span class="block text-xs text-slate-400">{{ $c->store->name }} · {{ $c->store->city }} · {{ $c->created_at->translatedFormat('d M Y H:i') }}</span>
+                    </span>
+                    <span class="shrink-0 text-xs font-semibold {{ $c->status === 'agent' ? 'text-lp-deep' : 'text-slate-400' }}">{{ $c->status === 'agent' ? 'Dilayani agen' : 'Menunggu pemilik' }}</span>
+                </a>
+                <form method="POST" action="/toko/chat/{{ $c->id }}/hapus" onsubmit="return confirm('Hapus chat nego ini dari daftarmu? Pesanan yang sudah jadi tidak ikut terhapus.')">@csrf
+                    <button aria-label="Hapus chat" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-lp-bg hover:text-lp-deep">
+                        <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2m-8 0l1 13h8l1-13"/></svg>
+                    </button>
+                </form>
+            </div>
         @endforeach
     </div>
 </div>

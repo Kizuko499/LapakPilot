@@ -492,17 +492,29 @@ class ShopController extends Controller {
         return view('shop.notifications', ['store' => null, 'nama' => $user?->name ?? $nama, 'pesanan' => $pesanan, 'balasan' => $balasan, 'peringatan' => $peringatan]);
     }
 
+    public function hapusChat(Conversation $conversation) {
+        $user = auth()->user();
+        $nama = session('buyer_name') ?? $user?->name;
+        $milik = $this->milikPembeli(Conversation::query(), $user ? null : $nama)->whereKey($conversation->id)->exists();
+        abort_unless($milik, 403);
+        \App\Models\Order::where('conversation_id', $conversation->id)->update(['conversation_id' => null]);
+        $conversation->messages()->delete();
+        $conversation->delete();
+        return back()->with('sukses', 'Chat nego dihapus dari daftarmu. Pesanan yang sudah jadi tidak ikut terhapus.');
+    }
+
     public function account() {
         $user = auth()->user();
         $nama = session('buyer_name') ?? $user?->name;
+        $urutChat = request('urutChat') === 'terlama' ? 'terlama' : 'terbaru';
         $chatAktif = $this->milikPembeli(Conversation::with(['product', 'store']), $user ? null : $nama)
-            ->latest()->limit(5)->get();
+            ->when($urutChat === 'terlama', fn ($q) => $q->oldest(), fn ($q) => $q->latest())->get();
         $pesananSaya = $this->milikPembeli(Order::with('product'), $user ? null : $nama)->get();
         // Hemat dari nego: selisih harga katalog dan harga final yang benar-benar dibayar.
         $hematNego = $pesananSaya->sum(fn ($o) => $o->product
             ? max(0, $o->product->price * $o->qty - $o->final_price) : 0);
         return view('shop.account', ['store' => null, 'nama' => $nama, 'user' => $user, 'chatAktif' => $chatAktif,
-            'hematNego' => $hematNego,
+            'hematNego' => $hematNego, 'urutChat' => $urutChat,
             'statusCounts' => $pesananSaya->countBy('status'),
             'jumlahPesanan' => $pesananSaya->count(),
             'jumlahChat' => $this->milikPembeli(Conversation::query(), $user ? null : $nama)->count()]);
