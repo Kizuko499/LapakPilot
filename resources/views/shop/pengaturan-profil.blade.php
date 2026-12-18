@@ -3,55 +3,88 @@
 @include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Profil</p>
 @auth
-<div class="mt-5 text-center">
-    <span class="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-lp-sidebar font-display text-4xl font-bold text-lp-sky">{{ substr($user->name, 0, 1) }}</span>
-    <p class="mt-2 text-sm font-semibold text-lp-deep">{{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</p>
+<div class="mx-auto mt-4 max-w-2xl">
+    {{-- Kepala profil ringkas --}}
+    <div class="flex items-center gap-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
+        <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-lp-sidebar font-display text-2xl font-bold text-lp-sky">{{ substr($user->name, 0, 1) }}</span>
+        <div class="min-w-0">
+            <p class="font-display truncate text-lg font-semibold text-lp-ink">{{ $user->name }}</p>
+            <p class="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
+                <span class="rounded-full bg-lp-sky/20 px-2.5 py-0.5 text-xs font-semibold text-lp-deep">{{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</span>
+                <span class="truncate">{{ $user->email }}</span>
+            </p>
+        </div>
+    </div>
+
+    {{-- Info profil, label di atas field --}}
+    <form method="POST" action="/toko/akun/profil" class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
+        @csrf
+        <p class="font-display text-base font-semibold text-lp-ink">Info profil</p>
+        <p class="mt-0.5 text-[13px] text-slate-500">Dipakai untuk checkout dan pengiriman.</p>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <label class="block">
+                <span class="text-[13px] font-medium text-slate-600">Nama</span>
+                <input name="name" required value="{{ old('name', $user->name) }}" autocomplete="name"
+                    class="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">
+            </label>
+            <label class="block">
+                <span class="text-[13px] font-medium text-slate-600">Nomor WhatsApp</span>
+                <input name="phone" value="{{ old('phone', $user->phone) }}" placeholder="0812xxxxxxx" inputmode="tel" autocomplete="tel"
+                    class="tnum mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">
+            </label>
+            <label class="block sm:col-span-2">
+                <span class="text-[13px] font-medium text-slate-600">Kota</span>
+                <input name="city" value="{{ old('city', $user->city) }}" placeholder="Misalnya: Semarang" autocomplete="address-level2"
+                    class="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">
+            </label>
+            <label class="block sm:col-span-2">
+                <span class="text-[13px] font-medium text-slate-600">Alamat</span>
+                <textarea name="address" rows="2" placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kecamatan" autocomplete="street-address"
+                    class="mt-1.5 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">{{ old('address', $user->address) }}</textarea>
+            </label>
+        </div>
+        <button class="btn-press mt-5 w-full rounded-2xl bg-lp-primary px-4 py-3.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep sm:w-auto sm:px-8">Simpan Profil</button>
+    </form>
+
+    {{-- Info pribadi --}}
+    <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
+        <p class="font-display text-base font-semibold text-lp-ink">Info pribadi</p>
+        <div class="mt-3 divide-y divide-slate-100 text-sm">
+            <div class="flex items-center gap-3 py-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep">
+                    <svg class="h-4.5 w-4.5 h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l9 6 9-6M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1z"/></svg>
+                </span>
+                <span class="w-24 shrink-0 text-slate-500">Email</span>
+                <span class="min-w-0 flex-1 truncate font-medium">{{ $user->email }}</span>
+            </div>
+            <div class="flex items-center gap-3 py-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep">
+                    <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 0114 0"/></svg>
+                </span>
+                <span class="w-24 shrink-0 text-slate-500">Peran</span>
+                <span class="min-w-0 flex-1 font-medium">{{ $user->penjual() ? 'Penjual, mengelola ' . $user->store->name : 'Pembeli' }}</span>
+            </div>
+            <div class="flex items-center gap-3 py-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep">
+                    <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2m-9 0h10a2 2 0 012 2v9a2 2 0 01-2 2H7a2 2 0 01-2-2V9a2 2 0 012-2z"/></svg>
+                </span>
+                <span class="w-24 shrink-0 text-slate-500">Bergabung</span>
+                <span class="tnum min-w-0 flex-1 font-medium">{{ $user->created_at->translatedFormat('d M Y') }}</span>
+            </div>
+        </div>
+        <p class="mt-2 flex items-start gap-2 rounded-2xl bg-lp-sky/10 px-4 py-3 text-xs leading-relaxed text-slate-500">
+            <svg class="mt-0.5 h-4 w-4 shrink-0 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8h.01M11 12h1v4h1m-1-9a9 9 0 100 18 9 9 0 000-18z"/></svg>
+            Kota dan alamatmu terisi otomatis saat checkout, ongkir terdeteksi dari kotamu.
+        </p>
+    </div>
+    <div class="h-20 md:h-4"></div>
 </div>
-<p class="font-display mt-6 text-base font-semibold text-lp-ink">Info profil</p>
-<form method="POST" action="/toko/akun/profil" class="mt-2">
-    @csrf
-    <div class="divide-y divide-slate-100">
-        <label class="flex items-center gap-4 py-3.5">
-            <span class="w-28 shrink-0 text-sm text-slate-500">Nama</span>
-            <input name="name" required value="{{ old('name', $user->name) }}" class="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none">
-        </label>
-        <label class="flex items-center gap-4 py-3.5">
-            <span class="w-28 shrink-0 text-sm text-slate-500">Nomor WhatsApp</span>
-            <input name="phone" value="{{ old('phone', $user->phone) }}" placeholder="0812xxxxxxx" class="tnum min-w-0 flex-1 bg-transparent text-sm font-medium outline-none">
-        </label>
-        <label class="flex items-center gap-4 py-3.5">
-            <span class="w-28 shrink-0 text-sm text-slate-500">Kota</span>
-            <input name="city" value="{{ old('city', $user->city) }}" placeholder="Misalnya: Semarang" class="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none">
-        </label>
-        <label class="flex items-start gap-4 py-3.5">
-            <span class="w-28 shrink-0 pt-0.5 text-sm text-slate-500">Alamat</span>
-            <textarea name="address" rows="2" placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kecamatan" class="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none">{{ old('address', $user->address) }}</textarea>
-        </label>
-    </div>
-    <button class="btn-press mt-4 w-full rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-3 text-sm font-semibold text-white">Simpan Profil</button>
-</form>
-<p class="font-display mt-7 text-base font-semibold text-lp-ink">Info pribadi</p>
-<div class="mt-2 divide-y divide-slate-100 text-sm">
-    <div class="flex items-center gap-4 py-3.5">
-        <span class="w-28 shrink-0 text-slate-500">Email</span>
-        <span class="min-w-0 flex-1 truncate font-medium">{{ $user->email }}</span>
-    </div>
-    <div class="flex items-center gap-4 py-3.5">
-        <span class="w-28 shrink-0 text-slate-500">Peran</span>
-        <span class="font-medium">{{ $user->penjual() ? 'Penjual, mengelola ' . $user->store->name : 'Pembeli' }}</span>
-    </div>
-    <div class="flex items-center gap-4 py-3.5">
-        <span class="w-28 shrink-0 text-slate-500">Bergabung</span>
-        <span class="tnum font-medium">{{ $user->created_at->translatedFormat('d M Y') }}</span>
-    </div>
-</div>
-<p class="mt-4 text-xs text-slate-400">Kota dan alamatmu terisi otomatis saat checkout, dan ongkir dalam atau luar kota terdeteksi dari kotamu.</p>
 @else
-<div class="mt-6 rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center">
+<div class="mx-auto mt-6 max-w-md rounded-3xl border border-slate-200 bg-white px-4 py-8 text-center shadow-sm shadow-slate-100">
     <p class="font-display font-semibold text-lp-ink">Masuk dulu untuk mengubah profil</p>
     <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Sebagai tamu identitasmu hanya nama di perangkat ini{{ $nama ? ', saat ini "' . $nama . '"' : '' }}.</p>
     <div class="mt-4 flex justify-center gap-2">
-        <a href="/toko/masuk" class="btn-press rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Masuk</a>
+        <a href="/toko/masuk" class="btn-press rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Masuk</a>
         <a href="/toko/daftar" class="btn-press rounded-xl border border-lp-primary px-5 py-2.5 text-sm font-semibold text-lp-deep">Daftar</a>
     </div>
 </div>
