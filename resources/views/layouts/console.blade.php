@@ -54,7 +54,7 @@
         <div class="flex items-center gap-2 px-4 pt-4 pb-2">
             @include('partials.logo')
             <div class="min-w-0">
-                <p class="leading-tight font-medium">LapakPilot</p>
+                <p class="leading-tight font-display font-bold"><span class="text-white">Lapak</span><span class="text-lp-sky">Pilot</span></p>
                 <p class="truncate text-xs text-white/60">{{ $lpStore->name ?? 'Toko' }} · {{ $lpStore->city ?? '' }}</p>
             </div>
             @auth
@@ -82,7 +82,7 @@
         <div class="flex items-center gap-2 px-5 pt-6 pb-2">
             <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-lp-sky font-semibold text-lp-sidebar">L</span>
             <div>
-                <p class="leading-tight font-medium">LapakPilot</p>
+                <p class="leading-tight font-display font-bold"><span class="text-white">Lapak</span><span class="text-lp-sky">Pilot</span></p>
                 <p class="text-xs text-white/60">Agen AI toko kamu</p>
             </div>
         </div>

@@ -12,7 +12,7 @@
 {{-- Bar platform: halaman utama adalah marketplace banyak toko, bukan satu toko --}}
 <div class="mb-3 flex items-center gap-2.5 md:hidden">
     @include('partials.logo')
-    <p class="font-display truncate text-lg font-bold text-lp-ink">LapakPilot</p>
+    <p class="font-display truncate text-lg font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></p>
     @auth
         @if (auth()->user()->store)
             <a href="/konsol" class="btn-press ml-auto shrink-0 rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Konsolku</a>
