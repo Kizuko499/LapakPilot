@@ -16,6 +16,27 @@ class LevelPembeli {
         [5, 'Master Nego', 10, 500000],
     ];
 
+    /** Keterangan dan benefit jujur tiap tingkat. Benefit saat ini pengakuan lencana, bukan diskon. */
+    public const KETERANGAN = [
+        1 => ['Mulai belanja dan mengenal agen toko.', 'Lencana Pemula tampil di Akun dan Profil, progres belanjamu mulai tercatat.'],
+        2 => ['Sudah menyelesaikan pesanan pertamamu.', 'Lencana Pembeli Aktif tampil di Akun dan Profil sebagai tanda pembeli yang sudah bertransaksi.'],
+        3 => ['Sudah beberapa kali selesai dan mulai hemat dari nego.', 'Lencana Pembeli Setia tampil di Akun dan Profil sebagai pengakuan pembeli yang kembali belanja.'],
+        4 => ['Konsisten selesai dan hemat nego makin besar.', 'Lencana Pembeli Andal tampil di Akun dan Profil sebagai pengakuan pembeli berpengalaman.'],
+        5 => ['Peringkat tertinggi dari pesanan selesai dan hemat nego.', 'Lencana Master Nego tampil di Akun dan Profil sebagai pengakuan peringkat tertinggi.'],
+    ];
+
+    /** Semua peringkat beserta syarat, keterangan, dan benefit untuk tab Level Pembeli. */
+    public static function daftar(): array {
+        return array_map(fn ($t) => [
+            'tingkat' => $t[0],
+            'nama' => $t[1],
+            'minimalSelesai' => $t[2],
+            'minimalHemat' => $t[3],
+            'keterangan' => self::KETERANGAN[$t[0]][0],
+            'benefit' => self::KETERANGAN[$t[0]][1],
+        ], self::TINGKAT);
+    }
+
     public static function hitung(int $selesai, int $hemat): array {
         $sekarang = self::TINGKAT[0];
         $berikutnya = null;

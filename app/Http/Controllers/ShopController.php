@@ -760,6 +760,13 @@ class ShopController extends Controller {
             'alamats' => auth()->check() ? \App\Models\Alamat::where('user_id', auth()->id())->orderByDesc('utama')->latest()->get() : collect(),
             'nama' => session('buyer_name') ?? auth()->user()?->name]);
     }
+    public function pengaturanLevel() {
+        $statistik = $this->statistikPembeli();
+        return view('shop.pengaturan-level', ['store' => null, 'user' => auth()->user(),
+            'statistik' => $statistik, 'level' => $statistik['level'],
+            'daftarLevel' => \App\Support\LevelPembeli::daftar(),
+            'nama' => session('buyer_name') ?? auth()->user()?->name]);
+    }
     public function pengaturanAlamat() {
         return view('shop.pengaturan-alamat', ['store' => null, 'user' => auth()->user(),
             'alamats' => auth()->check() ? \App\Models\Alamat::where('user_id', auth()->id())->orderByDesc('utama')->latest()->get() : collect(),

@@ -136,6 +136,7 @@ Route::post('/toko/chat/{conversation}/hapus', [ShopController::class, 'hapusCha
 // Pengaturan pembeli ala marketplace: profil, alamat, keamanan, bahasa, notifikasi, privasi.
 Route::get('/toko/pengaturan', [ShopController::class, 'pengaturan']);
 Route::get('/toko/pengaturan/profil', [ShopController::class, 'pengaturanProfil']);
+Route::get('/toko/pengaturan/level', [ShopController::class, 'pengaturanLevel']);
 Route::get('/toko/pengaturan/alamat', [ShopController::class, 'pengaturanAlamat']);
 Route::post('/toko/pengaturan/alamat', [ShopController::class, 'simpanAlamat'])->middleware('auth');
 Route::post('/toko/pengaturan/alamat/{alamat}/ubah', [ShopController::class, 'ubahAlamat'])->middleware('auth');

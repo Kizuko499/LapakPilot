@@ -26,14 +26,15 @@
             <p class="text-xs text-slate-500">Tamu di LapakPilot</p>
         </div>
     @endauth
-    <a href="/toko/pengaturan" aria-label="Pengaturan" class="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 text-lp-deep">
-        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.9 2.9l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.9-2.9l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.9-2.9l.1.1a1.7 1.7 0 001.9.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.9 2.9l-.1.1a1.7 1.7 0 00-.3 1.9v0a1.7 1.7 0 001.5 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
-    </a>
+    <a href="/toko/pengaturan" aria-label="Pengaturan" class="ml-auto shrink-0">@include('partials.ikon-menu', ['nama' => 'pengaturan', 'class' => 'h-10 w-10'])</a>
 </div>
 {{-- Kartu hemat dari nego, keunggulan yang tidak ada di marketplace biasa --}}
 <div class="mt-4 rounded-3xl bg-lp-sidebar p-5 shadow-sm text-white">
     <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">HEMATMU DARI NEGO AGEN</p>
-    <p class="tnum font-display mt-1 text-3xl font-bold text-white">Rp{{ number_format($hematNego ?? 0, 0, ',', '.') }}</p>
+    <p class="tnum font-display mt-1 break-words text-3xl font-bold leading-tight text-white" title="{{ \App\Support\Uang::penuh($hematNego ?? 0) }}">{{ \App\Support\Uang::ringkas($hematNego ?? 0) }}</p>
+    @if (\App\Support\Uang::ringkas($hematNego ?? 0) !== \App\Support\Uang::penuh($hematNego ?? 0))
+        <p class="tnum text-xs text-white/60">{{ \App\Support\Uang::penuh($hematNego ?? 0) }}</p>
+    @endif
     <p class="mt-1 text-[13px] leading-snug text-white/80">Selisih harga katalog dan harga final pada pesanan selesai yang kamu bayar. Di LapakPilot harga turun karena kamu menawar, bukan karena voucher.</p>
     <div class="mt-3 grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-3 text-center">
         <a href="/toko/pesanan" class="px-1">
@@ -77,35 +78,35 @@
         @auth
             @if ($user->store)
                 <a href="/konsol" class="group">
-                    <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6"/></svg>
+                    @include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'mx-auto h-11 w-11'])
                     <span class="mt-1 block text-[11px] font-medium text-slate-600">Konsol toko</span>
                 </a>
             @else
                 <a href="/toko/pengaturan" class="group">
-                    <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>
+                    @include('partials.ikon-menu', ['nama' => 'pengaturan', 'class' => 'mx-auto h-11 w-11'])
                     <span class="mt-1 block text-[11px] font-medium text-slate-600">Pengaturan</span>
                 </a>
             @endif
         @else
             <a href="/toko/pengaturan" class="group">
-                <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>
+                @include('partials.ikon-menu', ['nama' => 'pengaturan', 'class' => 'mx-auto h-11 w-11'])
                 <span class="mt-1 block text-[11px] font-medium text-slate-600">Pengaturan</span>
             </a>
         @endauth
         <a href="/toko/keranjang" class="group">
-            <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>
+            @include('partials.ikon-menu', ['nama' => 'keranjang', 'class' => 'mx-auto h-11 w-11'])
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Keranjang</span>
         </a>
         <a href="/toko/notifikasi" class="group">
-            <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0"/></svg>
+            @include('partials.ikon-menu', ['nama' => 'notifikasi', 'class' => 'mx-auto h-11 w-11'])
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Notifikasi</span>
         </a>
         <a href="/toko/wishlist" class="group">
-            <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20.5s-7-4.3-9.2-8.4C1.3 8.6 3.1 5 6.4 5c1.9 0 3.2 1 4 2.2h3.2C14.4 6 15.7 5 17.6 5c3.3 0 5.1 3.6 3.6 7.1C19 16.2 12 20.5 12 20.5z"/></svg>
+            @include('partials.ikon-menu', ['nama' => 'wishlist', 'class' => 'mx-auto h-11 w-11'])
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Wishlist</span>
         </a>
         <a href="/cara-pakai" class="group">
-            <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8h.01M12 11v5M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg>
+            @include('partials.ikon-menu', ['nama' => 'cara-pakai', 'class' => 'mx-auto h-11 w-11'])
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Cara Pakai</span>
         </a>
     </div>
@@ -191,13 +192,13 @@
             <p class="mt-1 text-slate-500">Kamu masuk sebagai penjual, mengelola {{ $user->store->name }}.</p>
             <div class="mt-3 flex gap-2">
                 <a href="/konsol" class="btn-press rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 font-semibold text-white">Buka Konsol</a>
-                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Keluar</button></form>
+                
             </div>
         @else
             <p class="mt-1 text-slate-500">Mau jualan juga? Opsi Buka Toko ada di Pengaturan.</p>
             <div class="mt-3 flex gap-2">
                 <a href="/toko/pengaturan" class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Ke Pengaturan</a>
-                <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Keluar</button></form>
+                
             </div>
         @endif
     @else
@@ -208,6 +209,9 @@
         </div>
     @endauth
 </div>
+@auth
+    @include('partials.bar-keluar')
+@endauth
 <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100 text-sm">
     <p class="font-display text-sm font-semibold text-lp-ink">Tentang LapakPilot</p>
     <p class="mt-1 text-slate-500">LapakPilot adalah marketplace tempat tiap toko dilayani agen AI-nya sendiri. Keputusan sensitif seperti refund selalu oleh pemilik toko masing-masing.</p>

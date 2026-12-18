@@ -2,12 +2,13 @@
 @section('content')
 @php
     $menu = [
-        ['/toko/pengaturan/profil', 'Ubah profil', 'Atur identitas dan alamat pengiriman kamu', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5'],
-        ['/toko/pengaturan/alamat', 'Daftar alamat', 'Atur alamat pengiriman belanjaan', 'M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11zM12 13a3 3 0 100-6 3 3 0 000 6z'],
-        ['/toko/pengaturan/keamanan', 'Keamanan akun', 'Kata sandi dan keamanan masuk akunmu', 'M7 11V8a5 5 0 0110 0v3M5 11h14v10H5zM12 16h.01'],
-        ['/toko/pengaturan/bahasa', 'Bahasa', 'Pilih bahasa yang digunakan dalam aplikasi', 'M5 5h9M9.5 3v2c0 4-2.5 7.5-5.5 9M6 8c1.5 3 4.5 5.5 8 6.5M13 21l4.5-10L22 21M14.8 17h5.4'],
-        ['/toko/pengaturan/notifikasi', 'Notifikasi', 'Atur segala jenis pesan notifikasi', 'M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0'],
-        ['/toko/pengaturan/privasi', 'Privasi akun', 'Atur penggunaan data pribadimu di LapakPilot', 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z'],
+        ['/toko/pengaturan/profil', 'Ubah profil', 'Atur identitas dan alamat pengiriman kamu', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5', 'akun'],
+        ['/toko/pengaturan/level', 'Level Pembeli', 'Lihat peringkat, syarat, dan benefit levelmu', 'M12 15a6 6 0 100-12 6 6 0 000 12zM8.5 14.5L7 21l5-2.6L17 21l-1.5-6.5M9.5 9l1.8 1.8L15 7', null],
+        ['/toko/pengaturan/alamat', 'Daftar alamat', 'Atur alamat pengiriman belanjaan', 'M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11zM12 13a3 3 0 100-6 3 3 0 000 6z', 'alamat'],
+        ['/toko/pengaturan/keamanan', 'Keamanan akun', 'Kata sandi dan keamanan masuk akunmu', 'M7 11V8a5 5 0 0110 0v3M5 11h14v10H5zM12 16h.01', 'keamanan'],
+        ['/toko/pengaturan/bahasa', 'Bahasa', 'Pilih bahasa yang digunakan dalam aplikasi', 'M5 5h9M9.5 3v2c0 4-2.5 7.5-5.5 9M6 8c1.5 3 4.5 5.5 8 6.5M13 21l4.5-10L22 21M14.8 17h5.4', null],
+        ['/toko/pengaturan/notifikasi', 'Notifikasi', 'Atur segala jenis pesan notifikasi', 'M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0', 'notifikasi'],
+        ['/toko/pengaturan/privasi', 'Privasi akun', 'Atur penggunaan data pribadimu di LapakPilot', 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z', null],
     ];
     $seputar = [
         ['/cara-pakai', 'Kenali LapakPilot', 'M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6'],
@@ -20,9 +21,9 @@
 @include('partials.tombol-kembali', ['href' => '/toko/akun', 'label' => 'Akun'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Pengaturan</p>
 <div class="mt-4 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-5 shadow-sm shadow-slate-100">
-    @foreach ($menu as [$url, $judul, $sub, $path])
+    @foreach ($menu as [$url, $judul, $sub, $path, $ikon])
         <a href="{{ $url }}" class="flex items-center gap-4 py-4">
-            <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+            @if ($ikon)@include('partials.ikon-menu', ['nama' => $ikon, 'class' => 'h-10 w-10'])@else<svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>@endif
             <span class="min-w-0 flex-1 leading-tight">
                 <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
                 <span class="mt-0.5 block text-[13px] text-slate-500">{{ $sub }}</span>
@@ -34,7 +35,7 @@
 {{-- Jualan --}}
 <p class="font-display mt-6 text-base font-semibold text-lp-ink">Jualan di LapakPilot</p>
 <a href="{{ auth()->check() ? '/buka-toko' : '/toko/daftar' }}" class="mt-2 flex items-center gap-4 rounded-3xl border border-lp-primary/40 bg-lp-sky/10 p-5 shadow-sm shadow-slate-100">
-    <svg class="h-7 w-7 shrink-0 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
+    @include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-11 w-11'])
     <span class="min-w-0 flex-1 leading-tight">
         <span class="block font-semibold text-lp-ink">Buka Toko</span>
         <span class="mt-0.5 block text-[13px] text-slate-500">Jualan sendiri, agen AI melayani pembelimu di dalam pagarmu.</span>
@@ -89,12 +90,7 @@
     @endforeach
 </div>
 @auth
-    <form method="POST" action="/keluar" class="py-4">@csrf
-        <button class="flex items-center gap-4 font-semibold text-lp-ink">
-            <svg class="h-7 w-7 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15 4h4v16h-4M10 8l4 4-4 4M14 12H3"/></svg>
-            Keluar akun
-        </button>
-    </form>
+    @include('partials.bar-keluar')
 @else
     <a href="/toko/masuk" class="flex items-center gap-4 py-4 font-semibold text-lp-ink">
         <svg class="h-7 w-7 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15 4h4v16h-4M10 8l4 4-4 4M14 12H3"/></svg>

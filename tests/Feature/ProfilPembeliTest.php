@@ -42,6 +42,25 @@ class ProfilPembeliTest extends TestCase {
         $this->actingAs($rani)->get('/toko/akun')->assertOk()->assertSee('Pembeli Setia');
     }
 
+    public function test_tab_level_pembeli_semua_peringkat_syarat_dan_benefit_jujur(): void {
+        $rani = $this->rani();
+        Order::where('user_id', $rani->id)->delete();
+        foreach (range(1, 7) as $i) $this->pesananSelesai($rani, 250000 - 17714); // hemat sekitar Rp124.000
+        $this->actingAs($rani)->get('/toko/pengaturan/level')->assertOk()
+            ->assertSee('Level Pembeli')->assertSee('POSISIMU SEKARANG')
+            ->assertSee('Pemula')->assertSee('Pembeli Aktif')->assertSee('Pembeli Setia')
+            ->assertSee('Pembeli Andal')->assertSee('Master Nego')
+            ->assertSee('Minimal 3 pesanan selesai')->assertSee('Rp50.000')
+            ->assertSee('Minimal 10 pesanan selesai')->assertSee('Rp500.000')
+            ->assertSee('Posisi kamu')->assertSee('BENEFIT')
+            ->assertSee('benefit level adalah pengakuan dan lencana')
+            ->assertSee('tidak mengubah harga');
+        $this->actingAs($rani)->get('/toko/akun')->assertOk()
+            ->assertSee('/toko/pengaturan/level', false)->assertSee('Pembeli Setia');
+        $this->actingAs($rani)->get('/toko/pengaturan')->assertOk()->assertSee('Level Pembeli');
+        $this->assertCount(5, LevelPembeli::daftar());
+    }
+
     public function test_ikon_transaksi_gemini_di_akun_dengan_label_dan_lencana(): void {
         $rani = $this->rani();
         $this->actingAs($rani)->get('/toko/akun')->assertOk()
@@ -51,6 +70,21 @@ class ProfilPembeliTest extends TestCase {
             ->assertSee('data:image/jpeg;base64,', false)
             ->assertDontSee('>Dibuat<', false);
         $this->assertCount(5, \App\Support\IkonTransaksiGambar::semua());
+    }
+
+    public function test_uang_besar_ringkas_tidak_keluar_kotak_statistik(): void {
+        $this->assertSame('Rp124.000', \App\Support\Uang::ringkas(124000));
+        $this->assertSame('Rp1,2 jt', \App\Support\Uang::ringkas(1200000));
+        $this->assertSame('Rp1,2 M', \App\Support\Uang::ringkas(1234567890));
+        $this->assertSame('text-2xl', \App\Support\Uang::kelasUkuran('Rp124.000'));
+        $this->assertSame('text-base', \App\Support\Uang::kelasUkuran('Rp123.456.789.000'));
+        $rani = $this->rani();
+        Order::where('user_id', $rani->id)->delete();
+        $this->runner()->update(['price' => 2000000000]);
+        $this->pesananSelesai($rani, 1);
+        $this->actingAs($rani)->get('/toko/pengaturan/profil')->assertOk()
+            ->assertSee('Rp2 M')->assertSee('Rp1.999.999.999')
+            ->assertSee('Hemat nego pesanan selesai');
     }
 
     public function test_statistik_akun_data_asli_di_profil(): void {
