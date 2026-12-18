@@ -41,7 +41,7 @@
     <header class="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2.5 backdrop-blur-md md:hidden">
         <a href="/" class="flex items-center gap-2">
             @include('partials.logo')
-            <span class="font-display text-base font-bold text-lp-ink">LapakPilot</span>
+            <span class="font-display text-base font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></span>
         </a>
         <span class="ml-auto flex items-center gap-1">
             <a href="/toko/notifikasi" aria-label="Notifikasi" class="relative flex h-10 w-10 items-center justify-center rounded-full {{ request()->is('toko/notifikasi') ? 'bg-lp-sky/25 text-lp-deep' : 'text-slate-500' }}">
@@ -54,7 +54,7 @@
                 <svg class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko['Wishlist'] !!}</svg>
             </a>
             @auth
-                <a href="/toko/akun" aria-label="Akun {{ auth()->user()->name }}" class="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-lp-sidebar font-display text-xs font-bold text-lp-sky">{{ substr(auth()->user()->name, 0, 1) }}</a>
+                <a href="/toko/akun" aria-label="Akun {{ auth()->user()->name }}" class="ml-1">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-8 w-8 text-xs'])</a>
             @else
                 <a href="/toko/masuk" class="ml-1 rounded-full border border-lp-primary px-3.5 py-1.5 text-[13px] font-semibold text-lp-deep">Masuk</a>
             @endauth
@@ -64,7 +64,7 @@
         <div class="flex items-center gap-6 px-8 py-3">
             <a href="/" class="flex items-center gap-2.5">
                 @include('partials.logo')
-                <span class="font-display text-lg font-bold text-lp-ink">LapakPilot</span>
+                <span class="font-display text-lg font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></span>
             </a>
             <details class="relative">
                 <summary class="cursor-pointer list-none rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-lp-deep">Kategori</summary>
@@ -99,7 +99,7 @@
             </nav>
             @auth
                 <a href="/toko/akun" class="flex items-center gap-2 text-sm font-semibold text-lp-deep">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-lp-sidebar font-display text-xs font-bold text-lp-sky">{{ substr(auth()->user()->name, 0, 1) }}</span>
+                    @include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-8 w-8 text-xs'])
                     {{ auth()->user()->name }}
                 </a>
             @else

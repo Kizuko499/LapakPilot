@@ -12,7 +12,7 @@
 {{-- Kepala akun pola marketplace --}}
 <div class="flex items-center gap-3">
     @auth
-        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-lp-sidebar font-display text-xl font-bold text-lp-sky">{{ substr($user->name, 0, 1) }}</span>
+        @include('partials.avatar', ['user' => $user, 'class' => 'h-14 w-14 text-xl'])
         <div class="min-w-0 leading-tight">
             <p class="font-display truncate text-base font-semibold text-lp-ink">{{ $user->name }}</p>
             <p class="truncate text-xs text-slate-500">{{ $user->email }} · {{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</p>

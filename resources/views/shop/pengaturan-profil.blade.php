@@ -5,8 +5,15 @@
 @auth
 <div class="mx-auto mt-4 max-w-2xl">
     {{-- Kepala profil ringkas --}}
-    <div class="flex items-center gap-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
-        <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-lp-sidebar font-display text-2xl font-bold text-lp-sky">{{ substr($user->name, 0, 1) }}</span>
+    <div class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
+      <div class="flex items-center gap-4">
+        <span class="relative shrink-0">
+            @include('partials.avatar', ['user' => $user, 'class' => 'h-16 w-16 text-2xl'])
+            <button type="button" id="tombol-edit-avatar" aria-expanded="false" aria-controls="panel-avatar" aria-label="Edit foto profil"
+                class="btn-press absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-lp-primary text-white ring-2 ring-white">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.9 4.6a2.1 2.1 0 013 3L8 19.5 3.5 21l1.5-4.5Z"/></svg>
+            </button>
+        </span>
         <div class="min-w-0">
             <p class="font-display truncate text-lg font-semibold text-lp-ink">{{ $user->name }}</p>
             <p class="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
@@ -14,7 +21,65 @@
                 <span class="truncate">{{ $user->email }}</span>
             </p>
         </div>
+      </div>
+      <div id="panel-avatar" class="hidden overflow-hidden transition-all duration-300">
+        <div class="mt-5 border-t border-slate-100 pt-4">
+            <p class="text-sm font-semibold text-lp-ink">Pilih karakter bawaan</p>
+            <p class="mt-0.5 text-[13px] text-slate-500">Ketuk karakter untuk langsung memakai.</p>
+            <div class="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-8">
+                @foreach (\App\Support\AvatarPreset::semua() as $id => $preset)
+                    <form method="POST" action="/toko/akun/avatar">@csrf
+                        <input type="hidden" name="preset" value="{{ $id }}">
+                        <button class="group w-full text-center" aria-label="Pakai avatar {{ $preset['nama'] }}">
+                            <span class="mx-auto block h-14 w-14 overflow-hidden rounded-full ring-2 {{ $user->avatar === 'preset:' . $id ? 'ring-lp-primary' : 'ring-transparent group-hover:ring-lp-sky' }}">
+                                @include('partials.avatar', ['user' => (object) ['name' => $preset['nama'], 'avatar' => 'preset:' . $id], 'class' => 'h-14 w-14'])
+                            </span>
+                            <span class="mt-1 block text-[11px] font-medium text-slate-500">{{ $preset['nama'] }}</span>
+                        </button>
+                    </form>
+                @endforeach
+            </div>
+            <button type="button" id="tombol-custom-avatar" aria-expanded="false" aria-controls="opsi-custom-avatar"
+                class="btn-press mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.9 4.6a2.1 2.1 0 013 3L8 19.5 3.5 21l1.5-4.5Z"/></svg>
+                Custom avatar sendiri
+            </button>
+            <div id="opsi-custom-avatar" class="hidden">
+                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <form method="POST" action="/toko/akun/avatar" enctype="multipart/form-data">@csrf
+                        <label class="btn-press flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-lp-primary px-4 py-3 text-sm font-semibold text-lp-deep">
+                            Dari album foto
+                            <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="hidden" style="display:none" onchange="this.form.submit()">
+                        </label>
+                    </form>
+                    <form method="POST" action="/toko/akun/avatar" enctype="multipart/form-data">@csrf
+                        <label class="btn-press flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-lp-sky/20 px-4 py-3 text-sm font-semibold text-lp-deep">
+                            Ambil foto sekarang
+                            <input type="file" name="foto" accept="image/*" capture="user" class="hidden" style="display:none" onchange="this.form.submit()">
+                        </label>
+                    </form>
+                </div>
+                <p class="mt-2 text-xs leading-relaxed text-slate-400">JPG, PNG, atau WebP, maksimal 2 MB. Kamera dibuka browser HP bila didukung, di desktop pilihan ini biasanya membuka penjelajah berkas.</p>
+            </div>
+        </div>
+      </div>
     </div>
+    <script>
+    (function () {
+        var tombol = document.getElementById('tombol-edit-avatar');
+        var panel = document.getElementById('panel-avatar');
+        var custom = document.getElementById('tombol-custom-avatar');
+        var opsi = document.getElementById('opsi-custom-avatar');
+        if (tombol && panel) tombol.addEventListener('click', function () {
+            var buka = panel.classList.toggle('hidden') === false;
+            tombol.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        });
+        if (custom && opsi) custom.addEventListener('click', function () {
+            var buka = opsi.classList.toggle('hidden') === false;
+            custom.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        });
+    })();
+    </script>
 
     {{-- Info profil, label di atas field --}}
     <form method="POST" action="/toko/akun/profil" class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">

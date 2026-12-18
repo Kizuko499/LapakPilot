@@ -1,0 +1,31 @@
+<?php
+namespace Tests\Feature;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+class AvatarProfilTest extends TestCase {
+    use RefreshDatabase;
+    protected function setUp(): void { parent::setUp(); $this->seed(); }
+    private function pembeli(): User { return User::where('email', 'pembeli@contoh.id')->firstOrFail(); }
+    public function test_preset_dan_foto_avatar_tersimpan(): void {
+        $u = $this->pembeli();
+        $this->actingAs($u)->get('/toko/pengaturan/profil')->assertOk()
+            ->assertSee('Edit foto profil')->assertSee('Pilih karakter bawaan')
+            ->assertSee('Custom avatar sendiri')->assertSee('Dari album foto')->assertSee('Ambil foto sekarang');
+        $this->actingAs($u)->post('/toko/akun/avatar', ['preset' => 'robot'])->assertRedirect();
+        $this->assertSame('preset:robot', $u->fresh()->avatar);
+        $this->actingAs($u)->get('/toko/pengaturan/profil')->assertOk()->assertSee('Avatar Robot');
+        Storage::fake('public');
+        $this->actingAs($u)->post('/toko/akun/avatar', ['foto' => UploadedFile::fake()->image('wajah.jpg', 200, 200)])->assertRedirect();
+        $path = $u->fresh()->avatar;
+        $this->assertStringStartsWith('avatars/', $path);
+        Storage::disk('public')->assertExists($path);
+        $this->actingAs($u)->post('/toko/akun/avatar', ['preset' => 'tidakada'])->assertSessionHasErrors('preset');
+    }
+    public function test_tamu_tidak_bisa_ubah_avatar(): void {
+        $this->post('/toko/akun/avatar', ['preset' => 'robot'])->assertRedirect();
+        $this->assertNull($this->pembeli()->avatar);
+    }
+}
