@@ -264,7 +264,7 @@
 {{-- Lainnya di toko ini: geser di mobile, grid di desktop --}}
 @if (($lainnya ?? collect())->isNotEmpty())
 <p class="font-display mt-5 text-base font-semibold text-lp-ink">Lainnya di toko ini</p>
-<div class="mt-3 flex gap-3 overflow-x-auto pb-1 lg:grid lg:grid-cols-6 lg:overflow-visible">
+<div class="mt-3 flex snap-x gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-6 lg:overflow-visible">
     @foreach ($lainnya as $p)
         <a href="/toko/produk/{{ $p->id }}" class="w-36 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md lg:w-auto">
             @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
@@ -276,6 +276,27 @@
                 <p class="line-clamp-2 min-h-8 text-xs leading-snug text-slate-800">{{ $p->name }}</p>
                 <p class="tnum font-display mt-0.5 text-sm font-bold text-lp-ink">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
                 <p class="tnum mt-0.5 text-[11px] text-slate-400">Terjual {{ $p->sold_count }}</p>
+            </div>
+        </a>
+    @endforeach
+</div>
+@endif
+{{-- Produk toko lain: grid vertikal scroll ke bawah di HP, grid desktop --}}
+@if (($luarToko ?? collect())->isNotEmpty())
+<p class="font-display mt-6 text-base font-semibold text-lp-ink">Produk dari toko lain</p>
+<div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    @foreach ($luarToko as $p)
+        <a href="/toko/produk/{{ $p->id }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md">
+            @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
+                <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
+            @else
+                <div class="flex aspect-square items-center justify-center bg-lp-bg text-3xl font-bold text-lp-deep">{{ substr($p->name, 0, 1) }}</div>
+            @endif
+            <div class="p-2.5">
+                <p class="line-clamp-2 min-h-8 text-xs leading-snug text-slate-800">{{ $p->name }}</p>
+                <p class="tnum font-display mt-0.5 text-sm font-bold text-lp-ink">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
+                <p class="mt-0.5 truncate text-[11px] text-slate-400">{{ $p->store->name }} · {{ $p->store->city }}</p>
+                <p class="tnum mt-0.5 text-[11px] text-slate-400">Terjual {{ $p->sold_count }}{{ $p->negotiable ? ' · Bisa nego' : '' }}</p>
             </div>
         </a>
     @endforeach

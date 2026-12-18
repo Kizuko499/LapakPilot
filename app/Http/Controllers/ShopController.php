@@ -67,7 +67,12 @@ class ShopController extends Controller {
             $peringatanAktif = \App\Models\PeringatanProduk::where('user_id', auth()->id())
                 ->where('product_id', $product->id)->where('aktif', true)->exists();
         }
-        return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya,
+        $luarToko = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+            ->where('store_id', '!=', $product->store_id)
+            ->orderByDesc('sold_count')->limit(24)->get()
+            ->sortByDesc(fn ($x) => $x->store->category === $product->store->category ? 1 : 0)
+            ->take(12)->values();
+        return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya, 'luarToko' => $luarToko,
             'diWishlist' => $diWishlist, 'peringatanAktif' => $peringatanAktif,
             'ulasan' => $ulasan, 'rataUlasan' => $ulasan->isNotEmpty() ? round($ulasan->avg('rating'), 1) : null]);
     }

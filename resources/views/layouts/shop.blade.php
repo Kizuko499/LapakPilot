@@ -32,10 +32,34 @@
             ['/toko/akun', 'Akun', request()->is('toko/akun')],
         ];
         $isiKeranjang = collect(session('cart', []))->sum();
+        $navBawah = array_values(array_filter($nav, fn ($n) => in_array($n[1], ['Beranda','Keranjang','Pesanan','Asisten','Akun'], true)));
+        $jumlahNotif = auth()->check() ? \App\Models\Order::where('user_id', auth()->id())->whereIn('status', ['created','waiting_approval'])->count() : 0;
         // Bahasa dari Pengaturan menerjemahkan menu utama.
         $bahasaEn = (session('preferensi.bahasa') ?? auth()->user()?->preferences['bahasa'] ?? 'id') === 'en';
         $labelEn = ['Beranda' => 'Home', 'Keranjang' => 'Cart', 'Pesanan' => 'Orders', 'Asisten' => 'Assistant', 'Notifikasi' => 'Notifications', 'Wishlist' => 'Wishlist', 'Akun' => 'Account'];
     @endphp
+    <header class="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2.5 backdrop-blur-md md:hidden">
+        <a href="/" class="flex items-center gap-2">
+            @include('partials.logo')
+            <span class="font-display text-base font-bold text-lp-ink">LapakPilot</span>
+        </a>
+        <span class="ml-auto flex items-center gap-1">
+            <a href="/toko/notifikasi" aria-label="Notifikasi" class="relative flex h-10 w-10 items-center justify-center rounded-full {{ request()->is('toko/notifikasi') ? 'bg-lp-sky/25 text-lp-deep' : 'text-slate-500' }}">
+                <svg class="h-5.5 w-5.5 h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko['Notifikasi'] !!}</svg>
+                @if ($jumlahNotif > 0)
+                    <span class="tnum absolute top-0.5 right-0.5 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $jumlahNotif }}</span>
+                @endif
+            </a>
+            <a href="/toko/wishlist" aria-label="Wishlist" class="flex h-10 w-10 items-center justify-center rounded-full {{ request()->is('toko/wishlist') ? 'bg-lp-sky/25 text-lp-deep' : 'text-slate-500' }}">
+                <svg class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko['Wishlist'] !!}</svg>
+            </a>
+            @auth
+                <a href="/toko/akun" aria-label="Akun {{ auth()->user()->name }}" class="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-lp-sidebar font-display text-xs font-bold text-lp-sky">{{ substr(auth()->user()->name, 0, 1) }}</a>
+            @else
+                <a href="/toko/masuk" class="ml-1 rounded-full border border-lp-primary px-3.5 py-1.5 text-[13px] font-semibold text-lp-deep">Masuk</a>
+            @endauth
+        </span>
+    </header>
     <header class="sticky top-0 z-20 hidden border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:block">
         <div class="flex items-center gap-6 px-8 py-3">
             <a href="/" class="flex items-center gap-2.5">
@@ -96,10 +120,11 @@
         @yield('content')
     </main>
     <footer class="px-5 pb-28 md:pb-10 text-center text-[11px] text-slate-400">Ditenagai LapakPilot · Agen AI toko ini bisa membuat pesanan, keputusan sensitif selalu oleh pemilik. · <a href="/developers" class="font-semibold text-lp-primary">API Publik</a></footer>
-    <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white md:hidden">
-        @foreach ($nav as [$url, $label, $aktif])
-            <a href="{{ $url }}" class="relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] {{ $aktif ? 'font-medium text-lp-primary' : 'text-slate-400' }}">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko[$label] !!}</svg>
+    <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+        @foreach ($navBawah as [$url, $label, $aktif])
+            <a href="{{ $url }}" class="relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-xs {{ $aktif ? 'font-semibold text-lp-primary' : 'font-medium text-slate-400' }}">
+                @if ($aktif)<span class="absolute top-0 h-0.5 w-8 rounded-full bg-lp-primary"></span>@endif
+                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko[$label] !!}</svg>
                 {{ $bahasaEn ? $labelEn[$label] : $label }}
                 @if ($label === 'Keranjang' && $isiKeranjang > 0)
                     <span data-badge-keranjang class="tnum absolute top-1.5 right-1/2 translate-x-6 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>

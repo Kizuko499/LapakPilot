@@ -96,6 +96,10 @@
             <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0"/></svg>
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Notifikasi</span>
         </a>
+        <a href="/toko/wishlist" class="group">
+            <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20.5s-7-4.3-9.2-8.4C1.3 8.6 3.1 5 6.4 5c1.9 0 3.2 1 4 2.2h3.2C14.4 6 15.7 5 17.6 5c3.3 0 5.1 3.6 3.6 7.1C19 16.2 12 20.5 12 20.5z"/></svg>
+            <span class="mt-1 block text-[11px] font-medium text-slate-600">Wishlist</span>
+        </a>
         <a href="/cara-pakai" class="group">
             <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8h.01M12 11v5M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg>
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Cara Pakai</span>
