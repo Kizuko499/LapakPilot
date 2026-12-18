@@ -1,5 +1,10 @@
 {{-- Umpan produk pola marketplace: kartu foto penuh, harga pahlawan, chip keunggulan, terjual dan kota --}}
 <div id="katalog" class="mt-5">
+    <form method="GET" action="/toko/bandingkan" id="form-bandingkan"></form>
+    <div class="mb-1 flex items-center gap-2">
+        <p class="text-xs text-slate-400">Centang dua produk untuk membandingkan harga, rating, stok, dan ongkir.</p>
+        <button form="form-bandingkan" id="tombol-bandingkan" disabled class="btn-press ml-auto shrink-0 rounded-full bg-lp-primary px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Bandingkan (0/2)</button>
+    </div>
     <div class="flex items-baseline gap-2">
         @if ($q !== '')
             <p class="font-display text-base font-semibold text-lp-ink">Hasil untuk "{{ $q }}"</p>
@@ -42,6 +47,9 @@
                 </div>
             </a>
             <div class="p-3 pt-2">
+            <label class="mb-2 flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <input type="checkbox" name="ids[]" value="{{ $p->id }}" form="form-bandingkan" class="cek-bandingkan h-3.5 w-3.5 accent-lp-primary"> Bandingkan
+            </label>
             @if ($p->stock > 0)
                 <div class="flex gap-1.5">
                     @if ($p->negotiable)
@@ -69,3 +77,6 @@
         @endforelse
     </div>
 </div>
+<script>
+(function(){var c=document.querySelectorAll(".cek-bandingkan"),b=document.getElementById("tombol-bandingkan");function u(){var n=[].filter.call(c,function(x){return x.checked}).length;b.textContent="Bandingkan ("+n+"/2)";b.disabled=n!==2;c.forEach(function(x){x.disabled=!x.checked&&n>=2})}c.forEach(function(x){x.addEventListener("change",u)});u()})();
+</script>

@@ -77,6 +77,10 @@ class ApprovalController extends Controller {
                     ? 'Pemilik sudah menyetujui, Kak. Pesanan #' . $hasil['order']->id . ' untuk ' . $product->name . ' sudah saya buat sekarang.'
                     : 'Pemilik sudah menyetujui, Kak, tetapi stoknya baru saja habis. Mohon maaf ya.';
                 $this->pesanAgen($conv, $pesan, $approval, 'disetujui, pesanan dibuat lewat tool buat_pesanan');
+            } elseif ($approval->type === 'deal_approval') {
+                $order = isset($payload['order_id']) ? \App\Models\Order::find($payload['order_id']) : null;
+                if ($order && $order->status === 'waiting_approval') $order->update(['status' => 'created']);
+                $this->pesanAgen($conv, 'Kabar baik, Kak. Toko menyetujui deal kita, pesanan #' . ($order->id ?? '-') . ' lanjut diproses. Terima kasih sudah belanja.', $approval, 'deal disetujui toko, pesanan lanjut');
             } elseif ($approval->type === 'refund') {
                 $this->pesanAgen($conv, 'Pemilik sudah menyetujui pengembalian dana untuk pesananmu, Kak. Dana dikembalikan lewat metode pembayaran awal dalam 1 sampai 3 hari kerja. Mohon maaf atas ketidaknyamanannya.', $approval, 'refund disetujui pemilik secara manual');
             } elseif ($approval->type === 'complaint') {
@@ -95,11 +99,20 @@ class ApprovalController extends Controller {
         $conv = $approval->conversation;
         if ($conv) {
             $payload = $approval->payload ?? [];
-            $pesan = $approval->type === 'below_floor'
+            if ($approval->type === 'deal_approval') {
+                $order = isset($payload['order_id']) ? \App\Models\Order::with('product')->find($payload['order_id']) : null;
+                if ($order && $order->status === 'waiting_approval') {
+                    $order->update(['status' => 'cancelled']);
+                    if ($order->product) { $order->product->increment('stock', $order->qty); $order->product->decrement('sold_count', $order->qty); }
+                }
+            }
+            $pesan = $approval->type === 'deal_approval'
+                ? 'Maaf Kak, toko belum bisa menyetujui deal ini, jadi pesanannya dibatalkan dan stoknya dikembalikan. Kalau mau, kita bisa nego lagi dari awal.'
+                : ($approval->type === 'below_floor'
                 ? 'Maaf Kak, pemilik belum bisa menyetujui harga itu. Penawaran terbaik dari saya tetap Rp' . number_format((int) ($payload['last_agent_price'] ?? 0), 0, ',', '.') . ' ya.'
                 : ($approval->type === 'refund'
                     ? 'Maaf Kak, pemilik belum bisa menyetujui pengembalian dana untuk pesanan ini.'
-                    : 'Maaf Kak, pemilik belum bisa menyetujui usulan itu untuk saat ini.');
+                    : 'Maaf Kak, pemilik belum bisa menyetujui usulan itu untuk saat ini.'));
             $this->pesanAgen($conv, $pesan, $approval, 'ditolak pemilik, agen menahan harga terakhir');
             $conv->update(['status' => 'agent']);
         }

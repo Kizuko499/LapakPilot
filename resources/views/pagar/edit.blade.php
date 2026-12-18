@@ -82,6 +82,12 @@
                 <input type="checkbox" name="allow_restock_proposals" value="1" @checked($guardrail->allow_restock_proposals) class="h-4 w-4 rounded">
                 Agen boleh mengusulkan pesanan ulang stok
             </label>
+            <label class="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="deal_approval" value="1" @checked($guardrail->deal_approval ?? false) class="mt-0.5 h-4 w-4 rounded">
+                <span>Persetujuan deal nego
+                    <span class="block text-xs text-slate-500">Aktif: setiap deal di chat nego masuk Antrean Persetujuan dulu. Pesanan menunggu keputusanmu, setuju lanjut, tolak batal dan stok kembali. Mati: deal langsung jadi pesanan seperti sekarang.</span>
+                </span>
+            </label>
         </div>
         <div class="mt-4 flex items-center gap-2 rounded-lg bg-lp-bg px-4 py-3 text-sm">
             <span class="font-semibold text-lp-deep">Menyetujui refund:</span>

@@ -21,13 +21,13 @@ class BuatPesanan {
             return ['ok' => false, 'needs_approval' => true, 'order' => null, 'total' => $total,
                 'reason' => 'Nilai pesanan Rp' . number_format($total, 0, ',', '.') . ' melewati batas mandiri Rp' . number_format($g->auto_order_limit, 0, ',', '.') . '.'];
         }
-        return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $total);
+        return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $total, ! empty($g->deal_approval));
     }
     /** Jalur sesudah pemilik menyetujui di Antrean Persetujuan: batas mandiri tidak lagi menghalangi, stok tetap diperiksa. */
     public function buatDisetujui(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source): array {
         return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $qty * $unitPrice);
     }
-    private function tulis(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source, int $total): array {
+    private function tulis(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source, int $total, bool $menungguPersetujuan = false): array {
         if ($p->stock < $qty) {
             return ['ok' => false, 'needs_approval' => false, 'order' => null, 'total' => $total,
                 'reason' => 'Stok ' . $p->name . ' tidak cukup (sisa ' . $p->stock . ').'];
@@ -35,11 +35,14 @@ class BuatPesanan {
         $order = Order::create([
             'store_id' => $store->id, 'user_id' => $conv->user_id, 'conversation_id' => $conv->id, 'product_id' => $p->id,
             'buyer_name' => $conv->buyer_name, 'qty' => $qty, 'final_price' => $total,
-            'source' => $source, 'status' => 'created',
+            'source' => $source, 'status' => $menungguPersetujuan ? 'waiting_approval' : 'created',
         ]);
         $p->decrement('stock', $qty);
         $p->increment('sold_count', $qty);
-        return ['ok' => true, 'needs_approval' => false, 'order' => $order, 'total' => $total,
-            'reason' => 'Pesanan #' . $order->id . ' dibuat, stok ' . $p->name . ' berkurang ' . $qty . '.'];
+        return ['ok' => true, 'needs_approval' => $menungguPersetujuan, 'waiting_approval' => $menungguPersetujuan,
+            'order' => $order, 'total' => $total,
+            'reason' => $menungguPersetujuan
+                ? 'Deal dibuat sebagai pesanan #' . $order->id . ' menunggu persetujuan toko, stok ' . $p->name . ' ditahan ' . $qty . '.'
+                : 'Pesanan #' . $order->id . ' dibuat, stok ' . $p->name . ' berkurang ' . $qty . '.'];
     }
 }

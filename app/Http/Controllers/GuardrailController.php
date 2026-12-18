@@ -40,6 +40,7 @@ class GuardrailController extends Controller {
             'min_margin_percent' => $data['min_margin_percent'],
             'allow_orders' => $request->boolean('allow_orders'),
             'allow_restock_proposals' => $request->boolean('allow_restock_proposals'),
+            'deal_approval' => $request->boolean('deal_approval'),
         ]);
         $store->update([
             'tone' => $data['tone'],

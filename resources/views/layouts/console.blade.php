@@ -24,6 +24,8 @@
         'asisten' => '<path d="M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/>',
         'rekap' => '<path d="M4 20h16"/><path d="M6 20v-5"/><path d="M11 20V6"/><path d="M16 20v-8"/>',
         'digest' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+        'kupon' => '<path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 100 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 100-4z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+        'ulasan' => '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
         'cara-pakai' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.8h.01"/>',
     ];
     $menu = [
@@ -38,6 +40,8 @@
         ['pagar', 'Pagar Agen'],
         ['rekap', 'Rekap'],
         ['digest', 'Digest'],
+        ['kupon', 'Kupon Promo'],
+        ['ulasan', 'Ulasan Pembeli'],
         ['cara-pakai', 'Cara Pakai'],
     ];
     $aktif = function ($slug) {

@@ -59,12 +59,25 @@ class AgentService {
                 'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
             ]);
         }
+        // Pesan acak seperti "khkh" dijawab klarifikasi dari server dan tidak
+        // diteruskan ke Gemini, supaya tidak berubah jadi daftar katalog.
+        if ($this->pesanTidakJelas($buyerText, $store)) {
+            $logId = $this->log($conv, 'tool:klarifikasi', ['pesan' => $buyerText],
+                'Pesan pembeli tidak dikenali, dijawab klarifikasi singkat sesuai konteks produk tanpa membuka daftar katalog.',
+                'klarifikasi konteks produk');
+            return Message::create([
+                'conversation_id' => $conv->id, 'sender' => 'agent',
+                'body' => $this->balasanKlarifikasi($conv, $store),
+                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
+            ]);
+        }
         // Gemini (function calling) memilih niat bila kuncinya terpasang; gagal atau kosong, jatuh ke stub lokal.
         $det = $this->gemini->detect($buyerText);
         $mesin = $det ? 'gemini' : 'stub-lokal';
         $det ??= $this->intent->detect($buyerText);
         $tools = [];
         $extraMeta = [];
+        $tanpaGemini = false;
         if ($det['type'] === 'accept') {
             // Pembeli menyetujui harga terakhir agen; tanpa tawaran sebelumnya, harga katalog yang dipakai.
             $hargaTerakhir = $conv->messages()->where('sender', 'agent')->get()
@@ -97,23 +110,69 @@ class AgentService {
                 [$reply, $hasil] = $this->jawabProduk($res['product'], $buyerText);
             } elseif ($conv->product) {
                 // Pesan tidak dikenali di chat produk: jangan lempar daftar katalog, arahkan ke konteks.
-                $reply = 'Maaf Kak, saya belum paham maksudnya. Kita sedang membahas ' . $conv->product->name
-                    . ' harga Rp' . number_format($conv->product->price, 0, ',', '.')
-                    . '. Kakak bisa ajukan tawaran nominal, tanya stok, ukuran, atau ongkir. Kalau setuju harga terakhir, tulis saja deal.';
+                $reply = $this->balasanKlarifikasi($conv, $store);
                 $hasil = 'tidak paham, diarahkan ke konteks produk';
+                $tanpaGemini = true;
             } else {
                 [$reply, $hasil] = [$res['answer'], 'tidak ketemu'];
+                // Klarifikasi produk tidak ketemu juga tetap dari server apa adanya.
+                $tanpaGemini = true;
             }
             $tools[] = $this->log($conv, 'tool:cari_produk', ['tanya' => $buyerText], 'Jawaban wajib dari katalog, bukan karangan.', $hasil);
         }
         // Gemini menyusun ulang balasan agar sesuai pertanyaan dan konteks obrolan.
         // Angka, keputusan, dan pagar tetap dari server, template jadi cadangan.
-        $alami = $this->susunGemini($conv, $store, $buyerText, $reply);
+        $alami = $tanpaGemini ? null : $this->susunGemini($conv, $store, $buyerText, $reply);
         if ($alami) { $reply = $alami; $mesin = 'gemini'; }
         return Message::create([
             'conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $reply,
             'meta' => array_merge(['tools' => $tools, 'mesin' => $mesin], $extraMeta),
         ]);
+    }
+
+    /**
+     * Deteksi pesan acak yang jelas tidak bermakna, misalnya "khkh", "wkwk",
+     * "asdf", atau simbol saja. Singkatan dan nama produk yang sah dikecualikan,
+     * kalimat biasa yang mengandung vokal tidak pernah kena aturan ini.
+     */
+    private function pesanTidakJelas(string $text, $store): bool {
+        $t = strtolower(trim($text));
+        if ($t === '') return true;
+        $huruf = preg_replace('/[^a-z]/', '', $t);
+        if ($huruf === '') return true;
+        if (preg_match('/^(.)\1{2,}$/', $huruf)) return true;
+        foreach (['qwertyuiop', 'asdfghjkl', 'zxcvbnm'] as $baris) {
+            if (strlen($huruf) >= 4 && str_contains($baris, $huruf)) return true;
+        }
+        if (preg_match('/[aiueo]/', $huruf)) return false;
+        if (in_array($huruf, ['cod', 'pls', 'thx', 'tv', 'hp', 'pc', 'usb', 'sd', 'sim'], true)) return false;
+        if (strlen($huruf) < 2 || strlen($huruf) > 12) return false;
+        // Bila teksnya bagian dari nama produk toko, biarkan pencarian produk yang menjawab.
+        foreach ($store->products()->where('is_active', true)->pluck('name') as $nama) {
+            if (str_contains(strtolower($nama), $huruf)) return false;
+        }
+        return true;
+    }
+
+    /** Klarifikasi singkat yang tetap pada konteks produk dan tawaran terakhir agen. */
+    private function balasanKlarifikasi(Conversation $conv, $store): string {
+        if (!$conv->product) {
+            return 'Maaf Kak, saya belum paham maksudnya. Kakak lagi cari produk apa? Sebutkan nama produknya, nanti saya bantu cek harga dan stoknya.';
+        }
+        $produk = $conv->product;
+        // Hanya harga counter yang pernah ditawarkan ke pembeli. Harga pada
+        // keputusan eskalasi adalah lantai pemilik dan tidak boleh dibuka.
+        $hargaTerakhir = $conv->messages()->where('sender', 'agent')->get()
+            ->filter(fn ($m) => ($m->meta['decision'] ?? null) === 'counter' && isset($m->meta['agent_price']))
+            ->last()?->meta['agent_price'] ?? null;
+        $konteks = $hargaTerakhir
+            ? 'Kita sedang membahas ' . $produk->name . ', tawaran terakhir dari saya Rp' . number_format((int) $hargaTerakhir, 0, ',', '.') . '.'
+            : 'Kita sedang membahas ' . $produk->name . ' harga Rp' . number_format($produk->price, 0, ',', '.') . '.';
+        $ajakan = $produk->negotiable
+            ? 'Kakak bisa ketik nominal tawaran, pakai tombol tawar cepat di bawah, atau tanya stok dan ongkir.'
+            : 'Kakak bisa tanya stok, ukuran, atau ongkir.';
+        if ($hargaTerakhir) $ajakan .= ' Kalau setuju harga terakhir, tulis saja deal.';
+        return 'Maaf Kak, saya belum paham maksudnya. ' . $konteks . ' ' . $ajakan;
     }
 
     /** Susun jawaban produk per jenis pertanyaan. Info yang tidak ada di katalog diakui tidak ada, tidak dikarang. */
@@ -182,7 +241,16 @@ class AgentService {
             $logOrder = $this->log($conv, 'tool:buat_pesanan',
                 ['produk' => $product->name, 'harga_final' => $r['agent_price']], $hasil['reason'],
                 $hasil['ok'] ? 'pesanan #' . $hasil['order']->id : ($hasil['needs_approval'] ? 'perlu persetujuan pemilik' : 'gagal'));
-            if ($hasil['ok']) {
+            if ($hasil['ok'] && ! empty($hasil['waiting_approval'])) {
+                Approval::create([
+                    'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'deal_approval',
+                    'proposal' => 'Setujui deal ' . $product->name . ' senilai ' . $fmt . ' untuk ' . $conv->buyer_name . ' (pesanan #' . $hasil['order']->id . ').',
+                    'reason' => 'Saklar persetujuan deal toko aktif, deal nego perlu keputusan pemilik sebelum pesanan lanjut.',
+                    'payload' => ['order_id' => $hasil['order']->id, 'product_id' => $product->id, 'price' => $r['agent_price'], 'qty' => $qty],
+                ]);
+                $conv->update(['status' => 'waiting_human']);
+                $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} saya buat dan sedang menunggu persetujuan toko. Begitu pemilik memutuskan, saya kabari di chat ini dan di Notifikasi ya.";
+            } elseif ($hasil['ok']) {
                 $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} sudah saya buat dan stoknya saya perbarui. Terima kasih sudah belanja di {$store->name}.";
             } elseif ($hasil['needs_approval']) {
                 Approval::create([

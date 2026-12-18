@@ -88,7 +88,8 @@ class AsistenToko {
         // supaya pengguna tidak perlu membuka halaman satu per satu.
         $akun = $this->infoAkunPembeli($pesan);
         if ($akun !== null) return ['teks' => $akun, 'produk' => collect()];
-        if (preg_match('/yang tadi|itu tadi|harganya berapa|stoknya|bisa nego|masukkan itu|beli itu/', strtolower($pesan))) {
+        if (preg_match('/yang tadi|itu tadi|harganya berapa|stoknya|bisa nego|masukkan itu|beli itu/', strtolower($pesan))
+            && ! preg_match('/paket\s+(hemat|di bawah|dibawah)|buatkan paket|kabari|beri tahu|beritahu|kasih tahu|ongkir|ongkos kirim|biaya kirim/', strtolower($pesan))) {
             $terakhir = collect($this->memori)->where('dari', 'agen')->last();
             $namaProduk = collect($terakhir['produk'] ?? [])->first()['name'] ?? null;
             if ($namaProduk) {
@@ -186,6 +187,10 @@ class AsistenToko {
     /** Riwayat dan ringkasan akun pembeli yang sedang masuk, murni user_id sendiri. */
     private function infoAkunPembeli(string $pesan): ?string {
         $p = strtolower($pesan);
+        // Frasa fitur aksi jangan tertangkap kata kunci akun seperti hemat atau paketku.
+        if (preg_match('/\bpaket\b.*(hemat|di bawah|dibawah|buatkan|susun)|buatkan paket|ongkir|ongkos kirim|biaya kirim/', $p)) return null;
+        if (preg_match('/kabari|beri tahu|beritahu|kasih tahu/', $p)
+            && preg_match('/turun harga|harga turun|stok kembali|restock/', $p)) return null;
         $kunci = ['riwayat pembelian','riwayat belanja','riwayat transaksi','transaksi akhir','transaksi terakhir','transaksiku','transaksi saya','pesananku','pesanan saya','pesanan terakhir',
             'status pesanan','cek pesanan','total belanja','sudah belanja','pengeluaran','hemat',
             'ulasanku','ulasan saya','akunku','info akun','profilku','keranjangku','isi keranjang',
@@ -243,6 +248,238 @@ class AsistenToko {
                 || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
                     ->every(fn ($w) => str_contains($p, $w)));
 
+
+        // Pembantu bersama fitur 8, 9, dan 11. Angka selalu dari katalog server.
+        $anggaranDariPesan = function () use ($p) {
+            if (preg_match('/(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)\b/', $p, $m)) {
+                $angka = (float) str_replace(',', '.', $m[1]);
+                return (int) ($angka * (in_array($m[2], ['juta', 'jt'], true) ? 1000000 : 1000));
+            }
+            if (preg_match('/rp\.?\s*([\d.]+)/', $p, $m)) return (int) str_replace('.', '', $m[1]);
+            if (preg_match('/(?:di bawah|dibawah|maksimal|maks|budget|anggaran|senilai|seharga)\s*(?:rp\.?\s*)?([\d.]{4,})/', $p, $m)) {
+                return (int) str_replace('.', '', $m[1]);
+            }
+            return null;
+        };
+        // Seperti cariProduk, tetapi stok habis tetap ketemu supaya peringatan stok dan ongkir bisa dijawab.
+        $cariProdukLonggar = function () use ($p) {
+            $semua = Product::with('store')->where('is_active', true)->get()
+                ->filter(fn ($x) => $x->store && $x->store->is_active)->values();
+            $persis = $semua->sortByDesc(fn ($x) => strlen($x->name))->first(function ($x) use ($p) {
+                if (str_contains($p, strtolower($x->name))) return true;
+                $kata = collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3);
+                return $kata->isNotEmpty() && $kata->every(fn ($w) => str_contains($p, $w));
+            });
+            if ($persis) return $persis;
+            $umum = ['sepatu', 'baju', 'kaos', 'tas', 'produk', 'barang', 'jaket', 'celana', 'kemeja'];
+            $skor = $semua->map(function ($x) use ($p, $umum) {
+                $kata = collect(preg_split('/[^a-z0-9]+/', strtolower($x->name)))
+                    ->filter(fn ($w) => strlen($w) >= 4 && ! in_array($w, $umum, true));
+                return ['produk' => $x, 'cocok' => $kata->filter(fn ($w) => str_contains($p, $w))->count()];
+            })->filter(fn ($x) => $x['cocok'] > 0)->sortByDesc('cocok')->values();
+            if ($skor->count() === 1) return $skor->first()['produk'];
+            if ($skor->count() > 1 && $skor[0]['cocok'] > $skor[1]['cocok']) return $skor[0]['produk'];
+            return null;
+        };
+
+        // 8. Paket hemat: susun kombinasi 2 sampai 4 produk aktif dalam anggaran.
+        $mintaPaket = (preg_match('/\bpaket\b/', $p)
+                && preg_match('/hemat|buatkan|buat|susun|rakit|di bawah|dibawah|anggaran|budget|maksimal|juta|ribu|\d\s*(rb|jt)\b|rp\.?\s*\d|belanja|kombinasi/', $p))
+            || preg_match('/\b(bundle|bundling)\b/', $p)
+            || preg_match('/kombinasi.*(ribu|juta|anggaran|budget)|susun.*barang.*(ribu|juta)/', $p);
+        if ($mintaPaket) {
+            $anggaran = $anggaranDariPesan();
+            if (! $anggaran) {
+                return ['teks' => 'Bisa, sebut anggarannya ya, misalnya: buatkan paket di bawah 300 ribu, atau paket hemat 200rb. Nanti saya susunkan kombinasi barang yang totalnya tidak lewat anggaran itu.',
+                    'produk' => collect()];
+            }
+            $tersedia = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+                ->whereHas('store', fn ($q) => $q->where('is_active', true))->get();
+            $kataPaket = array_values(array_filter(preg_split('/[^a-z0-9]+/', $p), fn ($w) => strlen($w) >= 4
+                && ! in_array($w, ['paket', 'hemat', 'buatkan', 'buat', 'susun', 'bawah', 'anggaran', 'budget', 'ribu', 'juta', 'tolong', 'barang', 'produk', 'belanja', 'kombinasi', 'bundle', 'bundling'], true)));
+            $cocokKata = fn ($x) => collect($kataPaket)->contains(fn ($w) =>
+                str_contains(strtolower($x->name . ' ' . $x->description . ' ' . ($x->store->category ?? '')), $w));
+            $kandidat = $tersedia->where('price', '<', $anggaran)->values();
+            $susunGreedy = function ($urut) use ($anggaran) {
+                $terpilih = collect(); $sisa = $anggaran;
+                $termurahLain = fn ($id) => $urut->where('id', '!=', $id)->min('price');
+                foreach ([true, false] as $bedaKategori) {
+                    foreach ($urut as $x) {
+                        if ($terpilih->count() >= 4 || $terpilih->contains('id', $x->id)) continue;
+                        if ($bedaKategori && $terpilih->contains(fn ($y) => ($y->store->category ?? '') === ($x->store->category ?? ''))) continue;
+                        if ($x->price > $sisa) continue;
+                        // Barang pertama jangan menghabiskan anggaran, sisakan untuk barang kedua.
+                        if ($terpilih->isEmpty() && $sisa - $x->price < (int) $termurahLain($x->id)) continue;
+                        $terpilih->push($x); $sisa -= $x->price;
+                    }
+                }
+                return $terpilih;
+            };
+            $mahalDulu = $kandidat->sortBy(fn ($x) => [$cocokKata($x) ? 0 : 1, -$x->price, -$x->sold_count])->values();
+            $murahDulu = $kandidat->sortBy(fn ($x) => [$cocokKata($x) ? 0 : 1, $x->price, -$x->sold_count])->values();
+            $paketA = $susunGreedy($mahalDulu);
+            $paketB = $susunGreedy($murahDulu);
+            $paket = $paketA->count() >= 2 && $paketA->sum('price') >= $paketB->sum('price') ? $paketA
+                : ($paketB->count() >= 2 ? $paketB : $paketA);
+            if ($paket->count() < 2) {
+                $duaTermurah = $tersedia->sortBy('price')->take(2)->values();
+                if ($duaTermurah->count() < 2) {
+                    return ['teks' => 'Katalog yang stoknya tersedia saat ini belum cukup untuk paket isi 2 barang, jadi saya tidak mau menyusun paket asal. Coba lagi nanti atau sebut jenis barangnya, saya carikan satu dulu.',
+                        'produk' => collect()];
+                }
+                return ['teks' => 'Anggaran ' . $this->rp($anggaran) . ' belum cukup untuk paket isi 2 barang dari katalog saat ini. Dua barang termurah yang tersedia totalnya '
+                    . $this->rp((int) $duaTermurah->sum('price')) . ', yaitu ' . $duaTermurah[0]->name . ' ' . $this->rp($duaTermurah[0]->price)
+                    . ' dan ' . $duaTermurah[1]->name . ' ' . $this->rp($duaTermurah[1]->price)
+                    . '. Naikkan anggarannya ke sekitar itu, nanti saya susunkan lagi.',
+                    'produk' => collect()];
+            }
+            $totalPaket = (int) $paket->sum('price');
+            $baris = $paket->map(fn ($x) => $x->name . ' seharga ' . $this->rp($x->price) . ' di ' . $x->store->name
+                . ($x->store->category ? ' (' . $x->store->category . ')' : ''))->implode('. ');
+            return ['teks' => 'Paket hemat di bawah ' . $this->rp($anggaran) . ' yang bisa saya susun dari katalog saat ini: ' . $baris
+                . '. Totalnya ' . $this->rp($totalPaket) . ', sisa anggaranmu ' . $this->rp($anggaran - $totalPaket)
+                . '. Ketuk kartunya untuk detail atau nego, pembayaran tetap kamu yang menyelesaikan saat checkout.',
+                'produk' => $paket->values()];
+        }
+
+        // 9. Peringatan turun harga atau stok kembali, disimpan per akun.
+        $mintaPeringatan = preg_match('/kabari|kabarin|beri tahu|beritahu|kasih tahu|kasihtau|ingatkan|ingetin|pantau|awasi|notifikasi|info(?:kan)? (?:kalau|bila|jika)|\balert\b/', $p)
+            && preg_match('/turun harga|harga turun|harga.*turun|lebih murah|diskon|promo|stok|restock|tersedia lagi|ready lagi|kembali tersedia|barang.*kembali|pantau|awasi/', $p);
+        if ($mintaPeringatan) {
+            if (! $user) {
+                return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa menyimpan peringatan turun harga atau stok kembali untuk akunmu dan mengabarimu saat halaman dibuka.',
+                    'produk' => collect()];
+            }
+            $produk = $cariProdukLonggar();
+            if (! $produk) {
+                $kataPesan = array_filter(preg_split('/[^a-z0-9]+/', $p), fn ($w) => strlen($w) >= 4);
+                $mirip = Product::where('is_active', true)->get()
+                    ->filter(fn ($x) => collect($kataPesan)->contains(fn ($w) => str_contains(strtolower($x->name), $w)))
+                    ->take(3)->pluck('name')->implode(', ');
+                return ['teks' => 'Produknya belum ketemu di katalog, jadi peringatannya belum saya simpan. Sebut nama produknya yang persis seperti di katalog ya, misalnya: kabari kalau Sepatu Runner X turun harga.'
+                    . ($mirip ? ' Yang namanya mirip: ' . $mirip . '.' : ''),
+                    'produk' => collect()];
+            }
+            $jenis = [];
+            if (preg_match('/stok|restock|tersedia lagi|ready lagi|kembali tersedia|barang.*kembali/', $p)) $jenis[] = 'stok';
+            if (preg_match('/turun harga|harga turun|harga.*turun|lebih murah|diskon|promo/', $p)) $jenis[] = 'harga';
+            if ($jenis === []) $jenis[] = 'harga';
+            try {
+                foreach ($jenis as $j) {
+                    \App\Models\PeringatanProduk::updateOrCreate(
+                        ['user_id' => $user->id, 'product_id' => $produk->id, 'jenis' => $j],
+                        ['harga_awal' => $produk->price, 'aktif' => true]
+                    );
+                }
+            } catch (\Throwable) {
+                return ['teks' => 'Maaf, peringatan untuk ' . $produk->name . ' belum bisa saya simpan saat ini, jadi belum tercatat. Coba lagi sebentar lagi ya.',
+                    'produk' => collect([$produk])];
+            }
+            $labelJenis = collect($jenis)->map(fn ($j) => $j === 'stok' ? 'stoknya kembali' : 'harganya turun dari ' . $this->rp($produk->price))->implode(' atau ');
+            $catatanStok = in_array('stok', $jenis, true)
+                ? ($produk->stock > 0 ? ' Saat ini stoknya masih ada ' . $produk->stock . ' pcs.' : ' Saat ini stoknya sedang habis.')
+                : ' Harga saat ini ' . $this->rp($produk->price) . ' di ' . $produk->store->name . '.';
+            return ['teks' => 'Siap, peringatan untuk ' . $produk->name . ' sudah saya simpan untuk akunmu. Saya kabari kalau ' . $labelJenis . '.'
+                . $catatanStok
+                . ' Jujur ya, di versi demo ini peringatan dicek saat halaman dibuka, jadi kabarnya muncul saat kamu membuka LapakPilot lagi, bukan notifikasi langsung.',
+                'produk' => collect([$produk])];
+        }
+
+        // 11. Tanya ongkir dan estimasi tiba, jelas berlabel perkiraan demo.
+        $mintaOngkir = preg_match('/ongkir|ongkos kirim|biaya kirim|biaya pengiriman/', $p)
+            || (preg_match('/kirim|pengiriman/', $p) && preg_match('/berapa lama|sampai kapan|berapa biayanya|biayanya berapa/', $p));
+        if ($mintaOngkir) {
+            $normalKota = fn ($kota) => trim(preg_replace('/^(kota|kabupaten|kab\.?)\s+/', '', strtolower(trim((string) $kota))));
+            $kotaTujuan = null; $sumberTujuan = null;
+            if (preg_match('/(?:dikirim ke|kirim ke|pengiriman ke|ongkir ke|tujuan(?:nya)?(?: ke)?|alamat(?:nya)? di|ke kota|ke kabupaten|ke)\s+([a-z][a-z ]*?)(?=\s+(?:berapa|kapan|sampai|biaya|ongkir|ongkos|ya|dong|kak|min|admin)\b|[?.!,]|$)/', $p, $m)) {
+                $calon = trim(preg_replace('/^(kota|kabupaten)\s+/', '', trim($m[1])));
+                $calon = trim(preg_replace('/\s+(saya|aku|rumahku|alamatku)$/', '', $calon));
+                if (strlen($calon) >= 3 && ! in_array($calon, ['alamatku', 'rumahku', 'rumah', 'sini', 'saya', 'aku', 'keranjang', 'alamat saya', 'rumah saya'], true)) {
+                    $kotaTujuan = ucwords($calon); $sumberTujuan = 'yang kamu sebut';
+                }
+            }
+            $kotaDikenal = Store::where('is_active', true)->pluck('city')->filter()->unique()
+                ->sortByDesc(fn ($kota) => strlen($kota))->values();
+            if (! $kotaTujuan) {
+                foreach ($kotaDikenal as $kota) {
+                    if (str_contains($p, strtolower($kota)) && ! str_contains($p, 'dari ' . strtolower($kota))) {
+                        $kotaTujuan = $kota; $sumberTujuan = 'yang kamu sebut'; break;
+                    }
+                }
+            }
+            if (! $kotaTujuan && $user) {
+                $pref = is_array($user->preferences ?? null) ? $user->preferences : [];
+                $kotaTujuan = $user->city ?: ($pref['city'] ?? $pref['kota'] ?? $pref['alamat_kota'] ?? null);
+                if ($kotaTujuan) $sumberTujuan = 'dari kota alamat akunmu';
+                if (! $kotaTujuan && class_exists(\App\Models\Alamat::class)) {
+                    try {
+                        $kotaTujuan = \App\Models\Alamat::where('user_id', $user->id)
+                            ->orderByDesc('utama')->value('kota');
+                        if ($kotaTujuan) $sumberTujuan = 'dari alamat utama akunmu';
+                    } catch (\Throwable) {
+                        $kotaTujuan = null;
+                    }
+                }
+                if (! $kotaTujuan && ! empty($user->address)) {
+                    foreach ($kotaDikenal as $kota) {
+                        if (str_contains(strtolower($user->address), strtolower($kota))) {
+                            $kotaTujuan = $kota; $sumberTujuan = 'dari alamat akunmu'; break;
+                        }
+                    }
+                }
+            }
+            $produkOngkir = collect(); $tokoOngkir = collect();
+            $produkDisebut = $cariProdukLonggar();
+            if ($produkDisebut) {
+                $produkOngkir = collect([$produkDisebut]);
+                $tokoOngkir = collect([$produkDisebut->store]);
+            } elseif (session('cart', [])) {
+                $produkOngkir = collect(session('cart', []))->keys()
+                    ->map(fn ($id) => Product::with('store')->find($id))->filter()->values();
+                $tokoOngkir = $produkOngkir->pluck('store')->filter()->unique('id')->values();
+            } elseif ($user) {
+                $terakhir = Order::with(['product', 'store'])->where('user_id', $user->id)->latest()->first();
+                if ($terakhir && $terakhir->store) {
+                    $tokoOngkir = collect([$terakhir->store]);
+                    if ($terakhir->product) $produkOngkir = collect([$terakhir->product]);
+                }
+            }
+            if ($tokoOngkir->isEmpty()) {
+                $semuaToko = Store::where('is_active', true)->get();
+                if ($semuaToko->isEmpty()) {
+                    return ['teks' => 'Belum ada toko yang buka, jadi ongkirnya belum bisa saya perkirakan. Coba lagi nanti ya.', 'produk' => collect()];
+                }
+                return ['teks' => 'Perkiraan demo: ongkir dalam kota mulai ' . $this->rp((int) $semuaToko->min('shipping_local_fee'))
+                    . ' sampai ' . $this->rp((int) $semuaToko->max('shipping_local_fee'))
+                    . ', luar kota mulai ' . $this->rp((int) $semuaToko->min('shipping_outside_fee'))
+                    . ' sampai ' . $this->rp((int) $semuaToko->max('shipping_outside_fee'))
+                    . ', tergantung toko yang kamu pilih' . ($kotaTujuan ? ' untuk tujuan ' . $kotaTujuan : '')
+                    . '. Estimasi tiba perkiraan demo 1 sampai 2 hari bila sama kota dan 2 sampai 4 hari bila beda kota. '
+                    . 'Sebut nama produknya atau isi keranjang dulu supaya saya hitung dari kota tokonya, angka finalnya dihitung saat checkout.',
+                    'produk' => collect()];
+            }
+            if ($kotaTujuan) {
+                $totalOngkir = 0; $baris = [];
+                foreach ($tokoOngkir as $toko) {
+                    $samaKota = $normalKota($kotaTujuan) === $normalKota($toko->city);
+                    $fee = (int) ($samaKota ? $toko->shipping_local_fee : $toko->shipping_outside_fee);
+                    $totalOngkir += $fee;
+                    $baris[] = 'dari ' . $toko->name . ' di ' . $toko->city . ' ke ' . $kotaTujuan . ' sekitar ' . $this->rp($fee)
+                        . ', estimasi tiba ' . ($samaKota ? '1 sampai 2 hari karena sama kota' : '2 sampai 4 hari karena beda kota');
+                }
+                return ['teks' => 'Perkiraan demo, ongkirnya ' . implode('. Ongkir ', $baris) . '.'
+                    . ($tokoOngkir->count() > 1 ? ' Total perkiraan ongkir semua toko ' . $this->rp($totalOngkir) . '.' : '')
+                    . ' Tujuan ' . $kotaTujuan . ' saya ambil ' . $sumberTujuan
+                    . '. Angka finalnya dihitung saat checkout dari kota toko ke alamatmu, pembayaran tetap kamu selesaikan sendiri.',
+                    'produk' => $produkOngkir];
+            }
+            $baris = $tokoOngkir->map(fn ($toko) => 'dari ' . $toko->name . ' di ' . $toko->city
+                . ' sekitar ' . $this->rp((int) $toko->shipping_local_fee) . ' dengan estimasi tiba 1 sampai 2 hari bila tujuanmu sama kota, atau '
+                . $this->rp((int) $toko->shipping_outside_fee) . ' dengan estimasi tiba 2 sampai 4 hari bila beda kota')->implode('. Ongkir ');
+            return ['teks' => 'Perkiraan demo, ongkirnya ' . $baris
+                . '. Saya belum tahu kota tujuanmu, sebut saja misalnya: ongkir ke Rembang berapa sampai kapan, atau lengkapi kota alamatmu di menu Akun. Angka finalnya dihitung saat checkout.',
+                'produk' => $produkOngkir];
+        }
 
         // 7. Cari berdasarkan ulasan dan anggaran.
         if ((str_contains($p, 'ulasan') || str_contains($p, 'rating') || str_contains($p, 'review'))

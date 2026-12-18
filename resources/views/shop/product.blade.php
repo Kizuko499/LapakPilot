@@ -16,6 +16,19 @@
 <div class="lg:col-span-5">
 {{-- Blok harga pola detail marketplace --}}
 <p class="tnum font-display mt-4 text-2xl font-bold text-lp-ink">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
+<div class="mt-3 flex flex-wrap gap-2">
+    @auth
+    <form method="POST" action="/toko/produk/{{ $product->id }}/wishlist">@csrf
+        <button class="btn-press flex items-center gap-1.5 rounded-full border {{ ($diWishlist ?? false) ? 'border-lp-primary bg-lp-sky/20 text-lp-deep' : 'border-slate-300 bg-white text-slate-600' }} px-3.5 py-2 text-sm font-semibold">
+            <svg class="h-4 w-4" fill="{{ ($diWishlist ?? false) ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7.5-4.6-9.8-9C.7 8.9 2.6 5 6.1 5c2 0 3.4 1.1 4.2 2.4h3.4C14.5 6.1 15.9 5 17.9 5c3.5 0 5.4 3.9 3.9 7-2.3 4.4-9.8 9-9.8 9z" transform="scale(0.92) translate(1 0)"/></svg>
+            {{ ($diWishlist ?? false) ? 'Di wishlist' : 'Wishlist' }}</button></form>
+    <form method="POST" action="/toko/produk/{{ $product->id }}/kabari">@csrf
+        <button class="btn-press rounded-full border {{ ($peringatanAktif ?? false) ? 'border-lp-primary bg-lp-sky/20 text-lp-deep' : 'border-slate-300 bg-white text-slate-600' }} px-3.5 py-2 text-sm font-semibold">
+            {{ ($peringatanAktif ?? false) ? 'Peringatan aktif' : ($product->stock < 1 ? 'Kabari saya saat stok kembali' : 'Kabari saya saat harga turun') }}</button></form>
+    @else
+    <a href="/toko/masuk" class="rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600">Masuk untuk wishlist dan kabari saya</a>
+    @endauth
+</div>
 <h1 class="mt-1 text-base leading-snug text-slate-800">{{ $product->name }}</h1>
 <p class="tnum mt-1.5 text-xs text-slate-500">Terjual {{ $product->sold_count }} · {{ $product->stock > 0 ? 'Stok ' . $product->stock . ' pcs' : 'Stok habis' }} · Dikirim dari {{ $store->city }}</p>
 <div class="mt-2 flex flex-wrap gap-1.5">
@@ -35,7 +48,7 @@
     <form method="POST" action="/toko/chat" class="mt-3 flex gap-2">
         @csrf
         <input type="hidden" name="product_id" value="{{ $product->id }}">
-        <input name="buyer_name" required placeholder="Nama kamu" value="{{ old('buyer_name', session('buyer_name')) }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+        <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
         <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Chat Agen</button>
     </form>
     @if ($product->stock > 0)
@@ -46,13 +59,13 @@
             <form method="POST" action="/toko/chat">
                 @csrf
                 <input type="hidden" name="product_id" value="{{ $product->id }}">
-                <input type="hidden" name="buyer_name" value="{{ session('buyer_name') ?: 'Pembeli' }}">
+                <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
                 <input type="hidden" name="pesan_awal" value="{{ number_format($tawaran, 0, ',', '.') }} bisa?">
                 <button class="btn-press tnum w-full rounded-xl border border-lp-primary bg-white px-2 py-2 text-sm font-semibold text-lp-deep">Rp{{ number_format($tawaran, 0, ',', '.') }}</button>
             </form>
         @endforeach
     </div>
-    <p class="mt-1.5 text-[11px] text-slate-400">Tombol tawar memakai nama {{ session('buyer_name') ? '"' . session('buyer_name') . '"' : '"Pembeli", isi namamu di atas untuk nama asli' }}.</p>
+    <p class="mt-1.5 text-[11px] text-slate-400">Chat dan tawar langsung membuka halaman chat agen produk ini.</p>
     @endif
 </div>
 @else
@@ -62,7 +75,7 @@
     <form method="POST" action="/toko/chat" class="mt-3 flex gap-2">
         @csrf
         <input type="hidden" name="product_id" value="{{ $product->id }}">
-        <input name="buyer_name" required placeholder="Nama kamu" value="{{ old('buyer_name', session('buyer_name')) }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+        <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
         <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Chat Agen</button>
     </form>
 </div>
@@ -202,7 +215,7 @@
             @endforeach
         </div>
         <div class="mt-2 divide-y divide-slate-100">
-            @foreach ($ulasan as $u)
+            @foreach ($ulasan->take(5) as $u)
                 <article data-ulasan-rating="{{ $u->rating }}" class="py-3.5">
                     <div class="flex items-center gap-2">
                         <span class="flex h-8 w-8 items-center justify-center rounded-full bg-lp-sky/25 font-display text-xs font-bold text-lp-deep">{{ substr($u->buyer_name, 0, 1) }}</span>
@@ -211,9 +224,18 @@
                     </div>
                     <p class="mt-1.5 text-sm tracking-wide text-amber-500" aria-label="{{ $u->rating }} dari 5 bintang">{{ str_repeat('★', $u->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $u->rating) }}</span></p>
                     <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ $u->body }}</p>
+                    @if ($u->balasan_toko)
+                    <div class="mt-2.5 rounded-xl bg-lp-bg px-3.5 py-2.5">
+                        <p class="text-xs font-bold text-lp-deep">Balasan {{ $store->name }}</p>
+                        <p class="mt-0.5 text-sm text-slate-600">{{ $u->balasan_toko }}</p>
+                    </div>
+                    @endif
                 </article>
             @endforeach
         </div>
+        @if ($ulasan->count() > 5)
+        <a href="/toko/produk/{{ $product->id }}/ulasan" class="btn-press mt-2 flex w-full items-center justify-center rounded-xl border border-lp-primary py-2.5 text-sm font-semibold text-lp-deep transition hover:bg-lp-sky/15">Tampilkan semua {{ $ulasan->count() }} ulasan</a>
+        @endif
         <script>
         document.querySelectorAll('[data-filter-rating]').forEach(function (tombol) {
             tombol.addEventListener('click', function () {
@@ -254,11 +276,19 @@
 <div class="h-16"></div>
 {{-- Bilah aksi lengket pola detail marketplace, di atas navigasi bawah --}}
 <div class="fixed bottom-16 left-1/2 md:bottom-0 z-10 flex lg:hidden w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
-    <a href="#nego" aria-label="Chat agen toko" class="btn-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-lp-deep">
-        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/></svg>
-    </a>
+    <form method="POST" action="/toko/chat" class="shrink-0">@csrf
+        <input type="hidden" name="product_id" value="{{ $product->id }}">
+        <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
+        <button aria-label="Chat agen toko" class="btn-press flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 text-lp-deep">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/></svg>
+        </button>
+    </form>
     @if ($product->negotiable)
-        <a href="#nego" class="btn-press flex-1 rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-center text-[13px] font-semibold text-lp-deep sm:text-sm">Tawar ke Agen</a>
+        <form method="POST" action="/toko/chat" class="flex-1">@csrf
+            <input type="hidden" name="product_id" value="{{ $product->id }}">
+            <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
+            <button class="btn-press w-full rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-center text-[13px] font-semibold text-lp-deep sm:text-sm">Tawar ke Agen</button>
+        </form>
     @endif
     @if ($product->stock > 0)
         <form method="POST" action="/toko/beli/{{ $product->id }}" class="flex-1">@csrf

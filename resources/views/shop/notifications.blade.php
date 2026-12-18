@@ -7,6 +7,12 @@
 @else
     <p class="mt-1 text-sm text-slate-500">Untuk {{ $nama }}: kabar pesanan dan balasan agen terbaru.</p>
     <div class="mt-4 space-y-3">
+        @foreach (($peringatan ?? collect()) as $x)
+            <a href="/toko/produk/{{ $x->product_id }}" class="block rounded-xl border border-lp-primary bg-lp-sky/15 p-3 text-sm">
+                <p class="font-semibold text-lp-deep">{{ $x->jenis === 'stok' ? 'Stok kembali' : 'Harga turun' }}: {{ $x->product->name }}</p>
+                <p class="tnum mt-0.5 text-slate-600">Sekarang Rp{{ number_format($x->product->price, 0, ',', '.') }}, stok {{ $x->product->stock }} pcs. Ketuk untuk melihat produk.</p>
+            </a>
+        @endforeach
         @foreach ($pesanan as $o)
             <div class="rounded-xl border border-slate-200 p-3 text-sm">
                 <p><b>Pesanan #{{ $o->id }}</b> · {{ $o->product->name ?? 'Produk' }}</p>
@@ -20,7 +26,7 @@
                 <p class="mt-0.5 text-xs text-slate-400">{{ $m->created_at->translatedFormat('d M H:i') }} · ketuk untuk membuka chat</p>
             </a>
         @endforeach
-        @if ($pesanan->isEmpty() && $balasan->isEmpty())
+        @if ($pesanan->isEmpty() && $balasan->isEmpty() && ($peringatan ?? collect())->isEmpty())
             <p class="text-sm text-slate-500">Belum ada kabar. Pesanan dan balasan agen untukmu akan muncul di sini.</p>
         @endif
     </div>

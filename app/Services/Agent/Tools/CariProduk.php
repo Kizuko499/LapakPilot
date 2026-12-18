@@ -20,8 +20,20 @@ class CariProduk {
             if ($skor > $skorTerbaik) { $skorTerbaik = $skor; $product = $p; }
         }
         if (!$product) {
-            $names = $store->products()->where('is_active', true)->pluck('name')->implode(', ');
-            return ['found' => false, 'product' => null, 'answer' => "Maaf, saya tidak menemukan produk itu. Produk yang tersedia: {$names}."];
+            // Daftar katalog hanya bila pembeli memang memintanya. Pesan acak atau
+            // tidak dikenali cukup dijawab klarifikasi singkat, bukan daftar semua produk.
+            $mintaDaftar = false;
+            foreach (['produk apa saja', 'produk apa aja', 'ada produk apa', 'daftar produk', 'list produk', 'semua produk', 'jual apa', 'jualan apa', 'katalog'] as $frasa) {
+                if (str_contains($q, $frasa)) { $mintaDaftar = true; break; }
+            }
+            if ($mintaDaftar) {
+                $names = $store->products()->where('is_active', true)->pluck('name');
+                $daftar = $names->take(8)->implode(', ');
+                if ($names->count() > 8) $daftar .= ', dan lainnya di halaman toko';
+                return ['found' => false, 'product' => null, 'answer' => "Produk yang tersedia: {$daftar}. Sebutkan nama produknya, nanti saya bantu cek harga dan stoknya, Kak."];
+            }
+            return ['found' => false, 'product' => null,
+                'answer' => 'Maaf Kak, saya belum paham maksudnya. Kakak lagi cari produk apa? Sebutkan nama produknya, nanti saya bantu cek harga dan stoknya.'];
         }
         $harga = 'Rp' . number_format($product->price, 0, ',', '.');
         $status = $product->stock > 0 ? "stok {$product->stock} pcs" : 'stok habis';

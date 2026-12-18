@@ -10,6 +10,18 @@
             <span class="text-xs font-medium text-slate-500">Nama penerima</span>
             <input name="buyer_name" required value="{{ old('buyer_name', $profil->name ?? session('buyer_name')) }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
         </label>
+        @if (($alamats ?? collect())->isNotEmpty())
+        <label class="mt-3 block">
+            <span class="text-xs font-medium text-slate-500">Alamat tersimpan</span>
+            <select name="alamat_id" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                <option value="">Tulis manual di bawah</option>
+                @foreach ($alamats as $a)
+                <option value="{{ $a->id }}" @selected($a->utama)>{{ $a->label }} · {{ $a->kota }} · {{ $a->alamat }}{{ $a->utama ? ' (utama)' : '' }}</option>
+                @endforeach
+            </select>
+            <span class="mt-1 block text-[11px] text-slate-400">Alamat tersimpan yang dipilih mengisi alamat dan kota ongkir otomatis. Kelola di Pengaturan, Daftar alamat.</span>
+        </label>
+        @endif
         <label class="mt-3 block">
             <span class="text-xs font-medium text-slate-500">Alamat lengkap</span>
             <textarea name="alamat" required rows="2" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">{{ old('alamat', $profil->address ?? '') }}</textarea>
@@ -54,6 +66,11 @@
             </div>
         </div>
     @endforeach
+    <div class="rounded-2xl border border-slate-200 bg-white p-4">
+        <p class="font-display text-sm font-semibold text-lp-ink">Kupon promo toko</p>
+        <input name="kupon" value="{{ old('kupon') }}" maxlength="30" placeholder="Kode kupon, misalnya HEMAT10" class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase">
+        <p class="mt-1.5 text-[11px] text-slate-400">Kupon berlaku untuk barang dari toko pemilik kupon. Potongannya tampil di Detail pesanan.</p>
+    </div>
     {{-- Metode pembayaran berkelompok ala marketplace: COD, e-wallet, virtual account bank --}}
     @php
         $grupMetode = [

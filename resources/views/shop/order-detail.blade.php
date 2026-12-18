@@ -49,6 +49,9 @@
     <div class="mt-2 divide-y divide-slate-100 text-sm">
         @if ($o->product)<a href="/toko/produk/{{ $o->product->id }}" class="flex items-center justify-between py-3 font-medium text-slate-700">Lihat halaman produk <span class="text-slate-400">›</span></a>@endif
         <a href="/toko/asisten" class="flex items-center justify-between py-3 font-medium text-slate-700">Tanya Asisten Belanja <span class="text-slate-400">›</span></a>
+        <form method="POST" action="/toko/pesanan/{{ $o->id }}/chat-penjual">@csrf
+            <button class="flex w-full items-center justify-between py-3 text-left font-medium text-slate-700">Chat penjual untuk komplain <span class="text-slate-400">›</span></button></form>
+        <p class="pb-3 text-[11px] text-slate-400">Chat penjual langsung ke pemilik toko, terpisah dari chat agen nego.</p>
         <a href="/toko/pesanan/{{ $o->id }}/invoice" class="flex items-center justify-between py-3 font-medium text-slate-700">Unduh invoice PDF <span class="text-slate-400">›</span></a>
         <a href="/cara-pakai" class="flex items-center justify-between py-3 font-medium text-slate-700">Cara pakai LapakPilot <span class="text-slate-400">›</span></a>
     </div>
@@ -57,7 +60,10 @@
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5">
     <p class="font-display font-bold text-lp-ink">Rincian pembayaran</p>
     <dl class="mt-3 space-y-2 text-sm">
-        <div class="flex justify-between gap-4"><dt class="text-slate-500">Subtotal harga produk</dt><dd class="tnum font-medium text-slate-800">Rp{{ number_format($o->final_price, 0, ',', '.') }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Subtotal harga produk</dt><dd class="tnum font-medium text-slate-800">Rp{{ number_format($o->final_price + ($o->diskon_kupon ?? 0), 0, ',', '.') }}</dd></div>
+        @if (($o->diskon_kupon ?? 0) > 0)
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Diskon kupon {{ $o->kupon_kode }}</dt><dd class="tnum font-medium text-lp-deep">minus Rp{{ number_format($o->diskon_kupon, 0, ',', '.') }}</dd></div>
+        @endif
         <div class="flex justify-between gap-4"><dt class="text-slate-500">Total ongkos kirim</dt><dd class="tnum font-medium text-slate-800">Dihitung saat checkout</dd></div>
         <div class="flex justify-between gap-4 border-t border-slate-100 pt-3 text-base"><dt class="font-bold text-lp-ink">Total belanja</dt><dd class="tnum font-display font-bold text-lp-ink">Rp{{ number_format($o->final_price, 0, ',', '.') }}</dd></div>
     </dl>
@@ -100,7 +106,14 @@
 </div>
 @endif
 
-@if ($o->status === 'done' && $o->product)
+@if ($o->status === 'done' && $o->product && ($ulasanSaya ?? null))
+<div class="mt-4 rounded-3xl border border-lp-sky bg-lp-bg p-5">
+    <p class="font-display font-bold text-lp-ink">Ulasanmu sudah terkirim</p>
+    <p class="tnum mt-2 text-sm font-semibold text-lp-deep">{{ $ulasanSaya->rating }} bintang</p>
+    <p class="mt-1 text-sm text-slate-600">{{ $ulasanSaya->body }}</p>
+    <p class="mt-2 text-[11px] text-slate-400">Ulasan hanya bisa dikirim satu kali untuk pesanan yang sudah Selesai.</p>
+</div>
+@elseif ($o->status === 'done' && $o->product)
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5">
     <p class="font-display font-bold text-lp-ink">Beri ulasan</p>
     <form method="POST" action="/toko/pesanan/{{ $o->id }}/ulasan" class="mt-3 space-y-3">@csrf

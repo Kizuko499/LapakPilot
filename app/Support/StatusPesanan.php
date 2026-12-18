@@ -9,7 +9,7 @@ namespace App\Support;
 class StatusPesanan
 {
     public const LABEL = [
-        'created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas',
+        'waiting_approval' => 'Menunggu persetujuan toko', 'created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas',
         'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan',
     ];
 
