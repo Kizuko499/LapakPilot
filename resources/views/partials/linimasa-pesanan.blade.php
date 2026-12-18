@@ -17,7 +17,7 @@
                             {{ $i + 1 }}
                         @endif
                     </span>
-                    <span class="whitespace-nowrap text-[9px] font-semibold {{ ($i <= $idx || $tuntasSemua) ? 'text-lp-deep' : 'text-slate-400' }}">{{ \App\Support\StatusPesanan::label($kode) }}</span>
+                    <span class="whitespace-nowrap text-[9px] font-semibold {{ ($i <= $idx || $tuntasSemua) ? 'text-lp-deep' : 'text-slate-400' }}">{{ $kode === 'created' ? 'Menunggu bayar' : \App\Support\StatusPesanan::label($kode) }}</span>
                 </span>
                 @if($i < 4)
                     <span class="mx-1 mb-4 h-0.5 flex-1 rounded {{ ($i < $idx || $tuntasSemua) ? 'bg-lp-deep' : 'bg-slate-200' }}"></span>

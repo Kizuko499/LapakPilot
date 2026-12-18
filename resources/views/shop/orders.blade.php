@@ -10,7 +10,7 @@
 </form>
 {{-- Chip filter status pola daftar transaksi marketplace --}}
 <div class="mt-3 flex gap-2 overflow-x-auto pb-1">
-    @foreach ([null => 'Semua', 'created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas', 'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan'] as $kunci => $label)
+    @foreach ([null => 'Semua', 'created' => 'Menunggu pembayaran', 'waiting_approval' => 'Menunggu persetujuan toko', 'paid' => 'Dibayar', 'packed' => 'Dikemas', 'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan'] as $kunci => $label)
         <a href="/toko/pesanan{{ $kunci ? '?status=' . $kunci : '' }}" class="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold {{ ($status ?? null) === $kunci ? 'border-lp-primary bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep text-white' : 'border-slate-300 bg-white text-slate-600' }}">{{ $label }}</a>
     @endforeach
 </div>
@@ -22,7 +22,7 @@
                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ substr($o->store->name, 0, 1) }}</span>
                     <span class="min-w-0 flex-1 truncate font-semibold text-lp-ink">{{ $o->store->name }} <span class="font-normal text-slate-400">· {{ $o->store->city }}</span></span>
                 @endif
-                <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold {{ \App\Support\StatusPesanan::warna($o->status) }}">{{ \App\Support\StatusPesanan::label($o->status) }}</span>
+                <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold {{ \App\Support\StatusPesanan::warna($o->status) }}">{{ \App\Support\StatusPesanan::labelPesanan($o) }}</span>
             </div>
             <div class="mt-3 flex items-center gap-3">
                 @if ($o->product && $o->product->image && file_exists(public_path(ltrim($o->product->image, '/'))))
@@ -36,16 +36,21 @@
                     <p class="text-[11px] text-slate-400">{{ $o->source === 'agent' ? 'Dibuat oleh agen sesudah nego' : ($o->conversation_id ? 'Dibuat sesudah persetujuan pemilik' : 'Checkout langsung dari etalase') }}</p>
                 </div>
             </div>
+            @if (\App\Support\StatusPesanan::keterangan($o))
+                <p class="mt-2 rounded-xl bg-lp-sky/15 px-3 py-2 text-xs font-medium text-lp-deep">{{ \App\Support\StatusPesanan::keterangan($o) }}@if ($o->status === 'created' && ! $o->deal_checkout_at && $o->deal_expires_at) Harga deal berlaku sampai {{ $o->deal_expires_at->translatedFormat('d M Y H:i') }}.@endif</p>
+            @endif
             @include('partials.linimasa-pesanan', ['order' => $o])
             <div class="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
                 <div class="leading-tight">
                     <p class="text-[11px] text-slate-400">Total belanja</p>
                     <p class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($o->final_price, 0, ',', '.') }}</p>
                 </div>
-                <a href="/toko/pesanan/{{ $o->id }}" class="btn-press ml-auto rounded-xl bg-lp-primary px-4 py-2 text-xs font-semibold text-white">Detail</a>
-                @if ($o->product && $o->product->stock > 0)
+                <a href="/toko/pesanan/{{ $o->id }}" class="btn-press ml-auto rounded-xl border border-lp-primary px-4 py-2 text-xs font-semibold text-lp-deep">Detail</a>
+                @if ($o->status === 'created' && ! $o->deal_checkout_at)
+                    <a href="/toko/pesanan/{{ $o->id }}/checkout" class="btn-press rounded-xl bg-lp-primary px-4 py-2 text-xs font-semibold text-white">Bayar Sekarang</a>
+                @elseif (in_array($o->status, ['done', 'cancelled'], true) && $o->product && $o->product->stock > 0)
                     <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" data-keranjang>@csrf
-                        <button class="btn-press rounded-xl border border-lp-primary px-4 py-2 text-xs font-semibold text-lp-deep">Beli lagi</button>
+                        <button class="btn-press rounded-xl bg-lp-primary px-4 py-2 text-xs font-semibold text-white">Beli lagi</button>
                     </form>
                 @endif
             </div>

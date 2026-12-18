@@ -3,10 +3,13 @@
 @include('partials.tombol-kembali', ['href' => '/toko/pesanan', 'label' => 'Detail pesanan'])
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5 md:p-6">
     <div class="flex items-center justify-between gap-3">
-        <p class="font-display text-lg font-bold text-lp-ink">{{ \App\Support\StatusPesanan::label($o->status) }}</p>
+        <p class="font-display text-lg font-bold text-lp-ink">{{ \App\Support\StatusPesanan::labelPesanan($o) }}</p>
         <span class="rounded-full px-3 py-1 text-xs font-semibold {{ \App\Support\StatusPesanan::warna($o->status) }}">Pesanan #{{ $o->id }}</span>
     </div>
     <p class="tnum mt-1 text-sm text-slate-500">Tanggal pembelian {{ $o->created_at->translatedFormat('d M Y H:i') }}</p>
+    @if (\App\Support\StatusPesanan::keterangan($o))
+        <p class="mt-2 rounded-xl bg-lp-sky/15 px-3 py-2 text-xs font-medium text-lp-deep">{{ \App\Support\StatusPesanan::keterangan($o) }}@if ($o->status === 'created' && ! $o->deal_checkout_at && $o->deal_expires_at) Harga deal berlaku sampai {{ $o->deal_expires_at->translatedFormat('d M Y H:i') }}.@endif</p>
+    @endif
     @include('partials.linimasa-pesanan', ['order' => $o])
 </div>
 
@@ -154,7 +157,9 @@
             <button class="btn-press w-full rounded-2xl border border-lp-primary bg-white py-3.5 font-semibold text-lp-deep">Chat Agen</button>
         </form>
     @endif
-    @if ($o->product && $o->product->stock > 0)
+    @if ($o->status === 'created' && ! $o->deal_checkout_at)
+        <a href="/toko/pesanan/{{ $o->id }}/checkout" class="btn-press flex-1 rounded-2xl bg-lp-primary py-3.5 text-center font-semibold text-white">Bayar Sekarang</a>
+    @elseif (in_array($o->status, ['done', 'cancelled'], true) && $o->product && $o->product->stock > 0)
         <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" data-keranjang class="flex-1">@csrf
             <button class="btn-press w-full rounded-2xl bg-lp-primary py-3.5 font-semibold text-white">Beli lagi</button>
         </form>

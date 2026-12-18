@@ -230,7 +230,7 @@ class AsistenToko {
                 . ($hemat > 0 ? ', dan kamu hemat ' . $this->rp($hemat) . ' dari nego' : '') . '.';
         }
         $terakhir = $orders->take(5)->map(fn ($o) => ($o->product->name ?? 'Produk') . ' di ' . ($o->store->name ?? 'toko')
-            . ' seharga ' . $this->rp($o->final_price) . ', status ' . \App\Support\StatusPesanan::label($o->status)
+            . ' seharga ' . $this->rp($o->final_price) . ', status ' . \App\Support\StatusPesanan::labelPesanan($o)
             . ', ' . $o->created_at->translatedFormat('d M Y'))->implode('. ');
         $berjalan = $orders->whereIn('status', ['created','paid','packed','shipped'])->count();
         return 'Ini riwayat pembelian akun ' . $user->name . ', ' . $orders->count() . ' pesanan, total '
@@ -583,7 +583,7 @@ class AsistenToko {
                 ->whereIn('status', ['created','paid','packed','shipped'])->latest()->get();
             if ($jalan->isEmpty()) return ['teks' => 'Tidak ada pesanan yang sedang berjalan. Semua pesananmu sudah selesai atau dibatalkan.', 'produk' => collect()];
             $baris = $jalan->map(fn ($o) => ($o->product->name ?? 'Produk') . ' dari ' . ($o->store->name ?? 'toko')
-                . ' status ' . \App\Support\StatusPesanan::label($o->status))->implode('. ');
+                . ' status ' . \App\Support\StatusPesanan::labelPesanan($o))->implode('. ');
             return ['teks' => 'Pesananmu yang berjalan: ' . $baris . '. Estimasi tiba perkiraan demo 2 sampai 4 hari dari kota toko. Rinciannya di menu Pesanan lalu Detail.', 'produk' => collect()];
         }
         if (str_contains($p, 'rekomendasi') || str_contains($p, 'sarankan') || str_contains($p, 'cocok untukku') || str_contains($p, 'buat aku')

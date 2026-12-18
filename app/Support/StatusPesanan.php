@@ -9,7 +9,7 @@ namespace App\Support;
 class StatusPesanan
 {
     public const LABEL = [
-        'waiting_approval' => 'Menunggu persetujuan toko', 'created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas',
+        'waiting_approval' => 'Menunggu persetujuan toko', 'created' => 'Menunggu pembayaran', 'paid' => 'Dibayar', 'packed' => 'Dikemas',
         'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan',
     ];
 
@@ -18,6 +18,26 @@ class StatusPesanan
     public static function label(string $status): string
     {
         return self::LABEL[$status] ?? $status;
+    }
+
+    /** Label per pesanan: COD yang sudah checkout menunggu konfirmasi toko, bukan pembayaran. */
+    public static function labelPesanan($order): string
+    {
+        if ($order->status === 'created' && ! empty($order->deal_checkout_at)) return 'Menunggu konfirmasi toko';
+        return self::label($order->status);
+    }
+
+    public static function keterangan($order): ?string
+    {
+        return match (true) {
+            $order->status === 'waiting_approval' => 'Deal menunggu persetujuan toko sebelum bisa dibayar.',
+            $order->status === 'created' && empty($order->deal_checkout_at) => 'Selesaikan pembayaran supaya toko bisa memproses pesananmu.',
+            $order->status === 'created' => 'Checkout COD selesai. Menunggu kabar dan konfirmasi pihak toko.',
+            $order->status === 'paid' => 'Pembayaran diterima. Menunggu kabar dan konfirmasi pihak toko untuk pengemasan.',
+            $order->status === 'packed' => 'Toko sedang mengemas pesananmu.',
+            $order->status === 'shipped' => 'Pesanan sedang dikirim ke alamatmu.',
+            default => null,
+        };
     }
 
     public static function warna(string $status): string

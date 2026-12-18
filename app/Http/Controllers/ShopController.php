@@ -235,7 +235,7 @@ class ShopController extends Controller {
         $nama = $request->query('nama', session('buyer_name'));
         $status = $request->query('status');
         $orders = $this->milikPembeli(Order::with(['product', 'store']), auth()->check() ? null : $nama)
-            ->when(in_array($status, ['created', 'paid', 'packed', 'shipped', 'done', 'cancelled'], true),
+            ->when(in_array($status, ['waiting_approval', 'created', 'paid', 'packed', 'shipped', 'done', 'cancelled'], true),
                 fn ($q) => $q->where('status', $status))
             ->latest()->get();
         return view('shop.orders', ['store' => null, 'orders' => $orders, 'status' => $status,
@@ -435,7 +435,8 @@ class ShopController extends Controller {
                 $order = Order::create([
                     'store_id' => $produk->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
                     'product_id' => $produk->id, 'buyer_name' => $data['buyer_name'],
-                    'qty' => $it['qty'], 'final_price' => $it['total'] - $diskon, 'source' => 'human', 'status' => 'created',
+                    'qty' => $it['qty'], 'final_price' => $it['total'] - $diskon, 'source' => 'human',
+                    'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'deal_checkout_at' => now(),
                     'kupon_kode' => $diskon > 0 ? $kupon->kode : null, 'diskon_kupon' => $diskon,
                 ]);
                 $produk->decrement('stock', $it['qty']);
