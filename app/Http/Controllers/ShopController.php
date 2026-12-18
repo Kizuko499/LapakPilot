@@ -532,6 +532,31 @@ class ShopController extends Controller {
         return back()->with('sukses', 'Profil tersimpan. Kota dan alamatmu sekarang dipakai otomatis saat checkout.');
     }
 
+    /** Foto profil: karakter bawaan, album, atau kamera HP. */
+    public function updateAvatar(Request $request) {
+        $request->validate([
+            'preset' => ['nullable', 'string', 'in:' . implode(',', array_keys(\App\Support\AvatarPreset::semua()))],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+        $user = auth()->user();
+        if ($request->hasFile('foto')) {
+            $path = $request->file('foto')->store('avatars', 'public');
+            if ($user->avatar && ! str_starts_with($user->avatar, 'preset:')) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->avatar);
+            }
+            $user->update(['avatar' => $path]);
+            return back()->with('sukses', 'Foto profil tersimpan.');
+        }
+        if ($request->filled('preset')) {
+            if ($user->avatar && ! str_starts_with($user->avatar, 'preset:')) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->avatar);
+            }
+            $user->update(['avatar' => 'preset:' . $request->input('preset')]);
+            return back()->with('sukses', 'Avatar karakter tersimpan.');
+        }
+        return back()->withErrors(['foto' => 'Pilih karakter bawaan atau unggah foto dulu.']);
+    }
+
     public function setAccount(Request $request) {
         $data = $request->validate(['buyer_name' => ['required', 'string', 'max:60']]);
         session(['buyer_name' => $data['buyer_name']]);
@@ -570,19 +595,78 @@ class ShopController extends Controller {
             'alamats' => auth()->check() ? \App\Models\Alamat::where('user_id', auth()->id())->orderByDesc('utama')->latest()->get() : collect(),
             'nama' => session('buyer_name') ?? auth()->user()?->name]);
     }
-    public function pengaturanKeamanan() {
-        return view('shop.pengaturan-keamanan', ['store' => null, 'user' => auth()->user()]);
+    public function pengaturanKeamanan(Request $request) {
+        $user = auth()->user();
+        $sesi = collect(); $aktivitas = collect();
+        if ($user) {
+            try { $sesi = DB::table('sessions')->where('user_id', $user->id)->orderByDesc('last_activity')->get(); } catch (\Throwable) {}
+            try { $aktivitas = \App\Models\AktivitasKeamanan::where('user_id', $user->id)->latest()->limit(8)->get(); } catch (\Throwable) {}
+        }
+        return view('shop.pengaturan-keamanan', ['store' => null, 'user' => $user,
+            'sesi' => $sesi, 'aktivitas' => $aktivitas, 'sesiIni' => $request->session()->getId(),
+            'secretPending' => ($user && $user->two_factor_secret && ! $user->two_factor_confirmed_at) ? $user->two_factor_secret : null]);
     }
     public function ubahSandi(Request $request) {
         $data = $request->validate([
             'sandi_lama' => ['required', 'string'],
-            'sandi_baru' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
-        if (! \Illuminate\Support\Facades\Hash::check($data['sandi_lama'], auth()->user()->password)) {
+            'sandi_baru' => ['required', 'string', 'confirmed', 'different:sandi_lama',
+                \Illuminate\Validation\Rules\Password::min(10)->mixedCase()->numbers()],
+        ], ['sandi_baru.different' => 'Kata sandi baru tidak boleh sama dengan kata sandi lama.']);
+        $user = auth()->user();
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi_lama'], $user->password)) {
             return back()->withErrors(['sandi_lama' => 'Kata sandi lama tidak cocok.']);
         }
-        auth()->user()->update(['password' => $data['sandi_baru']]);
-        return back()->with('sukses', 'Kata sandi berhasil diubah.');
+        $user->forceFill(['password' => $data['sandi_baru'], 'password_changed_at' => now()])->save();
+        try { DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $request->session()->getId())->delete(); } catch (\Throwable) {}
+        \App\Models\AktivitasKeamanan::catat($user, 'Kata sandi diubah, sesi lain diakhiri', $request);
+        return back()->with('sukses', 'Kata sandi berhasil diubah. Sesi di perangkat lain sudah diakhiri.');
+    }
+    public function akhiriSesiLain(Request $request) {
+        $data = $request->validate(['sandi' => ['required', 'string']]);
+        $user = auth()->user();
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi'], $user->password)) {
+            return back()->withErrors(['sandi' => 'Kata sandi tidak cocok.']);
+        }
+        $jumlah = 0;
+        try { $jumlah = DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $request->session()->getId())->delete(); } catch (\Throwable) {}
+        \App\Models\AktivitasKeamanan::catat($user, 'Sesi perangkat lain diakhiri', $request);
+        return back()->with('sukses', $jumlah . ' sesi perangkat lain diakhiri. Perangkat ini tetap masuk.');
+    }
+    public function aktifkanDuaFaktor(Request $request) {
+        $data = $request->validate(['sandi' => ['required', 'string']]);
+        $user = auth()->user();
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi'], $user->password)) {
+            return back()->withErrors(['sandi' => 'Kata sandi tidak cocok.']);
+        }
+        if ($user->two_factor_confirmed_at) return back()->withErrors(['sandi' => 'Verifikasi dua langkah sudah aktif.']);
+        $user->forceFill(['two_factor_secret' => \App\Support\Totp::buatSecret(), 'two_factor_confirmed_at' => null])->save();
+        \App\Models\AktivitasKeamanan::catat($user, 'Penyiapan verifikasi dua langkah dimulai', $request);
+        return back()->with('sukses', 'Kunci penyiapan dibuat. Masukkan ke aplikasi authenticator, lalu konfirmasi dengan kode 6 digit.');
+    }
+    public function konfirmasiDuaFaktor(Request $request) {
+        $data = $request->validate(['kode' => ['required', 'string']]);
+        $user = auth()->user();
+        if (! $user->two_factor_secret || ! \App\Support\Totp::cocok($user->two_factor_secret, $data['kode'])) {
+            return back()->withErrors(['kode' => 'Kode authenticator tidak cocok. Cek jam perangkat lalu coba lagi.']);
+        }
+        $polos = collect(range(1, 8))->map(fn () => strtoupper(\Illuminate\Support\Str::random(4) . '-' . \Illuminate\Support\Str::random(4)))->all();
+        $user->forceFill(['two_factor_confirmed_at' => now(),
+            'two_factor_recovery_codes' => collect($polos)->map(fn ($k) => hash('sha256', $k))->all()])->save();
+        \App\Models\AktivitasKeamanan::catat($user, 'Verifikasi dua langkah diaktifkan', $request);
+        return back()->with('sukses', 'Verifikasi dua langkah aktif. Simpan kode pemulihan di tempat aman, kode ini hanya ditampilkan sekali.')
+            ->with('kode_pemulihan', $polos);
+    }
+    public function nonaktifkanDuaFaktor(Request $request) {
+        $data = $request->validate(['sandi' => ['required', 'string'], 'kode' => ['required', 'string']]);
+        $user = auth()->user();
+        $kodeOk = ($user->two_factor_secret && \App\Support\Totp::cocok($user->two_factor_secret, $data['kode']))
+            || in_array(hash('sha256', strtoupper(trim($data['kode']))), $user->two_factor_recovery_codes ?? [], true);
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi'], $user->password) || ! $kodeOk) {
+            return back()->withErrors(['kode' => 'Kata sandi atau kode verifikasi tidak cocok.']);
+        }
+        $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
+        \App\Models\AktivitasKeamanan::catat($user, 'Verifikasi dua langkah dinonaktifkan', $request);
+        return back()->with('sukses', 'Verifikasi dua langkah dinonaktifkan.');
     }
     public function pengaturanBahasa() {
         return view('shop.pengaturan-bahasa', ['store' => null, 'pref' => $this->preferensi()]);

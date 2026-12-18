@@ -28,6 +28,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/buka-toko', [AuthController::class, 'showOpenStore']);
     Route::post('/buka-toko', [AuthController::class, 'openStore']);
     Route::post('/toko/akun/profil', [ShopController::class, 'updateProfile']);
+    Route::post('/toko/akun/avatar', [ShopController::class, 'updateAvatar']);
 });
 // Konsol penjual: hanya penjual yang masuk dan punya toko.
 Route::middleware('penjual')->group(function () {
@@ -90,6 +91,8 @@ Route::redirect('/toko', '/');
 Route::get('/toko/masuk', [AuthController::class, 'showBuyerLogin']);
 Route::post('/toko/masuk', [AuthController::class, 'buyerLogin']);
 Route::post('/toko/masuk/demo', [AuthController::class, 'demoBuyerLogin']);
+Route::get('/toko/masuk/verifikasi', [AuthController::class, 'showDuaFaktor']);
+Route::post('/toko/masuk/verifikasi', [AuthController::class, 'verifikasiDuaFaktor'])->middleware('throttle:10,1');
 Route::get('/toko/daftar', [AuthController::class, 'showBuyerRegister']);
 Route::post('/toko/daftar', [AuthController::class, 'buyerRegister']);
 Route::get('/toko/produk/{product}', [ShopController::class, 'product']);
@@ -135,7 +138,11 @@ Route::post('/toko/pengaturan/alamat', [ShopController::class, 'simpanAlamat'])-
 Route::post('/toko/pengaturan/alamat/{alamat}/utama', [ShopController::class, 'utamaAlamat'])->middleware('auth');
 Route::post('/toko/pengaturan/alamat/{alamat}/hapus', [ShopController::class, 'hapusAlamat'])->middleware('auth');
 Route::get('/toko/pengaturan/keamanan', [ShopController::class, 'pengaturanKeamanan']);
-Route::post('/toko/pengaturan/keamanan/sandi', [ShopController::class, 'ubahSandi'])->middleware('auth');
+Route::post('/toko/pengaturan/keamanan/sandi', [ShopController::class, 'ubahSandi'])->middleware(['auth', 'throttle:10,1']);
+Route::post('/toko/pengaturan/keamanan/sesi-lain', [ShopController::class, 'akhiriSesiLain'])->middleware(['auth', 'throttle:10,1']);
+Route::post('/toko/pengaturan/keamanan/2fa/aktifkan', [ShopController::class, 'aktifkanDuaFaktor'])->middleware(['auth', 'throttle:10,1']);
+Route::post('/toko/pengaturan/keamanan/2fa/konfirmasi', [ShopController::class, 'konfirmasiDuaFaktor'])->middleware(['auth', 'throttle:10,1']);
+Route::post('/toko/pengaturan/keamanan/2fa/nonaktifkan', [ShopController::class, 'nonaktifkanDuaFaktor'])->middleware(['auth', 'throttle:10,1']);
 Route::get('/toko/pengaturan/bahasa', [ShopController::class, 'pengaturanBahasa']);
 Route::post('/toko/pengaturan/bahasa', [ShopController::class, 'simpanBahasa']);
 Route::get('/toko/pengaturan/notifikasi', [ShopController::class, 'pengaturanNotifikasi']);

@@ -34,12 +34,12 @@ class PengaturanTest extends TestCase {
         $this->seed();
         $rani = User::where('email', 'pembeli@contoh.id')->firstOrFail();
         $this->actingAs($rani)->post('/toko/pengaturan/keamanan/sandi', [
-            'sandi_lama' => 'salah', 'sandi_baru' => 'rahasia-baru-1', 'sandi_baru_confirmation' => 'rahasia-baru-1',
+            'sandi_lama' => 'salah', 'sandi_baru' => 'Rahasia-Baru-1', 'sandi_baru_confirmation' => 'Rahasia-Baru-1',
         ])->assertSessionHasErrors('sandi_lama');
         $this->actingAs($rani)->post('/toko/pengaturan/keamanan/sandi', [
-            'sandi_lama' => 'password', 'sandi_baru' => 'rahasia-baru-1', 'sandi_baru_confirmation' => 'rahasia-baru-1',
+            'sandi_lama' => 'password', 'sandi_baru' => 'Rahasia-Baru-1', 'sandi_baru_confirmation' => 'Rahasia-Baru-1',
         ])->assertSessionHas('sukses');
-        $this->assertTrue(Hash::check('rahasia-baru-1', $rani->fresh()->password));
+        $this->assertTrue(Hash::check('Rahasia-Baru-1', $rani->fresh()->password));
     }
 
     public function test_beli_langsung_masuk_keranjang_lalu_checkout(): void

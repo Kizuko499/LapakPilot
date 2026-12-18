@@ -65,7 +65,10 @@ class AuthController extends Controller
             Auth::logout();
             return back()->withErrors(['email' => 'Akun ' . $nama . ' bukan akun penjual. Pembeli masuk lewat halaman Masuk Pembeli.'])->onlyInput('email');
         }
-        return redirect()->intended('/konsol')
+        $tujuan = redirect()->intended('/konsol')->getTargetUrl();
+        if ($tantangan = $this->tantanganDuaFaktor($request, auth()->user(), $tujuan, 'Selamat datang kembali.')) return $tantangan;
+        \App\Models\AktivitasKeamanan::catat(auth()->user(), 'Masuk ke akun', $request);
+        return redirect($tujuan)
             ->with('sukses', 'Selamat datang kembali. Kamu mengelola ' . auth()->user()->store->name . '.');
     }
 
@@ -103,6 +106,9 @@ class AuthController extends Controller
         }
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+        $tujuanAwal = $user->penjual() ? '/konsol' : '/';
+        if ($tantangan = $this->tantanganDuaFaktor($request, $user, $tujuanAwal, 'Selamat datang kembali, ' . $user->name . '.')) return $tantangan;
+        \App\Models\AktivitasKeamanan::catat($user, 'Masuk ke akun', $request);
         if ($user->penjual()) {
             return redirect()->intended('/konsol')
                 ->with('sukses', 'Selamat datang kembali. Kamu mengelola ' . $user->store->name . '.');
@@ -139,7 +145,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:60'],
             'email' => ['required', 'email', 'max:120', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::min(10)->numbers()],
         ]);
         $user = User::create([
             'name' => $data['name'],
@@ -203,6 +209,45 @@ class AuthController extends Controller
         });
         return redirect('/konsol')
             ->with('sukses', 'Toko ' . $data['store_name'] . ' berhasil dibuka. Tambahkan produk pertamamu di Katalog & Stok, agen siap melayani sesudahnya.');
+    }
+
+    /** Bila 2FA aktif, tahan login dan minta kode authenticator atau pemulihan. */
+    private function tantanganDuaFaktor(Request $request, User $user, string $tujuan, string $pesan)
+    {
+        if (! $user->two_factor_confirmed_at || ! $user->two_factor_secret) return null;
+        Auth::logout();
+        $request->session()->regenerate();
+        session(['dua_faktor_user' => $user->id, 'dua_faktor_tujuan' => $tujuan, 'dua_faktor_pesan' => $pesan]);
+        return redirect('/toko/masuk/verifikasi');
+    }
+    public function showDuaFaktor()
+    {
+        if (! session('dua_faktor_user')) return redirect('/toko/masuk');
+        return view('auth.verifikasi-dua-faktor', ['store' => null]);
+    }
+    public function verifikasiDuaFaktor(Request $request)
+    {
+        $data = $request->validate(['kode' => ['required', 'string']]);
+        $user = User::find(session('dua_faktor_user'));
+        if (! $user) return redirect('/toko/masuk');
+        $kode = trim($data['kode']);
+        $hash = hash('sha256', strtoupper($kode));
+        $pemulihan = $user->two_factor_recovery_codes ?? [];
+        if (\App\Support\Totp::cocok((string) $user->two_factor_secret, $kode)) {
+            // cocok
+        } elseif (in_array($hash, $pemulihan, true)) {
+            $user->forceFill(['two_factor_recovery_codes' => array_values(array_diff($pemulihan, [$hash]))])->save();
+        } else {
+            \App\Models\AktivitasKeamanan::catat($user, 'Kode verifikasi dua langkah salah', $request);
+            return back()->withErrors(['kode' => 'Kode tidak cocok. Coba kode authenticator terbaru atau kode pemulihan.']);
+        }
+        $tujuan = session('dua_faktor_tujuan', '/'); $pesan = session('dua_faktor_pesan', 'Selamat datang kembali.');
+        session()->forget(['dua_faktor_user', 'dua_faktor_tujuan', 'dua_faktor_pesan']);
+        Auth::login($user);
+        $request->session()->regenerate();
+        if (! $user->penjual()) session(['buyer_name' => $user->name]);
+        \App\Models\AktivitasKeamanan::catat($user, 'Masuk dengan verifikasi dua langkah', $request);
+        return redirect($tujuan)->with('sukses', $pesan);
     }
 
     public function logout(Request $request)
