@@ -243,6 +243,50 @@ class AsistenToko {
                 || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
                     ->every(fn ($w) => str_contains($p, $w)));
 
+
+        // 7. Cari berdasarkan ulasan dan anggaran.
+        if ((str_contains($p, 'ulasan') || str_contains($p, 'rating') || str_contains($p, 'review'))
+            && preg_match('/(\d+)\s*(ribu|rb|juta|jt)/', $p, $m)) {
+            $batas = (int) $m[1] * (str_starts_with($m[2], 'j') ? 1000000 : 1000);
+            $produk = Product::with(['store', 'reviews'])->where('is_active', true)->where('stock', '>', 0)
+                ->where('price', '<=', $batas)->get()
+                ->map(fn ($x) => ['produk' => $x, 'rata' => $x->reviews->avg('rating'), 'jumlah' => $x->reviews->count()])
+                ->sortBy(fn ($x) => [$x['jumlah'] > 0 ? 0 : 1, -($x['rata'] ?? 0), -$x['jumlah'], $x['produk']->price])
+                ->take(6)->values();
+            if ($produk->isEmpty()) return ['teks' => 'Belum ada produk di bawah ' . $this->rp($batas) . ' yang stoknya tersedia. Naikkan anggarannya sedikit?', 'produk' => collect()];
+            $baris = $produk->map(fn ($x) => $x['produk']->name . ' rating '
+                . ($x['jumlah'] ? number_format($x['rata'], 1, ',', '.') . ' dari ' . $x['jumlah'] . ' ulasan' : 'belum ada ulasan')
+                . ', ' . $this->rp($x['produk']->price) . ' di ' . $x['produk']->store->name)->implode('. ');
+            return ['teks' => 'Di bawah ' . $this->rp($batas) . ', urutan ulasan terbaiknya: ' . $baris . '. Ketuk kartunya untuk detail atau nego.',
+                'produk' => $produk->map(fn ($x) => $x['produk'])];
+        }
+        // 10. Asisten menyiapkan ringkasan checkout, pembayaran tetap manusia.
+        if (str_contains($p, 'checkoutkan') || str_contains($p, 'siapkan checkout') || str_contains($p, 'ringkasan checkout')) {
+            $isi = session('cart', []);
+            if (! $isi) return ['teks' => 'Keranjangmu masih kosong, jadi belum ada yang bisa disiapkan. Mau saya carikan barang dulu?', 'produk' => collect()];
+            $baris = []; $total = 0; $produk = collect();
+            foreach ($isi as $id => $qty) {
+                $x = Product::with('store')->find($id);
+                if (! $x) continue;
+                $total += $x->price * $qty; $produk->push($x);
+                $baris[] = $x->name . ' x' . $qty . ' dari ' . $x->store->name . ' seharga ' . $this->rp($x->price * $qty);
+            }
+            return ['teks' => 'Ringkasan checkoutmu siap: ' . implode('. ', $baris) . '. Total barang ' . $this->rp($total)
+                . ', ongkir dihitung saat checkout dari kota toko ke alamatmu. Saya tidak menekan bayar untukmu, buka menu Keranjang lalu tekan Checkout untuk menyelesaikan.',
+                'produk' => $produk];
+        }
+        // 12. Asisten membaca ulasan produk tertentu dari data asli.
+        if (str_contains($p, 'kata pembeli') || str_contains($p, 'kata orang') || str_contains($p, 'ulasan soal') || str_contains($p, 'review soal')) {
+            $produk = $cariProduk();
+            if (! $produk) return ['teks' => 'Sebut nama produknya ya, misalnya: kata pembeli soal Sepatu Runner X gimana.', 'produk' => collect()];
+            $ulasan = $produk->reviews()->latest()->get();
+            if ($ulasan->isEmpty()) return ['teks' => $produk->name . ' belum punya ulasan pembeli, jadi saya tidak mau mengarang. Harganya '
+                . $this->rp($produk->price) . ' di ' . $produk->store->name . ', stok ' . $produk->stock . ' pcs.', 'produk' => collect([$produk])];
+            $kutip = $ulasan->take(3)->map(fn ($r) => '"' . $r->body . '" (' . $r->rating . ' bintang)')->implode('. ');
+            return ['teks' => 'Kata pembeli soal ' . $produk->name . ', rata rata '
+                . number_format($ulasan->avg('rating'), 1, ',', '.') . ' bintang dari ' . $ulasan->count() . ' ulasan. ' . $kutip . '.',
+                'produk' => collect([$produk])];
+        }
         if (str_contains($p, 'rating') || str_contains($p, 'terbagus') || str_contains($p, 'terbaik') || str_contains($p, 'bintang')
             || str_contains($p, 'paling bagus') || str_contains($p, 'review terbaik') || str_contains($p, 'ulasan bagus')
             || str_contains($p, 'ulasannya bagus') || str_contains($p, 'yang jelek')) {
