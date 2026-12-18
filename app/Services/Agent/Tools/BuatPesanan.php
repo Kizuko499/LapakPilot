@@ -21,7 +21,7 @@ class BuatPesanan {
             return ['ok' => false, 'needs_approval' => true, 'order' => null, 'total' => $total,
                 'reason' => 'Nilai pesanan Rp' . number_format($total, 0, ',', '.') . ' melewati batas mandiri Rp' . number_format($g->auto_order_limit, 0, ',', '.') . '.'];
         }
-        return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $total, ! empty($g->deal_approval));
+        return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $total, (! empty($g->deal_approval) || ! empty($g->reply_approval)));
     }
     /** Jalur sesudah pemilik menyetujui di Antrean Persetujuan: batas mandiri tidak lagi menghalangi, stok tetap diperiksa. */
     public function buatDisetujui(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source): array {

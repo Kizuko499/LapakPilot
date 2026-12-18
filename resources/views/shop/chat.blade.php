@@ -41,7 +41,7 @@
             <div class="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-3xl rounded-br-md bg-lp-primary px-4 py-2.5 text-sm leading-relaxed text-white shadow-sm shadow-blue-600/20">{{ $m->body }}</div>
         @else
             <div class="w-fit max-w-[85%] rounded-3xl rounded-bl-md border border-slate-200 bg-white px-4 py-2.5 text-sm leading-relaxed text-slate-800 shadow-sm shadow-slate-100">
-                <p class="mb-0.5 text-[10px] font-bold tracking-wide text-lp-deep">{{ $m->sender === 'owner' ? 'PEMILIK TOKO' : 'AGEN AI' }}</p>
+                <p class="mb-0.5 text-[10px] font-bold tracking-wide text-lp-deep">{{ $m->sender === 'owner' ? 'PEMILIK TOKO' : ($m->sender === 'system' ? 'PEMBERITAHUAN TOKO' : 'AGEN AI') }}</p>
                 <span class="whitespace-pre-line break-words">{{ $m->body }}</span>
             </div>
         @endif

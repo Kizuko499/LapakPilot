@@ -29,8 +29,21 @@
     <p class="font-display text-sm font-semibold text-lp-ink">Kode pemulihan, hanya ditampilkan sekali</p>
     <p class="mt-1 text-xs text-slate-600">Simpan di tempat aman. Tiap kode hanya bisa dipakai satu kali.</p>
     <div class="mt-3 grid grid-cols-2 gap-2 font-mono text-sm font-semibold text-lp-deep sm:grid-cols-4">
-        @foreach (session('kode_pemulihan') as $kode)<span class="rounded-lg bg-white px-3 py-2 text-center">{{ $kode }}</span>@endforeach
+        @foreach (session('kode_pemulihan') as $kode)<span data-kode-pemulihan class="rounded-lg bg-white px-3 py-2 text-center">{{ $kode }}</span>@endforeach
     </div>
+    <button type="button" id="unduh-kode-pemulihan" class="btn-press mt-3 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-lp-deep">Unduh file teks kode pemulihan</button>
+    <p class="mt-2 text-xs text-slate-600">File dibuat di browsermu dari kode yang tampil sekarang. Sesudah halaman ini ditinggalkan kode lama tidak ditampilkan lagi, server hanya menyimpan hash-nya.</p>
+    <script>
+    document.getElementById('unduh-kode-pemulihan').addEventListener('click', function () {
+        var kode = Array.from(document.querySelectorAll('[data-kode-pemulihan]')).map(function (e) { return e.textContent.trim(); });
+        var isi = 'Kode pemulihan LapakPilot\nSimpan di tempat aman. Tiap kode hanya bisa dipakai satu kali.\n\n' + kode.join('\n') + '\n';
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([isi], { type: 'text/plain' }));
+        a.download = 'lapakpilot-kode-pemulihan.txt';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    });
+    </script>
 </div>
 @endif
 @if ($errors->any())<p class="mt-4 rounded-xl bg-lp-bg px-3 py-2.5 text-sm font-medium text-lp-deep">{{ $errors->first() }}</p>@endif
@@ -85,20 +98,33 @@
 </div>
 <div class="mt-6 grid gap-6 lg:grid-cols-2">
 <section class="rounded-2xl border border-slate-200 bg-white p-5">
-    <p class="font-display text-base font-semibold text-lp-ink">Sesi perangkat</p>
+    <p class="font-display text-base font-semibold text-lp-ink">Perangkat masuk</p>
+    <p class="mt-1 text-xs text-slate-500">Sesi perangkat aktif dari tabel sesi server. Akhiri perangkat yang tidak kamu kenali.</p>
+    @if (!($sesiTersedia ?? false))
+        <p class="mt-3 rounded-xl bg-lp-bg px-3 py-2.5 text-sm text-lp-deep">Driver sesi server saat ini "{{ $driverSesi ?? 'tidak diketahui' }}", bukan database, jadi daftar perangkat masuk tidak tersedia dan tidak ditampilkan karangan. Aktifkan SESSION_DRIVER=database supaya daftar ini asli.</p>
+    @else
     <div class="mt-3 divide-y divide-slate-100 text-sm">
         @forelse ($sesi as $s)
-        <div class="flex items-center gap-3 py-3"><span class="min-w-0 flex-1">
-            <span class="block truncate font-medium text-lp-ink">{{ $s->id === $sesiIni ? 'Perangkat ini' : 'Perangkat lain' }}</span>
-            <span class="block truncate text-xs text-slate-500">{{ $s->ip_address ?? 'IP tidak tercatat' }} · aktif {{ \Illuminate\Support\Carbon::createFromTimestamp($s->last_activity)->translatedFormat('d M Y H:i') }}</span></span>
-            @if ($s->id === $sesiIni)<span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Aktif</span>@endif
+        <div class="py-3">
+            <div class="flex items-center gap-3"><span class="min-w-0 flex-1">
+                <span class="block truncate font-medium text-lp-ink">{{ $s->id === $sesiIni ? 'Perangkat ini' : ($s->label ?? 'Perangkat lain') }}</span>
+                <span class="block truncate text-xs text-slate-500">{{ $s->label ?? '' }} · {{ $s->ip_address ?? 'IP tidak tercatat' }} · aktif {{ \Illuminate\Support\Carbon::createFromTimestamp($s->last_activity)->translatedFormat('d M Y H:i') }}</span></span>
+                @if ($s->id === $sesiIni)<span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Aktif</span>@endif
+            </div>
+            @unless ($s->id === $sesiIni)
+            <form method="POST" action="/toko/pengaturan/keamanan/sesi/{{ $s->id }}/akhiri" class="mt-2 flex gap-2" onsubmit="return confirm('Akhiri sesi perangkat ini? Perangkat tersebut harus masuk lagi.')">@csrf
+                <input type="password" name="sandi" required autocomplete="current-password" placeholder="Kata sandi untuk konfirmasi" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-lp-primary">
+                <button class="btn-press shrink-0 rounded-xl border border-lp-primary px-3 py-2 text-xs font-semibold text-lp-deep hover:bg-lp-sky/15">Akhiri perangkat ini</button>
+            </form>
+            @endunless
         </div>
-        @empty<p class="py-3 text-sm text-slate-500">Daftar sesi belum tercatat di driver sesi saat ini.</p>@endforelse
+        @empty<p class="py-3 text-sm text-slate-500">Belum ada sesi tercatat di tabel sesi untuk akun ini.</p>@endforelse
     </div>
     <form method="POST" action="/toko/pengaturan/keamanan/sesi-lain" class="mt-3 flex gap-2">@csrf
         <input type="password" name="sandi" required autocomplete="current-password" placeholder="Kata sandi untuk konfirmasi" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary">
-        <button class="btn-press shrink-0 rounded-xl border border-lp-primary px-4 py-2.5 text-sm font-semibold text-lp-deep hover:bg-lp-sky/15">Akhiri Sesi Lain</button>
+        <button class="btn-press shrink-0 rounded-xl border border-lp-primary px-4 py-2.5 text-sm font-semibold text-lp-deep hover:bg-lp-sky/15">Akhiri Semua Sesi Lain</button>
     </form>
+    @endif
 </section>
 <section class="rounded-2xl border border-slate-200 bg-white p-5">
     <p class="font-display text-base font-semibold text-lp-ink">Aktivitas keamanan</p>

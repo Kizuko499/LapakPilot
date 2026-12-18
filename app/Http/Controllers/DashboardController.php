@@ -5,6 +5,7 @@ use App\Models\Approval;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
+use App\Services\Agent\StatistikAgen;
 use Illuminate\Http\Request;
 class DashboardController extends Controller {
     public function index(Request $request) {
@@ -35,6 +36,8 @@ class DashboardController extends Controller {
             'stokKritis' => Product::where('store_id', $toko->id)->where('is_active', true)->where('stock', '<=', 3)->orderBy('stock')->take(5)->get(),
             'stokKritisCount' => Product::where('store_id', $toko->id)->where('is_active', true)->where('stock', '<=', 3)->count(),
             'jejak' => AgentLog::where('store_id', $toko->id)->latest()->take(5)->get(),
+            'statistikAgen' => app(StatistikAgen::class)->untukToko($toko),
+            'agenAktif' => $toko->agenAktif(),
         ]);
     }
 }

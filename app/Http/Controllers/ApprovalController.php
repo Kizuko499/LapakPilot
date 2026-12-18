@@ -62,6 +62,22 @@ class ApprovalController extends Controller {
             }
             return back();
         }
+        if ($approval->type === 'agent_reply' && $conv) {
+            $payload = $approval->payload ?? [];
+            $order = !empty($payload['order_id']) ? \App\Models\Order::find($payload['order_id']) : null;
+            if ($order && $order->status === 'waiting_approval') $order->update(['status' => 'created']);
+            $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
+            Message::create([
+                'conversation_id' => $conv->id, 'sender' => 'agent',
+                'body' => (string) ($payload['body'] ?? ''),
+                'meta' => array_merge($meta, ['dari_persetujuan' => $approval->id]),
+            ]);
+            AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
+                'action' => 'approval:approved', 'context' => json_encode(['approval_id' => $approval->id, 'type' => 'agent_reply', 'order_id' => $order?->id]),
+                'reason' => 'Pemilik menyetujui draf balasan agen.', 'result' => 'balasan agen terkirim ke pembeli']);
+            if (!in_array($conv->status, ['human', 'owner'], true)) $conv->update(['status' => 'agent']);
+            return back()->with('sukses', 'Balasan agen disetujui dan sudah terkirim ke pembeli.');
+        }
         if ($conv) {
             $payload = $approval->payload ?? [];
             $product = isset($payload['product_id']) ? Product::find($payload['product_id']) : null;
@@ -105,6 +121,21 @@ class ApprovalController extends Controller {
                     $order->update(['status' => 'cancelled']);
                     if ($order->product) { $order->product->increment('stock', $order->qty); $order->product->decrement('sold_count', $order->qty); }
                 }
+            }
+            if ($approval->type === 'agent_reply') {
+                $order = !empty($payload['order_id']) ? \App\Models\Order::with('product')->find($payload['order_id']) : null;
+                if ($order && $order->status === 'waiting_approval' && !$order->deal_checkout_at) {
+                    $order->update(['status' => 'cancelled']);
+                    if ($order->product) { $order->product->increment('stock', $order->qty); $order->product->decrement('sold_count', $order->qty); }
+                }
+                Message::create(['conversation_id' => $conv->id, 'sender' => 'system',
+                    'body' => 'Maaf Kak, pemilik belum menyetujui balasan agen untuk pesan terakhir, jadi balasan itu tidak dikirim. Kakak bisa mengirim pesan lagi atau menunggu pemilik membalas langsung.',
+                    'meta' => ['jenis' => 'balasan_agen_ditolak', 'approval_id' => $approval->id]]);
+                AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
+                    'action' => 'approval:rejected', 'context' => json_encode(['approval_id' => $approval->id, 'type' => 'agent_reply', 'order_id' => $order?->id]),
+                    'reason' => 'Pemilik menolak draf balasan agen.', 'result' => 'draf tidak terkirim']);
+                if (!in_array($conv->status, ['human', 'owner'], true)) $conv->update(['status' => 'agent']);
+                return back()->with('sukses', 'Draf balasan agen ditolak dan tidak dikirim ke pembeli.');
             }
             $pesan = $approval->type === 'deal_approval'
                 ? 'Maaf Kak, toko belum bisa menyetujui deal ini, jadi pesanannya dibatalkan dan stoknya dikembalikan. Kalau mau, kita bisa nego lagi dari awal.'

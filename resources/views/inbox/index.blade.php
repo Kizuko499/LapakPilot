@@ -10,7 +10,7 @@
                     <span class="block text-xs text-slate-500">{{ $c->product->name ?? 'Belum memilih produk' }} · {{ $c->channel }}</span>
                 </span>
                 <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $c->status === 'waiting_human' ? 'bg-lp-sky/20 text-lp-deep' : 'bg-lp-green/30 text-lp-deep' }}">
-                    {{ $c->status === 'waiting_human' ? 'Menunggu pemilik' : 'Ditangani agen' }}
+                    {{ ['agent' => 'Ditangani agen', 'waiting_human' => 'Menunggu pemilik', 'human' => 'Diambil alih pemilik', 'owner' => 'Chat penjual', 'closed' => 'Selesai'][$c->status] ?? $c->status }}
                 </span>
             </a>
         @empty

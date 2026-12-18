@@ -18,6 +18,7 @@
         'persetujuan' => '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
         'pesanan' => '<path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8"/><path d="M12 12.5V20"/>',
         'katalog' => '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+        'statistik-agen' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
         'margin' => '<path d="M4 4v16h16"/><path d="M7 15l4-5 3 3 5-6"/>',
         'pemasok' => '<rect x="2" y="7" width="11" height="8"/><path d="M13 10h4.5L21 13.5V15h-8"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
         'pagar' => '<path d="M12 3l7 2.8V11c0 4.2-2.9 7-7 9-4.1-2-7-4.8-7-9V5.8z"/>',
@@ -33,6 +34,7 @@
         ['kotak-masuk', 'Kotak Masuk'],
         ['asisten', 'Asisten Pemilik'],
         ['persetujuan', 'Persetujuan'],
+        ['statistik-agen', 'Statistik Agen'],
         ['pesanan', 'Pesanan'],
         ['katalog', 'Katalog & Stok'],
         ['margin', 'Audit Margin'],
@@ -114,8 +116,8 @@
                 @endauth
             </div>
             <div class="border-t border-white/10 pt-4 text-xs">
-                <p class="flex items-center gap-2 font-medium"><span class="h-2 w-2 rounded-full bg-lp-green"></span> Agen aktif</p>
-                <p class="tnum mt-1 text-white/60">Jam kerja {{ substr($lpStore->agent_open_time ?? '07:00', 0, 5) }}–{{ substr($lpStore->agent_close_time ?? '23:00', 0, 5) }} · Nada {{ $lpStore->tone ?? 'ramah' }}</p>
+                <p class="flex items-center gap-2 font-medium"><span class="h-2 w-2 rounded-full {{ ($lpStore ?? null)?->agenAktif() ? 'bg-lp-green' : 'bg-lp-sky' }}"></span> {{ ($lpStore ?? null)?->agenAktif() ? 'Agen aktif' : 'Agen di luar jam kerja' }}</p>
+                <p class="tnum mt-1 text-white/60">Jam kerja {{ ($lpStore ?? null)?->jamKerjaLabel() ?? '07:00 sampai 23:00 WIB' }} · Nada {{ $lpStore->tone ?? 'ramah' }}</p>
             </div>
         </div>
     </aside>

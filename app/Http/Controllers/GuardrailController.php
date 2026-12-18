@@ -26,13 +26,19 @@ class GuardrailController extends Controller {
             'platform_fee_percent' => ['required', 'integer', 'min:0', 'max:50'],
             'min_margin_percent' => ['required', 'integer', 'min:0', 'max:80'],
             'tone' => ['required', 'in:ramah,santai,formal'],
-            'agent_open_time' => ['required'],
-            'agent_close_time' => ['required'],
+            'agent_open_time' => ['required', 'date_format:H:i'],
+            'agent_close_time' => ['required', 'date_format:H:i'],
             'floor' => ['array'],
             'floor.*' => ['nullable', 'integer', 'min:0'],
             'negotiable' => ['array'],
         ]);
-        $store = $this->tokoAktif()->load('guardrail');
+        $store = $this->tokoAktif()->load(['guardrail', 'products']);
+        foreach ($store->products as $p) {
+            $floor = $data['floor'][$p->id] ?? null;
+            if ($floor !== null && $floor > $p->price) {
+                return back()->withErrors(['floor' => "Harga lantai {$p->name} tidak boleh di atas harga jual."])->withInput();
+            }
+        }
         $store->guardrail->update([
             'max_discount_percent' => $data['max_discount_percent'],
             'auto_order_limit' => $data['auto_order_limit'],
@@ -41,6 +47,7 @@ class GuardrailController extends Controller {
             'allow_orders' => $request->boolean('allow_orders'),
             'allow_restock_proposals' => $request->boolean('allow_restock_proposals'),
             'deal_approval' => $request->boolean('deal_approval'),
+            'reply_approval' => $request->boolean('reply_approval'),
         ]);
         $store->update([
             'tone' => $data['tone'],
@@ -50,9 +57,6 @@ class GuardrailController extends Controller {
         foreach ($store->products as $p) {
             $floor = $data['floor'][$p->id] ?? null;
             $nego = isset($data['negotiable'][$p->id]);
-            if ($floor !== null && $floor > $p->price) {
-                return back()->withErrors(['floor' => "Harga lantai {$p->name} tidak boleh di atas harga jual."])->withInput();
-            }
             $p->update(['floor_price' => $nego ? $floor : null, 'negotiable' => $nego]);
         }
         return back()->with('sukses', 'Pagar agen tersimpan. Agen akan memakai aturan baru ini mulai chat berikutnya.');

@@ -32,7 +32,7 @@
 <div class="mt-4 rounded-2xl bg-lp-sidebar p-4 text-white">
     <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">HEMATMU DARI NEGO AGEN</p>
     <p class="tnum font-display mt-1 text-3xl font-bold text-white">Rp{{ number_format($hematNego ?? 0, 0, ',', '.') }}</p>
-    <p class="mt-1 text-[13px] leading-snug text-white/80">Selisih harga katalog dan harga final yang kamu bayar. Di LapakPilot harga turun karena kamu menawar, bukan karena voucher.</p>
+    <p class="mt-1 text-[13px] leading-snug text-white/80">Selisih harga katalog dan harga final pada pesanan selesai yang kamu bayar. Di LapakPilot harga turun karena kamu menawar, bukan karena voucher.</p>
     <div class="mt-3 grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-3 text-center">
         <a href="/toko/pesanan" class="px-1">
             <p class="tnum font-display text-lg font-bold text-white">{{ $jumlahPesanan }}</p>
@@ -48,6 +48,8 @@
         </a>
     </div>
 </div>
+<div class="mt-4">@include('partials.lencana-level')</div>
+<div class="mt-4">@include('partials.statistik-akun')</div>
 {{-- Baris status transaksi pola marketplace --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
     <div class="flex items-baseline justify-between">

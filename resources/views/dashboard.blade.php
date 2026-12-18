@@ -10,6 +10,7 @@
     $chips = ['semua' => 'Semua', 'agen' => 'Oleh agen', 'selesai' => 'Selesai', 'batal' => 'Dibatalkan'];
     $menuLain = [
         ['/kotak-masuk', 'Kotak Masuk', 'M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z'],
+        ['/statistik-agen', 'Statistik Agen', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
         ['/persetujuan', 'Persetujuan', 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
         ['/pesanan', 'Pesanan', 'M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01'],
         ['/katalog', 'Katalog & Stok', 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8'],
@@ -27,7 +28,7 @@
         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sky text-lg font-bold text-lp-deep">{{ substr($toko->name ?? 'T', 0, 1) }}</span>
         <div class="min-w-0 flex-1">
             <p class="font-display font-semibold">Halo, {{ $toko->name ?? 'Toko kamu' }}</p>
-            <p class="text-sm text-slate-500">{{ $toko->city ?? '' }} · Jam kerja agen {{ substr($toko->agent_open_time ?? '07:00', 0, 5) }}–{{ substr($toko->agent_close_time ?? '23:00', 0, 5) }} <span class="ml-1 inline-flex translate-y-0.5 items-center gap-1.5 rounded-full bg-lp-green/25 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-lp-deep"><span class="h-2 w-2 rounded-full bg-lp-green"></span>Agen aktif</span></p>
+            <p class="text-sm text-slate-500">{{ $toko->city ?? '' }} · Jam kerja agen {{ $toko->jamKerjaLabel() }} <span class="ml-1 inline-flex translate-y-0.5 items-center gap-1.5 rounded-full {{ $agenAktif ? 'bg-lp-green/25' : 'bg-lp-sky/25' }} px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-lp-deep"><span class="h-2 w-2 rounded-full {{ $agenAktif ? 'bg-lp-green' : 'bg-lp-sky' }}"></span>{{ $agenAktif ? 'Agen aktif' : 'Di luar jam kerja' }}</span></p>
         </div>
     </div>
     <div class="mt-5 rounded-xl bg-lp-sky/15 p-5">
@@ -69,6 +70,22 @@
 @elseif ($stokKritisCount === 0)
     <div class="rise mt-4 rounded-xl bg-white px-4 py-3 text-sm text-slate-500 shadow-sm" style="--d:60ms">Semua terkendali. Tidak ada yang menunggu keputusan atau tindak lanjut saat ini.</div>
 @endif
+{{-- Statistik agen dari data pesanan dan eskalasi toko sendiri --}}
+<div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:90ms">
+    <div class="flex items-center justify-between gap-3">
+        <div>
+            <p class="font-display font-semibold text-lp-deep">Statistik agen</p>
+            <p class="mt-1 text-sm text-slate-500">Hasil nego, eskalasi, dan hemat pembeli dari data asli toko ini.</p>
+        </div>
+        <a href="/statistik-agen" class="shrink-0 text-sm font-medium text-lp-primary hover:underline">Lihat detail</a>
+    </div>
+    <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-xl bg-lp-bg p-4"><p class="text-xs text-slate-500">Nego berhasil</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep">{{ number_format($statistikAgen['nego_berhasil'], 0, ',', '.') }}</p></div>
+        <div class="rounded-xl bg-lp-bg p-4"><p class="text-xs text-slate-500">Rata-rata diskon</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep">{{ number_format($statistikAgen['rata_rata_diskon_persen'], 1, ',', '.') }}%</p></div>
+        <div class="rounded-xl bg-lp-bg p-4"><p class="text-xs text-slate-500">Eskalasi</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep">{{ number_format($statistikAgen['eskalasi'], 0, ',', '.') }}</p><p class="text-xs text-slate-500">{{ number_format($statistikAgen['eskalasi_menunggu'], 0, ',', '.') }} menunggu</p></div>
+        <div class="rounded-xl bg-lp-green/15 p-4"><p class="text-xs text-slate-500">Hemat pembeli</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep">Rp{{ number_format($statistikAgen['hemat_pembeli'], 0, ',', '.') }}</p></div>
+    </div>
+</div>
 {{-- Mode Rencana, pola bilah pencarian marketplace --}}
 <div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:120ms">
     <p class="font-display font-semibold text-lp-deep">Mode Rencana</p>
@@ -100,7 +117,7 @@
                 <div class="flex items-center justify-between gap-3 border-b border-slate-200 py-2.5 last:border-0">
                     <div class="min-w-0">
                         <p class="truncate text-sm font-medium">{{ $a->proposal }}</p>
-                        <p class="truncate text-xs text-slate-500">{{ ['below_floor' => 'Di bawah batas harga terendah', 'over_limit' => 'Pesanan besar', 'refund' => 'Refund', 'complaint' => 'Komplain', 'restock' => 'Pesanan ulang stok', 'margin' => 'Audit margin', 'catalog' => 'Rapikan katalog'][$a->type] ?? $a->type }} · {{ $a->conversation->buyer_name ?? '' }}</p>
+                        <p class="truncate text-xs text-slate-500">{{ ['below_floor' => 'Di bawah batas harga terendah', 'over_limit' => 'Pesanan besar', 'refund' => 'Refund', 'complaint' => 'Komplain', 'restock' => 'Pesanan ulang stok', 'margin' => 'Audit margin', 'catalog' => 'Rapikan katalog', 'deal_approval' => 'Persetujuan deal', 'agent_reply' => 'Balasan agen'][$a->type] ?? $a->type }} · {{ $a->conversation->buyer_name ?? '' }}</p>
                     </div>
                     <span class="tnum shrink-0 text-xs text-slate-400">{{ $a->created_at->translatedFormat('d M H:i') }}</span>
                 </div>

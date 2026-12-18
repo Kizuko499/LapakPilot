@@ -8,7 +8,7 @@
             <div class="rounded-xl border border-lp-sky/60 p-4">
                 <div class="flex items-center justify-between">
                     <span class="rounded-full bg-lp-sky/20 px-2.5 py-1 text-xs font-semibold text-lp-deep">
-                        {{ ['below_floor' => 'Di bawah harga lantai', 'over_limit' => 'Pesanan besar', 'refund' => 'Refund', 'complaint' => 'Komplain', 'restock' => 'Pesanan ulang stok', 'margin' => 'Audit margin', 'catalog' => 'Rapikan katalog'][$a->type] ?? $a->type }}
+                        {{ ['below_floor' => 'Di bawah harga lantai', 'over_limit' => 'Pesanan besar', 'refund' => 'Refund', 'complaint' => 'Komplain', 'restock' => 'Pesanan ulang stok', 'margin' => 'Audit margin', 'catalog' => 'Rapikan katalog', 'deal_approval' => 'Persetujuan deal', 'agent_reply' => 'Balasan agen'][$a->type] ?? $a->type }}
                     </span>
                     <span class="text-xs text-slate-400">{{ $a->created_at->translatedFormat('d M H:i') }}</span>
                 </div>
@@ -16,6 +16,15 @@
                 <p class="mt-1 text-sm text-slate-500">{{ $a->reason }}</p>
                 @if ($a->conversation)
                     <p class="mt-2 text-xs text-slate-500">Pembeli: {{ $a->conversation->buyer_name }} · {{ $a->conversation->product->name ?? '' }}</p>
+                @endif
+                @if ($a->type === 'agent_reply' && $a->payload)
+                    <div class="mt-3 space-y-2 text-sm">
+                        <div class="rounded-lg bg-slate-50 p-3"><p class="font-semibold text-slate-500">Pesan pembeli</p><p class="mt-1 whitespace-pre-line">{{ $a->payload['buyer_text'] ?? '' }}</p></div>
+                        <div class="rounded-lg border border-lp-sky/60 bg-lp-bg p-3"><p class="font-semibold text-lp-deep">Draf balasan agen, belum terkirim</p><p class="mt-1 whitespace-pre-line">{{ $a->payload['body'] ?? '' }}</p></div>
+                        @if (!empty($a->payload['order_id']))
+                            <p class="text-xs text-slate-500">Draf ini terkait pesanan #{{ $a->payload['order_id'] }} yang ikut menunggu. Setujui untuk mengirim balasan dan melepas pesanan, tolak untuk membatalkan pesanan dan mengembalikan stok.</p>
+                        @endif
+                    </div>
                 @endif
                 @if ($a->type === 'margin' && $a->payload)
                     <p class="mt-2 text-sm">Harga sekarang <b>Rp{{ number_format($a->payload['old_price'], 0, ',', '.') }}</b> menjadi usul <b class="text-lp-deep">Rp{{ number_format($a->payload['new_price'], 0, ',', '.') }}</b> · margin saat ini {{ $a->payload['margin_now'] }}%</p>

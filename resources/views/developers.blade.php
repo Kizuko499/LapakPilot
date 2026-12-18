@@ -13,7 +13,7 @@
         </div>
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
             <p class="font-mono text-sm font-semibold text-lp-deep">GET /api/v1/toko/{slug}</p>
-            <p class="mt-1 text-sm text-slate-500">Detail satu toko beserta semua produk aktifnya. Contoh: <span class="font-mono text-xs">/api/v1/toko/kickshub-semarang</span></p>
+            <p class="mt-1 text-sm text-slate-500">Detail satu toko beserta produk aktifnya per halaman. Contoh: <span class="font-mono text-xs">/api/v1/toko/kickshub-semarang</span></p>
             <a href="/api/v1/toko/kickshub-semarang" target="_blank" rel="noopener" class="mt-2 inline-block text-sm font-semibold text-lp-primary underline decoration-lp-sky decoration-2 underline-offset-4">Coba langsung →</a>
         </div>
         <div class="rounded-2xl border border-slate-200 bg-white p-4">

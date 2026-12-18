@@ -14,11 +14,11 @@ class DealKedaluwarsa {
         foreach ($q->get() as $o) {
             $o->update(['status' => 'cancelled']);
             if ($o->product) { $o->product->increment('stock', $o->qty); $o->product->decrement('sold_count', $o->qty); }
-            \App\Models\Approval::where('type', 'deal_approval')->where('status', 'pending')
+            \App\Models\Approval::whereIn('type', ['deal_approval', 'agent_reply'])->where('status', 'pending')
                 ->where('conversation_id', $o->conversation_id)->get()
                 ->filter(fn ($a) => ($a->payload['order_id'] ?? null) == $o->id)
                 ->each(fn ($a) => $a->update(['status' => 'rejected', 'decided_by' => 'Sistem', 'decided_at' => now()]));
-            if ($o->conversation_id) Message::create(['conversation_id' => $o->conversation_id, 'sender' => 'agent',
+            if ($o->conversation_id) Message::create(['conversation_id' => $o->conversation_id, 'sender' => 'system',
                 'body' => 'Harga deal pesanan #' . $o->id . ' sudah lewat 24 jam dan belum checkout, jadi dealnya kedaluwarsa, pesanan dibatalkan, stok dikembalikan, dan harganya kembali normal Rp'
                     . number_format($o->product->price ?? 0, 0, ',', '.') . '. Kalau masih mau, kita nego lagi ya, Kak.']);
             $n++;

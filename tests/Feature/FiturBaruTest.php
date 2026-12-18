@@ -60,6 +60,31 @@ class FiturBaruTest extends TestCase
         $this->get('/developers')->assertOk()->assertSee('API Publik LapakPilot');
     }
 
+    public function test_api_pagination_dibatasi_50_dan_respons_di_cache_60_detik(): void
+    {
+        $this->getJson('/api/v1/toko?per_page=500')->assertOk()
+            ->assertJsonPath('meta.per_page', 50)
+            ->assertHeader('cache-control', 'max-age=60, public');
+        $this->getJson('/api/v1/toko/kickshub-semarang?per_page=500')->assertOk()
+            ->assertJsonPath('data.meta_produk.per_page', 50);
+
+        $produk = Product::where('name', 'Sepatu Runner X')->firstOrFail();
+        $this->getJson('/api/v1/produk/' . $produk->id)->assertOk()
+            ->assertJsonPath('data.harga', 250000)
+            ->assertJsonPath('data.status_stok', 'tersedia');
+        // Perubahan sesudah respons pertama belum tampil selama cache 60 detik berlaku.
+        $produk->update(['price' => 240000, 'stock' => 0]);
+        $this->getJson('/api/v1/produk/' . $produk->id)->assertOk()
+            ->assertJsonPath('data.harga', 250000)
+            ->assertJsonPath('data.status_stok', 'tersedia')
+            ->assertJsonMissingPath('data.stok');
+        \Illuminate\Support\Facades\Cache::forget('api:produk:' . $produk->id);
+        $this->getJson('/api/v1/produk/' . $produk->id)->assertOk()
+            ->assertJsonPath('data.harga', 240000)
+            ->assertJsonPath('data.status_stok', 'habis')
+            ->assertJsonMissingPath('data.stok');
+    }
+
     public function test_ekspor_rekap_csv_dan_pdf_milik_penjual(): void
     {
         $this->sebagaiPenjualDemo();

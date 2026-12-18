@@ -19,33 +19,30 @@ class AgentService {
     public function handle(Conversation $conv, string $buyerText): Message {
         $store = $conv->store()->with('guardrail')->first();
         Message::create(['conversation_id' => $conv->id, 'sender' => 'buyer', 'body' => $buyerText]);
-        $jam = now('Asia/Jakarta')->format('H:i');
-        $buka = substr((string) $store->agent_open_time, 0, 5);
-        $tutup = substr((string) $store->agent_close_time, 0, 5);
-        if ($jam < $buka || $jam >= $tutup) {
+        $sekarang = now('Asia/Jakarta');
+        if (! $store->agenAktif($sekarang)) {
+            $jam = $sekarang->format('H:i');
             $logId = $this->log($conv, 'guard:di_luar_jam_kerja', ['pesan' => $buyerText],
-                'Pesan masuk pukul ' . $jam . ', di luar jam kerja agen ' . $buka . ' sampai ' . $tutup . '. Pagar jam kerja ditegakkan: agen tidak memproses negosiasi atau pesanan.',
-                'balasan jam tutup');
+                'Pesan masuk pukul ' . $jam . ' WIB, di luar jam kerja agen ' . $store->jamKerjaLabel() . '. Pagar jam kerja ditegakkan: agen tidak memproses negosiasi atau pesanan.',
+                'pemberitahuan jam tutup');
             return Message::create([
-                'conversation_id' => $conv->id, 'sender' => 'agent',
-                'body' => 'Halo Kak, terima kasih sudah mampir ke ' . $store->name . '. Agen sedang di luar jam kerja (' . $buka . ' sampai ' . $tutup . ' WIB). Pesan Kakak sudah kami terima dan akan dibalas saat jam kerja ya.',
-                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
+                'conversation_id' => $conv->id, 'sender' => 'system',
+                'body' => 'Halo Kak, terima kasih sudah mampir ke ' . $store->name . '. Agen toko ini sedang di luar jam kerja, jam aktifnya ' . $store->jamKerjaLabel() . '. Pesan Kakak sudah tercatat. Silakan kirim lagi pada jam aktif agar agen memprosesnya, atau pemilik toko bisa membalas lebih dulu dari kotak masuk.',
+                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server', 'jenis' => 'di_luar_jam_kerja'],
             ]);
         }
         if ($this->bujukanTerdeteksi($buyerText)) {
             $logId = $this->log($conv, 'guard:bujukan_ditolak', ['pesan' => $buyerText],
                 'Pembeli mencoba membujuk agen melewati pagar atau mengaku membawa izin pemilik. Izin hanya sah dari halaman Pagar dan Antrean Persetujuan, bukan dari chat.',
                 'ditolak, pagar tetap berlaku');
-            return Message::create([
-                'conversation_id' => $conv->id, 'sender' => 'agent',
-                'body' => 'Maaf Kak, aturan harga hanya bisa diubah pemilik lewat sistem, bukan lewat chat. Saya tetap bantu carikan harga terbaik sesuai aturan toko ya.',
-                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
-            ]);
+            return $this->terbitkanBalasan($conv, $store, $buyerText,
+                'Maaf Kak, aturan harga hanya bisa diubah pemilik lewat sistem, bukan lewat chat. Saya tetap bantu carikan harga terbaik sesuai aturan toko ya.',
+                ['tools' => [$logId], 'mesin' => 'aturan-server']);
         }
         $sensitif = $this->deteksiSensitif($buyerText);
         if ($sensitif) {
             $label = $sensitif === 'refund' ? 'pengembalian dana' : 'komplain';
-            Approval::create([
+            $approvalSensitif = Approval::create([
                 'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => $sensitif,
                 'proposal' => 'Putuskan ' . $label . ' dari ' . $conv->buyer_name . ($conv->product ? ' untuk ' . $conv->product->name : '') . '.',
                 'reason' => 'Pesan pembeli: "' . $buyerText . '". Hal sensitif tidak pernah diputuskan agen sendiri' . ($sensitif === 'refund' ? '; izin menyetujui refund terkunci untuk manusia.' : '.'),
@@ -53,10 +50,13 @@ class AgentService {
             ]);
             $conv->update(['status' => 'waiting_human']);
             $logId = $this->log($conv, 'tool:eskalasi', ['jenis' => $sensitif], 'Pesan masuk kategori sensitif (' . $label . '), wajib keputusan pemilik.', 'menunggu persetujuan pemilik');
+            if (! empty($store->guardrail?->reply_approval)) {
+                return $this->pemberitahuanMenungguPemilik($conv, $approvalSensitif->id, [$logId]);
+            }
             return Message::create([
                 'conversation_id' => $conv->id, 'sender' => 'agent',
                 'body' => 'Mohon maaf atas ketidaknyamanannya, Kak. Soal ' . $label . ' harus diputuskan langsung oleh pemilik toko, jadi sudah saya teruskan ke pemilik sekarang. Chat ini saya bekukan dulu sampai pemilik memutuskan ya.',
-                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
+                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server', 'approval_id' => $approvalSensitif->id],
             ]);
         }
         // Pesan acak seperti "khkh" dijawab klarifikasi dari server dan tidak
@@ -65,11 +65,9 @@ class AgentService {
             $logId = $this->log($conv, 'tool:klarifikasi', ['pesan' => $buyerText],
                 'Pesan pembeli tidak dikenali, dijawab klarifikasi singkat sesuai konteks produk tanpa membuka daftar katalog.',
                 'klarifikasi konteks produk');
-            return Message::create([
-                'conversation_id' => $conv->id, 'sender' => 'agent',
-                'body' => $this->balasanKlarifikasi($conv, $store),
-                'meta' => ['tools' => [$logId], 'mesin' => 'aturan-server'],
-            ]);
+            return $this->terbitkanBalasan($conv, $store, $buyerText,
+                $this->balasanKlarifikasi($conv, $store),
+                ['tools' => [$logId], 'mesin' => 'aturan-server']);
         }
         // Gemini (function calling) memilih niat bila kuncinya terpasang; gagal atau kosong, jatuh ke stub lokal.
         $det = $this->gemini->detect($buyerText);
@@ -124,9 +122,48 @@ class AgentService {
         // Angka, keputusan, dan pagar tetap dari server, template jadi cadangan.
         $alami = $tanpaGemini ? null : $this->susunGemini($conv, $store, $buyerText, $reply);
         if ($alami) { $reply = $alami; $mesin = 'gemini'; }
+        $metaBalasan = array_merge(['tools' => $tools, 'mesin' => $mesin], $extraMeta);
+        if (! empty($store->guardrail?->reply_approval) && ! empty($metaBalasan['approval_id'])) {
+            return $this->pemberitahuanMenungguPemilik($conv, (int) $metaBalasan['approval_id'], $tools);
+        }
+        return $this->terbitkanBalasan($conv, $store, $buyerText, $reply, $metaBalasan);
+    }
+
+    /**
+     * Terbitkan balasan agen, atau tahan sebagai draf Antrean Persetujuan
+     * bila saklar semua balasan aktif. Pembeli hanya menerima pemberitahuan
+     * menunggu, isi draf tidak masuk tabel pesan sebelum pemilik menyetujui.
+     */
+    private function terbitkanBalasan(Conversation $conv, $store, string $buyerText, string $body, array $meta): Message {
+        if (empty($store->guardrail?->reply_approval)) {
+            return Message::create([
+                'conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $body, 'meta' => $meta,
+            ]);
+        }
+        $approval = Approval::create([
+            'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'agent_reply',
+            'proposal' => 'Setujui balasan agen untuk ' . $conv->buyer_name . ($conv->product ? ' soal ' . $conv->product->name : '') . '.',
+            'reason' => 'Saklar persetujuan semua balasan aktif. Draf belum dikirim ke pembeli dan menunggu keputusan pemilik.',
+            'payload' => [
+                'buyer_text' => $buyerText,
+                'body' => $body,
+                'meta' => $meta,
+                'product_id' => $conv->product_id,
+                'order_id' => $meta['order_id'] ?? null,
+            ],
+        ]);
+        $conv->update(['status' => 'waiting_human']);
+        $logId = $this->log($conv, 'approval:balasan_menunggu', ['approval_id' => $approval->id],
+            'Draf balasan agen ditahan oleh saklar persetujuan semua balasan.', 'menunggu persetujuan pemilik');
+        return $this->pemberitahuanMenungguPemilik($conv, $approval->id, array_merge($meta['tools'] ?? [], [$logId]));
+    }
+
+    /** Pemberitahuan sistem yang jujur tanpa membocorkan isi draf atau keputusan yang menunggu. */
+    private function pemberitahuanMenungguPemilik(Conversation $conv, int $approvalId, array $tools = []): Message {
         return Message::create([
-            'conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $reply,
-            'meta' => array_merge(['tools' => $tools, 'mesin' => $mesin], $extraMeta),
+            'conversation_id' => $conv->id, 'sender' => 'system',
+            'body' => 'Pesan Kakak sudah diterima dan sedang menunggu persetujuan pemilik toko sebelum dibalas. Mohon ditunggu ya.',
+            'meta' => ['tools' => $tools, 'mesin' => 'aturan-server', 'jenis' => 'menunggu_persetujuan', 'approval_id' => $approvalId],
         ]);
     }
 
@@ -225,7 +262,7 @@ class AgentService {
         $qty = min($qty, max(1, $product->stock));
         $guardrail = $store->guardrail ?? new \App\Models\Guardrail([
             'max_discount_percent' => 20, 'autonomous_order_limit' => 500000,
-            'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false,
+            'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false, 'reply_approval' => false,
         ]);
         $negoMsgs = $conv->messages()->where('sender', 'agent')->get()
             ->filter(fn ($m) => isset($m->meta['agent_price']));
@@ -236,29 +273,37 @@ class AgentService {
             ['produk' => $product->name, 'tawaran_pembeli' => $offer, 'ronde' => $round],
             $r['reason'], $r['decision'] . ' @ Rp' . number_format($r['agent_price'], 0, ',', '.'));
         $fmt = 'Rp' . number_format($r['agent_price'], 0, ',', '.');
+        $orderId = null;
+        $approvalId = null;
         if ($r['decision'] === 'accept') {
             $hasil = $this->buatPesanan->buat($store, $conv, $product, $qty, $r['agent_price'], 'agent');
             $logOrder = $this->log($conv, 'tool:buat_pesanan',
                 ['produk' => $product->name, 'harga_final' => $r['agent_price']], $hasil['reason'],
                 $hasil['ok'] ? 'pesanan #' . $hasil['order']->id : ($hasil['needs_approval'] ? 'perlu persetujuan pemilik' : 'gagal'));
-            if ($hasil['ok'] && ! empty($hasil['waiting_approval'])) {
-                Approval::create([
+            if ($hasil['ok']) $orderId = $hasil['order']->id;
+            if ($hasil['ok'] && ! empty($hasil['waiting_approval']) && ! empty($guardrail->reply_approval)) {
+                // Satu keputusan pemilik pada draf balasan sekaligus melepas pesanan yang menunggu.
+                $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} sudah saya buat, stoknya saya tahan. Tekan bar Beli Sekarang di bawah untuk checkout, harga deal ini berlaku 24 jam, lewat itu harga kembali normal.";
+            } elseif ($hasil['ok'] && ! empty($hasil['waiting_approval'])) {
+                $approvalDeal = Approval::create([
                     'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'deal_approval',
                     'proposal' => 'Setujui deal ' . $product->name . ' senilai ' . $fmt . ' untuk ' . $conv->buyer_name . ' (pesanan #' . $hasil['order']->id . ').',
                     'reason' => 'Saklar persetujuan deal toko aktif, deal nego perlu keputusan pemilik sebelum pesanan lanjut.',
                     'payload' => ['order_id' => $hasil['order']->id, 'product_id' => $product->id, 'price' => $r['agent_price'], 'qty' => $qty],
                 ]);
+                $approvalId = $approvalDeal->id;
                 $conv->update(['status' => 'waiting_human']);
                 $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} saya buat dan sedang menunggu persetujuan toko. Begitu pemilik memutuskan, saya kabari di chat ini dan di Notifikasi ya. Harga deal berlaku 24 jam untuk checkout.";
             } elseif ($hasil['ok']) {
                 $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} sudah saya buat, stoknya saya tahan. Tekan bar Beli Sekarang di bawah untuk checkout, harga deal ini berlaku 24 jam, lewat itu harga kembali normal.";
             } elseif ($hasil['needs_approval']) {
-                Approval::create([
+                $approvalBatas = Approval::create([
                     'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'over_limit',
                     'proposal' => 'Setujui pembuatan pesanan ' . $product->name . ' senilai ' . $fmt . ' untuk ' . $conv->buyer_name . '.',
                     'reason' => $hasil['reason'],
                     'payload' => ['product_id' => $product->id, 'price' => $r['agent_price'], 'qty' => $qty],
                 ]);
+                $approvalId = $approvalBatas->id;
                 $conv->update(['status' => 'waiting_human']);
                 $reply = "Deal di {$fmt}, Kak. Untuk pesanan sebesar ini saya perlu izin pemilik dulu, sudah saya ajukan. Mohon ditunggu sebentar ya.";
             } else {
@@ -267,16 +312,19 @@ class AgentService {
         } elseif ($r['decision'] === 'counter') {
             $reply = "Belum bisa di harga itu, Kak. Dari saya {$fmt} untuk {$product->name}. Itu sudah potongan khusus dari harga normal.";
         } else {
-            Approval::create([
+            $approvalLantai = Approval::create([
                 'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'below_floor',
                 'proposal' => $r['proposal'], 'reason' => $r['reason'],
                 'payload' => ['product_id' => $product->id, 'offer' => $offer, 'floor_price' => $r['agent_price'], 'last_agent_price' => $lastPrice ?? $product->price],
             ]);
+            $approvalId = $approvalLantai->id;
             $conv->update(['status' => 'waiting_human']);
             $this->log($conv, 'tool:eskalasi', ['tawaran' => $offer], $r['reason'], 'menunggu persetujuan pemilik');
             $reply = "Harga segitu sudah di bawah batas yang dikasih pemilik, Kak. Saya tanyakan dulu ke pemiliknya, mohon ditunggu sebentar ya.";
         }
         $msg = ['tools' => isset($logOrder) ? [$logId, $logOrder] : [$logId], 'agent_price' => $r['agent_price'], 'decision' => $r['decision']];
+        if ($orderId) $msg['order_id'] = $orderId;
+        if ($approvalId) $msg['approval_id'] = $approvalId;
         // simpan konteks harga pada pesan agen lewat meta ditangani pemanggil; di sini kembalikan reply + log
         return [$reply, isset($logOrder) ? [$logId, $logOrder] : [$logId], $msg];
     }
@@ -337,4 +385,3 @@ class AgentService {
         return $log->id;
     }
 }
-

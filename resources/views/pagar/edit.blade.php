@@ -66,14 +66,15 @@
             </label>
             <div class="grid grid-cols-2 gap-3">
                 <label class="block">
-                    <span class="text-sm font-medium">Agen mulai</span>
+                    <span class="text-sm font-medium">Jam kerja agen mulai (WIB)</span>
                     <input type="time" name="agent_open_time" value="{{ substr($lpStore->agent_open_time, 0, 5) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
                 </label>
                 <label class="block">
-                    <span class="text-sm font-medium">Agen selesai</span>
+                    <span class="text-sm font-medium">Jam kerja agen selesai (WIB)</span>
                     <input type="time" name="agent_close_time" value="{{ substr($lpStore->agent_close_time, 0, 5) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
                 </label>
             </div>
+            <p class="text-xs leading-relaxed text-slate-500 md:col-span-2">Di luar jam ini agen tidak memproses chat. Pesan pembeli tetap tercatat dan pembeli menerima pemberitahuan jam aktif. Jam selesai lebih awal dari jam mulai berarti agen aktif melewati tengah malam. Jam mulai dan selesai yang sama berarti aktif 24 jam.</p>
             <label class="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="allow_orders" value="1" @checked($guardrail->allow_orders) class="h-4 w-4 rounded">
                 Agen boleh membuat pesanan sendiri
@@ -86,6 +87,12 @@
                 <input type="checkbox" name="deal_approval" value="1" @checked($guardrail->deal_approval ?? false) class="mt-0.5 h-4 w-4 rounded">
                 <span>Persetujuan deal nego
                     <span class="block text-xs text-slate-500">Aktif: setiap deal di chat nego masuk Antrean Persetujuan dulu. Pesanan menunggu keputusanmu, setuju lanjut, tolak batal dan stok kembali. Mati: deal langsung jadi pesanan seperti sekarang.</span>
+                </span>
+            </label>
+            <label class="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="reply_approval" value="1" @checked($guardrail->reply_approval ?? false) class="mt-0.5 h-4 w-4 rounded">
+                <span>Persetujuan semua balasan agen
+                    <span class="block text-xs text-slate-500">Aktif: draf balasan agen masuk Antrean Persetujuan dan belum dikirim ke pembeli. Pembeli hanya diberi tahu sedang menunggu pemilik. Setujui untuk mengirim draf persis seperti tertulis, tolak untuk membatalkannya. Pagar harga, batas pesanan, refund, dan komplain tetap berlaku.</span>
                 </span>
             </label>
         </div>
