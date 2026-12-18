@@ -21,6 +21,7 @@
                 <span class="rounded-full bg-lp-sky/20 px-2.5 py-0.5 text-xs font-semibold text-lp-deep">{{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</span>
                 <span class="truncate">{{ $user->email }}</span>
             </p>
+            <button type="button" id="tombol-ganti-foto" class="btn-press mt-2.5 rounded-full bg-lp-sky/15 px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Ganti foto profil</button>
         </div>
       </div>
       <div id="panel-avatar" class="hidden overflow-hidden transition-all duration-300">
@@ -40,27 +41,27 @@
                     </form>
                 @endforeach
             </div>
-            <button type="button" id="tombol-custom-avatar" aria-expanded="false" aria-controls="opsi-custom-avatar"
-                class="btn-press mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white">
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.9 4.6a2.1 2.1 0 013 3L8 19.5 3.5 21l1.5-4.5Z"/></svg>
-                Custom avatar sendiri
-            </button>
-            <div id="opsi-custom-avatar" class="hidden">
+            <div class="mt-5 rounded-3xl bg-slate-900 p-4 text-white">
+                <p class="flex items-center gap-2 text-sm font-semibold">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.9 4.6a2.1 2.1 0 013 3L8 19.5 3.5 21l1.5-4.5Z"/></svg>
+                    Custom avatar sendiri
+                </p>
+                <p class="mt-1 text-[13px] leading-relaxed text-white/70">Pakai foto kamu sendiri dari album, atau ambil foto sekarang lewat kamera.</p>
                 <div class="mt-3 grid gap-3 sm:grid-cols-2">
                     <form method="POST" action="/toko/akun/avatar" enctype="multipart/form-data">@csrf
-                        <label class="btn-press flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-lp-primary px-4 py-3 text-sm font-semibold text-lp-deep">
+                        <label class="btn-press flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3.5 text-sm font-semibold text-lp-deep">
                             Dari album foto
                             <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="hidden" style="display:none" onchange="this.form.submit()">
                         </label>
                     </form>
                     <form method="POST" action="/toko/akun/avatar" enctype="multipart/form-data">@csrf
-                        <label class="btn-press flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-lp-sky/20 px-4 py-3 text-sm font-semibold text-lp-deep">
+                        <label class="btn-press flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-lp-sky px-4 py-3.5 text-sm font-semibold text-lp-deep">
                             Ambil foto sekarang
                             <input type="file" name="foto" accept="image/*" capture="user" class="hidden" style="display:none" onchange="this.form.submit()">
                         </label>
                     </form>
                 </div>
-                <p class="mt-2 text-xs leading-relaxed text-slate-400">JPG, PNG, atau WebP, maksimal 2 MB. Kamera dibuka browser HP bila didukung, di desktop pilihan ini biasanya membuka penjelajah berkas.</p>
+                <p class="mt-2.5 text-xs leading-relaxed text-white/60">JPG, PNG, atau WebP, maksimal 2 MB. Kamera dibuka browser HP bila didukung, di desktop pilihan ini biasanya membuka penjelajah berkas.</p>
             </div>
         </div>
       </div>
@@ -69,16 +70,12 @@
     (function () {
         var tombol = document.getElementById('tombol-edit-avatar');
         var panel = document.getElementById('panel-avatar');
-        var custom = document.getElementById('tombol-custom-avatar');
-        var opsi = document.getElementById('opsi-custom-avatar');
+        var ganti = document.getElementById('tombol-ganti-foto');
         if (tombol && panel) tombol.addEventListener('click', function () {
             var buka = panel.classList.toggle('hidden') === false;
             tombol.setAttribute('aria-expanded', buka ? 'true' : 'false');
         });
-        if (custom && opsi) custom.addEventListener('click', function () {
-            var buka = opsi.classList.toggle('hidden') === false;
-            custom.setAttribute('aria-expanded', buka ? 'true' : 'false');
-        });
+        if (ganti && panel) ganti.addEventListener('click', function () { panel.classList.remove('hidden'); if (tombol) tombol.setAttribute('aria-expanded', 'true'); panel.scrollIntoView({behavior: 'smooth', block: 'nearest'}); });
     })();
     </script>
 
