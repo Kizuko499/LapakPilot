@@ -1,0 +1,2 @@
+@php $svgIkonPengaturan = \App\Support\IkonPengaturanGambar::ambil($nama ?? ''); @endphp
+@if ($svgIkonPengaturan)<span class="{{ $class ?? 'h-10 w-10' }} shrink-0 overflow-hidden rounded-full [&>svg]:h-full [&>svg]:w-full" aria-hidden="true">{!! $svgIkonPengaturan !!}</span>@endif

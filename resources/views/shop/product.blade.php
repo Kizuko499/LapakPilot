@@ -207,7 +207,7 @@
 {{-- Ulasan pembeli dengan filter rating --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
     <div class="flex flex-wrap items-baseline gap-2">
-        <p class="font-display text-base font-semibold text-lp-ink">Ulasan Pembeli</p>
+        <p class="flex items-center gap-2 font-display text-base font-semibold text-lp-ink">@include('partials.ikon-pengaturan', ['nama' => 'ulasan', 'class' => 'h-8 w-8'])Ulasan Pembeli</p>
         @if ($rataUlasan)
             <span class="tnum text-sm font-semibold text-lp-deep">{{ number_format($rataUlasan, 1, ',', '.') }} dari 5</span>
             <span class="tnum text-xs text-slate-400">{{ $ulasan->count() }} ulasan</span>

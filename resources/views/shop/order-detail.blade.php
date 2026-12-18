@@ -48,7 +48,7 @@
 </div>
 
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5">
-    <p class="font-display font-bold text-lp-ink">Bantuan</p>
+    <p class="flex items-center gap-2 font-display font-bold text-lp-ink">@include('partials.ikon-pengaturan', ['nama' => 'bantuan', 'class' => 'h-8 w-8'])Bantuan</p>
     <div class="mt-2 divide-y divide-slate-100 text-sm">
         @if ($o->product)<a href="/toko/produk/{{ $o->product->id }}" class="flex items-center justify-between py-3 font-medium text-slate-700">Lihat halaman produk <span class="text-slate-400">›</span></a>@endif
         <a href="/toko/asisten" class="flex items-center justify-between py-3 font-medium text-slate-700">Tanya Asisten Belanja <span class="text-slate-400">›</span></a>

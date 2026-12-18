@@ -1,7 +1,7 @@
 @extends('layouts.shop')
 @section('content')
 <a href="/toko/produk/{{ $product->id }}" class="btn-press inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1.5 pr-3.5 pl-2.5 text-[13px] font-semibold text-lp-deep shadow-sm">‹ Kembali ke produk</a>
-<p class="font-display mt-4 text-xl font-semibold text-lp-ink">Ulasan Pembeli</p>
+<p class="font-display mt-4 flex items-center gap-2.5 text-xl font-semibold text-lp-ink">@include('partials.ikon-pengaturan', ['nama' => 'ulasan', 'class' => 'h-10 w-10'])Ulasan Pembeli</p>
 <p class="mt-1 text-sm text-slate-500">{{ $product->name }} di {{ $store->name }}</p>
 @if ($rataUlasan)
 <p class="tnum mt-2 text-sm font-semibold text-lp-deep">{{ number_format($rataUlasan, 1, ',', '.') }} dari 5 · {{ $total }} ulasan</p>
