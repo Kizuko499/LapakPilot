@@ -249,9 +249,9 @@ class AgentService {
                     'payload' => ['order_id' => $hasil['order']->id, 'product_id' => $product->id, 'price' => $r['agent_price'], 'qty' => $qty],
                 ]);
                 $conv->update(['status' => 'waiting_human']);
-                $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} saya buat dan sedang menunggu persetujuan toko. Begitu pemilik memutuskan, saya kabari di chat ini dan di Notifikasi ya.";
+                $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} saya buat dan sedang menunggu persetujuan toko. Begitu pemilik memutuskan, saya kabari di chat ini dan di Notifikasi ya. Harga deal berlaku 24 jam untuk checkout.";
             } elseif ($hasil['ok']) {
-                $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} sudah saya buat dan stoknya saya perbarui. Terima kasih sudah belanja di {$store->name}.";
+                $reply = "Deal di {$fmt}, Kak. Pesanan #{$hasil['order']->id} sudah saya buat, stoknya saya tahan. Tekan bar Beli Sekarang di bawah untuk checkout, harga deal ini berlaku 24 jam, lewat itu harga kembali normal.";
             } elseif ($hasil['needs_approval']) {
                 Approval::create([
                     'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'over_limit',

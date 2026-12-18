@@ -157,13 +157,21 @@
                 <button class="btn-press w-full rounded-xl border border-lp-primary px-4 py-3 text-sm font-semibold text-lp-deep transition hover:bg-lp-sky/15">Beli Langsung</button>
             </form>
             @if ($product->negotiable)
-                <a href="#nego" class="btn-press mt-2 block rounded-xl bg-lp-sky/20 px-4 py-3 text-center text-sm font-semibold text-lp-deep transition hover:bg-lp-sky/35">Tawar ke Agen AI</a>
+                <form method="POST" action="/toko/chat" class="mt-2">@csrf
+                    <input type="hidden" name="product_id" value="{{ $product->id }}">
+                    <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
+                    <button class="btn-press w-full rounded-xl bg-lp-sky/20 px-4 py-3 text-center text-sm font-semibold text-lp-deep transition hover:bg-lp-sky/35">Tawar ke Agen AI</button>
+                </form>
             @endif
         @else
             <p class="mt-3 rounded-xl bg-slate-100 px-4 py-3 text-center text-sm font-semibold text-slate-500">Stok habis</p>
         @endif
         <div class="mt-3.5 flex items-center justify-center gap-4 border-t border-slate-100 pt-3 text-[13px] font-medium text-slate-600">
-            <a href="#nego" class="hover:text-lp-deep">Chat Agen</a>
+            <form method="POST" action="/toko/chat">@csrf
+                <input type="hidden" name="product_id" value="{{ $product->id }}">
+                <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
+                <button class="hover:text-lp-deep">Chat Agen</button>
+            </form>
             <a href="/toko/{{ $store->slug }}" class="hover:text-lp-deep">Kunjungi toko</a>
         </div>
     </div>

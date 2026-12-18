@@ -103,6 +103,8 @@ Route::get('/toko/pesanan/{order}', [ShopController::class, 'orderDetail'])->mid
 Route::get('/toko/pesanan/{order}/invoice', [ShopController::class, 'orderInvoice'])->middleware('auth');
 Route::post('/toko/pesanan/{order}/ulasan', [ShopController::class, 'orderReview'])->middleware('auth');
 Route::post('/toko/pesanan/{order}/batal', [ShopController::class, 'orderCancel'])->middleware('auth');
+Route::get('/toko/pesanan/{order}/checkout', [ShopController::class, 'dealCheckoutForm'])->middleware('auth');
+Route::post('/toko/pesanan/{order}/checkout', [ShopController::class, 'dealCheckout'])->middleware('auth');
 Route::post('/toko/pesanan/{order}/chat-penjual', [ShopController::class, 'chatPenjual'])->middleware('auth');
 Route::post('/toko/produk/{product}/kabari', [ShopController::class, 'kabari'])->middleware('auth');
 Route::post('/toko/produk/{product}/wishlist', [ShopController::class, 'wishlistToggle'])->middleware('auth');

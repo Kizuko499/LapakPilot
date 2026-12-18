@@ -80,7 +80,7 @@ class ApprovalController extends Controller {
             } elseif ($approval->type === 'deal_approval') {
                 $order = isset($payload['order_id']) ? \App\Models\Order::find($payload['order_id']) : null;
                 if ($order && $order->status === 'waiting_approval') $order->update(['status' => 'created']);
-                $this->pesanAgen($conv, 'Kabar baik, Kak. Toko menyetujui deal kita, pesanan #' . ($order->id ?? '-') . ' lanjut diproses. Terima kasih sudah belanja.', $approval, 'deal disetujui toko, pesanan lanjut');
+                $this->pesanAgen($conv, 'Kabar baik, Kak. Toko menyetujui deal kita, pesanan #' . ($order->id ?? '-') . ' lanjut. Tekan bar Beli Sekarang di bawah untuk checkout sebelum harga dealnya kedaluwarsa 24 jam dari deal dibuat.', $approval, 'deal disetujui toko, pesanan lanjut');
             } elseif ($approval->type === 'refund') {
                 $this->pesanAgen($conv, 'Pemilik sudah menyetujui pengembalian dana untuk pesananmu, Kak. Dana dikembalikan lewat metode pembayaran awal dalam 1 sampai 3 hari kerja. Mohon maaf atas ketidaknyamanannya.', $approval, 'refund disetujui pemilik secara manual');
             } elseif ($approval->type === 'complaint') {

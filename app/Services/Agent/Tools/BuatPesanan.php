@@ -36,6 +36,7 @@ class BuatPesanan {
             'store_id' => $store->id, 'user_id' => $conv->user_id, 'conversation_id' => $conv->id, 'product_id' => $p->id,
             'buyer_name' => $conv->buyer_name, 'qty' => $qty, 'final_price' => $total,
             'source' => $source, 'status' => $menungguPersetujuan ? 'waiting_approval' : 'created',
+            'deal_expires_at' => now()->addHours(24),
         ]);
         $p->decrement('stock', $qty);
         $p->increment('sold_count', $qty);

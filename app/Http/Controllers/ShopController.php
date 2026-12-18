@@ -171,8 +171,42 @@ class ShopController extends Controller {
     public function chat(Conversation $conversation) {
         // Hanya pemilik percakapan; data lama tanpa user_id tidak dibuka ke akun mana pun.
         abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
+        \App\Support\DealKedaluwarsa::cek(auth()->id(), $conversation->id);
+        $deal = Order::with('product')->where('conversation_id', $conversation->id)
+            ->whereNotNull('deal_expires_at')->latest('id')->first();
         return view('shop.chat', ['store' => $conversation->store, 'conversation' => $conversation,
-            'messages' => $conversation->messages()->orderBy('id')->get()]);
+            'messages' => $conversation->messages()->orderBy('id')->get(), 'deal' => $deal]);
+    }
+    /** Checkout khusus pesanan deal: harga deal terkunci, manusia menekan bayar. */
+    public function dealCheckoutForm(\App\Models\Order $order) {
+        abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        \App\Support\DealKedaluwarsa::cek(auth()->id());
+        $order->refresh()->load(['product', 'store']);
+        if ($order->status === 'waiting_approval') return redirect('/toko/chat/' . $order->conversation_id)
+            ->with('gagal', 'Deal masih menunggu persetujuan toko. Bar Beli muncul sesudah toko menyetujui.');
+        if ($order->status !== 'created' || $order->deal_checkout_at) return redirect('/toko/pesanan/' . $order->id)
+            ->with('gagal', $order->status === 'cancelled'
+                ? 'Harga deal sudah kedaluwarsa, harga kembali normal. Nego lagi untuk harga baru.'
+                : 'Pesanan ini sudah checkout.');
+        $user = auth()->user();
+        $lokal = $user?->city && strtolower(trim($user->city)) === strtolower(trim($order->store->city));
+        $ongkir = $lokal ? $order->store->shipping_local_fee : $order->store->shipping_outside_fee;
+        return view('shop.deal-checkout', ['store' => null, 'o' => $order, 'profil' => $user, 'ongkir' => $ongkir,
+            'alamats' => \App\Models\Alamat::where('user_id', $user->id)->orderByDesc('utama')->get()]);
+    }
+    public function dealCheckout(Request $request, \App\Models\Order $order) {
+        abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        \App\Support\DealKedaluwarsa::cek(auth()->id());
+        $order->refresh();
+        abort_unless($order->status === 'created' && ! $order->deal_checkout_at, 403);
+        $data = $request->validate(['buyer_name' => 'required|string|max:60', 'alamat' => 'required|string|max:300',
+            'alamat_id' => 'nullable|integer',
+            'metode' => 'required|in:cod,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata']);
+        $order->update(['buyer_name' => $data['buyer_name'], 'deal_checkout_at' => now(),
+            'status' => $data['metode'] === 'cod' ? 'created' : 'paid']);
+        return redirect('/toko/pesanan/' . $order->id)->with('sukses',
+            'Checkout deal berhasil di harga Rp' . number_format($order->final_price, 0, ',', '.')
+            . '. Pembayaran simulasi demo, petunjuk dikirim sesudah pesanan dibuat.');
     }
     public function send(Request $request, Conversation $conversation, AgentService $agent) {
         abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
@@ -197,6 +231,7 @@ class ShopController extends Controller {
     }
 
     public function orders(Request $request) {
+        \App\Support\DealKedaluwarsa::cek(auth()->id());
         $nama = $request->query('nama', session('buyer_name'));
         $status = $request->query('status');
         $orders = $this->milikPembeli(Order::with(['product', 'store']), auth()->check() ? null : $nama)
@@ -433,6 +468,7 @@ class ShopController extends Controller {
     }
 
     public function notifications() {
+        \App\Support\DealKedaluwarsa::cek(auth()->id());
         $nama = session('buyer_name');
         $user = auth()->user();
         $pesanan = $this->milikPembeli(Order::with('product'), $user ? null : $nama)->latest()->limit(5)->get();

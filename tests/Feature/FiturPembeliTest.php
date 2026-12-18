@@ -150,4 +150,34 @@ class FiturPembeliTest extends TestCase {
         $this->assertSame(0, Order::where('status', 'waiting_approval')->count());
         $this->assertSame(0, Approval::where('type', 'deal_approval')->count());
     }
+
+    public function test_deal_bar_beli_checkout_dan_kedaluwarsa_24_jam(): void {
+        $p = $this->runner(); $stokAwal = $p->stock;
+        $this->actingAs($this->pembeli())->post('/toko/chat', [
+            'buyer_name' => 'Rani', 'product_id' => $p->id, 'pesan_awal' => '230.000 bisa?',
+        ])->assertRedirect();
+        $order = Order::where('conversation_id', '!=', null)->latest('id')->firstOrFail();
+        $this->assertNotNull($order->deal_expires_at);
+        $this->actingAs($this->pembeli())->get('/toko/chat/' . $order->conversation_id)
+            ->assertOk()->assertSee('Beli Sekarang')->assertDontSee('Lihat Pesanan / Bayar Sekarang');
+        $this->actingAs($this->pembeli())->get('/toko/pesanan/' . $order->id . '/checkout')
+            ->assertOk()->assertSee('Checkout harga deal')->assertSee('Bayar Sekarang');
+        $this->actingAs($this->pembeli())->post('/toko/pesanan/' . $order->id . '/checkout', [
+            'buyer_name' => 'Rani', 'alamat' => 'Jl. Contoh 1', 'metode' => 'cod',
+        ])->assertRedirect('/toko/pesanan/' . $order->id);
+        $this->assertNotNull($order->fresh()->deal_checkout_at);
+        // Deal kedua yang lewat 24 jam tanpa checkout kedaluwarsa saat halaman dibuka.
+        $conv2 = Conversation::create(['store_id' => $p->store_id, 'user_id' => $this->pembeli()->id,
+            'buyer_name' => 'Rani', 'product_id' => $p->id, 'status' => 'agent']);
+        $lama = Order::create(['store_id' => $p->store_id, 'user_id' => $this->pembeli()->id,
+            'conversation_id' => $conv2->id, 'product_id' => $p->id, 'buyer_name' => 'Rani', 'qty' => 1,
+            'final_price' => 230000, 'source' => 'agent', 'status' => 'created',
+            'deal_expires_at' => now()->subHour()]);
+        $p->decrement('stock'); $p->increment('sold_count');
+        $stokSebelum = $p->fresh()->stock;
+        $this->actingAs($this->pembeli())->get('/toko/chat/' . $conv2->id)
+            ->assertOk()->assertSee('Deal kedaluwarsa, harga kembali normal');
+        $this->assertSame('cancelled', $lama->fresh()->status);
+        $this->assertSame($stokSebelum + 1, $p->fresh()->stock);
+    }
 }
