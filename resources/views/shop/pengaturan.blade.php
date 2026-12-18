@@ -16,9 +16,10 @@
         ['/developers', 'API publik untuk pengembang', 'M8 6l-6 6 6 6M16 6l6 6-6 6'],
     ];
 @endphp
+<div class="mx-auto max-w-2xl">
 @include('partials.tombol-kembali', ['href' => '/toko/akun', 'label' => 'Akun'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Pengaturan</p>
-<div class="mt-2 divide-y divide-slate-100">
+<div class="mt-4 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-5 shadow-sm shadow-slate-100">
     @foreach ($menu as [$url, $judul, $sub, $path])
         <a href="{{ $url }}" class="flex items-center gap-4 py-4">
             <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
@@ -30,10 +31,19 @@
         </a>
     @endforeach
 </div>
+{{-- Jualan --}}
+<p class="font-display mt-6 text-base font-semibold text-lp-ink">Jualan di LapakPilot</p>
+<a href="{{ auth()->check() ? '/buka-toko' : '/toko/daftar' }}" class="mt-2 flex items-center gap-4 rounded-3xl border border-lp-primary/40 bg-lp-sky/10 p-5 shadow-sm shadow-slate-100">
+    <svg class="h-7 w-7 shrink-0 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
+    <span class="min-w-0 flex-1 leading-tight">
+        <span class="block font-semibold text-lp-ink">Buka Toko</span>
+        <span class="mt-0.5 block text-[13px] text-slate-500">Jualan sendiri, agen AI melayani pembelimu di dalam pagarmu.</span>
+    </span>
+    <span class="text-slate-400">›</span>
+</a>
 {{-- Pengaturan aplikasi --}}
-<div class="-mx-5 mt-2 h-2 bg-lp-bg"></div>
 <p class="font-display mt-4 text-base font-semibold text-lp-ink">Pengaturan aplikasi</p>
-<div class="mt-1 divide-y divide-slate-100">
+<div class="mt-2 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-5 shadow-sm shadow-slate-100">
     <div class="flex items-center gap-4 py-4">
         <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4.6-3 7.7-7 9-4-1.3-7-4.4-7-9V6zM12 8v6M9 11h6"/></svg>
         <span class="min-w-0 flex-1 leading-tight">
@@ -68,9 +78,8 @@
     </div>
 </div>
 {{-- Seputar LapakPilot --}}
-<div class="-mx-5 mt-2 h-2 bg-lp-bg"></div>
 <p class="font-display mt-4 text-base font-semibold text-lp-ink">Seputar LapakPilot</p>
-<div class="mt-1 divide-y divide-slate-100">
+<div class="mt-2 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-5 shadow-sm shadow-slate-100">
     @foreach ($seputar as [$url, $judul, $path])
         <a href="{{ $url }}" class="flex items-center gap-4 py-4">
             <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
@@ -79,7 +88,6 @@
         </a>
     @endforeach
 </div>
-<div class="-mx-5 mt-2 h-2 bg-lp-bg"></div>
 @auth
     <form method="POST" action="/keluar" class="py-4">@csrf
         <button class="flex items-center gap-4 font-semibold text-lp-ink">
@@ -94,6 +102,7 @@
     </a>
 @endauth
 <p class="pb-2 text-center text-xs text-slate-400">LapakPilot versi 1.0, demo Liga GDGoC</p>
+</div>
 <script>
 document.getElementById('bersih-cache').addEventListener('click', async function () {
     this.textContent = 'Membersihkan...';

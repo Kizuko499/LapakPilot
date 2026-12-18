@@ -155,4 +155,5 @@ Route::post('/toko/pengaturan/saklar', [ShopController::class, 'simpanSaklar']);
 Route::get('/toko/syarat', [ShopController::class, 'syarat']);
 Route::get('/toko/pemberitahuan-privasi', [ShopController::class, 'pemberitahuanPrivasi']);
 // Halaman etalase per toko; ditaruh paling akhir supaya tidak menelan rute /toko/* yang khusus.
+Route::get('/semua-toko', [ShopController::class, 'semuaToko']);
 Route::get('/toko/{store:slug}', [ShopController::class, 'storefront']);

@@ -7,8 +7,8 @@
 @endphp
 @if ($avatar && ! $presetId)
     <img src="{{ asset('storage/' . $avatar) }}" alt="Foto profil {{ $pengguna->name }}" class="{{ $kelas }} shrink-0 rounded-full object-cover">
-@elseif ($preset)
-    <img src="{{ $preset['gambar'] }}" alt="Avatar {{ $preset['nama'] }}" class="{{ $kelas }} shrink-0 rounded-full object-cover">
+@elseif ($preset && ! empty($preset['gambar']))
+    <img src="{{ $preset['gambar'] }}" alt="Avatar {{ $preset['nama'] ?? 'preset' }}" class="{{ $kelas }} shrink-0 rounded-full object-cover">
 @else
     <span class="{{ $kelas }} flex shrink-0 items-center justify-center rounded-full bg-lp-sidebar font-display font-bold text-lp-sky">{{ $pengguna ? substr($pengguna->name, 0, 1) : '?' }}</span>
 @endif

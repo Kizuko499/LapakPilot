@@ -9,10 +9,11 @@
         ['notif_keamanan', 'Peringatan masuk baru', 'Kabar setiap ada yang masuk ke akunmu, dari catatan keamanan akun.', 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9.5 12l2 2 3.5-4'],
     ];
 @endphp
+<div class="mx-auto max-w-2xl">
 @include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Notifikasi</p>
 <p class="mt-1 text-sm text-slate-500">Atur bagaimana kamu menerima notifikasi belanja dan aktivitas di LapakPilot. Saklar yang mati menyembunyikan jenis itu dari menu Notifikasi. Pilihan tersimpan di akunmu.</p>
-<div class="mt-2 divide-y divide-slate-100">
+<div class="mt-4 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-5 shadow-sm shadow-slate-100">
     @foreach ($saklar as [$kunci, $judul, $sub, $path])
         <div class="flex items-center gap-4 py-4">
             <svg class="h-7 w-7 shrink-0 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
@@ -29,5 +30,6 @@
         </div>
     @endforeach
 </div>
-<a href="/toko/notifikasi" class="btn-press mt-4 block rounded-xl border border-lp-primary px-4 py-3 text-center text-sm font-semibold text-lp-deep">Buka menu Notifikasi</a>
+<a href="/toko/notifikasi" class="btn-press mt-4 block rounded-2xl border border-lp-primary px-4 py-3 text-center text-sm font-semibold text-lp-deep">Buka menu Notifikasi</a>
+</div>
 @endsection

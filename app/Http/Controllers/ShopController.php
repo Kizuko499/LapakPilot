@@ -47,6 +47,32 @@ class ShopController extends Controller {
             'stores' => Store::where('is_active', true)->orderBy('name')->get()]);
     }
 
+    public function semuaToko(Request $request) {
+        $q = trim((string) $request->query('q', ''));
+        $kategori = (string) $request->query('kategori', 'semua');
+        $kota = (string) $request->query('kota', 'semua');
+        $urut = (string) $request->query('urut', 'terlaris');
+        $toko = Store::where('is_active', true)->with(['products' => fn ($x) => $x->where('is_active', true)->with('reviews')])->get()
+            ->map(function ($s) {
+                $s->jumlah_produk = $s->products->count();
+                $s->total_terjual = $s->products->sum('sold_count');
+                $ulasan = $s->products->flatMap->reviews;
+                $s->rating = $ulasan->count() ? round($ulasan->avg('rating'), 1) : null;
+                $s->jumlah_ulasan = $ulasan->count();
+                $s->bisa_nego = $s->products->contains('negotiable', true);
+                return $s;
+            })
+            ->when($q !== '', fn ($c) => $c->filter(fn ($s) => str_contains(strtolower($s->name . ' ' . $s->category . ' ' . $s->city), strtolower($q))))
+            ->when($kategori !== 'semua', fn ($c) => $c->where('category', $kategori))
+            ->when($kota !== 'semua', fn ($c) => $c->where('city', $kota));
+        $toko = ($urut === 'rating'
+            ? $toko->sortByDesc(fn ($s) => [$s->rating ?? 0, $s->jumlah_ulasan])
+            : $toko->sortByDesc('total_terjual'))->values();
+        return view('shop.semua-toko', ['toko' => $toko, 'q' => $q, 'kategori' => $kategori, 'kota' => $kota, 'urut' => $urut,
+            'daftarKategori' => Store::where('is_active', true)->distinct()->orderBy('category')->pluck('category'),
+            'daftarKota' => Store::where('is_active', true)->distinct()->orderBy('city')->pluck('city')]);
+    }
+
     public function storefront(Request $request, Store $store) {
         abort_unless($store->is_active, 404);
         [$products, $q, $kat] = $this->saringProduk($request,

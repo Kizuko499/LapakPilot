@@ -2,13 +2,14 @@
 @section('content')
 @php
     $transaksi = [
-        ['created', 'Dibuat', 'M9 12h6M9 16h4M7 3h7l4 4v14H7zM14 3v4h4'],
+        ['created', 'Menunggu bayar', 'M9 12h6M9 16h4M7 3h7l4 4v14H7zM14 3v4h4'],
         ['paid', 'Dibayar', 'M3 8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18'],
         ['packed', 'Dikemas', 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8'],
         ['shipped', 'Dikirim', 'M3 7h11v10H3zM14 10h4l3 3v4h-7zM5.5 20a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 20a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z'],
         ['done', 'Selesai', 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
     ];
 @endphp
+<div class="mx-auto max-w-2xl">
 {{-- Kepala akun pola marketplace --}}
 <div class="flex items-center gap-3">
     @auth
@@ -29,7 +30,7 @@
     </a>
 </div>
 {{-- Kartu hemat dari nego, keunggulan yang tidak ada di marketplace biasa --}}
-<div class="mt-4 rounded-2xl bg-lp-sidebar p-4 text-white">
+<div class="mt-4 rounded-3xl bg-lp-sidebar p-5 shadow-sm text-white">
     <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">HEMATMU DARI NEGO AGEN</p>
     <p class="tnum font-display mt-1 text-3xl font-bold text-white">Rp{{ number_format($hematNego ?? 0, 0, ',', '.') }}</p>
     <p class="mt-1 text-[13px] leading-snug text-white/80">Selisih harga katalog dan harga final pada pesanan selesai yang kamu bayar. Di LapakPilot harga turun karena kamu menawar, bukan karena voucher.</p>
@@ -51,7 +52,7 @@
 <div class="mt-4">@include('partials.lencana-level')</div>
 <div class="mt-4">@include('partials.statistik-akun')</div>
 {{-- Baris status transaksi pola marketplace --}}
-<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+<div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
     <div class="flex items-baseline justify-between">
         <p class="font-display text-sm font-semibold text-lp-ink">Transaksi</p>
         <a href="/toko/pesanan" class="text-xs font-semibold text-lp-deep">Lihat semua</a>
@@ -69,7 +70,7 @@
     </div>
 </div>
 {{-- Menu lainnya --}}
-<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+<div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
     <p class="font-display text-sm font-semibold text-lp-ink">Menu lainnya</p>
     <div class="mt-3 grid grid-cols-4 gap-y-4 text-center">
         @auth
@@ -79,15 +80,15 @@
                     <span class="mt-1 block text-[11px] font-medium text-slate-600">Konsol toko</span>
                 </a>
             @else
-                <a href="/buka-toko" class="group">
-                    <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
-                    <span class="mt-1 block text-[11px] font-medium text-slate-600">Buka toko</span>
+                <a href="/toko/pengaturan" class="group">
+                    <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>
+                    <span class="mt-1 block text-[11px] font-medium text-slate-600">Pengaturan</span>
                 </a>
             @endif
         @else
-            <a href="/toko/daftar" class="group">
-                <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M12 11v6M9 14h6"/></svg>
-                <span class="mt-1 block text-[11px] font-medium text-slate-600">Buka toko</span>
+            <a href="/toko/pengaturan" class="group">
+                <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>
+                <span class="mt-1 block text-[11px] font-medium text-slate-600">Pengaturan</span>
             </a>
         @endauth
         <a href="/toko/keranjang" class="group">
@@ -109,7 +110,7 @@
     </div>
 </div>
 @if ($chatAktif->isNotEmpty())
-<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+<div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100 text-sm">
     <div class="flex flex-wrap items-center gap-2">
         <p class="font-display text-sm font-semibold text-lp-ink">Chat Nego Aktif <span class="tnum text-xs font-medium text-slate-400">{{ $chatAktif->count() }}</span></p>
         <span class="ml-auto flex rounded-full bg-lp-bg p-0.5 text-xs font-semibold">
@@ -139,7 +140,7 @@
 @endif
 {{-- Profil dan alamat --}}
 @auth
-<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+<div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
     <p class="font-display text-sm font-semibold text-lp-ink">Profil dan alamat</p>
     <form method="POST" action="/toko/akun/profil" class="mt-3 space-y-3">
         @csrf
@@ -164,7 +165,7 @@
     <p class="mt-2 text-xs text-slate-400">Kota dan alamatmu terisi otomatis saat checkout, dan ongkir dalam atau luar kota terdeteksi dari kotamu.</p>
 </div>
 @else
-<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+<div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
     <p class="font-display text-sm font-semibold text-lp-ink">Nama kamu sebagai tamu</p>
     <form method="POST" action="/toko/akun" class="mt-3 flex gap-2">
         @csrf
@@ -182,7 +183,7 @@
     </form>
 </div>
 @endauth
-<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+<div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100 text-sm">
     <p class="font-display text-sm font-semibold text-lp-ink">Untuk pemilik toko</p>
     @auth
         @if ($user->store)
@@ -192,9 +193,9 @@
                 <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Keluar</button></form>
             </div>
         @else
-            <p class="mt-1 text-slate-500">Kamu masuk sebagai pembeli. Mau jualan juga? Buka tokomu sendiri dan biarkan agen AI melayani pembelimu di dalam pagarmu.</p>
+            <p class="mt-1 text-slate-500">Mau jualan juga? Opsi Buka Toko ada di Pengaturan.</p>
             <div class="mt-3 flex gap-2">
-                <a href="/buka-toko" class="btn-press rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 font-semibold text-white">Buka Toko</a>
+                <a href="/toko/pengaturan" class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Ke Pengaturan</a>
                 <form method="POST" action="/keluar">@csrf<button class="btn-press rounded-xl border border-lp-primary px-4 py-2.5 font-semibold text-lp-deep">Keluar</button></form>
             </div>
         @endif
@@ -206,8 +207,9 @@
         </div>
     @endauth
 </div>
-<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+<div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100 text-sm">
     <p class="font-display text-sm font-semibold text-lp-ink">Tentang LapakPilot</p>
     <p class="mt-1 text-slate-500">LapakPilot adalah marketplace tempat tiap toko dilayani agen AI-nya sendiri. Keputusan sensitif seperti refund selalu oleh pemilik toko masing-masing.</p>
+</div>
 </div>
 @endsection

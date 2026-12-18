@@ -24,6 +24,14 @@ class AvatarProfilTest extends TestCase {
         Storage::disk('public')->assertExists($path);
         $this->actingAs($u)->post('/toko/akun/avatar', ['preset' => 'tidakada'])->assertSessionHasErrors('preset');
     }
+    public function test_render_profil_tanpa_avatar_preset_dan_custom(): void {
+        $u = $this->pembeli();
+        $this->actingAs($u)->get('/toko/pengaturan/profil')->assertOk();
+        $u->update(['avatar' => 'preset:ombak']);
+        $this->actingAs($u->fresh())->get('/toko/pengaturan/profil')->assertOk()->assertSee('Avatar Bapak Polo');
+        $u->update(['avatar' => 'avatars/contoh.jpg']);
+        $this->actingAs($u->fresh())->get('/toko/pengaturan/profil')->assertOk();
+    }
     public function test_tamu_tidak_bisa_ubah_avatar(): void {
         $this->post('/toko/akun/avatar', ['preset' => 'robot'])->assertRedirect();
         $this->assertNull($this->pembeli()->avatar);

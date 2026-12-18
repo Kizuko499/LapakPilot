@@ -1,5 +1,6 @@
 @extends('layouts.shop')
 @section('content')
+<div class="mx-auto max-w-2xl">
 <div class="flex items-center gap-3">
     @include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
     <a href="/toko/pengaturan/profil" class="ml-auto text-sm font-semibold text-lp-deep">Ubah alamat</a>
@@ -67,4 +68,5 @@
     <a href="/toko/masuk" class="btn-press mt-4 inline-block rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-5 py-2.5 text-sm font-semibold text-white">Masuk</a>
 </div>
 @endauth
+</div>
 @endsection

@@ -60,33 +60,17 @@
             @endauth
         </span>
     </header>
+    <div class="sticky top-[57px] z-10 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-1.5 backdrop-blur-md md:hidden">
+        @include('partials.kategori-menu')
+        <a href="/semua-toko" class="rounded-full px-3 py-2 text-sm font-medium text-slate-600">Semua Toko</a>
+    </div>
     <header class="sticky top-0 z-20 hidden border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:block">
         <div class="flex items-center gap-6 px-8 py-3">
             <a href="/" class="flex items-center gap-2.5">
                 @include('partials.logo')
                 <span class="font-display text-lg font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></span>
             </a>
-            <details class="relative">
-                <summary class="cursor-pointer list-none rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-white hover:text-lp-deep">Kategori</summary>
-                <div class="absolute left-0 z-30 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
-                    <p class="px-3 pt-1.5 pb-1 text-[11px] font-bold tracking-wide text-slate-400">KATEGORI PRODUK</p>
-                    <a href="/?kategori=elektronik#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Elektronik</a>
-                    <a href="/?kategori=fashion#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Fashion</a>
-                    <a href="/?kategori=olahraga#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Olahraga</a>
-                    <a href="/?kategori=rumah-tangga#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Rumah Tangga</a>
-                    <div class="my-1.5 border-t border-slate-100"></div>
-                    <p class="px-3 pt-1 pb-1 text-[11px] font-bold tracking-wide text-slate-400">JELAJAHI</p>
-                    <a href="/?kategori=nego#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Bisa Nego ke Agen</a>
-                    <a href="/?kategori=pas#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Harga Pas</a>
-                    <a href="/?kategori=menipis#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Stok Menipis</a>
-                    <a href="/?kategori=laris#katalog" class="block rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-lp-bg">Terlaris</a>
-                    <div class="my-1.5 border-t border-slate-100"></div>
-                    <p class="px-3 pt-1 pb-1 text-[11px] font-bold tracking-wide text-slate-400">TOKO</p>
-                    @foreach (\App\Models\Store::where('is_active', true)->orderBy('name')->get() as $tokoNav)
-                        <a href="/toko/{{ $tokoNav->slug }}" class="block rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-lp-bg">{{ $tokoNav->name }} <span class="text-xs text-slate-400">{{ $tokoNav->category }}</span></a>
-                    @endforeach
-                </div>
-            </details>
+            @include('partials.kategori-menu')
             <nav class="ml-auto flex items-center gap-1">
                 @foreach ($nav as [$url, $label, $aktif])
                     <a href="{{ $url }}" class="relative rounded-xl px-3.5 py-2 text-sm {{ $aktif ? 'bg-lp-sky/20 font-semibold text-lp-deep' : 'font-medium text-slate-500 hover:bg-white hover:text-lp-deep' }}">

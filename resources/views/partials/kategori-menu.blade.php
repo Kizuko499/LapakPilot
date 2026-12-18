@@ -1,0 +1,42 @@
+@php
+    $katAktif = request()->query('kategori', 'semua');
+    $hitungKat = \App\Models\Product::where('is_active', true)->whereHas('store', fn ($s) => $s->where('is_active', true))
+        ->with('store:id,category')->get()->groupBy(fn ($p) => $p->store->category)->map->count();
+    $kategoriMenu = [
+        ['elektronik', 'Elektronik', 'Elektronik', 'M7 3h10v18H7zM11 18h2'],
+        ['fashion', 'Fashion', 'Fashion', 'M8 4L3 8l3 3v9h12v-9l3-3-5-4a4 4 0 01-8 0z'],
+        ['olahraga', 'Olahraga', 'Olahraga', 'M12 21a9 9 0 100-18 9 9 0 000 18zM3.5 9h17M3.5 15h17M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z'],
+        ['rumah-tangga', 'Rumah Tangga', 'Rumah Tangga', 'M4 11l8-7 8 7M6 9.5V21h12V9.5M10 21v-6h4v6'],
+    ];
+    $jelajahi = [['nego', 'Bisa Nego'], ['pas', 'Harga Pas'], ['menipis', 'Stok Menipis'], ['laris', 'Terlaris']];
+@endphp
+<details class="group relative">
+    <summary class="cursor-pointer list-none rounded-full px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-lp-sky/15 hover:text-lp-deep [&::-webkit-details-marker]:hidden">Kategori <span class="text-[10px]">▾</span></summary>
+    <div class="fixed inset-x-4 top-[116px] z-30 max-h-[calc(100dvh-140px)] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xl shadow-slate-200/60 md:absolute md:inset-x-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px]">
+        <form method="GET" action="/">
+            <input name="q" value="{{ request()->query('q') }}" placeholder="Cari produk atau toko" class="w-full rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-lp-primary focus:bg-white">
+        </form>
+        <p class="mt-4 text-[11px] font-bold tracking-wide text-slate-400">KATEGORI PRODUK</p>
+        <div class="mt-2 grid grid-cols-2 gap-2">
+            @foreach ($kategoriMenu as [$slug, $label, $namaKat, $path])
+                <a href="/?kategori={{ $slug }}#katalog" class="flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 {{ $katAktif === $slug ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-200/80 bg-white text-slate-700 hover:border-lp-sky hover:bg-lp-sky/10' }}">
+                    <svg class="h-5 w-5 shrink-0 {{ $katAktif === $slug ? 'text-white' : 'text-lp-deep' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+                    <span class="min-w-0 leading-tight"><span class="block truncate text-[13px] font-semibold">{{ $label }}</span>
+                    <span class="tnum block text-[11px] {{ $katAktif === $slug ? 'text-white/80' : 'text-slate-400' }}">{{ $hitungKat[$namaKat] ?? 0 }} produk</span></span>
+                </a>
+            @endforeach
+        </div>
+        <p class="mt-4 text-[11px] font-bold tracking-wide text-slate-400">JELAJAHI</p>
+        <div class="mt-2 grid grid-cols-2 gap-2">
+            @foreach ($jelajahi as [$slug, $label])
+                <a href="/?kategori={{ $slug }}#katalog" class="rounded-full border px-3 py-2 text-center text-[13px] font-semibold {{ $katAktif === $slug ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-lp-sky hover:text-lp-deep' }}">{{ $label }}</a>
+            @endforeach
+        </div>
+        <a href="/semua-toko" class="mt-4 flex items-center gap-3 rounded-2xl bg-lp-sidebar px-4 py-3 text-white">
+            <svg class="h-5 w-5 shrink-0 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6"/></svg>
+            <span class="flex-1 leading-tight"><span class="block text-sm font-semibold">Semua Toko</span>
+            <span class="block text-[11px] text-white/70">Cari toko, saring kategori dan kota</span></span>
+            <span>›</span>
+        </a>
+    </div>
+</details>

@@ -1,9 +1,10 @@
 @extends('layouts.shop')
 @section('content')
+<div class="mx-auto max-w-2xl">
 @include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
-<p class="font-display mt-2 text-xl font-semibold text-lp-ink">Profil</p>
+<p class="font-display mt-3 text-xl font-semibold text-lp-ink">Profil</p>
 @auth
-<div class="mx-auto mt-4 max-w-2xl">
+<div class="mt-4">
     {{-- Kepala profil ringkas --}}
     <div class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
       <div class="flex items-center gap-4">
@@ -159,4 +160,5 @@
     </div>
 </div>
 @endauth
+</div>
 @endsection
