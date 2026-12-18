@@ -40,7 +40,7 @@
                         <form method="POST" action="/toko/chat" class="shrink-0">@csrf
                             <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? 'Pembeli' }}">
                             <input type="hidden" name="product_id" value="{{ $p->id }}">
-                            <button class="btn-press rounded-xl bg-lp-sky/25 px-2.5 py-1.5 text-xs font-semibold text-lp-deep" aria-label="Nego {{ $p->name }} dengan agen AI">Nego</button>
+                            <button class="btn-press flex items-center gap-1 rounded-xl bg-lp-sky/25 py-1 pr-2.5 pl-1 text-xs font-semibold text-lp-deep" aria-label="Nego {{ $p->name }} dengan agen AI">@include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'h-6 w-6'])Nego</button>
                         </form>
                     @endif
                     <form method="POST" action="/toko/keranjang/{{ $p->id }}" data-keranjang class="min-w-0 flex-1">@csrf

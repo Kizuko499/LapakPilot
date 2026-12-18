@@ -30,8 +30,8 @@
 {{-- Bilah pencarian, pola beranda marketplace --}}
 <div class="relative">
 <form method="GET" action="/" class="flex items-center gap-2">
-    <label class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5">
-        <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
+    <label class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white py-1 pr-4 pl-1.5">
+        @include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-9 w-9'])
         <input id="cari-beranda" name="q" value="{{ $q }}" autocomplete="off" placeholder="Cari produk atau toko di LapakPilot..." class="min-w-0 flex-1 bg-transparent text-sm outline-none">
     </label>
     <button class="btn-press shrink-0 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 text-sm font-semibold text-white">Cari</button>

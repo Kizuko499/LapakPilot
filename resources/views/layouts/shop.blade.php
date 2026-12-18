@@ -45,6 +45,8 @@
         // Bahasa dari Pengaturan menerjemahkan menu utama.
         $bahasaEn = (session('preferensi.bahasa') ?? auth()->user()?->preferences['bahasa'] ?? 'id') === 'en';
         $labelEn = ['Beranda' => 'Home', 'Keranjang' => 'Cart', 'Pesanan' => 'Orders', 'Asisten' => 'Assistant', 'Notifikasi' => 'Notifications', 'Wishlist' => 'Wishlist', 'Akun' => 'Account'];
+        $ikonMenu = \App\Support\IkonMenuGambar::semua();
+        $namaIkonMenu = ['Beranda' => 'beranda', 'Keranjang' => 'keranjang', 'Pesanan' => 'pesanan', 'Asisten' => 'asisten', 'Notifikasi' => 'notifikasi', 'Wishlist' => 'wishlist', 'Akun' => 'akun'];
     @endphp
     <header class="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2.5 backdrop-blur-md md:hidden">
         <a href="/" class="flex items-center gap-2">
@@ -53,13 +55,13 @@
         </a>
         <span class="ml-auto flex items-center gap-1">
             <a href="/toko/notifikasi" aria-label="Notifikasi" class="relative flex h-10 w-10 items-center justify-center rounded-full {{ request()->is('toko/notifikasi') ? 'bg-lp-sky/25 text-lp-deep' : 'text-slate-500' }}">
-                <svg class="h-5.5 w-5.5 h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko['Notifikasi'] !!}</svg>
+                <img src="{{ $ikonMenu['notifikasi'] }}" alt="" aria-hidden="true" class="h-9 w-9 rounded-full object-cover {{ request()->is('toko/notifikasi') ? 'ring-2 ring-lp-primary' : '' }}">
                 @if ($jumlahNotif > 0)
                     <span class="tnum absolute top-0.5 right-0.5 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $jumlahNotif }}</span>
                 @endif
             </a>
             <a href="/toko/wishlist" aria-label="Wishlist" class="flex h-10 w-10 items-center justify-center rounded-full {{ request()->is('toko/wishlist') ? 'bg-lp-sky/25 text-lp-deep' : 'text-slate-500' }}">
-                <svg class="h-[22px] w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko['Wishlist'] !!}</svg>
+                <img src="{{ $ikonMenu['wishlist'] }}" alt="" aria-hidden="true" class="h-9 w-9 rounded-full object-cover {{ request()->is('toko/wishlist') ? 'ring-2 ring-lp-primary' : '' }}">
             </a>
             @auth
                 <a href="/toko/akun" aria-label="Akun {{ auth()->user()->name }}" class="ml-1">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-8 w-8 text-xs'])</a>
@@ -81,7 +83,8 @@
             @include('partials.kategori-menu')
             <nav class="ml-auto flex items-center gap-1">
                 @foreach ($nav as [$url, $label, $aktif])
-                    <a href="{{ $url }}" class="relative rounded-xl px-3.5 py-2 text-sm {{ $aktif ? 'bg-lp-sky/20 font-semibold text-lp-deep' : 'font-medium text-slate-500 hover:bg-white hover:text-lp-deep' }}">
+                    <a href="{{ $url }}" class="relative flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm {{ $aktif ? 'bg-lp-sky/20 font-semibold text-lp-deep' : 'font-medium text-slate-500 hover:bg-white hover:text-lp-deep' }}">
+                        <img src="{{ $ikonMenu[$namaIkonMenu[$label]] }}" alt="" aria-hidden="true" class="h-6 w-6 rounded-full object-cover {{ $aktif ? 'ring-2 ring-lp-primary' : 'opacity-80' }}">
                         {{ $bahasaEn ? $labelEn[$label] : $label }}
                         @if ($label === 'Keranjang' && $isiKeranjang > 0)
                             <span data-badge-keranjang class="tnum absolute -top-1 -right-1 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
@@ -125,7 +128,7 @@
         @foreach ($navBawah as [$url, $label, $aktif])
             <a href="{{ $url }}" class="relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-xs {{ $aktif ? 'font-semibold text-lp-primary' : 'font-medium text-slate-400' }}">
                 @if ($aktif)<span class="absolute top-0 h-0.5 w-8 rounded-full bg-lp-primary"></span>@endif
-                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $ikonToko[$label] !!}</svg>
+                <img src="{{ $ikonMenu[$namaIkonMenu[$label]] }}" alt="" aria-hidden="true" class="h-8 w-8 rounded-full object-cover {{ $aktif ? 'ring-2 ring-lp-primary' : 'opacity-70' }}">
                 {{ $bahasaEn ? $labelEn[$label] : $label }}
                 @if ($label === 'Keranjang' && $isiKeranjang > 0)
                     <span data-badge-keranjang class="tnum absolute top-1.5 right-1/2 translate-x-6 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>

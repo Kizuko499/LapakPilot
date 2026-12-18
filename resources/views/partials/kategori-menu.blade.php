@@ -11,10 +11,10 @@
     $jelajahi = [['nego', 'Bisa Nego'], ['pas', 'Harga Pas'], ['menipis', 'Stok Menipis'], ['laris', 'Terlaris']];
 @endphp
 <details class="group relative">
-    <summary class="cursor-pointer list-none rounded-full px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-lp-sky/15 hover:text-lp-deep [&::-webkit-details-marker]:hidden">Kategori <span class="text-[10px]">▾</span></summary>
+    <summary class="flex cursor-pointer list-none items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-lp-sky/15 hover:text-lp-deep [&::-webkit-details-marker]:hidden">@include('partials.ikon-menu', ['nama' => 'kategori', 'class' => 'h-6 w-6'])Kategori <span class="text-[10px]">▾</span></summary>
     <div class="fixed inset-x-4 top-[116px] z-30 max-h-[calc(100dvh-140px)] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xl shadow-slate-200/60 md:absolute md:inset-x-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px]">
         <form method="GET" action="/">
-            <input name="q" value="{{ request()->query('q') }}" placeholder="Cari produk atau toko" class="w-full rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-lp-primary focus:bg-white">
+            <label class="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-4 pl-1.5 focus-within:border-lp-primary focus-within:bg-white">@include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-8 w-8'])<input name="q" value="{{ request()->query('q') }}" placeholder="Cari produk atau toko" class="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none"></label>
         </form>
         <p class="mt-4 text-[11px] font-bold tracking-wide text-slate-400">KATEGORI PRODUK</p>
         <div class="mt-2 grid grid-cols-2 gap-2">
@@ -33,7 +33,7 @@
             @endforeach
         </div>
         <a href="/semua-toko" class="mt-4 flex items-center gap-3 rounded-2xl bg-lp-sidebar px-4 py-3 text-white">
-            <svg class="h-5 w-5 shrink-0 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7l1.5-3h13L20 7M4 7h16M4 7v13h16V7M9 20v-6h6v6"/></svg>
+            @include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-9 w-9'])
             <span class="flex-1 leading-tight"><span class="block text-sm font-semibold">Semua Toko</span>
             <span class="block text-[11px] text-white/70">Cari toko, saring kategori dan kota</span></span>
             <span>›</span>
