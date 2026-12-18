@@ -42,6 +42,17 @@ class ProfilPembeliTest extends TestCase {
         $this->actingAs($rani)->get('/toko/akun')->assertOk()->assertSee('Pembeli Setia');
     }
 
+    public function test_ikon_transaksi_gemini_di_akun_dengan_label_dan_lencana(): void {
+        $rani = $this->rani();
+        $this->actingAs($rani)->get('/toko/akun')->assertOk()
+            ->assertSee('Menunggu bayar')->assertSee('Ikon Menunggu bayar')
+            ->assertSee('Ikon Dibayar')->assertSee('Ikon Dikemas')
+            ->assertSee('Ikon Dikirim')->assertSee('Ikon Selesai')
+            ->assertSee('data:image/jpeg;base64,', false)
+            ->assertDontSee('>Dibuat<', false);
+        $this->assertCount(5, \App\Support\IkonTransaksiGambar::semua());
+    }
+
     public function test_statistik_akun_data_asli_di_profil(): void {
         $rani = $this->rani();
         Order::where('user_id', $rani->id)->delete();

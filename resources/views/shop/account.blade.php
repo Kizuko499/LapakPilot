@@ -1,12 +1,13 @@
 @extends('layouts.shop')
 @section('content')
 @php
+    $ikonTransaksi = \App\Support\IkonTransaksiGambar::semua();
     $transaksi = [
-        ['created', 'Menunggu bayar', 'M9 12h6M9 16h4M7 3h7l4 4v14H7zM14 3v4h4'],
-        ['paid', 'Dibayar', 'M3 8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18'],
-        ['packed', 'Dikemas', 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8'],
-        ['shipped', 'Dikirim', 'M3 7h11v10H3zM14 10h4l3 3v4h-7zM5.5 20a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM17.5 20a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z'],
-        ['done', 'Selesai', 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
+        ['created', 'Menunggu bayar', 'menunggu-bayar'],
+        ['paid', 'Dibayar', 'dibayar'],
+        ['packed', 'Dikemas', 'dikemas'],
+        ['shipped', 'Dikirim', 'dikirim'],
+        ['done', 'Selesai', 'selesai'],
     ];
 @endphp
 <div class="mx-auto max-w-2xl">
@@ -58,12 +59,12 @@
         <a href="/toko/pesanan" class="text-xs font-semibold text-lp-deep">Lihat semua</a>
     </div>
     <div class="mt-3 flex">
-        @foreach ($transaksi as [$kunci, $label, $path])
+        @foreach ($transaksi as [$kunci, $label, $ikon])
             <a href="/toko/pesanan?status={{ $kunci }}" class="group relative min-w-0 flex-1 text-center">
-                <svg class="mx-auto h-7 w-7 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
-                <span class="mt-1 block text-[11px] font-medium text-slate-600 group-hover:text-lp-deep">{{ $label }}</span>
+                <img src="{{ $ikonTransaksi[$ikon] }}" alt="Ikon {{ $label }}" class="mx-auto h-12 w-12 rounded-full object-cover transition group-hover:scale-105" loading="lazy">
+                <span class="mt-1 block text-[11px] font-medium leading-tight text-slate-600 group-hover:text-lp-deep">{{ $label }}</span>
                 @if (($statusCounts[$kunci] ?? 0) > 0)
-                    <span class="tnum absolute top-0 right-1/2 translate-x-6 rounded-full bg-lp-deep px-1.5 py-px text-[10px] font-bold text-white">{{ $statusCounts[$kunci] }}</span>
+                    <span class="tnum absolute top-0 right-1/2 translate-x-7 rounded-full bg-lp-deep px-1.5 py-px text-[10px] font-bold text-white ring-2 ring-white">{{ $statusCounts[$kunci] }}</span>
                 @endif
             </a>
         @endforeach
