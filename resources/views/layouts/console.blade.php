@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#172554">
+    <script>try{if(localStorage.getItem('lp-sidebar-konsol')==='tertutup')document.documentElement.classList.add('sidebar-konsol-tertutup')}catch(e){}</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
@@ -101,6 +102,11 @@
             @endforeach
         </nav>
         <div class="mt-auto border-t border-white/10 p-5 text-sm">
+            <div class="konsol-mode" role="group" aria-label="Mode tampilan konsol">
+                <form method="POST" action="/toko/pengaturan/saklar">@csrf<input type="hidden" name="mode_tampilan" value="terang"><button type="submit" class="{{ ! $gelap ? 'aktif' : '' }}" aria-pressed="{{ ! $gelap ? 'true' : 'false' }}">☀ Terang</button></form>
+                <form method="POST" action="/toko/pengaturan/saklar">@csrf<input type="hidden" name="mode_tampilan" value="gelap"><button type="submit" class="{{ $gelap ? 'aktif' : '' }}" aria-pressed="{{ $gelap ? 'true' : 'false' }}">☾ Gelap</button></form>
+            </div>
+
             @auth
                 <div class="flex items-center gap-3">
                     @include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])
@@ -119,6 +125,7 @@
     <main class="min-w-0 flex-1">
         <header class="konsol-bar-atas">
             <button id="buka-drawer-konsol" type="button" class="konsol-tombol-atas md:hidden" aria-label="Buka menu penjual" aria-controls="sidebar-konsol" aria-expanded="false">☰</button>
+            <button id="saklar-sidebar-konsol" type="button" class="konsol-tombol-atas" aria-label="Tutup sidebar penjual" aria-controls="sidebar-konsol" aria-expanded="true" title="Tutup atau buka sidebar">‹</button>
             <div class="min-w-0 shrink-0">
                 <h1 class="font-display truncate text-lg font-bold text-slate-900">{{ $title ?? 'Konsol' }}</h1>
                 <p class="hidden truncate text-xs text-slate-500 sm:block">{{ $lpStore->name ?? 'Toko' }} · keputusan sensitif selalu oleh pemilik</p>
@@ -135,7 +142,13 @@
             <form method="POST" action="/toko/pengaturan/saklar">
                 @csrf
                 <input type="hidden" name="mode_tampilan" value="{{ $gelap ? 'terang' : 'gelap' }}">
-                <button class="konsol-tombol-atas" aria-label="Ganti mode tampilan">{{ $gelap ? '☀' : '☾' }}</button>
+                <button class="konsol-mode-ikon" aria-label="{{ $gelap ? 'Mode gelap aktif, ganti ke mode terang' : 'Mode terang aktif, ganti ke mode gelap' }}" title="{{ $gelap ? 'Mode gelap, klik untuk terang' : 'Mode terang, klik untuk gelap' }}">
+                    @if ($gelap)
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>
+                    @else
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg>
+                    @endif
+                </button>
             </form>
             @auth
                 <a href="/pagar" aria-label="Pengaturan agen {{ auth()->user()->name }}">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])</a>
@@ -173,6 +186,22 @@
         document.body.style.overflow = bukaDrawer ? 'hidden' : '';
     }
     buka.addEventListener('click', function () { atur(true); });
+    var saklar = document.getElementById('saklar-sidebar-konsol');
+    function gambarSaklar() {
+        var tertutup = document.documentElement.classList.contains('sidebar-konsol-tertutup');
+        if (saklar) {
+            saklar.textContent = tertutup ? '›' : '‹';
+            saklar.setAttribute('aria-expanded', tertutup ? 'false' : 'true');
+            saklar.setAttribute('aria-label', tertutup ? 'Buka sidebar penjual' : 'Tutup sidebar penjual');
+        }
+        sidebar.setAttribute('aria-hidden', tertutup && window.innerWidth >= 768 ? 'true' : 'false');
+    }
+    if (saklar) saklar.addEventListener('click', function () {
+        var tertutup = document.documentElement.classList.toggle('sidebar-konsol-tertutup');
+        try { localStorage.setItem('lp-sidebar-konsol', tertutup ? 'tertutup' : 'terbuka'); } catch (e) {}
+        gambarSaklar();
+    });
+    gambarSaklar();
     if (tutup) tutup.addEventListener('click', function () { atur(false); });
     latar.addEventListener('click', function () { atur(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') atur(false); });

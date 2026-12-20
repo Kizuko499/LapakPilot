@@ -583,10 +583,40 @@ html.gelap .konsol-cari input{color:#f2f6ff}
 @media(min-width:768px){
  .konsol-sidebar{position:sticky;top:0;height:100vh;width:288px;flex-shrink:0;transform:none;box-shadow:none}
  #buka-drawer-konsol,#tutup-drawer-konsol{display:none!important}
+ .konsol-sidebar{transition:transform 300ms cubic-bezier(.22,1,.36,1),width 320ms cubic-bezier(.22,1,.36,1),opacity 240ms ease}
+ .konsol-sidebar>*{min-width:288px}
+ html.sidebar-konsol-tertutup .konsol-sidebar{width:0;opacity:0;pointer-events:none;overflow:hidden}
  .konsol-bar-atas{padding:14px 28px}.konsol-isi{padding:24px 28px}
 }
 @media(min-width:1280px){
  .konsol-isi:has(.konsol-panel-kanan){grid-template-columns:minmax(0,1fr) 330px;align-items:start}
  .konsol-panel-kanan{display:flex;position:sticky;top:92px;flex-direction:column;gap:16px}
 }
+
+/* Sidebar konsol terang: putih biru muda teks navy. Gelap tetap navy. */
+html:not(.gelap) .konsol-sidebar{background:linear-gradient(180deg,#ffffff,#eef6ff 55%,#e2efff);color:#172554;box-shadow:18px 0 44px rgb(30 64 175/.14);border-right:1px solid #dbeafe}
+html:not(.gelap) .konsol-sidebar .text-white{color:#172554}
+html:not(.gelap) .konsol-sidebar .text-sky-200\/70,html:not(.gelap) .konsol-sidebar .text-sky-200\/60{color:#5b729e}
+html:not(.gelap) .konsol-sidebar .text-sky-100{color:#1e40af}
+html:not(.gelap) .konsol-sidebar .border-white\/10{border-color:#dbeafe}
+html:not(.gelap) .konsol-sidebar .bg-white\/5{background:rgb(125 211 252/.16)}
+html:not(.gelap) .konsol-menu{color:#3d5480}
+html:not(.gelap) .konsol-menu:hover{background:rgb(125 211 252/.22);color:#172554}
+html:not(.gelap) .konsol-menu.aktif{background:linear-gradient(90deg,rgb(125 211 252/.5),rgb(37 99 235/.16));color:#172554;box-shadow:inset 3px 0 0 #1d4ed8}
+html:not(.gelap) .konsol-lencana{background:#1d4ed8;color:#fff}
+html:not(.gelap) .konsol-submenu a{color:#5b729e}
+html:not(.gelap) .konsol-submenu a:hover,html:not(.gelap) .konsol-submenu a.aktif{color:#1e40af}
+.konsol-mode-ikon{display:flex;width:44px;height:44px;flex-shrink:0;align-items:center;justify-content:center;border-radius:14px;background:linear-gradient(145deg,#1e3a6e,#172554);color:#7dd3fc;box-shadow:0 8px 18px rgb(23 37 84/.28);transition:transform .2s,box-shadow .2s}
+.konsol-mode-ikon:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgb(23 37 84/.34)}
+.konsol-mode-ikon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.konsol-mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:16px;border:1px solid rgb(255 255 255/.14);border-radius:99px;padding:4px;background:rgb(255 255 255/.06)}
+.konsol-mode button{width:100%;border-radius:99px;padding:7px 10px;font-size:12px;font-weight:700;color:#bae6fd;transition:background .2s,color .2s}
+.konsol-mode button.aktif{background:#7dd3fc;color:#172554}
+html:not(.gelap) .konsol-mode{border-color:#bfdbfe;background:rgb(125 211 252/.18)}
+html:not(.gelap) .konsol-mode button{color:#1e40af}
+html:not(.gelap) .konsol-mode button.aktif{background:#1d4ed8;color:#fff}
+.konsol-sidebar .konsol-nav{padding:14px 12px}
+.konsol-sidebar .konsol-menu{min-height:46px}
+#saklar-sidebar-konsol{display:none}
+@media(min-width:768px){#saklar-sidebar-konsol{display:flex}}
 @media(prefers-reduced-motion:reduce){.konsol-sidebar,.konsol-menu,.konsol-chevron{transition:none}.konsol-submenu{animation:none}}

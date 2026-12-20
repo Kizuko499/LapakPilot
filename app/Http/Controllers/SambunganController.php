@@ -10,7 +10,8 @@ class SambunganController extends Controller {
             'sambungan' => $svc->semua($toko),
             'jurnal' => JurnalSambungan::where('store_id', $toko->id)->latest()->take(20)->get(),
             'telegramSiap' => (bool) config('services.telegram.bot_token'),
-            'whatsappSiap' => (bool) (config('services.whatsapp.access_token') && config('services.whatsapp.phone_number_id'))]);
+            'whatsappSiap' => (bool) (config('services.whatsapp.access_token') && config('services.whatsapp.phone_number_id')),
+            'emailSiap' => $svc->pengirimEmailAktif(), 'driveSiap' => $svc->driveOauthSiap()]);
     }
     public function kode(Request $request, string $channel, SambunganService $svc) {
         $s = $svc->satu($this->tokoAktif(), $channel);
@@ -33,7 +34,20 @@ class SambunganController extends Controller {
     public function pengaturan(Request $request, string $channel, SambunganService $svc) {
         $data = $request->validate(['jam_tenang_mulai' => ['nullable', 'date_format:H:i'], 'jam_tenang_selesai' => ['nullable', 'date_format:H:i']]);
         $s = $svc->satu($this->tokoAktif(), $channel);
-        $s->update(['notifikasi_aktif' => $request->boolean('notifikasi_aktif'),
+        $pengaturan = $s->pengaturan ?? [];
+        if ($channel === 'email') {
+            foreach (array_keys(\App\Services\Sambungan\SambunganService::JENIS_EMAIL) as $jenis) {
+                $pengaturan['jenis_' . $jenis] = $request->boolean('jenis.' . $jenis);
+            }
+        }
+        if ($channel === 'drive') {
+            foreach (array_keys(\App\Services\Sambungan\SambunganService::SAKLAR_DRIVE) as $saklar) {
+                $pengaturan[$saklar] = $request->boolean('saklar.' . $saklar);
+            }
+            // Tulis, ubah, dan hapus berkas selalu wajib persetujuan penjual.
+            $pengaturan['tulis_perlu_persetujuan'] = true;
+        }
+        $s->update(['pengaturan' => $pengaturan, 'notifikasi_aktif' => $request->boolean('notifikasi_aktif'),
             'jam_tenang_mulai' => $data['jam_tenang_mulai'] ?? null,
             'jam_tenang_selesai' => $data['jam_tenang_selesai'] ?? null]);
         $svc->jurnal($s, 'pengaturan', 'ok', 'Saklar notifikasi dan jam tenang diperbarui pemilik.');
@@ -42,5 +56,46 @@ class SambunganController extends Controller {
     public function uji(string $channel, SambunganService $svc) {
         $hasil = $svc->uji($svc->satu($this->tokoAktif(), $channel));
         return back()->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
+    }
+    public function email(Request $request, SambunganService $svc) {
+        $data = $request->validate(['email' => ['required', 'email', 'max:190']]);
+        $hasil = $svc->hubungkanEmail($svc->satu($this->tokoAktif(), 'email'), strtolower(trim($data['email'])));
+        return back()->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
+    }
+    public function verifikasiEmail(Request $request, SambunganService $svc) {
+        $data = $request->validate(['kode' => ['required', 'string', 'max:12']]);
+        $hasil = $svc->verifikasiEmail($svc->satu($this->tokoAktif(), 'email'), $data['kode']);
+        return back()->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
+    }
+    public function pilihanDrive(Request $request, SambunganService $svc) {
+        $data = $request->validate(['lingkup' => ['required', 'in:folder,semua'],
+            'folder_nama' => ['nullable', 'string', 'max:190', 'required_if:lingkup,folder'],
+            'folder_id' => ['nullable', 'string', 'max:190']]);
+        $hasil = $svc->simpanPilihanDrive($svc->satu($this->tokoAktif(), 'drive'), $data['lingkup'],
+            $data['folder_nama'] ?? null, $data['folder_id'] ?? null);
+        return back()->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
+    }
+    public function oauthDrive(Request $request, SambunganService $svc) {
+        $s = $svc->satu($this->tokoAktif(), 'drive');
+        $state = bin2hex(random_bytes(24));
+        $url = $svc->urlOauthDrive($s, $state);
+        if (! $url) {
+            $svc->jurnal($s, 'oauth', 'persiapan', 'OAuth Drive belum bisa dimulai, kredensial Google belum diatur di env server.');
+            return back()->with('gagal', 'Fondasi persiapan: kredensial OAuth Google belum diatur di env server, Drive belum terhubung.');
+        }
+        $request->session()->put('drive_oauth_state', hash('sha256', $state));
+        $s->update(['status' => $s->status === 'terhubung' ? 'terhubung' : 'menunggu_oauth']);
+        return redirect()->away($url);
+    }
+    public function callbackDrive(Request $request, SambunganService $svc) {
+        $s = $svc->satu($this->tokoAktif(), 'drive');
+        $state = (string) $request->query('state', '');
+        $tersimpan = (string) $request->session()->pull('drive_oauth_state', '');
+        if (! $tersimpan || ! hash_equals($tersimpan, hash('sha256', $state)) || ! $request->query('code')) {
+            $svc->jurnal($s, 'oauth', 'gagal', 'Callback OAuth Drive ditolak, state tidak cocok atau kode kosong.');
+            return redirect('/sambungan')->with('gagal', 'OAuth Google Drive ditolak, coba hubungkan lagi dari Pusat Sambungan.');
+        }
+        $hasil = $svc->selesaikanOauthDrive($s, (string) $request->query('code'));
+        return redirect('/sambungan')->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
     }
 }

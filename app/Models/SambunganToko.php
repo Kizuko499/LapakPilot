@@ -4,9 +4,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
 class SambunganToko extends Model {
     protected $table = 'sambungan_toko';
-    protected $fillable = ['store_id','channel','status','external_id','external_label','webhook_url_encrypted','notifikasi_aktif','jam_tenang_mulai','jam_tenang_selesai','kode_hash','kode_kedaluwarsa_at','terhubung_pada','terakhir_uji_pada'];
-    protected $hidden = ['webhook_url_encrypted','kode_hash'];
-    protected $casts = ['notifikasi_aktif' => 'boolean', 'kode_kedaluwarsa_at' => 'datetime', 'terhubung_pada' => 'datetime', 'terakhir_uji_pada' => 'datetime'];
+    protected $fillable = ['store_id','channel','status','external_id','external_label','webhook_url_encrypted','notifikasi_aktif','jam_tenang_mulai','jam_tenang_selesai','kode_hash','kode_kedaluwarsa_at','terhubung_pada','terakhir_uji_pada','pengaturan','token_encrypted','lingkup','folder_id','folder_nama'];
+    protected $hidden = ['webhook_url_encrypted','kode_hash','token_encrypted'];
+    protected $casts = ['notifikasi_aktif' => 'boolean', 'kode_kedaluwarsa_at' => 'datetime', 'terhubung_pada' => 'datetime', 'terakhir_uji_pada' => 'datetime', 'pengaturan' => 'array'];
     public function store() { return $this->belongsTo(Store::class); }
     public function jurnal() { return $this->hasMany(JurnalSambungan::class, 'sambungan_id'); }
     public function webhookUrl(): ?string {
@@ -19,7 +19,16 @@ class SambunganToko extends Model {
         $host = parse_url($url, PHP_URL_HOST) ?: 'discord.com';
         return 'https://' . $host . '/api/webhooks/••••' . substr($url, -4);
     }
+    public function tokenDrive(): ?array {
+        if (! $this->token_encrypted) return null;
+        try { $data = json_decode(Crypt::decryptString($this->token_encrypted), true); return is_array($data) ? $data : null; }
+        catch (\Throwable) { return null; }
+    }
+    public function saklar(string $kunci, bool $bawaan = true): bool {
+        $nilai = ($this->pengaturan ?? [])[$kunci] ?? null;
+        return $nilai === null ? $bawaan : (bool) $nilai;
+    }
     public function labelStatus(): string {
-        return ['belum' => 'Belum terhubung', 'terhubung' => 'Terhubung', 'terputus' => 'Terputus', 'demo' => 'Demo, API belum aktif'][$this->status] ?? $this->status;
+        return ['belum' => 'Belum terhubung', 'terhubung' => 'Terhubung', 'terputus' => 'Terputus', 'demo' => 'Demo, API belum aktif', 'persiapan' => 'Fondasi persiapan', 'menunggu_verifikasi' => 'Menunggu verifikasi', 'menunggu_oauth' => 'Menunggu OAuth'][$this->status] ?? $this->status;
     }
 }

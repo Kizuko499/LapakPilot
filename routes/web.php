@@ -90,6 +90,11 @@ Route::middleware('penjual')->group(function () {
     Route::post('/pagar', [GuardrailController::class, 'update']);
     Route::get('/sambungan', [SambunganController::class, 'index']);
     Route::post('/sambungan/discord', [SambunganController::class, 'discord']);
+    Route::post('/sambungan/email', [SambunganController::class, 'email']);
+    Route::post('/sambungan/email/verifikasi', [SambunganController::class, 'verifikasiEmail']);
+    Route::post('/sambungan/drive/pilihan', [SambunganController::class, 'pilihanDrive']);
+    Route::get('/sambungan/drive/oauth', [SambunganController::class, 'oauthDrive']);
+    Route::get('/sambungan/drive/callback', [SambunganController::class, 'callbackDrive']);
     Route::post('/sambungan/{channel}/kode', [SambunganController::class, 'kode']);
     Route::post('/sambungan/{channel}/putuskan', [SambunganController::class, 'putuskan']);
     Route::post('/sambungan/{channel}/pengaturan', [SambunganController::class, 'pengaturan']);

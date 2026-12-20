@@ -54,6 +54,22 @@ class AsistenToko {
         if (str_contains($p, 'minggu')) { $sejak = now()->subDays(7); $label = '7 hari terakhir'; }
         if (str_contains($p, 'hari ini')) { $sejak = now()->startOfDay(); $label = 'hari ini'; }
 
+        if (preg_match('/sambungan|google drive|\bdrive\b|folder|email otomatis|notifikasi email/', $p)) {
+            $semua = \App\Models\SambunganToko::where('store_id', $store->id)->get()->keyBy('channel');
+            $email = $semua->get('email'); $drive = $semua->get('drive');
+            $teksEmail = $email
+                ? 'Email ' . $email->labelStatus() . ($email->external_label ? ' (' . $email->external_label . ')' : '')
+                : 'Email fondasi persiapan, belum ada alamat tercatat';
+            if ($email && $email->status !== 'terhubung') $teksEmail .= ', pengirim email dan verifikasi belum tuntas jadi belum ada email terkirim';
+            $lingkup = $drive?->lingkup === 'semua' ? 'semua folder Drive'
+                : ($drive?->folder_nama ? 'folder pilihan ' . $drive->folder_nama : 'folder pilihan belum ditentukan');
+            $teksDrive = $drive
+                ? 'Google Drive ' . $drive->labelStatus() . ', akses ' . $lingkup
+                : 'Google Drive fondasi persiapan, akses folder pilihan belum ditentukan';
+            if (! $drive || $drive->status !== 'terhubung') $teksDrive .= ', OAuth belum tuntas jadi AI belum membaca berkas Drive';
+            return 'Status sambungan ' . $store->name . ': ' . $teksEmail . '. ' . $teksDrive
+                . '. Atur di menu Sambungan. Token akses tidak pernah saya tampilkan, dan menulis, mengubah, atau menghapus berkas Drive selalu wajib persetujuanmu dulu.';
+        }
         if (str_contains($p, 'stok') || str_contains($p, 'restock') || str_contains($p, 'habis')) {
             $kritis = $store->products()->where('is_active', true)->where('stock', '<=', 3)->orderBy('stock')->get();
             if ($kritis->isEmpty()) return 'Stok semua produk aktif di ' . $store->name . ' aman, tidak ada yang 3 pcs ke bawah.';

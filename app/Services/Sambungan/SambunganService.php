@@ -8,15 +8,20 @@ use App\Models\SambunganToko;
 use App\Models\Store;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 class SambunganService {
-    public const CHANNEL = ['telegram', 'discord', 'whatsapp'];
+    public const CHANNEL = ['telegram', 'discord', 'whatsapp', 'email', 'drive'];
+    public const JENIS_EMAIL = ['pesanan' => 'Pesanan baru', 'deal' => 'Deal menunggu persetujuan',
+        'nego' => 'Nego lanjutan', 'stok' => 'Stok menipis', 'rekap' => 'Rekap harian dan mingguan', 'ulasan' => 'Ulasan baru'];
+    public const SAKLAR_DRIVE = ['baca_katalog' => 'AI membaca katalog dari folder pilihan',
+        'ekspor_rekap' => 'Ekspor rekap ke folder pilihan', 'ekspor_invoice' => 'Ekspor invoice ke folder pilihan'];
     public function semua(Store $store) {
         foreach (self::CHANNEL as $channel) {
             SambunganToko::firstOrCreate(['store_id' => $store->id, 'channel' => $channel],
-                ['status' => $channel === 'whatsapp' ? 'demo' : 'belum']);
+                ['status' => $channel === 'whatsapp' ? 'demo' : (in_array($channel, ['email', 'drive'], true) ? 'persiapan' : 'belum')]);
         }
-        return SambunganToko::where('store_id', $store->id)->orderByRaw("CASE channel WHEN 'telegram' THEN 1 WHEN 'discord' THEN 2 ELSE 3 END")->get()->keyBy('channel');
+        return SambunganToko::where('store_id', $store->id)->orderByRaw("CASE channel WHEN 'telegram' THEN 1 WHEN 'discord' THEN 2 WHEN 'whatsapp' THEN 3 WHEN 'email' THEN 4 ELSE 5 END")->get()->keyBy('channel');
     }
     public function satu(Store $store, string $channel): SambunganToko {
         abort_unless(in_array($channel, self::CHANNEL, true), 404);
@@ -50,9 +55,11 @@ class SambunganService {
         return true;
     }
     public function putuskan(SambunganToko $s): void {
-        $s->update(['status' => $s->channel === 'whatsapp' ? 'demo' : 'terputus', 'external_id' => null,
-            'external_label' => null, 'webhook_url_encrypted' => null, 'kode_hash' => null, 'kode_kedaluwarsa_at' => null]);
-        $this->jurnal($s, 'diputuskan', 'ok', 'Sambungan diputuskan pemilik, rahasia webhook dihapus.');
+        $status = $s->channel === 'whatsapp' ? 'demo' : (in_array($s->channel, ['email', 'drive'], true) ? 'persiapan' : 'terputus');
+        $s->update(['status' => $status, 'external_id' => null,
+            'external_label' => null, 'webhook_url_encrypted' => null, 'token_encrypted' => null,
+            'kode_hash' => null, 'kode_kedaluwarsa_at' => null, 'terhubung_pada' => null]);
+        $this->jurnal($s, 'diputuskan', 'ok', 'Sambungan diputuskan pemilik, webhook dan token akses dihapus.');
     }
     public function jamTenang(SambunganToko $s, ?\DateTimeInterface $waktu = null): bool {
         if (! $s->jam_tenang_mulai || ! $s->jam_tenang_selesai) return false;
@@ -72,6 +79,14 @@ class SambunganService {
             $this->jurnal($s, $uji ? 'uji_kirim' : 'notifikasi', 'demo', $pesan);
             return ['ok' => false, 'demo' => true, 'pesan' => $pesan];
         }
+        if ($s->channel === 'drive') {
+            return $this->ujiDrive($s, $uji);
+        }
+        if ($s->channel === 'email' && ! $this->pengirimEmailAktif()) {
+            $pesan = 'Fondasi persiapan: pengirim email belum aktif di server, email belum terkirim.';
+            $this->jurnal($s, $uji ? 'uji_kirim' : 'notifikasi', 'persiapan', $pesan);
+            return ['ok' => false, 'demo' => true, 'pesan' => $pesan];
+        }
         if ($s->status !== 'terhubung') {
             $pesan = 'Sambungan belum terhubung.';
             $this->jurnal($s, $uji ? 'uji_kirim' : 'notifikasi', 'gagal', $pesan);
@@ -86,7 +101,10 @@ class SambunganService {
             return ['ok' => false, 'pesan' => 'Ditahan jam tenang.'];
         }
         try {
-            if ($s->channel === 'discord') {
+            if ($s->channel === 'email') {
+                if (! $s->external_id) throw new \RuntimeException('Alamat email belum terverifikasi');
+                Mail::to($s->external_id)->send(new \App\Mail\NotifikasiSambungan('LapakPilot ' . $s->store->name, $teks));
+            } elseif ($s->channel === 'discord') {
                 $url = $s->webhookUrl();
                 if (! $url) throw new \RuntimeException('Webhook kosong');
                 $isi = $teks . ($approval ? "\nPutuskan di Antrean Persetujuan: " . url('/persetujuan') : '');
@@ -108,7 +126,124 @@ class SambunganService {
             return ['ok' => false, 'pesan' => $e->getMessage()];
         }
         $this->jurnal($s, $uji ? 'uji_kirim' : 'notifikasi', 'ok', 'Pesan terkirim ke ' . ucfirst($s->channel) . '.');
-        return ['ok' => true, 'pesan' => 'Pesan uji terkirim ke ' . ucfirst($s->channel) . '.'];
+        return ['ok' => true, 'pesan' => ($uji ? 'Pesan uji terkirim ke ' : 'Pesan terkirim ke ') . ucfirst($s->channel) . '.'];
+    }
+
+    public function pengirimEmailAktif(): bool {
+        $mailer = (string) config('mail.default', 'log');
+        if (in_array($mailer, ['', 'log', 'array'], true)) return false;
+        if ($mailer === 'smtp') {
+            return (bool) (config('mail.mailers.smtp.host') && config('mail.mailers.smtp.username') && config('mail.mailers.smtp.password'));
+        }
+        return true;
+    }
+    public function hubungkanEmail(SambunganToko $s, string $email): array {
+        $kode = (string) random_int(100000, 999999);
+        $s->update(['status' => 'menunggu_verifikasi', 'external_id' => $email, 'external_label' => $email,
+            'kode_hash' => hash('sha256', $kode), 'kode_kedaluwarsa_at' => now()->addMinutes(60), 'terhubung_pada' => null]);
+        if (! $this->pengirimEmailAktif()) {
+            $pesan = 'Alamat tercatat, status fondasi persiapan. Pengirim email belum aktif, kode verifikasi belum terkirim.';
+            $this->jurnal($s, 'verifikasi_email', 'persiapan', $pesan);
+            return ['ok' => false, 'pesan' => $pesan];
+        }
+        try {
+            Mail::to($email)->send(new \App\Mail\NotifikasiSambungan('Kode verifikasi email LapakPilot',
+                'Kode verifikasi email LapakPilot untuk ' . $s->store->name . ': ' . $kode . '. Berlaku 60 menit, jangan bagikan ke siapa pun.'));
+        } catch (\Throwable $e) {
+            $this->jurnal($s, 'verifikasi_email', 'gagal', 'Kode verifikasi gagal dikirim: ' . $e->getMessage());
+            return ['ok' => false, 'pesan' => 'Kode verifikasi gagal dikirim, periksa pengirim email server.'];
+        }
+        $this->jurnal($s, 'verifikasi_email', 'ok', 'Kode verifikasi dikirim ke alamat email toko.');
+        return ['ok' => true, 'pesan' => 'Kode verifikasi dikirim ke email toko, berlaku 60 menit.'];
+    }
+    public function verifikasiEmail(SambunganToko $s, string $kode): array {
+        if ($s->status !== 'menunggu_verifikasi' || ! $s->kode_hash || ! $s->kode_kedaluwarsa_at
+            || $s->kode_kedaluwarsa_at->isPast() || ! hash_equals($s->kode_hash, hash('sha256', trim($kode)))) {
+            $this->jurnal($s, 'verifikasi_email', 'gagal', 'Kode verifikasi salah atau kedaluwarsa.');
+            return ['ok' => false, 'pesan' => 'Kode verifikasi salah atau kedaluwarsa.'];
+        }
+        $s->update(['status' => 'terhubung', 'kode_hash' => null, 'kode_kedaluwarsa_at' => null, 'terhubung_pada' => now()]);
+        $this->jurnal($s, 'terhubung', 'ok', 'Email toko terverifikasi dan terhubung.');
+        return ['ok' => true, 'pesan' => 'Email toko terverifikasi dan terhubung.'];
+    }
+    public function driveOauthSiap(): bool {
+        return (bool) (config('services.google_drive.client_id') && config('services.google_drive.client_secret'));
+    }
+    public function simpanPilihanDrive(SambunganToko $s, string $lingkup, ?string $folderNama, ?string $folderId): array {
+        $s->update(['lingkup' => $lingkup,
+            'folder_nama' => $lingkup === 'folder' ? ($folderNama ?: null) : null,
+            'folder_id' => $lingkup === 'folder' ? ($folderId ?: null) : null]);
+        $label = $lingkup === 'semua' ? 'semua folder Drive' : 'folder tertentu' . ($folderNama ? ' (' . $folderNama . ')' : '');
+        if (! $this->driveOauthSiap() && $s->status !== 'terhubung') {
+            $s->update(['status' => 'persiapan']);
+            $pesan = 'Pilihan akses ' . $label . ' tersimpan. Fondasi persiapan: kredensial OAuth Google belum diatur di env server, Drive belum terhubung.';
+            $this->jurnal($s, 'pilihan_folder', 'persiapan', $pesan);
+            return ['ok' => false, 'pesan' => $pesan];
+        }
+        $pesan = 'Pilihan akses ' . $label . ' tersimpan.';
+        $this->jurnal($s, 'pilihan_folder', 'ok', $pesan);
+        return ['ok' => true, 'pesan' => $pesan];
+    }
+    public function urlOauthDrive(SambunganToko $s, string $state): ?string {
+        if (! $this->driveOauthSiap()) return null;
+        $scope = ($s->lingkup === 'semua')
+            ? 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file'
+            : 'https://www.googleapis.com/auth/drive.file';
+        return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query([
+            'client_id' => config('services.google_drive.client_id'),
+            'redirect_uri' => config('services.google_drive.redirect') ?: url('/sambungan/drive/callback'),
+            'response_type' => 'code', 'scope' => $scope . ' email',
+            'access_type' => 'offline', 'prompt' => 'consent', 'state' => $state,
+        ]);
+    }
+    public function selesaikanOauthDrive(SambunganToko $s, string $code): array {
+        if (! $this->driveOauthSiap()) return ['ok' => false, 'pesan' => 'Kredensial OAuth Google belum diatur di env server.'];
+        try {
+            $res = Http::timeout(10)->asForm()->post('https://oauth2.googleapis.com/token', [
+                'client_id' => config('services.google_drive.client_id'),
+                'client_secret' => config('services.google_drive.client_secret'),
+                'code' => $code, 'grant_type' => 'authorization_code',
+                'redirect_uri' => config('services.google_drive.redirect') ?: url('/sambungan/drive/callback'),
+            ]);
+            if (! $res->successful() || ! $res->json('access_token')) throw new \RuntimeException('Google HTTP ' . $res->status());
+            $token = $res->json();
+            $label = 'Akun Google';
+            try {
+                $info = Http::timeout(8)->withToken($token['access_token'])->get('https://openidconnect.googleapis.com/v1/userinfo');
+                if ($info->successful() && $info->json('email')) $label = $info->json('email');
+            } catch (\Throwable) {}
+            $s->update(['status' => 'terhubung', 'external_label' => $label,
+                'token_encrypted' => Crypt::encryptString(json_encode($token)), 'terhubung_pada' => now()]);
+            $this->jurnal($s, 'terhubung', 'ok', 'Google Drive terhubung lewat OAuth, token tersimpan terenkripsi dan tidak ditampilkan.');
+            return ['ok' => true, 'pesan' => 'Google Drive terhubung.'];
+        } catch (\Throwable $e) {
+            $this->jurnal($s, 'terhubung', 'gagal', 'OAuth Google Drive gagal: ' . $e->getMessage());
+            return ['ok' => false, 'pesan' => 'OAuth Google Drive gagal, coba hubungkan lagi.'];
+        }
+    }
+    public function ujiDrive(SambunganToko $s, bool $uji = true): array {
+        $aksi = $uji ? 'uji_akses' : 'akses_drive';
+        if ($s->status !== 'terhubung' || ! ($s->tokenDrive()['access_token'] ?? null)) {
+            $pesan = $this->driveOauthSiap()
+                ? 'Google Drive belum terhubung, selesaikan OAuth dulu. Belum ada berkas yang dibaca.'
+                : 'Fondasi persiapan: kredensial OAuth Google belum diatur di env server, Drive belum terhubung dan belum ada berkas yang dibaca.';
+            $this->jurnal($s, $aksi, 'persiapan', $pesan);
+            return ['ok' => false, 'demo' => true, 'pesan' => $pesan];
+        }
+        try {
+            $params = ['pageSize' => 1, 'fields' => 'files(id,name)'];
+            if ($s->lingkup === 'folder' && $s->folder_id) $params['q'] = "'" . $s->folder_id . "' in parents and trashed = false";
+            $res = Http::timeout(10)->withToken($s->tokenDrive()['access_token'])
+                ->get('https://www.googleapis.com/drive/v3/files', $params);
+            if (! $res->successful()) throw new \RuntimeException('Drive HTTP ' . $res->status());
+            $s->update(['terakhir_uji_pada' => now()]);
+            $pesan = 'Akses Drive terverifikasi untuk ' . ($s->lingkup === 'semua' ? 'semua folder' : 'folder pilihan' . ($s->folder_nama ? ' ' . $s->folder_nama : '')) . '.';
+            $this->jurnal($s, $aksi, 'ok', $pesan);
+            return ['ok' => true, 'pesan' => $pesan];
+        } catch (\Throwable $e) {
+            $this->jurnal($s, $aksi, 'gagal', 'Akses Drive gagal: ' . $e->getMessage());
+            return ['ok' => false, 'pesan' => 'Akses Drive gagal, hubungkan ulang OAuth.'];
+        }
     }
     public function teksRingkasan(Store $store): string {
         $pesanan = Order::where('store_id', $store->id)->count();
