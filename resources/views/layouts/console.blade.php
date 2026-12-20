@@ -25,6 +25,23 @@
         'kotak' => '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21l3.5-4"/>',
         'bantuan' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.8h.01"/>',
     ];
+    $ikonAnak = [
+        'Semua pesanan' => '<path d="M4 6h16M4 12h16M4 18h10"/>',
+        'Menunggu bayar' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+        'Dibayar' => '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15l2 2 4-4"/>',
+        'Dikemas' => '<path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8M12 12.5V20"/>',
+        'Dikirim' => '<path d="M2.5 6h11v11h-11zM13.5 10h4l3.5 3.5V17h-7.5"/><circle cx="6.5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/>',
+        'Selesai' => '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+        'Semua produk' => '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+        'Tambah produk' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+        'Stok menipis' => '<path d="M12 4L2.8 20h18.4z"/><path d="M12 10v4.5M12 17.3h.01"/>',
+        'Kupon Promo' => '<path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2.5a2.5 2.5 0 000 5V18a2 2 0 01-2 2H6a2 2 0 01-2-2v-2.5a2.5 2.5 0 000-5z"/><path d="M9.5 9.5l5 5M9.3 9.3h.01M14.7 14.7h.01"/>',
+        'Pagar harga dan jam kerja' => '<path d="M12 3l7 2.8V11c0 4.2-2.9 7-7 9-4.1-2-7-4.8-7-9V5.8z"/><path d="M12 8v4l2.5 1.5"/>',
+        'Asisten Pemilik' => '<path d="M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
+        'Statistik Agen' => '<path d="M4 20h16"/><path d="M7 20v-6M12 20V7M17 20v-9"/>',
+        'Audit Margin' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 13.5v-3M10.5 13.5V8M13 13.5v-2"/>',
+        'Pemasok' => '<path d="M3 21V9l9-5 9 5v12"/><path d="M3 21h18M8 21v-6h8v6M8 12h.01M12 12h.01M16 12h.01"/>',
+    ];
     $lencana = $lpLencana ?? [];
     $menu = [
         ['label' => 'Ringkasan', 'url' => '/konsol', 'ikon' => 'ringkasan', 'aktif' => request()->is('konsol')],
@@ -88,7 +105,7 @@
                         </summary>
                         <div class="konsol-submenu">
                             @foreach ($item['anak'] as [$labelAnak, $urlAnak])
-                                <a href="{{ $urlAnak }}" class="{{ request()->fullUrlIs(url($urlAnak)) ? 'aktif' : '' }}"><span></span>{{ $labelAnak }}</a>
+                                <a href="{{ $urlAnak }}" class="{{ request()->fullUrlIs(url($urlAnak)) ? 'aktif' : '' }}"><svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikonAnak[$labelAnak] ?? '<circle cx="12" cy="12" r="4"/>' !!}</svg>{{ $labelAnak }}</a>
                             @endforeach
                         </div>
                     </details>
