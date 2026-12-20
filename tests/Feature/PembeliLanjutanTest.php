@@ -70,6 +70,7 @@ class PembeliLanjutanTest extends TestCase {
         $this->assertDatabaseHas('toko_diikuti', ['user_id' => $this->pembeli()->id, 'store_id' => $store->id]);
         $this->actingAs($this->pembeli())->get('/toko/' . $store->slug)->assertOk()
             ->assertSee('Mengikuti')->assertSee('pengikut')->assertSee('kabar produk baru di Notifikasi')
+            ->assertSee('Agen AI aktif')->assertSee('Jam agen')->assertSee('Produk ' . $store->name)
             ->assertDontSee('Mengikuti toko ini ·');
         $this->actingAs($this->pembeli())->get('/semua-toko')->assertOk()
             ->assertSee('Mengikuti')->assertSee('Ikuti toko untuk kabar produk baru di Notifikasi.');

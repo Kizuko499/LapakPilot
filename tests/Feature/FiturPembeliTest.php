@@ -97,7 +97,7 @@ class FiturPembeliTest extends TestCase {
         // Pill Bandingkan di kartu produk berlabel terlihat, bukan kotak centang polos.
         // Mode Bandingkan: saklar di kiri, pill kartu tersembunyi sampai mode aktif.
         $this->get('/')->assertOk()->assertSee('label-bandingkan')->assertSee('teks-bandingkan')
-            ->assertSee('saklar-bandingkan')->assertSee('Mode Bandingkan')->assertSee('display:none;top:.45rem', false)
+            ->assertSee('saklar-bandingkan')->assertSee('Mode </span>Bandingkan', false)->assertSee('display:none;top:.45rem', false)
             ->assertSee('Terpilih', false)->assertSee('Urutkan')->assertSee('Harga terendah');
         // Urutan harga terendah benar benar mengurutkan katalog.
         $isi = $this->get('/?urut=harga-rendah')->assertOk()->getContent();
