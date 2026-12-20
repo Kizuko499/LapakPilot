@@ -1,6 +1,6 @@
 @extends('layouts.console')
 @section('content')
-<div class="max-w-4xl">
+<div>
     <p class="text-sm leading-relaxed text-slate-500">Pembeli mengajukan lanjut nego dari harga terakhir sesudah deal gagal atau kedaluwarsa. Nego hanya dibuka lagi sesudah kamu menyetujui di menu ini.</p>
     <div class="mt-4 space-y-3">
     @forelse ($daftar as $n)
@@ -29,7 +29,7 @@
             @endif
         </div>
     @empty
-        <p class="rounded-3xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Belum ada pengajuan lanjut nego dari pembeli.</p>
+        <p class="rounded-3xl border border-dashed border-slate-300 bg-white px-4 py-10 text-center text-sm text-slate-500">Belum ada pengajuan lanjut nego dari pembeli.</p>
     @endforelse
     </div>
 </div>

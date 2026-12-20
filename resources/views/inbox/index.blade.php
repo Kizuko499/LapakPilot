@@ -1,6 +1,6 @@
 @extends('layouts.console')
 @section('content')
-<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
     <div class="rounded-xl bg-white p-5 shadow-sm lg:col-span-2">
         <p class="font-semibold text-lp-deep">Percakapan masuk</p>
         @forelse ($conversations as $c)

@@ -119,11 +119,6 @@
             @endforeach
         </nav>
         <div class="mt-auto border-t border-white/10 p-5 text-sm">
-            <div class="konsol-mode" role="group" aria-label="Mode tampilan konsol">
-                <form method="POST" action="/toko/pengaturan/saklar">@csrf<input type="hidden" name="mode_tampilan" value="terang"><button type="submit" class="{{ ! $gelap ? 'aktif' : '' }}" aria-pressed="{{ ! $gelap ? 'true' : 'false' }}">☀ Terang</button></form>
-                <form method="POST" action="/toko/pengaturan/saklar">@csrf<input type="hidden" name="mode_tampilan" value="gelap"><button type="submit" class="{{ $gelap ? 'aktif' : '' }}" aria-pressed="{{ $gelap ? 'true' : 'false' }}">☾ Gelap</button></form>
-            </div>
-
             @auth
                 <div class="flex items-center gap-3">
                     @include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])
@@ -143,7 +138,7 @@
         <header class="konsol-bar-atas">
             <button id="buka-drawer-konsol" type="button" class="konsol-tombol-atas md:hidden" aria-label="Buka menu penjual" aria-controls="sidebar-konsol" aria-expanded="false">☰</button>
             <button id="saklar-sidebar-konsol" type="button" class="konsol-tombol-atas" aria-label="Tutup sidebar penjual" aria-controls="sidebar-konsol" aria-expanded="true" title="Tutup atau buka sidebar">‹</button>
-            <div class="min-w-0 shrink-0">
+            <div class="min-w-0 flex-1 lg:flex-none">
                 <h1 class="font-display truncate text-lg font-bold text-slate-900">{{ $title ?? 'Konsol' }}</h1>
                 <p class="hidden truncate text-xs text-slate-500 sm:block">{{ $lpStore->name ?? 'Toko' }} · keputusan sensitif selalu oleh pemilik</p>
             </div>
@@ -168,7 +163,7 @@
                 </button>
             </form>
             @auth
-                <a href="/pagar" aria-label="Pengaturan agen {{ auth()->user()->name }}">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])</a>
+                <a href="/pagar" class="hidden shrink-0 sm:block" aria-label="Pengaturan agen {{ auth()->user()->name }}">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])</a>
             @endauth
         </header>
         <div class="konsol-isi">

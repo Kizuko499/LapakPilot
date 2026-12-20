@@ -608,15 +608,14 @@ html:not(.gelap) .konsol-menu.aktif{background:linear-gradient(90deg,rgb(125 211
 html:not(.gelap) .konsol-lencana{background:#1d4ed8;color:#fff}
 html:not(.gelap) .konsol-submenu a{color:#5b729e}
 html:not(.gelap) .konsol-submenu a:hover,html:not(.gelap) .konsol-submenu a.aktif{color:#1e40af}
-.konsol-mode-ikon{display:flex;width:44px;height:44px;flex-shrink:0;align-items:center;justify-content:center;border-radius:14px;background:linear-gradient(145deg,#1e3a6e,#172554);color:#7dd3fc;box-shadow:0 8px 18px rgb(23 37 84/.28);transition:transform .2s,box-shadow .2s}
-.konsol-mode-ikon:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgb(23 37 84/.34)}
-.konsol-mode-ikon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.konsol-mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:16px;border:1px solid rgb(255 255 255/.14);border-radius:99px;padding:4px;background:rgb(255 255 255/.06)}
-.konsol-mode button{width:100%;border-radius:99px;padding:7px 10px;font-size:12px;font-weight:700;color:#bae6fd;transition:background .2s,color .2s}
-.konsol-mode button.aktif{background:#7dd3fc;color:#172554}
-html:not(.gelap) .konsol-mode{border-color:#bfdbfe;background:rgb(125 211 252/.18)}
-html:not(.gelap) .konsol-mode button{color:#1e40af}
-html:not(.gelap) .konsol-mode button.aktif{background:#1d4ed8;color:#fff}
+/* Saklar mode konsol hanya tombol ikon matahari bulan di bar atas.
+   Terang: putih biru muda ikon biru tua, selaras tombol lonceng.
+   Gelap: navy ikon biru langit. Bar pill Terang Gelap di sidebar dihapus. */
+.konsol-mode-ikon{display:flex;width:42px;height:42px;flex-shrink:0;align-items:center;justify-content:center;border:1px solid #dbeafe;border-radius:14px;background:linear-gradient(145deg,#ffffff,#e0f2fe);color:#1d4ed8;box-shadow:0 6px 14px rgb(29 78 216/.12);transition:transform .2s,box-shadow .2s,background .2s,color .2s}
+.konsol-mode-ikon:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgb(29 78 216/.18)}
+html.gelap .konsol-mode-ikon{border-color:#24365a;background:linear-gradient(145deg,#1e3a6e,#172554);color:#7dd3fc;box-shadow:0 8px 18px rgb(23 37 84/.34)}
+html.gelap .konsol-mode-ikon:hover{box-shadow:0 10px 22px rgb(23 37 84/.42)}
+.konsol-mode-ikon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .konsol-sidebar .konsol-nav{padding:14px 12px}
 .konsol-sidebar .konsol-menu{min-height:46px}
 
@@ -637,4 +636,9 @@ html.gelap .lp-page-nomor:hover,html.gelap .lp-page-panah:hover{background:#1e3a
 html.gelap .lp-page-ke{color:#b9c8e2}
 #saklar-sidebar-konsol{display:none}
 @media(min-width:768px){#saklar-sidebar-konsol{display:flex}}
+/* Standar sejajar konsol penjual: tombol tambah HP kotak sama dengan tombol
+   ikon lain, fokus keyboard terlihat, isian formulir minimal 42px. */
+@media(max-width:639px){.konsol-tambah{display:flex;width:42px;height:42px;align-items:center;justify-content:center;padding:0;border-radius:14px;font-size:20px}}
+.konsol-shell :focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+.konsol-isi input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.konsol-isi select{min-height:42px}
 @media(prefers-reduced-motion:reduce){.konsol-sidebar,.konsol-menu,.konsol-chevron{transition:none}.konsol-submenu{animation:none}}

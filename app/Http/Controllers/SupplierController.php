@@ -11,7 +11,7 @@ class SupplierController extends Controller
     public function index()
     {
         $store = $this->tokoAktif();
-        return view('pemasok.index', ['store' => $store,
+        return view('pemasok.index', ['title' => 'Pemasok', 'store' => $store,
             'suppliers' => $store->suppliers()->with('product')->orderBy('name')->get(),
             'purchaseOrders' => $store->purchaseOrders()->with(['supplier', 'product'])->latest()->limit(50)->get()]);
     }
@@ -19,7 +19,7 @@ class SupplierController extends Controller
     public function create()
     {
         $store = $this->tokoAktif();
-        return view('pemasok.form', ['store' => $store, 'supplier' => new Supplier(),
+        return view('pemasok.form', ['title' => 'Tambah Pemasok', 'store' => $store, 'supplier' => new Supplier(),
             'products' => $store->products()->where('is_active', true)->orderBy('name')->get()]);
     }
 
@@ -34,7 +34,7 @@ class SupplierController extends Controller
     {
         $this->pastikanMilikToko($supplier);
         $store = $this->tokoAktif();
-        return view('pemasok.form', ['store' => $store, 'supplier' => $supplier,
+        return view('pemasok.form', ['title' => 'Ubah Pemasok', 'store' => $store, 'supplier' => $supplier,
             'products' => $store->products()->where('is_active', true)->orderBy('name')->get()]);
     }
 

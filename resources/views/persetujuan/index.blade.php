@@ -60,7 +60,7 @@
                 </div>
             </div>
         @empty
-            @include('partials.kosong', ['judul' => 'Tidak ada yang menunggu', 'teks' => 'Semua chat sedang ditangani agen di dalam pagar. Keputusan baru muncul di sini begitu ada hal sensitif.'])
+            <div class="lg:col-span-2">@include('partials.kosong', ['judul' => 'Tidak ada yang menunggu', 'teks' => 'Semua chat sedang ditangani agen di dalam pagar. Keputusan baru muncul di sini begitu ada hal sensitif.'])</div>
         @endforelse
     </div>
 </div>

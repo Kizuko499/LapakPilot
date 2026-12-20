@@ -24,7 +24,8 @@ class SambunganEmailDriveTest extends TestCase {
             ->assertSee('AI membaca katalog')->assertSee('Ekspor invoice')
             ->assertSee('id="saklar-sidebar-konsol"', false)
             ->assertSee('lp-sidebar-konsol', false)
-            ->assertSee('☀ Terang')->assertSee('☾ Gelap')
+            ->assertDontSee('☀ Terang')->assertDontSee('☾ Gelap')
+            ->assertSee('konsol-mode-ikon', false)
             ->assertSee('Jurnal Sambungan');
         $this->assertDatabaseHas('sambungan_toko', ['channel' => 'email', 'status' => 'persiapan']);
         $this->assertDatabaseHas('sambungan_toko', ['channel' => 'drive', 'status' => 'persiapan']);

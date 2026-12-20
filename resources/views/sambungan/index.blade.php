@@ -21,7 +21,7 @@
         </div>
     @endif
 </div>
-<div class="mt-4 grid gap-4 xl:grid-cols-3">
+<div class="mt-4 grid items-start gap-4 lg:grid-cols-2">
 @foreach ($meta as $channel => [$judul, $keterangan])
     @php $s = $sambungan[$channel]; @endphp
     <section class="rise rounded-2xl bg-white p-5 shadow-sm" data-sambungan="{{ $channel }}">

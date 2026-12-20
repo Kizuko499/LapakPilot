@@ -1,6 +1,6 @@
 @extends('layouts.console')
 @section('content')
-<div class="max-w-2xl rounded-xl bg-white p-6 shadow-sm">
+<div class="rounded-2xl bg-white p-5 shadow-sm sm:p-6">
     <p class="font-semibold text-lp-deep">{{ $supplier->exists ? 'Ubah ' . $supplier->name : 'Pemasok baru' }}</p>
     <form method="POST" action="{{ $supplier->exists ? '/pemasok/' . $supplier->id : '/pemasok' }}" class="mt-4 space-y-4">
         @csrf

@@ -1,7 +1,6 @@
 @extends('layouts.console')
 @section('content')
-<p class="font-display text-xl font-semibold text-lp-ink">Ulasan Pembeli</p>
-<p class="mt-1 text-sm text-slate-500">Balas ulasan pembeli untuk produk tokomu. Balasan tampil di bawah ulasan di halaman produk.</p>
+<p class=" text-sm text-slate-500">Balas ulasan pembeli untuk produk tokomu. Balasan tampil di bawah ulasan di halaman produk.</p>
 <div class="mt-4 space-y-3">
 @forelse ($ulasan as $u)
     <div class="rounded-2xl border border-slate-200 bg-white p-4">
