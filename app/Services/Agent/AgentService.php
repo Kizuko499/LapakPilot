@@ -78,8 +78,11 @@ class AgentService {
         $tanpaGemini = false;
         if ($det['type'] === 'accept') {
             // Pembeli menyetujui harga terakhir agen; tanpa tawaran sebelumnya, harga katalog yang dipakai.
+            // Hanya harga yang benar benar ditawarkan agen (counter/accept).
+            // Meta eskalasi menyimpan lantai pemilik, tidak boleh jadi harga deal.
             $hargaTerakhir = $conv->messages()->where('sender', 'agent')->get()
-                ->filter(fn ($m) => isset($m->meta['agent_price']))->last()?->meta['agent_price'] ?? $conv->product?->price;
+                ->filter(fn ($m) => in_array($m->meta['decision'] ?? null, ['counter', 'accept'], true) && isset($m->meta['agent_price']))
+                ->last()?->meta['agent_price'] ?? $conv->product?->price;
             if ($hargaTerakhir) {
                 [$reply, $tools, $extraMeta] = $this->negotiate($conv, $store, (int) $hargaTerakhir);
             } else {
@@ -261,11 +264,11 @@ class AgentService {
         elseif (preg_match('/beli\s+(\d+)/i', $pesanTerakhir, $mq)) $qty = max(1, (int) $mq[1]);
         $qty = min($qty, max(1, $product->stock));
         $guardrail = $store->guardrail ?? new \App\Models\Guardrail([
-            'max_discount_percent' => 20, 'autonomous_order_limit' => 500000,
+            'max_discount_percent' => 20, 'auto_order_limit' => 500000,
             'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false, 'reply_approval' => false,
         ]);
         $negoMsgs = $conv->messages()->where('sender', 'agent')->get()
-            ->filter(fn ($m) => isset($m->meta['agent_price']));
+            ->filter(fn ($m) => in_array($m->meta['decision'] ?? null, ['counter', 'accept'], true) && isset($m->meta['agent_price']));
         $round = $negoMsgs->count() + 1;
         $lastPrice = $negoMsgs->last()?->meta['agent_price'] ?? null;
         $r = $this->hitungTawaran->hitung($product, $guardrail, $offer, $round, $lastPrice);
@@ -322,7 +325,8 @@ class AgentService {
             $this->log($conv, 'tool:eskalasi', ['tawaran' => $offer], $r['reason'], 'menunggu persetujuan pemilik');
             $reply = "Harga segitu sudah di bawah batas yang dikasih pemilik, Kak. Saya tanyakan dulu ke pemiliknya, mohon ditunggu sebentar ya.";
         }
-        $msg = ['tools' => isset($logOrder) ? [$logId, $logOrder] : [$logId], 'agent_price' => $r['agent_price'], 'decision' => $r['decision']];
+        $msg = ['tools' => isset($logOrder) ? [$logId, $logOrder] : [$logId], 'decision' => $r['decision']];
+        if ($r['decision'] !== 'escalate') $msg['agent_price'] = $r['agent_price'];
         if ($orderId) $msg['order_id'] = $orderId;
         if ($approvalId) $msg['approval_id'] = $approvalId;
         // simpan konteks harga pada pesan agen lewat meta ditangani pemanggil; di sini kembalikan reply + log

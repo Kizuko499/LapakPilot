@@ -398,8 +398,18 @@ class ShopController extends Controller {
     public function orderCancel(\App\Models\Order $order) {
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
         abort_unless($order->status === 'created', 403);
-        $order->update(['status' => 'cancelled']);
-        if ($order->product) $order->product->increment('stock', $order->qty);
+        // Kunci baris dan cek ulang di dalam transaksi: klik ganda atau
+        // balapan dengan kedaluwarsa deal tidak mengembalikan stok dua kali.
+        DB::transaction(function () use ($order) {
+            $o = \App\Models\Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $o || $o->user_id !== auth()->id() || $o->status !== 'created') return;
+            $o->update(['status' => 'cancelled']);
+            $produk = $o->product_id ? Product::whereKey($o->product_id)->lockForUpdate()->first() : null;
+            if ($produk) {
+                $produk->increment('stock', $o->qty);
+                $produk->decrement('sold_count', min($o->qty, max(0, $produk->sold_count)));
+            }
+        });
         return back()->with('sukses', 'Pesanan dibatalkan dan stok dikembalikan.');
     }
 
@@ -568,19 +578,27 @@ class ShopController extends Controller {
         // jadi dua checkout bersamaan tidak bisa membuat stok minus.
         $hasil = DB::transaction(function () use ($items, $data, $user, $kupon) {
             $dibuat = [];
+            // Kupon dibaca ulang di dalam transaksi agar persen dan status
+            // aktifnya yang terbaru yang dipakai, bukan snapshot sebelum kunci.
+            $kuponSegar = $kupon ? \App\Models\Kupon::whereKey($kupon->id)->lockForUpdate()->first() : null;
+            if ($kupon && (! $kuponSegar || ! $kuponSegar->aktif)) {
+                return ['gagal' => 'Kode kupon sudah tidak berlaku, periksa keranjangmu dulu ya.'];
+            }
             foreach ($items as $it) {
                 $produk = Product::whereKey($it['product']->id)->lockForUpdate()->first();
-                if (! $produk || $it['qty'] > $produk->stock) {
-                    return ['gagal' => 'Stok ' . $it['product']->name . ' tinggal ' . ($produk->stock ?? 0) . ' pcs, kurangi jumlahnya dulu ya.'];
+                if (! $produk || ! $produk->is_active || $it['qty'] > $produk->stock) {
+                    return ['gagal' => 'Stok ' . $it['product']->name . ' tinggal ' . ($produk->stock ?? 0) . ' pcs atau produk tidak tersedia, periksa keranjangmu dulu ya.'];
                 }
-                $diskon = ($kupon && $kupon->store_id === $produk->store_id)
-                    ? intdiv($it['total'] * $kupon->persen, 100) : 0;
+                // Harga dihitung dari baris terkunci, bukan snapshot keranjang.
+                $subtotalItem = (int) $produk->price * (int) $it['qty'];
+                $diskon = ($kuponSegar && $kuponSegar->store_id === $produk->store_id)
+                    ? intdiv($subtotalItem * $kuponSegar->persen, 100) : 0;
                 $order = Order::create([
                     'store_id' => $produk->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
                     'product_id' => $produk->id, 'buyer_name' => $data['buyer_name'],
-                    'qty' => $it['qty'], 'final_price' => $it['total'] - $diskon, 'source' => 'human',
+                    'qty' => $it['qty'], 'final_price' => $subtotalItem - $diskon, 'source' => 'human',
                     'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'deal_checkout_at' => now(),
-                    'kupon_kode' => $diskon > 0 ? $kupon->kode : null, 'diskon_kupon' => $diskon,
+                    'kupon_kode' => $diskon > 0 ? $kuponSegar->kode : null, 'diskon_kupon' => $diskon,
                 ]);
                 $produk->decrement('stock', $it['qty']);
                 $produk->increment('sold_count', $it['qty']);
@@ -700,10 +718,9 @@ class ShopController extends Controller {
     }
 
     public function hapusChat(Conversation $conversation) {
-        $user = auth()->user();
-        $nama = session('buyer_name') ?? $user?->name;
-        $milik = $this->milikPembeli(Conversation::query(), $user ? null : $nama)->whereKey($conversation->id)->exists();
-        abort_unless($milik, 403);
+        // Wajib login (middleware auth) dan murni milik akun sendiri.
+        // Kecocokan buyer_name sesi tidak lagi diterima, nama bisa ditiru tamu.
+        abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
         \App\Models\Order::where('conversation_id', $conversation->id)->update(['conversation_id' => null]);
         $conversation->messages()->delete();
         $conversation->delete();

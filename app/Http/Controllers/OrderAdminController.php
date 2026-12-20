@@ -26,18 +26,30 @@ class OrderAdminController extends Controller
     {
         $this->pastikanMilikToko($order);
         $data = $request->validate(['status' => ['required', 'in:created,paid,packed,shipped,done,cancelled']]);
-        if ($order->status === 'cancelled' || $order->status === 'done') {
+        // Kunci baris dan cek ulang alur di dalam transaksi: klik ganda
+        // batal tidak mengembalikan stok dan sold_count dua kali.
+        $hasil = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $data) {
+            $o = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $o || $o->status === 'cancelled' || $o->status === 'done') return 'akhir';
+            $idx = array_search($o->status, self::ALUR, true);
+            $berikut = self::ALUR[$idx + 1] ?? null;
+            if ($data['status'] !== 'cancelled' && $data['status'] !== $berikut) return $berikut;
+            if ($data['status'] === 'cancelled' && $o->product_id) {
+                $produk = \App\Models\Product::whereKey($o->product_id)->lockForUpdate()->first();
+                if ($produk) {
+                    $produk->increment('stock', $o->qty);
+                    $produk->decrement('sold_count', min($o->qty, max(0, $produk->sold_count)));
+                }
+            }
+            $o->update(['status' => $data['status']]);
+            return 'ok';
+        });
+        if ($hasil === 'akhir') {
             return back()->with('sukses', 'Pesanan #' . $order->id . ' sudah berstatus akhir, tidak diubah.');
         }
-        $idx = array_search($order->status, self::ALUR, true);
-        $berikut = self::ALUR[$idx + 1] ?? null;
-        if ($data['status'] !== 'cancelled' && $data['status'] !== $berikut) {
-            return back()->with('sukses', 'Status pesanan #' . $order->id . ' hanya bisa maju satu langkah ke ' . self::LABEL[$berikut] . ' atau dibatalkan.');
+        if ($hasil !== 'ok') {
+            return back()->with('sukses', 'Status pesanan #' . $order->id . ' hanya bisa maju satu langkah ke ' . self::LABEL[$hasil] . ' atau dibatalkan.');
         }
-        if ($data['status'] === 'cancelled' && $order->product) {
-            $order->product->increment('stock', $order->qty);
-        }
-        $order->update(['status' => $data['status']]);
         return back()->with('sukses', 'Pesanan #' . $order->id . ' sekarang ' . self::LABEL[$data['status']] . '.');
     }
 }

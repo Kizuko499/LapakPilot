@@ -6,6 +6,7 @@ use App\Models\Message;
 use App\Models\Product;
 use App\Services\Agent\Tools\BuatPesanan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 class ApprovalController extends Controller {
     public function index() {
         $sid = $this->tokoAktif()->id;
@@ -17,16 +18,19 @@ class ApprovalController extends Controller {
     }
     public function approve(Approval $approval, BuatPesanan $buatPesanan) {
         $this->pastikanMilikToko($approval);
-        if ($approval->status !== 'pending') return back();
-        $approval->update(['status' => 'approved', 'decided_by' => 'Pemilik', 'decided_at' => now()]);
+        if (! $this->klaimKeputusan($approval, 'approved')) return back();
+        $approval->refresh();
         $conv = $approval->conversation;
         if ($approval->type === 'restock') {
             $payload = $approval->payload ?? [];
             $po = null;
-            if (!empty($payload['supplier_id'])) {
+            $produkRestock = $this->produkMilikApproval($approval, $payload['product_id'] ?? null);
+            $supplier = !empty($payload['supplier_id'])
+                ? \App\Models\Supplier::where('store_id', $approval->store_id)->find($payload['supplier_id']) : null;
+            if ($supplier && $produkRestock) {
                 $po = \App\Models\PurchaseOrder::create([
-                    'store_id' => $approval->store_id, 'supplier_id' => $payload['supplier_id'],
-                    'product_id' => $payload['product_id'], 'qty' => (int) ($payload['order_qty'] ?? $payload['suggested_qty'] ?? 0),
+                    'store_id' => $approval->store_id, 'supplier_id' => $supplier->id,
+                    'product_id' => $produkRestock->id, 'qty' => (int) ($payload['order_qty'] ?? $payload['suggested_qty'] ?? 0),
                     'unit_price' => (int) ($payload['unit_price'] ?? 0), 'total' => (int) ($payload['total_cost'] ?? 0),
                     'status' => 'dibuat',
                 ]);
@@ -40,7 +44,7 @@ class ApprovalController extends Controller {
         }
         if ($approval->type === 'margin') {
             $payload = $approval->payload ?? [];
-            $product = isset($payload['product_id']) ? Product::find($payload['product_id']) : null;
+            $product = $this->produkMilikApproval($approval, $payload['product_id'] ?? null);
             if ($product) {
                 $product->update(['price' => (int) $payload['new_price']]);
                 \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
@@ -52,7 +56,7 @@ class ApprovalController extends Controller {
         }
         if ($approval->type === 'catalog') {
             $payload = $approval->payload ?? [];
-            $product = isset($payload['product_id']) ? Product::find($payload['product_id']) : null;
+            $product = $this->produkMilikApproval($approval, $payload['product_id'] ?? null);
             if ($product) {
                 $product->update(['description' => $payload['after'] ?? $product->description]);
                 \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
@@ -64,8 +68,7 @@ class ApprovalController extends Controller {
         }
         if ($approval->type === 'agent_reply' && $conv) {
             $payload = $approval->payload ?? [];
-            $order = !empty($payload['order_id']) ? \App\Models\Order::find($payload['order_id']) : null;
-            if ($order && $order->status === 'waiting_approval') $order->update(['status' => 'created']);
+            $order = $this->transisiOrderPayload($approval, $payload['order_id'] ?? null, 'waiting_approval', 'created');
             $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
             Message::create([
                 'conversation_id' => $conv->id, 'sender' => 'agent',
@@ -80,7 +83,7 @@ class ApprovalController extends Controller {
         }
         if ($conv) {
             $payload = $approval->payload ?? [];
-            $product = isset($payload['product_id']) ? Product::find($payload['product_id']) : null;
+            $product = $this->produkMilikApproval($approval, $payload['product_id'] ?? null);
             if ($approval->type === 'below_floor' && $product) {
                 $hasil = $buatPesanan->buatDisetujui($approval->store, $conv, $product, 1, (int) $payload['floor_price'], 'human');
                 $pesan = $hasil['ok']
@@ -94,8 +97,7 @@ class ApprovalController extends Controller {
                     : 'Pemilik sudah menyetujui, Kak, tetapi stoknya baru saja habis. Mohon maaf ya.';
                 $this->pesanAgen($conv, $pesan, $approval, 'disetujui, pesanan dibuat lewat tool buat_pesanan');
             } elseif ($approval->type === 'deal_approval') {
-                $order = isset($payload['order_id']) ? \App\Models\Order::find($payload['order_id']) : null;
-                if ($order && $order->status === 'waiting_approval') $order->update(['status' => 'created']);
+                $order = $this->transisiOrderPayload($approval, $payload['order_id'] ?? null, 'waiting_approval', 'created');
                 $this->pesanAgen($conv, 'Kabar baik, Kak. Toko menyetujui deal kita, pesanan #' . ($order->id ?? '-') . ' lanjut. Tekan bar Beli Sekarang di bawah untuk checkout sebelum harga dealnya kedaluwarsa 24 jam dari deal dibuat.', $approval, 'deal disetujui toko, pesanan lanjut');
             } elseif ($approval->type === 'refund') {
                 $this->pesanAgen($conv, 'Pemilik sudah menyetujui pengembalian dana untuk pesananmu, Kak. Dana dikembalikan lewat metode pembayaran awal dalam 1 sampai 3 hari kerja. Mohon maaf atas ketidaknyamanannya.', $approval, 'refund disetujui pemilik secara manual');
@@ -110,24 +112,16 @@ class ApprovalController extends Controller {
     }
     public function reject(Approval $approval) {
         $this->pastikanMilikToko($approval);
-        if ($approval->status !== 'pending') return back();
-        $approval->update(['status' => 'rejected', 'decided_by' => 'Pemilik', 'decided_at' => now()]);
+        if (! $this->klaimKeputusan($approval, 'rejected')) return back();
+        $approval->refresh();
         $conv = $approval->conversation;
         if ($conv) {
             $payload = $approval->payload ?? [];
             if ($approval->type === 'deal_approval') {
-                $order = isset($payload['order_id']) ? \App\Models\Order::with('product')->find($payload['order_id']) : null;
-                if ($order && $order->status === 'waiting_approval') {
-                    $order->update(['status' => 'cancelled']);
-                    if ($order->product) { $order->product->increment('stock', $order->qty); $order->product->decrement('sold_count', $order->qty); }
-                }
+                $this->transisiOrderPayload($approval, $payload['order_id'] ?? null, 'waiting_approval', 'cancelled', true);
             }
             if ($approval->type === 'agent_reply') {
-                $order = !empty($payload['order_id']) ? \App\Models\Order::with('product')->find($payload['order_id']) : null;
-                if ($order && $order->status === 'waiting_approval' && !$order->deal_checkout_at) {
-                    $order->update(['status' => 'cancelled']);
-                    if ($order->product) { $order->product->increment('stock', $order->qty); $order->product->decrement('sold_count', $order->qty); }
-                }
+                $order = $this->transisiOrderPayload($approval, $payload['order_id'] ?? null, 'waiting_approval', 'cancelled', true);
                 Message::create(['conversation_id' => $conv->id, 'sender' => 'system',
                     'body' => 'Maaf Kak, pemilik belum menyetujui balasan agen untuk pesan terakhir, jadi balasan itu tidak dikirim. Kakak bisa mengirim pesan lagi atau menunggu pemilik membalas langsung.',
                     'meta' => ['jenis' => 'balasan_agen_ditolak', 'approval_id' => $approval->id]]);
@@ -158,6 +152,53 @@ class ApprovalController extends Controller {
         }
         return back();
     }
+    /** Produk payload hanya sah bila milik toko approval ini. */
+    private function produkMilikApproval(Approval $approval, $productId): ?Product
+    {
+        if (! $productId) return null;
+        return Product::where('store_id', $approval->store_id)->find($productId);
+    }
+
+    /** Pesanan payload hanya sah bila milik toko approval ini. */
+    private function orderMilikApproval(Approval $approval, $orderId): ?\App\Models\Order
+    {
+        if (! $orderId) return null;
+        return \App\Models\Order::with('product')->where('store_id', $approval->store_id)->find($orderId);
+    }
+
+    /**
+     * Klaim keputusan secara atomik. Klik ganda Setujui/Tolak bersamaan
+     * hanya satu yang menang, sisanya berhenti sebelum menjalankan aksi.
+     */
+    private function klaimKeputusan(Approval $approval, string $status): bool
+    {
+        return DB::transaction(function () use ($approval, $status) {
+            $locked = Approval::whereKey($approval->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status !== 'pending') return false;
+            $locked->update(['status' => $status, 'decided_by' => 'Pemilik', 'decided_at' => now()]);
+            return true;
+        });
+    }
+
+    /** Transisi pesanan payload dengan kunci baris dan cek ulang status. */
+    private function transisiOrderPayload(Approval $approval, $orderId, string $dari, string $ke, bool $restock = false): ?\App\Models\Order
+    {
+        if (! $orderId) return null;
+        return DB::transaction(function () use ($approval, $orderId, $dari, $ke, $restock) {
+            $order = \App\Models\Order::whereKey($orderId)->where('store_id', $approval->store_id)->lockForUpdate()->first();
+            if (! $order || $order->status !== $dari) return $order;
+            if ($restock && ! $order->deal_checkout_at && $order->product_id) {
+                $produk = Product::whereKey($order->product_id)->lockForUpdate()->first();
+                if ($produk) {
+                    $produk->increment('stock', $order->qty);
+                    $produk->decrement('sold_count', min($order->qty, max(0, $produk->sold_count)));
+                }
+            }
+            $order->update(['status' => $ke]);
+            return $order;
+        });
+    }
+
     private function pesanAgen($conv, string $body, Approval $approval, string $hasil): void {
         Message::create(['conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $body,
             'meta' => ['dari_persetujuan' => $approval->id]]);

@@ -138,7 +138,7 @@ Route::get('/toko/notifikasi', [ShopController::class, 'notifications']);
 Route::post('/toko/notifikasi/tandai', [ShopController::class, 'notifikasiTandai']);
 Route::get('/toko/akun', [ShopController::class, 'account']);
 Route::post('/toko/akun', [ShopController::class, 'setAccount']);
-Route::post('/toko/chat/{conversation}/hapus', [ShopController::class, 'hapusChat']);
+Route::post('/toko/chat/{conversation}/hapus', [ShopController::class, 'hapusChat'])->middleware('auth');
 // Pengaturan pembeli ala marketplace: profil, alamat, keamanan, bahasa, notifikasi, privasi.
 Route::get('/toko/pengaturan', [ShopController::class, 'pengaturan']);
 Route::get('/toko/pengaturan/profil', [ShopController::class, 'pengaturanProfil']);
