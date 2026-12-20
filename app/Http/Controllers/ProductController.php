@@ -4,9 +4,13 @@ use App\Models\Product;
 use App\Models\Store;
 use Illuminate\Http\Request;
 class ProductController extends Controller {
-    public function index() {
-        $products = Product::where('store_id', $this->tokoAktif()->id)->orderBy('name')->get();
-        return view('katalog.index', ['title' => 'Katalog & Stok', 'products' => $products]);
+    public function index(\Illuminate\Http\Request $request) {
+        $q = trim((string) $request->query('q', ''));
+        $products = Product::where('store_id', $this->tokoAktif()->id)
+            ->when($q !== '', fn ($query) => $query->where('name', 'like', '%' . $q . '%'))
+            ->when($request->query('stok') === 'menipis', fn ($query) => $query->where('is_active', true)->where('stock', '<=', 3))
+            ->orderBy('name')->get();
+        return view('katalog.index', ['title' => 'Produk', 'products' => $products, 'q' => $q]);
     }
     public function create() {
         return view('katalog.form', ['title' => 'Tambah Produk', 'product' => new Product()]);

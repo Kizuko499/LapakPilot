@@ -36,6 +36,12 @@ class ShopKomponenTest extends TestCase
         $this->get('/toko/pesanan')->assertOk()
             ->assertSee('data-indeks-aktif="2"', false)
             ->assertSee('translateX(200%)', false);
+        // Bar bawah hanya HP: breakpoint md ke atas disembunyikan tegas di CSS,
+        // karena display grid .bar-bawah mengalahkan md:hidden Tailwind.
+        $css = file_get_contents(resource_path('css/app.css'));
+        $this->assertStringContainsString('@media (min-width: 768px)', $css);
+        $this->assertStringContainsString('.bar-bawah { display: none !important; }', $css);
+        $this->assertStringContainsString('html { scroll-padding-bottom: 24px; }', $css);
     }
 
     public function test_avatar_anonim_pilihan_dan_cadangan_tanpa_huruf(): void

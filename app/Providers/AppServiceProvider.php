@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Models\Approval;
+use App\Models\NegoLanjutan;
+use App\Models\Order;
+use App\Models\Review;
 use App\Models\Store;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -29,6 +32,14 @@ class AppServiceProvider extends ServiceProvider
             $view->with('lpStore', $toko);
             $view->with('lpPending', Approval::where('status', 'pending')
                 ->when($toko, fn ($q) => $q->where('store_id', $toko->id))->count());
+            // Lencana sidebar hanya menghitung data toko aktif sendiri.
+            $view->with('lpLencana', $toko ? [
+                'pesanan' => Order::where('store_id', $toko->id)->whereIn('status', ['created', 'waiting_approval'])->count(),
+                'antrean' => Approval::where('store_id', $toko->id)->where('status', 'pending')->count(),
+                'nego' => NegoLanjutan::where('store_id', $toko->id)->where('status', 'pending')->count(),
+                'ulasan' => Review::whereNull('balasan_toko')->whereHas('product', fn ($q) => $q->where('store_id', $toko->id))->count(),
+                'stok' => $toko->products()->where('is_active', true)->where('stock', '<=', 3)->count(),
+            ] : []);
         });
     }
 }

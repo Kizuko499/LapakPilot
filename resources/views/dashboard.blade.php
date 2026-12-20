@@ -195,3 +195,32 @@
     </div>
 </div>
 @endsection
+@section('panel-kanan')
+<div class="rounded-2xl bg-white p-5 shadow-sm">
+    <div class="flex items-center justify-between"><p class="font-display font-semibold text-lp-deep">Antrean Persetujuan</p><span class="tnum rounded-full bg-lp-sky/25 px-2.5 py-0.5 text-xs font-bold text-lp-deep">{{ $menungguCount }}</span></div>
+    <div class="mt-3 space-y-3">
+        @forelse ($menunggu->take(3) as $a)
+            <a href="/persetujuan" class="block rounded-xl bg-lp-bg p-3 hover:bg-lp-sky/15">
+                <p class="line-clamp-2 text-sm font-medium">{{ $a->proposal }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ $a->conversation->buyer_name ?? 'Pembeli' }} · {{ $a->created_at->translatedFormat('d M H:i') }}</p>
+            </a>
+        @empty
+            <p class="text-sm text-slate-500">Tidak ada keputusan menunggu.</p>
+        @endforelse
+    </div>
+    <a href="/persetujuan" class="mt-4 inline-block text-sm font-semibold text-lp-primary hover:underline">Buka antrean</a>
+</div>
+<div class="rounded-2xl bg-white p-5 shadow-sm">
+    <div class="flex items-center justify-between"><p class="font-display font-semibold text-lp-deep">Pesanan Terbaru</p><a href="/pesanan" class="text-sm font-semibold text-lp-primary hover:underline">Semua</a></div>
+    <div class="mt-3 space-y-3">
+        @forelse ($pesananTerbaru->take(4) as $o)
+            <a href="/pesanan" class="flex items-center justify-between gap-3 rounded-xl bg-lp-bg p-3 hover:bg-lp-sky/15">
+                <span class="min-w-0"><span class="block truncate text-sm font-medium">#{{ $o->id }} {{ $o->product->name ?? 'Produk' }}</span><span class="block truncate text-xs text-slate-500">{{ $o->buyer_name }} · {{ $labelStatus[$o->status] ?? $o->status }}</span></span>
+                <span class="tnum shrink-0 text-sm font-bold text-lp-deep">Rp{{ number_format($o->final_price, 0, ',', '.') }}</span>
+            </a>
+        @empty
+            <p class="text-sm text-slate-500">Belum ada pesanan.</p>
+        @endforelse
+    </div>
+</div>
+@endsection
