@@ -21,7 +21,10 @@
             Kota terdeteksi untuk ongkir otomatis
         </p>
         <a href="/toko/pengaturan/profil" class="btn-press mt-3 block rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-center text-sm font-semibold text-slate-600">Ubah alamat</a>
-        <button type="button" id="tombol-tambah-alamat" aria-label="Tambah alamat baru" title="Tambah alamat baru" class="btn-press mx-auto mt-3 flex items-center justify-center rounded-full bg-lp-primary font-light text-white shadow-sm shadow-blue-600/25" style="height:2.75rem;width:2.75rem;font-size:1.75rem;line-height:1">+</button>
+        <button type="button" id="tombol-tambah-alamat" aria-label="Tambah alamat baru" title="Tambah alamat baru" class="btn-press mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-lp-primary/60 bg-white/80 px-4 py-2.5 text-center text-sm font-semibold text-lp-deep transition hover:bg-white" style="min-height:2.75rem">
+            <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+            <span>Tambah alamat baru</span>
+        </button>
     </div>
     <p class="mt-3 text-xs text-slate-400">Alamat utama dari profilmu terisi otomatis saat checkout. Tambah alamat lain di bawah, misalnya rumah, kos, atau kantor.</p>
     @else

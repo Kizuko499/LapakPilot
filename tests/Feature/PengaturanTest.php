@@ -17,6 +17,10 @@ class PengaturanTest extends TestCase {
             $this->get($url)->assertOk();
         }
         $this->get('/toko/pengaturan')->assertSee('Safe mode')->assertSee('Seputar LapakPilot');
+        $rani = User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $this->actingAs($rani)->get('/toko/pengaturan/alamat')
+            ->assertOk()->assertSee('id="tombol-tambah-alamat"', false)
+            ->assertSee('Tambah alamat baru');
     }
 
     public function test_saklar_dan_bahasa_tersimpan_di_akun(): void {
