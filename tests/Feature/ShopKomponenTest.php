@@ -23,6 +23,15 @@ class ShopKomponenTest extends TestCase
             ->assertSee('Keranjang')->assertSee('Notifikasi')->assertSee('Akun')->assertSee('Pesanan');
     }
 
+    public function test_toolbar_saringan_ringkas_hanya_saat_scroll(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('id="bar-saringan"', false)
+            ->assertSee('id="ruang-saringan"', false)
+            ->assertSee('.bar-saringan.ringkas .toolbar-kanan{display:flex}', false)
+            ->assertDontSee('.bar-saringan{top:68px;margin-left:-2rem', false);
+    }
+
     public function test_keranjang_dan_checkout_membuat_pesanan_dan_mengurangi_stok(): void
     {
         $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());

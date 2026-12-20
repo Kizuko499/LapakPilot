@@ -39,17 +39,27 @@ i.addEventListener('input',tampil);i.addEventListener('focus',tampil);
 document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target!==i)b.classList.add('hidden')})})();
 </script>
 {{-- Hero keunggulan: layar pertama membuktikan ide produk, contoh nego nyata sampai deal --}}
-<div class="rise relative mt-3 overflow-hidden rounded-2xl bg-lp-sidebar p-3.5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-6 lg:p-6">
+<div class="rise relative mt-3 overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
     <img src="/images/latar-banner-hero.svg" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right">
     <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-r from-lp-sidebar/70 via-lp-sidebar/25 to-transparent"></span>
     <div class="relative lg:col-span-6">
-    <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">AGEN TOKO 24 JAM</p>
-    <p class="font-display mt-1 text-xl font-bold leading-snug text-white">Tawar langsung, agen toko yang menjawab.</p>
-    <p class="mt-1 text-[13px] leading-snug text-white/80">Setiap toko punya agen AI yang bernegosiasi di dalam pagar harga pemiliknya. Kamu menawar, agen membalas saat itu juga.</p>
-        <a href="/?kategori=nego#katalog" class="btn-press mt-3 inline-block rounded-full bg-lp-sky px-5 py-2.5 text-sm font-bold text-lp-deep shadow-lg shadow-sky-400/20">Lihat produk yang bisa ditawar</a>
-        @auth @if (($hematSaya ?? 0) > 0)<p class="tnum mt-2.5 inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-lp-sky">Hemat negomu Rp{{ number_format($hematSaya, 0, ',', '.') }}</p>@endif @endauth
+    <p class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-lp-sky backdrop-blur"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>AGEN TOKO 24 JAM</p>
+    <p class="font-display mt-3.5 text-2xl font-bold leading-tight text-white lg:text-4xl lg:leading-[1.15]">Tawar langsung, <span class="text-lp-sky">agen toko</span> yang menjawab.</p>
+    <p class="mt-2.5 max-w-md text-sm leading-relaxed text-white/75">Setiap toko punya agen AI yang bernegosiasi di dalam pagar harga pemiliknya. Kamu menawar, agen membalas saat itu juga.</p>
+    <div class="mt-5 flex flex-wrap items-center gap-2.5">
+        <a href="/?kategori=nego#katalog" class="btn-press inline-flex items-center gap-2 rounded-full bg-lp-sky px-6 py-3 text-sm font-bold text-lp-deep shadow-lg shadow-sky-400/25 transition hover:bg-white">Lihat produk yang bisa ditawar<span aria-hidden="true">→</span></a>
+        @auth @if (($hematSaya ?? 0) > 0)
+        <p class="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 py-1.5 pl-1.5 pr-4 backdrop-blur">
+            @include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'h-8 w-8 shrink-0'])
+            <span class="leading-tight">
+                <span class="block text-[10px] font-bold uppercase tracking-wide text-lp-sky">Hemat negomu</span>
+                <b class="tnum font-display block text-sm font-bold text-white">Rp{{ number_format($hematSaya, 0, ',', '.') }}</b>
+            </span>
+        </p>
+        @endif @endauth
     </div>
-    <div class="relative mt-3 rounded-2xl bg-white p-3 text-slate-800 shadow-lg shadow-black/10 lg:col-span-6 lg:mt-0">
+    </div>
+    <div class="relative mt-5 rounded-2xl bg-white p-3 text-slate-800 shadow-lg shadow-black/10 lg:col-span-6 lg:mt-0">
         <div class="flex"><p id="hero-tawar" class="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-lp-sky/20 px-3 py-2 text-[13px] text-lp-deep transition-opacity duration-300">Kak, Runner X bisa <b class="tnum">Rp180.000</b>?</p></div>
         <div class="mt-1.5 flex"><p id="hero-agen" class="max-w-[85%] rounded-2xl rounded-bl-sm bg-lp-bg px-3 py-2 text-[13px] transition-opacity duration-300">Belum bisa segitu kak, saya kasih <b class="tnum">Rp215.000</b> ya.</p></div>
         <p id="hero-ketik" class="mt-1.5 hidden text-[11px] font-medium text-slate-400">Agen sedang mengetik…</p>
@@ -100,38 +110,37 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
         </a>
     @endforeach
 </div>
-{{-- Baris ikon kategori: besar di atas, menyusut jadi pill ringkas saat scroll supaya tidak menutupi kartu --}}
+{{-- Baris ikon kategori: di posisi atas tampil besar berikon, toolbar pill ringkas hanya saat scroll menempel di bawah header --}}
 <style>
-.bar-saringan{transition:padding .2s ease,border-radius .2s ease,margin .2s ease}
-.bar-saringan.ringkas{top:57px;margin-left:-1.25rem;margin-right:-1.25rem;justify-content:flex-start;gap:.5rem;overflow-x:auto;border-left:0;border-right:0;border-radius:0;background:#fff;padding:.5rem 1.25rem;scrollbar-width:none}
+.bar-saringan{transition:padding .25s ease,border-radius .25s ease,margin .25s ease,box-shadow .25s ease}
+.bar-saringan .ikon-saringan{transition:width .25s ease,height .25s ease}
+.bar-saringan.ringkas{top:57px;margin-left:-1.25rem;margin-right:-1.25rem;justify-content:flex-start;gap:.5rem;overflow-x:auto;border-left:0;border-right:0;border-radius:0;background:#fff;padding:.5rem 1.25rem;box-shadow:0 6px 16px -10px rgba(30,64,175,.35);scrollbar-width:none}
 .bar-saringan.ringkas::-webkit-scrollbar{display:none}
 .bar-saringan.ringkas>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.375rem;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:.45rem .8rem}
 .bar-saringan.ringkas>a.saringan-aktif{border-color:#1D4ED8;background:#EFF6FF}
 .bar-saringan.ringkas .ikon-saringan{display:none}
 .bar-saringan.ringkas .label-saringan{margin-top:0;font-size:12px}
 .bar-saringan.ringkas .hitung-saringan{margin-top:0}
-.bar-saringan.ringkas .hitung-saringan{margin-top:0}
 .pill-ringkas{display:none}
 @media (max-width:767px){.bar-saringan.ringkas .pill-ringkas{display:flex;flex:0 0 auto;align-items:center}}
 .bar-saringan.ringkas .pill-ringkas a,.bar-saringan.ringkas .pill-ringkas summary{min-height:44px}
 .toolbar-kanan{display:none}
 @media (min-width:768px){
-.bar-saringan{top:68px;margin-left:-2rem;margin-right:-2rem;justify-content:flex-start;gap:.5rem;border-left:0;border-right:0;border-radius:0;background:#fff;padding:.55rem 2rem;box-shadow:0 6px 16px -10px rgba(30,64,175,.35)}
-.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;padding:.55rem 2rem;overflow:visible}
-.bar-saringan>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.4rem;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:.45rem .85rem}
-.bar-saringan>a.saringan-aktif{border-color:#1D4ED8;background:#1D4ED8}
-.bar-saringan>a.saringan-aktif .label-saringan{color:#fff}
-.bar-saringan>a.saringan-aktif .hitung-saringan{background:rgba(255,255,255,.25);color:#fff}
-.bar-saringan .ikon-saringan{height:1.35rem;width:1.35rem}
-.bar-saringan .ikon-saringan img{height:100%;width:100%;box-shadow:none}
-.bar-saringan .label-saringan{margin-top:0;font-size:12.5px}
-.bar-saringan .hitung-saringan{margin-top:0}
-.toolbar-kanan{display:flex}
-.bar-saringan.ringkas .ikon-saringan{display:flex}
+.bar-saringan{padding:1rem 2.5rem}
+.bar-saringan .ikon-saringan{height:2.75rem;width:2.75rem}
+.bar-saringan .label-saringan{font-size:13px}
+.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;justify-content:flex-start;gap:.5rem;border-left:0;border-right:0;border-radius:0;background:#fff;padding:.55rem 2rem;overflow:visible}
+.bar-saringan.ringkas>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.4rem;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:.45rem .85rem}
 .bar-saringan.ringkas>a.saringan-aktif{border-color:#1D4ED8;background:#1D4ED8}
-.bar-saringan.ringkas>a{padding:.45rem .85rem}
+.bar-saringan.ringkas>a.saringan-aktif .label-saringan{color:#fff}
+.bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rgba(255,255,255,.25);color:#fff}
+.bar-saringan.ringkas .ikon-saringan{display:flex;height:1.35rem;width:1.35rem}
+.bar-saringan.ringkas .ikon-saringan img{height:100%;width:100%;box-shadow:none}
+.bar-saringan.ringkas .label-saringan{margin-top:0;font-size:12.5px}
+.bar-saringan.ringkas .hitung-saringan{margin-top:0}
+.bar-saringan.ringkas .toolbar-kanan{display:flex}
 }
-@media (prefers-reduced-motion:reduce){.bar-saringan{transition:none}}
+@media (prefers-reduced-motion:reduce){.bar-saringan,.bar-saringan .ikon-saringan{transition:none}}
 </style>
 <div id="penanda-saringan" aria-hidden="true"></div>
 <div id="bar-saringan" class="bar-saringan sticky top-[57px] z-10 mt-4 flex justify-around gap-1 rounded-3xl border border-slate-200/80 bg-white px-2 py-2.5 shadow-sm shadow-slate-100 md:top-[68px]">
@@ -154,12 +163,18 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
         <span class="tnum ml-1 text-xs whitespace-nowrap text-slate-400">{{ $products->count() }} produk</span>
     </span>
 </div>
+<div id="ruang-saringan" aria-hidden="true" style="height:0"></div>
 <script>
-(function(){var bar=document.getElementById('bar-saringan'),penanda=document.getElementById('penanda-saringan'),kategori=document.getElementById('bar-kategori'),ringkas=false,tunggu=false;
+(function(){var bar=document.getElementById('bar-saringan'),penanda=document.getElementById('penanda-saringan'),ruang=document.getElementById('ruang-saringan'),kategori=document.getElementById('bar-kategori'),ringkas=false,tunggu=false,tinggiBesar=0,bingkai=0;
+function sesuaikanRuang(){ruang.style.height=Math.max(0,tinggiBesar-bar.offsetHeight)+'px'}
+function animasiRuang(){cancelAnimationFrame(bingkai);var mulai=performance.now();
+function langkah(kini){sesuaikanRuang();if(kini-mulai<340)bingkai=requestAnimationFrame(langkah)}
+bingkai=requestAnimationFrame(langkah)}
 function cek(){tunggu=false;var atas=penanda.getBoundingClientRect().top;
-if(!ringkas&&atas<64){ringkas=true;bar.classList.add('ringkas');if(kategori&&innerWidth<768)kategori.style.display='none'}
-else if(ringkas&&atas>130){ringkas=false;bar.classList.remove('ringkas');if(kategori)kategori.style.display=''}}
-addEventListener('scroll',function(){if(!tunggu){tunggu=true;requestAnimationFrame(cek)}},{passive:true});cek()})();
+if(!ringkas&&atas<64){tinggiBesar=bar.offsetHeight;ringkas=true;bar.classList.add('ringkas');sesuaikanRuang();animasiRuang();if(kategori&&innerWidth<768)kategori.style.display='none'}
+else if(ringkas&&atas>130){ringkas=false;bar.classList.remove('ringkas');sesuaikanRuang();animasiRuang();if(kategori)kategori.style.display=''}}
+addEventListener('scroll',function(){if(!tunggu){tunggu=true;requestAnimationFrame(cek)}},{passive:true});
+addEventListener('resize',function(){if(!ringkas)tinggiBesar=bar.offsetHeight;else sesuaikanRuang()});cek()})();
 </script>
 @include('shop._grid', ['tampilToko' => true, 'judulUmpan' => 'Buat kamu', 'judulKategori' => collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? ['elektronik' => 'Elektronik', 'fashion' => 'Fashion', 'olahraga' => 'Olahraga', 'rumah-tangga' => 'Rumah Tangga'][$kategori] ?? 'Produk'])
 
