@@ -13,12 +13,17 @@
 <details class="group relative shrink-0">
     <summary class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep [&::-webkit-details-marker]:hidden">@include('partials.ikon-menu', ['nama' => 'kategori', 'class' => 'h-6 w-6'])Kategori <span class="text-[10px]">▾</span></summary>
     @if ($sheet ?? false)
-        <span class="fixed inset-0 z-20 bg-slate-900/40 md:hidden" onclick="this.closest('details').removeAttribute('open')" aria-hidden="true"></span>
+        <span data-kategori-latar class="fixed inset-0 z-20 bg-slate-900/40 md:hidden" onclick="this.closest('details').removeAttribute('open')" aria-hidden="true"></span>
     @endif
-    <div class="{{ ($sheet ?? false) ? 'fixed inset-x-0 bottom-0 z-30 max-h-[85dvh] overflow-y-auto rounded-t-[2rem] border-t border-slate-200/80 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl shadow-slate-900/20 md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px] md:rounded-3xl md:border' : 'fixed inset-x-4 top-[116px] z-30 max-h-[calc(100dvh-140px)] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xl shadow-slate-200/60 md:absolute md:inset-x-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px]' }}">
+    <div @if ($sheet ?? false) data-kategori-panel @endif class="{{ ($sheet ?? false) ? 'fixed inset-x-0 bottom-0 z-30 max-h-[85dvh] overflow-y-auto rounded-t-[2rem] border-t border-slate-200/80 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl shadow-slate-900/20 md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px] md:rounded-3xl md:border' : 'fixed inset-x-4 top-[116px] z-30 max-h-[calc(100dvh-140px)] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xl shadow-slate-200/60 md:absolute md:inset-x-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px]' }}">
         @if ($sheet ?? false)
-            <span class="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-slate-200 md:hidden" aria-hidden="true"></span>
-            <p class="font-display mb-2 text-base font-semibold text-lp-ink md:hidden">Kategori</p>
+            <div data-kategori-geser class="-mx-4 -mt-4 cursor-grab touch-none px-4 pt-3 pb-1 select-none active:cursor-grabbing md:hidden" aria-label="Geser turun untuk menutup panel kategori">
+                <span class="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-slate-300" aria-hidden="true"></span>
+                <div class="flex items-center justify-between gap-3">
+                    <p class="font-display text-base font-semibold text-lp-ink">Kategori</p>
+                    <button type="button" data-kategori-tutup aria-label="Tutup panel kategori" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg leading-none text-slate-600">×</button>
+                </div>
+            </div>
         @endif
         <form method="GET" action="/">
             <label class="kotak-cari flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-4 pl-1.5 transition">@include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-8 w-8'])<input name="q" value="{{ request()->query('q') }}" placeholder="Cari produk atau toko" class="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none"></label>
@@ -47,3 +52,74 @@
         </a>
     </div>
 </details>
+
+@if ($sheet ?? false)
+<script>
+(function () {
+    var details = document.currentScript.previousElementSibling;
+    if (!details || details.dataset.kategoriGeserSiap) return;
+    details.dataset.kategoriGeserSiap = '1';
+    var panel = details.querySelector('[data-kategori-panel]');
+    var latar = details.querySelector('[data-kategori-latar]');
+    var pegangan = details.querySelector('[data-kategori-geser]');
+    var tombolTutup = details.querySelector('[data-kategori-tutup]');
+    if (!panel || !pegangan) return;
+    var kurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var mulaiY = 0, geserY = 0, kecepatan = 0, menyeret = false, sampel = [];
+
+    function aturPosisi(y) {
+        panel.style.transform = 'translateY(' + y + 'px)';
+        if (latar) latar.style.opacity = String(Math.max(0.15, 1 - y / 320));
+    }
+    function bersihkan() {
+        panel.style.transform = '';
+        panel.style.transition = '';
+        if (latar) { latar.style.opacity = ''; latar.style.transition = ''; }
+    }
+    function tutup() {
+        if (kurangiGerak.matches) { details.removeAttribute('open'); bersihkan(); return; }
+        panel.style.transition = 'transform 240ms cubic-bezier(.32,.72,0,1)';
+        if (latar) latar.style.transition = 'opacity 240ms ease';
+        aturPosisi(panel.offsetHeight);
+        window.setTimeout(function () { details.removeAttribute('open'); bersihkan(); }, 245);
+    }
+    function kembali() {
+        if (kurangiGerak.matches) { bersihkan(); return; }
+        panel.style.transition = 'transform 260ms cubic-bezier(.32,.72,0,1)';
+        if (latar) latar.style.transition = 'opacity 260ms ease';
+        aturPosisi(0);
+        window.setTimeout(bersihkan, 265);
+    }
+    if (tombolTutup) tombolTutup.addEventListener('click', function (e) { e.stopPropagation(); tutup(); });
+    pegangan.addEventListener('pointerdown', function (e) {
+        if (window.innerWidth >= 768 || e.target.closest('[data-kategori-tutup]')) return;
+        menyeret = true;
+        mulaiY = e.clientY;
+        geserY = 0; kecepatan = 0;
+        sampel = [{ y: e.clientY, t: performance.now() }];
+        panel.style.transition = 'none';
+        if (latar) latar.style.transition = 'none';
+        pegangan.setPointerCapture(e.pointerId);
+    });
+    pegangan.addEventListener('pointermove', function (e) {
+        if (!menyeret) return;
+        var kini = performance.now();
+        sampel.push({ y: e.clientY, t: kini });
+        while (sampel.length > 2 && kini - sampel[0].t > 100) sampel.shift();
+        var awal = sampel[0];
+        kecepatan = kini - awal.t >= 50 ? (e.clientY - awal.y) / (kini - awal.t) : 0;
+        geserY = Math.max(0, e.clientY - mulaiY);
+        aturPosisi(geserY);
+    });
+    function lepas() {
+        if (!menyeret) return;
+        menyeret = false;
+        var ambang = Math.min(120, Math.max(72, panel.offsetHeight * 0.22));
+        if (geserY > ambang || (geserY > 45 && kecepatan > 0.55)) tutup(); else kembali();
+    }
+    pegangan.addEventListener('pointerup', lepas);
+    pegangan.addEventListener('pointercancel', lepas);
+    details.addEventListener('toggle', function () { if (details.open) bersihkan(); });
+})();
+</script>
+@endif

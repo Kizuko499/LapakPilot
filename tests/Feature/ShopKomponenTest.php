@@ -87,4 +87,14 @@ class ShopKomponenTest extends TestCase
         $this->get('/toko/akun')->assertOk()->assertSee('Rani');
         $this->get('/toko/notifikasi')->assertOk()->assertSee('Notifikasi');
     }
+
+    public function test_panel_kategori_hp_bisa_digeser_turun_untuk_menutup(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('data-kategori-panel', false)
+            ->assertSee('data-kategori-geser', false)
+            ->assertSee('data-kategori-tutup', false)
+            ->assertSee('Geser turun untuk menutup panel kategori')
+            ->assertSee("prefers-reduced-motion: reduce", false);
+    }
 }
