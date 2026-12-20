@@ -49,6 +49,21 @@ class AuthTokoTest extends TestCase
         $this->get('/toko/daftar')->assertOk()->assertSee('Daftar Pembeli');
     }
 
+    public function test_daftar_penjual_dari_konsol_sampai_buka_toko_dan_server_multi_worker(): void
+    {
+        $this->get('/konsol')->assertRedirect('/konsol/login');
+        $this->get('/toko/daftar?peran=penjual')->assertOk()->assertSee('Daftar Penjual')->assertSee('Daftar dan Buka Toko');
+        $this->post('/toko/daftar', $this->dataPembeli(['peran' => 'penjual']))->assertRedirect('/buka-toko');
+        $this->get('/buka-toko')->assertOk()->assertSee('Buka Toko');
+        $this->post('/buka-toko', ['store_name' => 'Toko Penjual Baru', 'city' => 'Rembang'])->assertRedirect('/konsol');
+        $this->get('/konsol')->assertOk()->assertSee('Toko Penjual Baru');
+        $entrypoint = file_get_contents(base_path('docker-entrypoint.sh'));
+        $this->assertStringContainsString('PHP_CLI_SERVER_WORKERS', $entrypoint);
+        $this->assertStringContainsString('config:cache', $entrypoint);
+        $this->assertStringContainsString('route:cache', $entrypoint);
+        $this->assertStringContainsString('view:cache', $entrypoint);
+    }
+
     public function test_demo_pemilik_satu_klik_dan_masuk_manual(): void
     {
         $this->post('/konsol/login/demo')->assertRedirect('/konsol');
