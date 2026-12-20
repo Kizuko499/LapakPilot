@@ -821,15 +821,39 @@ class ShopController extends Controller {
             'hitungJenis' => $item->countBy('jenis')]);
     }
 
+    /** Kunci notifikasi hanya boleh dihapus pemilik akunnya sendiri. */
+    private function kunciNotifikasiMilik(string $kunci): bool {
+        $uid = auth()->id();
+        if (! $uid) return false;
+        if (preg_match('/^pesanan-(\d+)-/', $kunci, $m)) return Order::whereKey($m[1])->where('user_id', $uid)->exists();
+        if (preg_match('/^chat-(\d+)$/', $kunci, $m)) return Message::whereKey($m[1])->whereHas('conversation', fn ($q) => $q->where('user_id', $uid))->exists();
+        if (preg_match('/^keamanan-(\d+)$/', $kunci, $m)) return \App\Models\AktivitasKeamanan::whereKey($m[1])->where('user_id', $uid)->exists();
+        if (preg_match('/^peringatan-(\d+)-/', $kunci, $m)) return \App\Models\PeringatanProduk::whereKey($m[1])->where('user_id', $uid)->exists();
+        if (preg_match('/^nego-lanjutan-(\d+)-/', $kunci, $m)) return \App\Models\NegoLanjutan::whereKey($m[1])->where('user_id', $uid)->exists();
+        if (preg_match('/^beli-ulang-\d+-(\d+)$/', $kunci, $m)) return Order::whereKey($m[1])->where('user_id', $uid)->exists();
+        if (preg_match('/^promo-(\d+)$/', $kunci, $m)) {
+            $kupon = \App\Models\Kupon::find($m[1]);
+            return $kupon && Order::where('user_id', $uid)->where('store_id', $kupon->store_id)->exists();
+        }
+        if (preg_match('/^toko-baru-(\d+)$/', $kunci, $m)) {
+            $produk = Product::find($m[1]);
+            return $produk && \App\Models\TokoDiikuti::where('user_id', $uid)->where('store_id', $produk->store_id)->exists();
+        }
+        return false;
+    }
+
     public function notifikasiTandai(Request $request) {
         if ($request->input('aksi') === 'semua') {
             session(['notif_terakhir_dibaca' => now()]);
-        } elseif ($request->input('aksi') === 'arsip') {
+        } elseif (in_array($request->input('aksi'), ['hapus', 'arsip'], true)) {
+            $kunci = (string) $request->input('kunci');
+            abort_unless($this->kunciNotifikasiMilik($kunci), 403);
             $diarsip = session('notif_diarsip', []);
-            $diarsip[] = (string) $request->input('kunci');
+            $diarsip[] = $kunci;
             session(['notif_diarsip' => array_values(array_unique($diarsip))]);
+            return back()->with('sukses', '1 notifikasi terhapus.');
         } elseif ($request->input('aksi') === 'bersihkan') {
-            $diarsip = array_merge(session('notif_diarsip', []), (array) $request->input('kunci', []));
+            $diarsip = array_merge(session('notif_diarsip', []), array_filter((array) $request->input('kunci', []), fn ($k) => $this->kunciNotifikasiMilik((string) $k)));
             session(['notif_diarsip' => array_values(array_unique($diarsip)), 'notif_terakhir_dibaca' => now()]);
         }
         return back()->with('sukses', 'Notifikasi diperbarui.');

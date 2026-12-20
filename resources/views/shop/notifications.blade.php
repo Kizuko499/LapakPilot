@@ -45,7 +45,7 @@
         <p class="font-display mt-5 text-sm font-semibold text-lp-ink">{{ $judulGrup }}</p>
         <div class="mt-2.5 space-y-2.5">
         @foreach ($daftar as $x)
-            <div class="flex gap-3 rounded-3xl border p-4 shadow-sm shadow-slate-100 {{ $x['belum'] ? 'border-lp-sky/70 bg-lp-sky/10' : 'border-slate-200/80 bg-white' }}">
+            <div data-geser-hapus class="flex gap-3 rounded-3xl border p-4 shadow-sm shadow-slate-100 {{ $x['belum'] ? 'border-lp-sky/70 bg-lp-sky/10' : 'border-slate-200/80 bg-white' }}">
                 @if ($x['gambar'] && file_exists(public_path(ltrim($x['gambar'], '/'))))
                     <img src="{{ $x['gambar'] }}" alt="" class="h-12 w-12 shrink-0 rounded-2xl object-cover">
                 @else
@@ -60,9 +60,9 @@
                     <p class="mt-1 text-[11px] text-slate-400">{{ $x['waktu']->diffForHumans() }} · {{ $x['waktu']->translatedFormat('d M Y H:i') }}</p>
                     <div class="mt-2.5 flex flex-wrap gap-2">
                         <a href="{{ $x['url'] }}" class="btn-press rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold text-white">{{ $x['aksi'] }}</a>
-                        <form method="POST" action="/toko/notifikasi/tandai">@csrf
-                            <input type="hidden" name="aksi" value="arsip"><input type="hidden" name="kunci" value="{{ $x['kunci'] }}">
-                            <button class="btn-press rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-600">Arsipkan</button></form>
+                        <form method="POST" action="/toko/notifikasi/tandai" data-form-hapus-notif onsubmit="return confirm('Hapus notifikasi ini?')">@csrf
+                            <input type="hidden" name="aksi" value="hapus"><input type="hidden" name="kunci" value="{{ $x['kunci'] }}">
+                            <button class="btn-press rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-600">Hapus</button></form>
                     </div>
                 </div>
             </div>
@@ -83,4 +83,26 @@
     @endforelse
 @endif
 </div>
+<script>
+document.querySelectorAll('[data-geser-hapus]').forEach(function(kartu){
+    var mulaiX=null,geser=0;
+    kartu.addEventListener('pointerdown',function(e){mulaiX=e.clientX;geser=0});
+    kartu.addEventListener('pointermove',function(e){
+        if(mulaiX===null)return;
+        geser=Math.min(0,e.clientX-mulaiX);
+        if(geser<-8)kartu.style.transform='translateX('+Math.max(-96,geser)+'px)';
+    });
+    function lepas(){
+        if(mulaiX!==null&&geser<-72){
+            var form=kartu.querySelector('[data-form-hapus-notif]');
+            if(form&&confirm('Hapus notifikasi ini?')){form.submit();return}
+        }
+        kartu.style.transition='transform .2s ease';kartu.style.transform='';
+        setTimeout(function(){kartu.style.transition=''},220);
+        mulaiX=null;geser=0;
+    }
+    kartu.addEventListener('pointerup',lepas);
+    kartu.addEventListener('pointercancel',lepas);
+});
+</script>
 @endsection

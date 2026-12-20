@@ -62,6 +62,29 @@ class ShopKomponenTest extends TestCase
         $this->assertCount(5, \App\Support\BannerGambarHp::semua());
     }
 
+    public function test_hapus_satu_notifikasi_milik_sendiri_dan_idor_ditolak(): void
+    {
+        $pembeli = \App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $pesananSendiri = Order::where('user_id', $pembeli->id)->firstOrFail();
+        $pesananOrang = Order::where('user_id', '!=', $pembeli->id)->whereNotNull('user_id')->first()
+            ?? Order::whereNull('user_id')->firstOrFail();
+        $this->actingAs($pembeli);
+        $this->get('/toko/notifikasi')->assertOk()->assertSee('data-geser-hapus', false)->assertSee('>Hapus</button>', false);
+        // IDOR: kunci pesanan akun lain ditolak dan tidak ikut terarsip.
+        $this->post('/toko/notifikasi/tandai', ['aksi' => 'hapus',
+            'kunci' => 'pesanan-' . $pesananOrang->id . '-' . $pesananOrang->status])->assertForbidden();
+        $this->assertNotContains('pesanan-' . $pesananOrang->id . '-' . $pesananOrang->status,
+            session('notif_diarsip', []));
+        // Milik sendiri terhapus satu, kabar terhapus tampil.
+        $kunci = 'pesanan-' . $pesananSendiri->id . '-' . $pesananSendiri->status;
+        $this->post('/toko/notifikasi/tandai', ['aksi' => 'hapus', 'kunci' => $kunci])
+            ->assertRedirect()->assertSessionHas('sukses', '1 notifikasi terhapus.');
+        $this->assertContains($kunci, session('notif_diarsip', []));
+        // Tandai semua dan bersihkan dibaca tetap jalan.
+        $this->post('/toko/notifikasi/tandai', ['aksi' => 'semua'])->assertRedirect();
+        $this->post('/toko/notifikasi/tandai', ['aksi' => 'bersihkan', 'kunci' => [$kunci]])->assertRedirect();
+    }
+
     public function test_toolbar_saringan_ringkas_hanya_saat_scroll(): void
     {
         $this->get('/')->assertOk()
