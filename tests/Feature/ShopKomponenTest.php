@@ -95,6 +95,8 @@ class ShopKomponenTest extends TestCase
             ->assertSee('data-kategori-geser', false)
             ->assertSee('data-kategori-tutup', false)
             ->assertSee('Geser turun untuk menutup panel kategori')
+            ->assertSee('data-kategori-portal', false)
+            ->assertSee('place-items-center', false)
             ->assertSee("prefers-reduced-motion: reduce", false);
     }
 }

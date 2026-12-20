@@ -13,15 +13,15 @@
 <details class="group relative shrink-0">
     <summary class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep [&::-webkit-details-marker]:hidden">@include('partials.ikon-menu', ['nama' => 'kategori', 'class' => 'h-6 w-6'])Kategori <span class="text-[10px]">▾</span></summary>
     @if ($sheet ?? false)
-        <span data-kategori-latar class="fixed inset-0 z-20 bg-slate-900/40 md:hidden" onclick="this.closest('details').removeAttribute('open')" aria-hidden="true"></span>
+        <span data-kategori-latar class="fixed inset-0 z-[60] bg-slate-900/40 md:hidden" aria-hidden="true"></span>
     @endif
-    <div @if ($sheet ?? false) data-kategori-panel @endif class="{{ ($sheet ?? false) ? 'fixed inset-x-0 bottom-0 z-30 max-h-[85dvh] overflow-y-auto rounded-t-[2rem] border-t border-slate-200/80 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl shadow-slate-900/20 md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px] md:rounded-3xl md:border' : 'fixed inset-x-4 top-[116px] z-30 max-h-[calc(100dvh-140px)] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xl shadow-slate-200/60 md:absolute md:inset-x-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px]' }}">
+    <div @if ($sheet ?? false) data-kategori-panel @endif class="{{ ($sheet ?? false) ? 'fixed inset-x-0 bottom-0 z-[61] max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-[2rem] border-t border-slate-200/80 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl shadow-slate-900/20 will-change-transform md:hidden' : 'fixed inset-x-4 top-[116px] z-30 max-h-[calc(100dvh-140px)] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xl shadow-slate-200/60 md:absolute md:inset-x-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px]' }}">
         @if ($sheet ?? false)
-            <div data-kategori-geser class="-mx-4 -mt-4 cursor-grab touch-none px-4 pt-3 pb-1 select-none active:cursor-grabbing md:hidden" aria-label="Geser turun untuk menutup panel kategori">
-                <span class="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-slate-300" aria-hidden="true"></span>
+            <div data-kategori-geser class="-mx-4 -mt-4 cursor-grab touch-none px-4 pt-4 pb-3 select-none active:cursor-grabbing md:hidden" aria-label="Geser turun untuk menutup panel kategori">
+                <span class="mx-auto mb-4 block h-1.5 w-12 rounded-full bg-slate-300" aria-hidden="true"></span>
                 <div class="flex items-center justify-between gap-3">
                     <p class="font-display text-base font-semibold text-lp-ink">Kategori</p>
-                    <button type="button" data-kategori-tutup aria-label="Tutup panel kategori" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg leading-none text-slate-600">×</button>
+                    <button type="button" data-kategori-tutup aria-label="Tutup panel kategori" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 p-0 text-slate-600"><svg class="block h-3.5 w-3.5" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
                 </div>
             </div>
         @endif
@@ -63,63 +63,157 @@
     var latar = details.querySelector('[data-kategori-latar]');
     var pegangan = details.querySelector('[data-kategori-geser]');
     var tombolTutup = details.querySelector('[data-kategori-tutup]');
-    if (!panel || !pegangan) return;
+    if (!panel || !pegangan || !latar) return;
+
+    // Portal ke body: panel fixed di dalam bar sticky ber-backdrop-blur dan
+    // overflow-x-auto terjebak containing block bar itu, latar tidak
+    // selebar layar dan halaman belakang terasa freeze aneh.
+    var portal = document.createElement('div');
+    portal.setAttribute('data-kategori-portal', '');
+    portal.hidden = true;
+    document.body.appendChild(portal);
+    portal.appendChild(latar);
+    portal.appendChild(panel);
+
     var kurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)');
     var mulaiY = 0, geserY = 0, kecepatan = 0, menyeret = false, sampel = [];
+    var menutup = false, terkunci = false, bingkai = 0, yTerakhir = 0;
 
+    function kunciGulir() {
+        if (terkunci) return;
+        terkunci = true;
+        var akar = document.documentElement;
+        var n = +(akar.dataset.kategoriKunci || 0);
+        if (n === 0) {
+            var lebarBar = window.innerWidth - akar.clientWidth;
+            akar.style.overflow = 'hidden';
+            document.body.style.overflow = 'hidden';
+            if (lebarBar > 0) document.body.style.paddingRight = lebarBar + 'px';
+        }
+        akar.dataset.kategoriKunci = String(n + 1);
+    }
+    function lepasKunci() {
+        if (!terkunci) return;
+        terkunci = false;
+        var akar = document.documentElement;
+        var n = Math.max(0, +(akar.dataset.kategoriKunci || 1) - 1);
+        akar.dataset.kategoriKunci = String(n);
+        if (n === 0) {
+            akar.style.overflow = '';
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+        }
+    }
     function aturPosisi(y) {
         panel.style.transform = 'translateY(' + y + 'px)';
-        if (latar) latar.style.opacity = String(Math.max(0.15, 1 - y / 320));
+        var porsi = Math.min(1, Math.max(0, y) / Math.max(1, panel.offsetHeight * 0.9));
+        latar.style.opacity = String(1 - porsi);
     }
     function bersihkan() {
         panel.style.transform = '';
         panel.style.transition = '';
-        if (latar) { latar.style.opacity = ''; latar.style.transition = ''; }
+        latar.style.opacity = '';
+        latar.style.transition = '';
+    }
+    function sembunyi() {
+        portal.hidden = true;
+        lepasKunci();
+        bersihkan();
+    }
+    function buka() {
+        menutup = false;
+        portal.hidden = false;
+        kunciGulir();
+        panel.scrollTop = 0;
+        if (kurangiGerak.matches) { bersihkan(); return; }
+        panel.style.transition = 'none';
+        latar.style.transition = 'none';
+        aturPosisi(panel.offsetHeight);
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                panel.style.transition = 'transform 300ms cubic-bezier(.32,.72,0,1)';
+                latar.style.transition = 'opacity 300ms ease';
+                aturPosisi(0);
+            });
+        });
     }
     function tutup() {
-        if (kurangiGerak.matches) { details.removeAttribute('open'); bersihkan(); return; }
-        panel.style.transition = 'transform 240ms cubic-bezier(.32,.72,0,1)';
-        if (latar) latar.style.transition = 'opacity 240ms ease';
+        if (menutup || portal.hidden) return;
+        menutup = true;
+        if (kurangiGerak.matches) {
+            details.removeAttribute('open');
+            return;
+        }
+        panel.style.transition = 'transform 260ms cubic-bezier(.32,.72,0,1)';
+        latar.style.transition = 'opacity 260ms ease';
         aturPosisi(panel.offsetHeight);
-        window.setTimeout(function () { details.removeAttribute('open'); bersihkan(); }, 245);
+        window.setTimeout(function () { details.removeAttribute('open'); }, 265);
     }
     function kembali() {
         if (kurangiGerak.matches) { bersihkan(); return; }
-        panel.style.transition = 'transform 260ms cubic-bezier(.32,.72,0,1)';
-        if (latar) latar.style.transition = 'opacity 260ms ease';
+        panel.style.transition = 'transform 280ms cubic-bezier(.32,.72,0,1)';
+        latar.style.transition = 'opacity 280ms ease';
         aturPosisi(0);
-        window.setTimeout(bersihkan, 265);
+        window.setTimeout(bersihkan, 285);
     }
+
+    details.addEventListener('toggle', function () {
+        if (details.open) buka();
+        else { sembunyi(); menutup = false; }
+    });
+    latar.addEventListener('click', tutup);
     if (tombolTutup) tombolTutup.addEventListener('click', function (e) { e.stopPropagation(); tutup(); });
-    pegangan.addEventListener('pointerdown', function (e) {
-        if (window.innerWidth >= 768 || e.target.closest('[data-kategori-tutup]')) return;
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && details.open) tutup();
+    });
+    window.addEventListener('resize', function () {
+        if (window.innerWidth >= 768 && details.open) details.removeAttribute('open');
+    });
+
+    function mulaiSeret(e, dariPegangan) {
+        if (window.innerWidth >= 768 || menutup) return;
+        if (e.target.closest('[data-kategori-tutup]')) return;
+        if (!dariPegangan) {
+            if (e.target.closest('a, button, input, select, textarea, label')) return;
+            if (panel.scrollTop > 0) return;
+        }
         menyeret = true;
         mulaiY = e.clientY;
-        geserY = 0; kecepatan = 0;
+        geserY = 0; kecepatan = 0; yTerakhir = 0;
         sampel = [{ y: e.clientY, t: performance.now() }];
         panel.style.transition = 'none';
-        if (latar) latar.style.transition = 'none';
-        pegangan.setPointerCapture(e.pointerId);
-    });
-    pegangan.addEventListener('pointermove', function (e) {
+        latar.style.transition = 'none';
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+    function gerakSeret(e) {
         if (!menyeret) return;
         var kini = performance.now();
         sampel.push({ y: e.clientY, t: kini });
-        while (sampel.length > 2 && kini - sampel[0].t > 100) sampel.shift();
+        while (sampel.length > 2 && kini - sampel[0].t > 90) sampel.shift();
         var awal = sampel[0];
-        kecepatan = kini - awal.t >= 50 ? (e.clientY - awal.y) / (kini - awal.t) : 0;
-        geserY = Math.max(0, e.clientY - mulaiY);
-        aturPosisi(geserY);
-    });
-    function lepas() {
+        kecepatan = kini - awal.t >= 40 ? (e.clientY - awal.y) / (kini - awal.t) : 0;
+        var mentah = e.clientY - mulaiY;
+        geserY = mentah >= 0 ? mentah : mentah * 0.25;
+        yTerakhir = geserY;
+        if (!bingkai) {
+            bingkai = requestAnimationFrame(function () {
+                bingkai = 0;
+                if (menyeret) aturPosisi(yTerakhir);
+            });
+        }
+    }
+    function lepasSeret() {
         if (!menyeret) return;
         menyeret = false;
-        var ambang = Math.min(120, Math.max(72, panel.offsetHeight * 0.22));
-        if (geserY > ambang || (geserY > 45 && kecepatan > 0.55)) tutup(); else kembali();
+        if (bingkai) { cancelAnimationFrame(bingkai); bingkai = 0; }
+        var ambang = Math.min(88, Math.max(48, panel.offsetHeight * 0.16));
+        if (geserY > ambang || (geserY > 20 && kecepatan > 0.35)) tutup(); else kembali();
     }
-    pegangan.addEventListener('pointerup', lepas);
-    pegangan.addEventListener('pointercancel', lepas);
-    details.addEventListener('toggle', function () { if (details.open) bersihkan(); });
+    pegangan.addEventListener('pointerdown', function (e) { mulaiSeret(e, true); });
+    panel.addEventListener('pointerdown', function (e) { mulaiSeret(e, false); });
+    panel.addEventListener('pointermove', gerakSeret);
+    panel.addEventListener('pointerup', lepasSeret);
+    panel.addEventListener('pointercancel', lepasSeret);
 })();
 </script>
 @endif
