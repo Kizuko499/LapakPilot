@@ -68,8 +68,11 @@ class PembeliLanjutanTest extends TestCase {
         $store = $this->runner()->store;
         $this->actingAs($this->pembeli())->post('/toko/toko/' . $store->id . '/ikuti')->assertRedirect();
         $this->assertDatabaseHas('toko_diikuti', ['user_id' => $this->pembeli()->id, 'store_id' => $store->id]);
-        $this->actingAs($this->pembeli())->get('/toko/' . $store->slug)->assertOk()->assertSee('Mengikuti toko ini');
-        $this->actingAs($this->pembeli())->get('/semua-toko')->assertOk()->assertSee('Mengikuti');
+        $this->actingAs($this->pembeli())->get('/toko/' . $store->slug)->assertOk()
+            ->assertSee('Mengikuti')->assertSee('pengikut')->assertSee('kabar produk baru di Notifikasi')
+            ->assertDontSee('Mengikuti toko ini ·');
+        $this->actingAs($this->pembeli())->get('/semua-toko')->assertOk()
+            ->assertSee('Mengikuti')->assertSee('Ikuti toko untuk kabar produk baru di Notifikasi.');
         // Produk baru sesudah mengikuti muncul di notifikasi promo.
         TokoDiikuti::where('user_id', $this->pembeli()->id)->update(['created_at' => now()->subDay()]);
         $this->pembeli()->update(['preferences' => array_merge($this->pembeli()->preferences ?? [], ['notif_promo' => true])]);
@@ -137,8 +140,11 @@ class PembeliLanjutanTest extends TestCase {
 
     public function test_pencarian_suara_dan_foto_jujur_batasnya(): void {
         $this->get('/')->assertOk()->assertSee('cari-suara', false)->assertSee('cari-foto', false)
-            ->assertSee('SpeechRecognition', false)->assertSee('belum didukung browser ini', false)
-            ->assertSee('warna dominan foto, bukan pengenalan gambar AI', false);
+            ->assertSee('SpeechRecognition', false)->assertSee('panel-suara', false)
+            ->assertSee('transkrip-suara', false)->assertSee('interimResults=true', false)
+            ->assertSee('Izin mikrofon ditolak', false)->assertSee('panel-kamera', false)
+            ->assertSee('getUserMedia', false)->assertSee('Ambil foto', false)
+            ->assertSee('bukan pengenalan gambar AI', false);
     }
 
     public function test_poin_hemat_hanya_kupon_toko_peserta_tanpa_diskon_karangan(): void {
@@ -168,7 +174,7 @@ class PembeliLanjutanTest extends TestCase {
         $this->get('/')->assertOk();
         $this->get('/toko/produk/' . $p->id)->assertOk()->assertSee('Masuk untuk chat penjual');
         $this->get('/semua-toko')->assertOk();
-        $this->get('/toko/' . $p->store->slug)->assertOk()->assertSee('Masuk untuk mengikuti toko ini');
+        $this->get('/toko/' . $p->store->slug)->assertOk()->assertSee('Masuk untuk mengikuti');
         $this->post('/toko/chat', ['buyer_name' => 'Tamu', 'product_id' => $p->id])->assertRedirect('/toko/masuk');
         $this->post('/toko/keranjang/' . $p->id)->assertRedirect('/toko/masuk');
         $this->get('/toko/checkout')->assertRedirect('/toko/masuk');

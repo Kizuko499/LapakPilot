@@ -220,9 +220,21 @@
     <span class="shrink-0 rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Kunjungi toko</span>
 </a>
 @auth
-<form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="mt-2">@csrf
-    <button class="btn-press w-full rounded-2xl border {{ ($diikutiToko ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} py-2.5 text-sm font-semibold">{{ ($diikutiToko ?? false) ? 'Mengikuti toko ini, kabar produk baru aktif' : 'Ikuti toko ini untuk kabar produk baru' }}</button>
-</form>
+<div class="mt-2.5 flex items-center justify-between gap-3 px-1">
+    <p class="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-slate-500" title="Kabar produk baru toko ini muncul di Notifikasi">
+        <svg class="h-4 w-4 shrink-0 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+        <span>Kabar produk baru toko ini di Notifikasi</span>
+    </p>
+    <form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="shrink-0">@csrf
+        <button class="btn-press inline-flex items-center gap-1.5 rounded-full border {{ ($diikutiToko ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} px-4 py-2 text-sm font-semibold">
+            @if ($diikutiToko ?? false)
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Mengikuti
+            @else
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Ikuti toko
+            @endif
+        </button>
+    </form>
+</div>
 @endauth
 {{-- Bandingkan di detail produk --}}
 @if (($bandingDetail ?? collect())->isNotEmpty())

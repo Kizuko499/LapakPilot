@@ -21,13 +21,25 @@
         <p class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI toko ini aktif, nego di dalam pagar pemilik</p>
     </div>
 </div>
-@auth
-<form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="mt-2">@csrf
-    <button class="btn-press w-full rounded-2xl border {{ ($diikuti ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} py-2.5 text-sm font-semibold">{{ ($diikuti ?? false) ? 'Mengikuti toko ini' : 'Ikuti toko' }} · {{ $pengikut ?? 0 }} pengikut, kabar produk baru di Notifikasi</button>
-</form>
-@else
-<a href="/toko/masuk" class="mt-2 block rounded-2xl border border-lp-primary bg-white py-2.5 text-center text-sm font-semibold text-lp-deep">Masuk untuk mengikuti toko ini</a>
-@endauth
+<div class="mt-2.5 flex items-center justify-between gap-3 px-1">
+    <p class="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-slate-500" title="Kabar produk baru toko ini muncul di Notifikasi">
+        <svg class="h-4 w-4 shrink-0 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+        <span><span class="tnum font-semibold text-slate-600">{{ $pengikut ?? 0 }} pengikut</span> · kabar produk baru di Notifikasi</span>
+    </p>
+    @auth
+    <form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="shrink-0">@csrf
+        <button class="btn-press inline-flex items-center gap-1.5 rounded-full border {{ ($diikuti ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} px-4 py-2 text-sm font-semibold">
+            @if ($diikuti ?? false)
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Mengikuti
+            @else
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Ikuti toko
+            @endif
+        </button>
+    </form>
+    @else
+    <a href="/toko/masuk" class="btn-press shrink-0 rounded-full border border-lp-primary bg-white px-4 py-2 text-sm font-semibold text-lp-deep">Masuk untuk mengikuti</a>
+    @endauth
+</div>
 {{-- Pencarian khusus toko ini --}}
 <form method="GET" action="{{ $dasar }}" class="mt-3 flex items-center gap-2">
     <label class="kotak-cari flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 transition">

@@ -7,6 +7,10 @@
         <div class="min-w-0">
             <h1 class="font-display text-2xl font-bold tracking-tight text-lp-ink">Semua Toko</h1>
             <p class="mt-1 max-w-xl text-sm leading-relaxed text-slate-500">Tiap toko dilayani agen AI-nya sendiri, nego di dalam pagar pemilik.</p>
+            <p class="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
+                <svg class="h-4 w-4 shrink-0 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+                <span>Ikuti toko untuk kabar produk baru di Notifikasi.</span>
+            </p>
         </div>
         <span class="tnum shrink-0 rounded-full bg-lp-sky/15 px-3 py-1.5 text-xs font-semibold text-lp-deep">{{ $toko->count() }} toko ditemukan</span>
     </div>
@@ -84,7 +88,13 @@
             </a>
             @auth
             <form method="POST" action="/toko/toko/{{ $s->id }}/ikuti" class="mt-3">@csrf
-                <button class="btn-press w-full rounded-full border {{ in_array($s->id, $diikuti ?? [], true) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} py-2 text-xs font-semibold">{{ in_array($s->id, $diikuti ?? [], true) ? 'Mengikuti' : 'Ikuti toko' }}</button>
+                <button class="btn-press inline-flex w-full items-center justify-center gap-1.5 rounded-full border {{ in_array($s->id, $diikuti ?? [], true) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} py-2 text-xs font-semibold" title="Kabar produk baru toko ini muncul di Notifikasi">
+                    @if (in_array($s->id, $diikuti ?? [], true))
+                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Mengikuti
+                    @else
+                        <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Ikuti toko
+                    @endif
+                </button>
             </form>
             @endauth
             </div>

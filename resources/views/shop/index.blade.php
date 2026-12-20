@@ -20,49 +20,261 @@
     <button type="button" id="cari-suara" class="btn-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep" aria-label="Cari dengan suara" title="Cari dengan suara">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
     </button>
-    <label class="btn-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep" aria-label="Cari dengan foto" title="Cari dengan foto">
+    <button type="button" id="cari-kamera" class="btn-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep" aria-label="Cari dengan kamera" title="Cari dengan kamera">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-        <input id="cari-foto" type="file" accept="image/*" capture="environment" class="sr-only">
-    </label>
+    </button>
+    <input id="cari-foto" type="file" accept="image/*" capture="environment" class="sr-only" aria-label="Pilih foto produk">
     <button class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Cari</button>
 </form>
 <p id="kabar-cari" class="mt-1.5 hidden px-2 text-[11px] font-medium text-lp-deep" role="status"></p>
+<style>
+.panel-cari{margin-top:.6rem;border:1px solid #dbeafe;background:#fff;border-radius:1.4rem;padding:1rem;box-shadow:0 18px 40px -18px rgb(30 64 175/.35)}
+html.gelap .panel-cari{background:linear-gradient(160deg,#1b2b4d,#121e36);border-color:#24365a;color:#f2f6ff}
+.mic-bulat{position:relative;width:76px;height:76px;flex:none;display:grid;place-items:center}
+.mic-bulat .cincin{position:absolute;inset:0;border-radius:9999px;border:2px solid rgb(59 130 246/.55);transition:transform .08s linear,opacity .08s linear;pointer-events:none}
+.mic-bulat .inti{width:54px;height:54px;border-radius:9999px;display:grid;place-items:center;background:linear-gradient(145deg,#3b82f6,#1e40af);color:#fff;box-shadow:0 10px 24px -8px rgb(29 78 216/.7)}
+@media (prefers-reduced-motion:reduce){.mic-bulat .cincin{transition:none}}
+</style>
+<div id="panel-suara" class="panel-cari hidden" role="dialog" aria-label="Cari dengan suara">
+    <div class="flex items-center gap-4">
+        <div class="mic-bulat" aria-hidden="true">
+            <span class="cincin" id="cincin-1"></span><span class="cincin" id="cincin-2"></span><span class="cincin" id="cincin-3"></span>
+            <span class="inti"><svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+        </div>
+        <div class="min-w-0 flex-1">
+            <p id="status-suara" class="text-sm font-semibold text-lp-ink">Mendengarkan...</p>
+            <p id="transkrip-suara" class="mt-1 break-words text-base font-medium text-lp-deep" style="min-height:1.5rem">Sebutkan produk yang kamu cari</p>
+        </div>
+    </div>
+    <div class="mt-4 flex gap-2">
+        <button type="button" id="suara-berhenti" class="btn-press flex-1 rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Berhenti dan cari</button>
+        <button type="button" id="suara-batal" class="btn-press rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600">Batal</button>
+    </div>
+</div>
+<div id="panel-kamera" class="panel-cari hidden" role="dialog" aria-label="Cari dengan kamera">
+    <p class="text-sm font-semibold text-lp-ink">Cari dengan kamera</p>
+    <p id="status-kamera" class="mt-0.5 text-xs text-slate-500">Arahkan kamera ke produk, lalu ambil foto. Warna dominan dikenali di perangkatmu, bukan pengenalan gambar AI.</p>
+    <div class="relative mt-3 overflow-hidden rounded-2xl bg-lp-sidebar">
+        <video id="video-kamera" class="aspect-video w-full object-cover" autoplay playsinline muted></video>
+        <img id="foto-kamera" alt="Foto yang diambil" class="hidden aspect-video w-full object-cover">
+    </div>
+    <p id="hasil-kamera" class="mt-2 hidden text-sm font-medium text-lp-deep" role="status"></p>
+    <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" id="kamera-ambil" class="btn-press flex-1 rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Ambil foto</button>
+        <button type="button" id="kamera-cari" class="btn-press hidden flex-1 rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Cari warna ini</button>
+        <button type="button" id="kamera-ulang" class="btn-press hidden rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600">Ulangi</button>
+        <button type="button" id="kamera-galeri" class="btn-press rounded-full border border-lp-primary bg-white px-4 py-2.5 text-sm font-semibold text-lp-deep">Dari galeri</button>
+        <button type="button" id="kamera-batal" class="btn-press rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600">Batal</button>
+    </div>
+</div>
 <script>
 (function(){
 var input=document.getElementById('cari-beranda'),kabar=document.getElementById('kabar-cari');
 function info(t){kabar.textContent=t;kabar.classList.remove('hidden')}
+function sembunyiKabar(){kabar.classList.add('hidden')}
+
+/* ---------- Cari suara: panel, gelombang mengikuti suara, transkrip langsung ---------- */
+var panelSuara=document.getElementById('panel-suara'),statusSuara=document.getElementById('status-suara'),
+    transkrip=document.getElementById('transkrip-suara'),cincin=[1,2,3].map(function(i){return document.getElementById('cincin-'+i)});
+var recog=null,streamSuara=null,ctxSuara=null,rafSuara=null,teksAkhir='',batalSuara=false;
+function gelombang(level){
+    cincin.forEach(function(c,i){
+        var s=1+level*(0.25+i*0.28);
+        c.style.transform='scale('+s.toFixed(3)+')';
+        c.style.opacity=String(Math.max(0.12,0.75-i*0.2-level*0.25));
+    });
+}
+gelombang(0);
+function tutupSuara(){
+    if(rafSuara)cancelAnimationFrame(rafSuara);rafSuara=null;
+    if(streamSuara)streamSuara.getTracks().forEach(function(t){t.stop()});streamSuara=null;
+    if(ctxSuara)ctxSuara.close().catch(function(){});ctxSuara=null;
+    gelombang(0);panelSuara.classList.add('hidden');
+}
+function mulaiGelombang(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+        streamSuara=stream;
+        ctxSuara=new (window.AudioContext||window.webkitAudioContext)();
+        var sumber=ctxSuara.createMediaStreamSource(stream),analyser=ctxSuara.createAnalyser();
+        analyser.fftSize=512;sumber.connect(analyser);
+        var data=new Uint8Array(analyser.frequencyBinCount);
+        (function putar(){
+            analyser.getByteTimeDomainData(data);
+            var jumlah=0;for(var i=0;i<data.length;i++){var v=(data[i]-128)/128;jumlah+=v*v}
+            gelombang(Math.min(1,Math.sqrt(jumlah/data.length)*4));
+            rafSuara=requestAnimationFrame(putar);
+        })();
+    }).catch(function(){/* gelombang diam, pengenalan suara tetap dicoba */});
+}
 document.getElementById('cari-suara').addEventListener('click',function(){
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){info('Pencarian suara belum didukung browser ini. Ketik kata carinya ya.');input.focus();return}
-    var r=new SR();r.lang='id-ID';r.interimResults=false;
-    info('Mendengarkan, sebutkan produk yang kamu cari.');
-    r.onresult=function(e){input.value=e.results[0][0].transcript;info('Mencari: '+input.value);input.form.submit()};
-    r.onerror=function(){info('Suara tidak terbaca. Coba lagi atau ketik kata carinya.')};
-    r.start();
+    sembunyiKabar();panelKamera.classList.add('hidden');tutupKamera();
+    panelSuara.classList.remove('hidden');
+    teksAkhir='';batalSuara=false;
+    transkrip.textContent='Sebutkan produk yang kamu cari';
+    if(!SR){statusSuara.textContent='Pencarian suara belum didukung browser ini.';
+        transkrip.textContent='Ketik kata carinya ya, atau coba Chrome di HP.';return}
+    statusSuara.textContent='Mendengarkan...';
+    recog=new SR();recog.lang='id-ID';recog.interimResults=true;recog.continuous=false;recog.maxAlternatives=1;
+    recog.onresult=function(e){
+        var sementara='';
+        for(var i=e.resultIndex;i<e.results.length;i++){
+            if(e.results[i].isFinal)teksAkhir+=e.results[i][0].transcript;
+            else sementara+=e.results[i][0].transcript;
+        }
+        transkrip.textContent=(teksAkhir+sementara).trim()||'Sebutkan produk yang kamu cari';
+    };
+    recog.onerror=function(e){
+        var pesan={'not-allowed':'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser, lalu coba lagi.',
+            'service-not-allowed':'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser, lalu coba lagi.',
+            'no-speech':'Tidak ada suara terdengar. Coba lagi lebih dekat ke mikrofon.',
+            'audio-capture':'Mikrofon tidak ditemukan di perangkat ini.',
+            'network':'Pengenalan suara butuh internet dan koneksinya bermasalah.'}[e.error]||'Suara tidak terbaca. Coba lagi atau ketik kata carinya.';
+        statusSuara.textContent='Belum berhasil';transkrip.textContent=pesan;
+    };
+    recog.onend=function(){
+        var kata=teksAkhir.trim();
+        if(!batalSuara&&kata){statusSuara.textContent='Mencari...';input.value=kata;
+            setTimeout(function(){tutupSuara();input.form.submit()},350);return}
+        if(!batalSuara&&statusSuara.textContent==='Mendengarkan...'){
+            statusSuara.textContent='Selesai mendengarkan';
+            if(!kata)transkrip.textContent='Belum ada kata terbaca. Tekan mic untuk mencoba lagi.';
+        }
+        if(streamSuara){streamSuara.getTracks().forEach(function(t){t.stop()});streamSuara=null}
+        if(rafSuara)cancelAnimationFrame(rafSuara);rafSuara=null;gelombang(0);
+    };
+    mulaiGelombang();
+    try{recog.start()}catch(err){statusSuara.textContent='Belum berhasil';transkrip.textContent='Mikrofon sedang dipakai. Tutup aplikasi lain lalu coba lagi.'}
 });
-document.getElementById('cari-foto').addEventListener('change',function(e){
+document.getElementById('suara-berhenti').addEventListener('click',function(){
+    if(recog){try{recog.stop()}catch(e){}}
+    else if(teksAkhir.trim()){input.value=teksAkhir.trim();tutupSuara();input.form.submit()}
+});
+document.getElementById('suara-batal').addEventListener('click',function(){
+    batalSuara=true;teksAkhir='';
+    if(recog){try{recog.abort()}catch(e){}recog=null}
+    tutupSuara();input.focus();
+});
+
+/* ---------- Cari kamera: pratinjau langsung, ambil foto, warna dominan ---------- */
+var panelKamera=document.getElementById('panel-kamera'),video=document.getElementById('video-kamera'),
+    foto=document.getElementById('foto-kamera'),statusKamera=document.getElementById('status-kamera'),
+    hasilKamera=document.getElementById('hasil-kamera'),btnAmbil=document.getElementById('kamera-ambil'),
+    btnCariFoto=document.getElementById('kamera-cari'),btnUlang=document.getElementById('kamera-ulang'),
+    berkasFoto=document.getElementById('cari-foto');
+var streamKamera=null,kataFoto='';
+function tutupKamera(){
+    if(streamKamera)streamKamera.getTracks().forEach(function(t){t.stop()});streamKamera=null;
+    video.srcObject=null;
+}
+function tampilAmbil(){
+    foto.classList.add('hidden');video.classList.remove('hidden');
+    btnAmbil.classList.remove('hidden');btnCariFoto.classList.add('hidden');btnUlang.classList.add('hidden');
+    hasilKamera.classList.add('hidden');kataFoto='';
+}
+function bukaKamera(){
+    sembunyiKabar();panelSuara.classList.add('hidden');
+    panelKamera.classList.remove('hidden');tampilAmbil();
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+        statusKamera.textContent='Kamera langsung belum didukung browser ini. Pakai tombol Dari galeri, kamera HP tetap bisa dipilih dari sana.';
+        btnAmbil.classList.add('hidden');return;
+    }
+    statusKamera.textContent='Membuka kamera...';
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(stream){
+        streamKamera=stream;video.srcObject=stream;
+        statusKamera.textContent='Arahkan kamera ke produk, lalu ambil foto. Warna dominan dikenali di perangkatmu, bukan pengenalan gambar AI.';
+    }).catch(function(err){
+        btnAmbil.classList.add('hidden');
+        statusKamera.textContent=(err&&err.name==='NotAllowedError')
+            ?'Izin kamera ditolak. Izinkan kamera di pengaturan browser, atau pakai tombol Dari galeri.'
+            :'Kamera tidak bisa dibuka di perangkat ini. Pakai tombol Dari galeri.';
+    });
+}
+document.getElementById('cari-kamera').addEventListener('click',bukaKamera);
+document.getElementById('kamera-batal').addEventListener('click',function(){
+    tutupKamera();panelKamera.classList.add('hidden');input.focus();
+});
+document.getElementById('kamera-galeri').addEventListener('click',function(){berkasFoto.click()});
+btnUlang.addEventListener('click',function(){tampilAmbil();if(!streamKamera)bukaKamera()});
+btnCariFoto.addEventListener('click',function(){
+    if(!kataFoto)return;input.value=kataFoto;tutupKamera();input.form.submit();
+});
+function namaWarna(r,g,b){
+    var maks=Math.max(r,g,b),min=Math.min(r,g,b),selisih=maks-min;
+    if(maks>208&&selisih<28)return'putih';
+    if(maks<52)return'hitam';
+    if(selisih<22)return'abu';
+    var h;
+    if(maks===r)h=((g-b)/selisih)%6;else if(maks===g)h=(b-r)/selisih+2;else h=(r-g)/selisih+4;
+    h*=60;if(h<0)h+=360;
+    if(h<14||h>=345)return(r>120&&g>70&&b<80&&selisih<90)?'cokelat':'merah';
+    if(h<42)return(r>130&&g>85&&b<95&&maks<205)?'cokelat':'oranye';
+    if(h<70)return'kuning';
+    if(h<165)return'hijau';
+    if(h<255)return'biru';
+    if(h<300)return'ungu';
+    return'pink';
+}
+function analisisKanvas(c){
+    var x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data;
+    var ember={},total=0;
+    for(var i=0;i<d.length;i+=16){
+        var r=d[i],g=d[i+1],b=d[i+2],maks=Math.max(r,g,b),min=Math.min(r,g,b);
+        var jenuh=maks===0?0:(maks-min)/maks;
+        var w=namaWarna(r,g,b);
+        var bobot=1+jenuh*3+(maks>235||maks<25?0.2:1);
+        ember[w]=(ember[w]||0)+bobot;total+=bobot;
+    }
+    var urut=Object.keys(ember).sort(function(a,b){return ember[b]-ember[a]});
+    return urut.length?{warna:urut[0],persen:Math.round(ember[urut[0]]/total*100)}:null;
+}
+function tampilHasil(kata,keterangan){
+    kataFoto=kata;
+    hasilKamera.textContent=keterangan;
+    hasilKamera.classList.remove('hidden');
+    btnAmbil.classList.add('hidden');
+    btnCariFoto.textContent='Cari: '+kata;
+    btnCariFoto.classList.remove('hidden');btnUlang.classList.remove('hidden');
+}
+btnAmbil.addEventListener('click',function(){
+    if(!video.videoWidth){info('Kamera belum siap, tunggu sebentar lalu ambil lagi.');return}
+    var c=document.createElement('canvas');
+    var sisi=Math.min(video.videoWidth,video.videoHeight);
+    c.width=96;c.height=96;
+    c.getContext('2d').drawImage(video,(video.videoWidth-sisi)/2,(video.videoHeight-sisi)/2,sisi,sisi,0,0,96,96);
+    foto.src=c.toDataURL('image/jpeg',0.85);
+    foto.classList.remove('hidden');video.classList.add('hidden');
+    var hasil=analisisKanvas(c);
+    if(hasil)tampilHasil(hasil.warna,'Warna dominan terdeteksi: '+hasil.warna+' ('+hasil.persen+'% bidang foto).');
+    else tampilHasil('','Warna belum dikenali, coba foto lebih dekat dan terang.');
+});
+berkasFoto.addEventListener('change',function(e){
     var f=e.target.files[0];if(!f)return;
-    var nama=f.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
-    var kataWarna=['putih','hitam','merah','biru','hijau','kuning','cokelat','abu','pink','ungu','oranye','khaki','flanel','kanvas','kulit'];
-    function cari(kata,asal){if(!kata){info('Foto belum dikenali. Beri nama berkas berisi nama atau warna produk, atau ketik kata carinya.');return}
-        input.value=kata;info('Mencari dari foto ('+asal+'): '+kata);input.form.submit()}
-    var dariNama=kataWarna.concat(['sepatu','tas','kemeja','celana','jaket','topi','sandal','dress','hoodie','kaos']).find(function(k){return nama.toLowerCase().includes(k)});
-    if(dariNama){cari(nama.length>2?nama:dariNama,'nama berkas');return}
+    panelKamera.classList.remove('hidden');tutupKamera();
+    var nama=f.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim().toLowerCase();
+    var kataDikenal=['sepatu','sandal','tas','kemeja','celana','jaket','topi','dress','hoodie','kaos','rok','jam','kacamata','dompet','ransel','sneakers','runner','kanvas','kulit','flanel','khaki','putih','hitam','merah','biru','hijau','kuning','cokelat','abu','pink','ungu','oranye'];
+    var dariNama=kataDikenal.filter(function(k){return nama.includes(k)});
     var img=new Image();
     img.onload=function(){
-        try{
-            var c=document.createElement('canvas');c.width=24;c.height=24;
-            var x=c.getContext('2d');x.drawImage(img,0,0,24,24);
-            var d=x.getImageData(0,0,24,24).data,r=0,g=0,b=0,n=0;
-            for(var i=0;i<d.length;i+=16){r+=d[i];g+=d[i+1];b+=d[i+2];n++}
-            r/=n;g/=n;b/=n;
-            var warna=(r>205&&g>205&&b>205)?'putih':(r<55&&g<55&&b<55)?'hitam':(b>r+25&&b>g+15)?'biru':(r>g+45&&r>b+45)?'merah':(g>r+25&&g>b+15)?'hijau':(r>130&&g>90&&b<90)?'cokelat':'';
-            cari(warna,'warna dominan foto, bukan pengenalan gambar AI');
-        }catch(err){cari('','')}
-        URL.revokeObjectURL(img.src);
+        foto.src=img.src;foto.classList.remove('hidden');video.classList.add('hidden');
+        var c=document.createElement('canvas');c.width=96;c.height=96;
+        var sisi=Math.min(img.naturalWidth,img.naturalHeight);
+        c.getContext('2d').drawImage(img,(img.naturalWidth-sisi)/2,(img.naturalHeight-sisi)/2,sisi,sisi,0,0,96,96);
+        var hasil=null;try{hasil=analisisKanvas(c)}catch(err){}
+        if(dariNama.length){
+            var kata=dariNama.join(' ');
+            if(hasil&&!dariNama.includes(hasil.warna))kata+=' '+hasil.warna;
+            tampilHasil(kata,'Dari nama berkas dan warna foto: '+kata+'.');
+        }else if(hasil){
+            tampilHasil(hasil.warna,'Warna dominan terdeteksi: '+hasil.warna+' ('+hasil.persen+'% bidang foto).');
+        }else{
+            tampilHasil('','Foto belum dikenali. Beri nama berkas berisi nama atau warna produk, atau ketik kata carinya.');
+        }
     };
-    img.onerror=function(){cari('','')};
+    img.onerror=function(){info('Berkas itu bukan gambar yang bisa dibaca. Pilih foto lain ya.')};
     img.src=URL.createObjectURL(f);
+    e.target.value='';
 });
 })();
 </script>
