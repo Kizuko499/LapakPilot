@@ -12,12 +12,12 @@
 <style>@media (max-width:767px){#bar-kategori{display:none!important}}</style>
 {{-- Bilah pencarian, pola beranda marketplace --}}
 <div class="relative">
-<form method="GET" action="/" class="flex w-full items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm shadow-slate-100 focus-within:border-lp-primary focus-within:ring-4 focus-within:ring-lp-sky/20">
+<form method="GET" action="/" class="kotak-cari flex w-full min-w-0 items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm shadow-slate-100 transition">
     <label class="flex min-w-0 flex-1 items-center gap-1.5 pl-1">
         @include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-9 w-9 shrink-0'])
         <input id="cari-beranda" name="q" value="{{ $q }}" autocomplete="off" placeholder="Cari produk atau toko..." class="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-slate-400">
     </label>
-    <button class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Cari</button>
+    <button class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Cari</button>
 </form>
 <div class="mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
     @include('partials.kategori-menu', ['sheet' => true])

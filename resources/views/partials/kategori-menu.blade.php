@@ -21,7 +21,7 @@
             <p class="font-display mb-2 text-base font-semibold text-lp-ink md:hidden">Kategori</p>
         @endif
         <form method="GET" action="/">
-            <label class="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-4 pl-1.5 focus-within:border-lp-primary focus-within:bg-white">@include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-8 w-8'])<input name="q" value="{{ request()->query('q') }}" placeholder="Cari produk atau toko" class="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none"></label>
+            <label class="kotak-cari flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-4 pl-1.5 transition">@include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-8 w-8'])<input name="q" value="{{ request()->query('q') }}" placeholder="Cari produk atau toko" class="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none"></label>
         </form>
         <p class="mt-4 text-[11px] font-bold tracking-wide text-slate-400">KATEGORI PRODUK</p>
         <div class="mt-2 grid grid-cols-2 gap-2">

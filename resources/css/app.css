@@ -339,3 +339,23 @@ html.gelap .kartu-tautan:hover {
     .kartu-tautan { transition: none; }
     .kartu-tautan:hover { transform: none; }
 }
+
+/* Kotak cari pill: ikon, teks, dan tombol Cari satu wadah utuh. Input di
+   dalamnya transparan menyatu dengan pill, bukan kotak inset sendiri yang
+   terlihat kepotong di mode gelap. Cincin fokus milik wadahnya. */
+.kotak-cari { box-sizing: border-box; min-width: 0; }
+.kotak-cari input {
+    min-width: 0;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+.kotak-cari:focus-within {
+    border-color: var(--color-lp-primary);
+    box-shadow: 0 0 0 4px rgb(125 211 252 / 0.22);
+}
+html.gelap .kotak-cari:focus-within {
+    border-color: rgb(125 211 252 / 0.65) !important;
+    box-shadow: 0 0 0 4px rgb(125 211 252 / 0.18), 0 10px 24px -14px rgb(37 99 235 / 0.8);
+}
