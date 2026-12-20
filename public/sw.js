@@ -1,6 +1,6 @@
 // LapakPilot service worker: halaman selalu dari jaringan lebih dulu,
 // aset statis dari cache. Data akun dan pesanan tidak pernah disimpan di cache.
-const CACHE = 'lapakpilot-v2';
+const CACHE = 'lapakpilot-v3';
 const STATIS = ['/offline', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png', '/favicon.svg'];
 
 self.addEventListener('install', (e) => {

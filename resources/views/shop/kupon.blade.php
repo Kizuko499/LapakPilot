@@ -3,6 +3,26 @@
 <div class="mx-auto max-w-2xl">
     <p class="flex items-center gap-2 font-display text-xl font-semibold text-lp-ink">@include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-9 w-9'])Kupon Promo</p>
     <p class="mt-1 text-sm text-slate-500">Kupon aktif dari toko di LapakPilot. Pilih kuponnya, potongan dihitung server saat checkout untuk barang dari toko pemilik kupon.</p>
+    @auth
+    <div class="mt-4 rounded-3xl border border-lp-sky bg-lp-sky/10 p-4">
+        <p class="font-display font-bold text-lp-ink">Poin Hemat Nego: <span class="tnum">{{ $poin['saldo'] ?? 0 }} poin</span></p>
+        <p class="mt-1 text-xs leading-relaxed text-slate-600">Poin hanya lahir dari pesanan selesai yang memakai kupon toko peserta, 1 poin per Rp10.000 hemat. Tukar {{ \App\Support\PoinHemat::POIN_TUKAR }} poin untuk memilih kupon aktif yang sudah dibuat toko peserta, bukan diskon baru dari sistem.</p>
+        <p class="tnum mt-1 text-xs text-slate-500">Diperoleh {{ $poin['diperoleh'] ?? 0 }} · sudah ditukar {{ $poin['ditukar'] ?? 0 }} · pesanan berkupon selesai {{ $poin['pesananKupon'] ?? 0 }}</p>
+        @if (($poin['kuponPeserta'] ?? collect())->isNotEmpty())
+        <div class="mt-3 space-y-2">
+            @foreach ($poin['kuponPeserta'] as $kp)
+            <form method="POST" action="/toko/poin/tukar" class="flex items-center gap-3 rounded-2xl bg-white p-3">@csrf
+                <input type="hidden" name="kupon_id" value="{{ $kp->id }}">
+                <span class="min-w-0 flex-1 text-sm"><b>{{ $kp->kode }}</b> <span class="text-slate-500">· {{ $kp->store->name }} · {{ $kp->persen }}%</span></span>
+                <button @disabled(($poin['saldo'] ?? 0) < \App\Support\PoinHemat::POIN_TUKAR) class="btn-press shrink-0 rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Tukar {{ \App\Support\PoinHemat::POIN_TUKAR }} poin</button>
+            </form>
+            @endforeach
+        </div>
+        @else
+        <p class="mt-2 text-xs font-medium text-lp-deep">Belum ada kupon aktif toko peserta, poinmu tetap tersimpan.</p>
+        @endif
+    </div>
+    @endauth
     @if ($kupon->isEmpty())
         <p class="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">Belum ada kupon promo aktif dari toko mana pun.</p>
     @else

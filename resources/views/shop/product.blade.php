@@ -1,4 +1,12 @@
 @extends('layouts.shop')
+@section('meta')
+<meta property="og:type" content="product">
+<meta property="og:title" content="{{ $product->name }} · {{ $store->name }} · LapakPilot">
+<meta property="og:description" content="{{ $product->name }} Rp{{ number_format($product->price, 0, ',', '.') }}{{ $product->negotiable ? ', bisa nego ke agen AI toko.' : ', harga pas.' }} Dikirim dari {{ $store->city }}.">
+<meta property="og:url" content="{{ url('/toko/produk/' . $product->id) }}">
+@if ($product->image)<meta property="og:image" content="{{ url($product->image) }}">@endif
+<meta name="twitter:card" content="summary_large_image">
+@endsection
 @section('content')
 <a href="/" class="btn-press inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1.5 pr-3.5 pl-2.5 text-[13px] font-semibold text-lp-deep shadow-sm transition hover:bg-lp-sky/15">
     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
@@ -27,6 +35,13 @@
             {{ ($peringatanAktif ?? false) ? 'Peringatan aktif' : ($product->stock < 1 ? 'Kabari saya saat stok kembali' : 'Kabari saya saat harga turun') }}</button></form>
     @else
     <a href="/toko/masuk" class="rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600">Masuk untuk wishlist dan kabari saya</a>
+    @endauth
+    @include('partials.tombol-bagikan', ['p' => $product])
+    @auth
+    <form method="POST" action="/toko/produk/{{ $product->id }}/chat-penjual">@csrf
+        <button class="btn-press rounded-full border border-lp-primary bg-white px-3.5 py-2 text-sm font-semibold text-lp-deep">Chat Penjual</button></form>
+    @else
+    <a href="/toko/masuk" class="rounded-full border border-lp-primary bg-white px-3.5 py-2 text-sm font-semibold text-lp-deep">Masuk untuk chat penjual</a>
     @endauth
 </div>
 <h1 class="mt-1 text-base leading-snug text-slate-800">{{ $product->name }}</h1>
@@ -204,6 +219,29 @@
     </span>
     <span class="shrink-0 rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Kunjungi toko</span>
 </a>
+@auth
+<form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="mt-2">@csrf
+    <button class="btn-press w-full rounded-2xl border {{ ($diikutiToko ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} py-2.5 text-sm font-semibold">{{ ($diikutiToko ?? false) ? 'Mengikuti toko ini, kabar produk baru aktif' : 'Ikuti toko ini untuk kabar produk baru' }}</button>
+</form>
+@endauth
+{{-- Bandingkan di detail produk --}}
+@if (($bandingDetail ?? collect())->isNotEmpty())
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
+    <p class="font-display text-base font-semibold text-lp-ink">Bandingkan produk mirip</p>
+    <p class="mt-1 text-xs text-slate-500">Harga, rating, stok, dan nego berdampingan tanpa kembali ke katalog.</p>
+    <div class="mt-3 overflow-x-auto">
+    <table class="w-full min-w-[520px] text-left text-sm">
+        <thead><tr class="border-b border-slate-100 text-xs text-slate-400"><th class="py-2 pr-3">Produk</th><th class="py-2 pr-3">Harga</th><th class="py-2 pr-3">Rating</th><th class="py-2 pr-3">Stok</th><th class="py-2 pr-3">Nego</th><th class="py-2"></th></tr></thead>
+        <tbody>
+        <tr class="border-b border-lp-sky/40 bg-lp-sky/10 font-semibold"><td class="py-2.5 pr-3">{{ $product->name }} <span class="text-[11px] text-lp-deep">(ini)</span></td><td class="tnum py-2.5 pr-3">Rp{{ number_format($product->price, 0, ',', '.') }}</td><td class="tnum py-2.5 pr-3">{{ $product->rating_rata ? number_format($product->rating_rata, 1, ',', '.') : 'Belum ada' }}</td><td class="tnum py-2.5 pr-3">{{ $product->stock }}</td><td class="py-2.5 pr-3">{{ $product->negotiable ? 'Bisa' : 'Harga pas' }}</td><td></td></tr>
+        @foreach ($bandingDetail as $b)
+        <tr class="border-b border-slate-50"><td class="py-2.5 pr-3"><a class="font-medium text-slate-800 hover:text-lp-deep" href="/toko/produk/{{ $b->id }}">{{ $b->name }}</a><span class="block text-[11px] text-slate-400">{{ $b->store->name }}</span></td><td class="tnum py-2.5 pr-3">Rp{{ number_format($b->price, 0, ',', '.') }}</td><td class="tnum py-2.5 pr-3">{{ $b->rating_rata ? number_format($b->rating_rata, 1, ',', '.') : 'Belum ada' }}</td><td class="tnum py-2.5 pr-3">{{ $b->stock }}</td><td class="py-2.5 pr-3">{{ $b->negotiable ? 'Bisa' : 'Harga pas' }}</td><td class="py-2.5"><a href="/toko/bandingkan?ids[]={{ $product->id }}&ids[]={{ $b->id }}" class="btn-press whitespace-nowrap rounded-full border border-lp-primary px-3 py-1.5 text-xs font-semibold text-lp-deep">Bandingkan</a></td></tr>
+        @endforeach
+        </tbody>
+    </table>
+    </div>
+</div>
+@endif
 {{-- Ulasan pembeli ala marketplace: skor besar, kata pembeli, chip kata kunci --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
     <div class="flex items-baseline justify-between gap-3">

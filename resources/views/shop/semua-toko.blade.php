@@ -54,7 +54,8 @@
 
     <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         @forelse ($toko as $s)
-            <a href="/toko/{{ $s->slug }}" class="group flex min-w-0 flex-col rounded-[1.75rem] border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 kartu-tautan">
+            <div class="relative flex min-w-0 flex-col rounded-[1.75rem] border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 kartu-tautan">
+            <a href="/toko/{{ $s->slug }}" class="group flex min-w-0 flex-col">
                 <span class="flex min-w-0 items-start gap-3">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-lp-sidebar font-display text-lg font-bold text-lp-sky">{{ substr($s->name, 0, 1) }}</span>
                     <span class="min-w-0 flex-1 pt-0.5">
@@ -81,6 +82,12 @@
                     @endif
                 </span>
             </a>
+            @auth
+            <form method="POST" action="/toko/toko/{{ $s->id }}/ikuti" class="mt-3">@csrf
+                <button class="btn-press w-full rounded-full border {{ in_array($s->id, $diikuti ?? [], true) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} py-2 text-xs font-semibold">{{ in_array($s->id, $diikuti ?? [], true) ? 'Mengikuti' : 'Ikuti toko' }}</button>
+            </form>
+            @endauth
+            </div>
         @empty
             <div class="rounded-[1.75rem] border border-slate-200/80 bg-white p-8 text-center sm:col-span-2 lg:col-span-3">
                 <p class="font-display font-semibold text-lp-ink">Tidak ada toko yang cocok</p>

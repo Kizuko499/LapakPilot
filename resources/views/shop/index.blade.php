@@ -17,8 +17,55 @@
         @include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-9 w-9 shrink-0'])
         <input id="cari-beranda" name="q" value="{{ $q }}" autocomplete="off" placeholder="Cari produk atau toko..." class="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none placeholder:text-slate-400">
     </label>
+    <button type="button" id="cari-suara" class="btn-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep" aria-label="Cari dengan suara" title="Cari dengan suara">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <label class="btn-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep" aria-label="Cari dengan foto" title="Cari dengan foto">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        <input id="cari-foto" type="file" accept="image/*" capture="environment" class="sr-only">
+    </label>
     <button class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Cari</button>
 </form>
+<p id="kabar-cari" class="mt-1.5 hidden px-2 text-[11px] font-medium text-lp-deep" role="status"></p>
+<script>
+(function(){
+var input=document.getElementById('cari-beranda'),kabar=document.getElementById('kabar-cari');
+function info(t){kabar.textContent=t;kabar.classList.remove('hidden')}
+document.getElementById('cari-suara').addEventListener('click',function(){
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){info('Pencarian suara belum didukung browser ini. Ketik kata carinya ya.');input.focus();return}
+    var r=new SR();r.lang='id-ID';r.interimResults=false;
+    info('Mendengarkan, sebutkan produk yang kamu cari.');
+    r.onresult=function(e){input.value=e.results[0][0].transcript;info('Mencari: '+input.value);input.form.submit()};
+    r.onerror=function(){info('Suara tidak terbaca. Coba lagi atau ketik kata carinya.')};
+    r.start();
+});
+document.getElementById('cari-foto').addEventListener('change',function(e){
+    var f=e.target.files[0];if(!f)return;
+    var nama=f.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim();
+    var kataWarna=['putih','hitam','merah','biru','hijau','kuning','cokelat','abu','pink','ungu','oranye','khaki','flanel','kanvas','kulit'];
+    function cari(kata,asal){if(!kata){info('Foto belum dikenali. Beri nama berkas berisi nama atau warna produk, atau ketik kata carinya.');return}
+        input.value=kata;info('Mencari dari foto ('+asal+'): '+kata);input.form.submit()}
+    var dariNama=kataWarna.concat(['sepatu','tas','kemeja','celana','jaket','topi','sandal','dress','hoodie','kaos']).find(function(k){return nama.toLowerCase().includes(k)});
+    if(dariNama){cari(nama.length>2?nama:dariNama,'nama berkas');return}
+    var img=new Image();
+    img.onload=function(){
+        try{
+            var c=document.createElement('canvas');c.width=24;c.height=24;
+            var x=c.getContext('2d');x.drawImage(img,0,0,24,24);
+            var d=x.getImageData(0,0,24,24).data,r=0,g=0,b=0,n=0;
+            for(var i=0;i<d.length;i+=16){r+=d[i];g+=d[i+1];b+=d[i+2];n++}
+            r/=n;g/=n;b/=n;
+            var warna=(r>205&&g>205&&b>205)?'putih':(r<55&&g<55&&b<55)?'hitam':(b>r+25&&b>g+15)?'biru':(r>g+45&&r>b+45)?'merah':(g>r+25&&g>b+15)?'hijau':(r>130&&g>90&&b<90)?'cokelat':'';
+            cari(warna,'warna dominan foto, bukan pengenalan gambar AI');
+        }catch(err){cari('','')}
+        URL.revokeObjectURL(img.src);
+    };
+    img.onerror=function(){cari('','')};
+    img.src=URL.createObjectURL(f);
+});
+})();
+</script>
 <div class="mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
     @include('partials.kategori-menu', ['sheet' => true])
     <a href="/semua-toko" class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6'])Semua Toko</a>

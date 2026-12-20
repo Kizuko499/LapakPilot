@@ -11,6 +11,7 @@ use App\Http\Controllers\StoreProfileController;
 use App\Http\Controllers\RencanaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\PembeliLanjutanController;
 use App\Http\Controllers\StatistikAgenController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\MarginController;
@@ -48,6 +49,8 @@ Route::middleware('penjual')->group(function () {
     Route::put('/katalog/{product}', [ProductController::class, 'update']);
     Route::delete('/katalog/{product}', [ProductController::class, 'destroy']);
     Route::get('/persetujuan', [ApprovalController::class, 'index']);
+    Route::get('/nego-lanjutan', [PembeliLanjutanController::class, 'negoLanjutanPenjual']);
+    Route::post('/nego-lanjutan/{nego}/putuskan', [PembeliLanjutanController::class, 'putuskanNegoLanjutan']);
     Route::post('/persetujuan/{approval}/setujui', [ApprovalController::class, 'approve']);
     Route::post('/persetujuan/{approval}/tolak', [ApprovalController::class, 'reject']);
     Route::post('/persetujuan/{approval}/ambil-alih', [ApprovalController::class, 'takeover']);
@@ -112,6 +115,11 @@ Route::post('/toko/pesanan/{order}/batal', [ShopController::class, 'orderCancel'
 Route::get('/toko/pesanan/{order}/checkout', [ShopController::class, 'dealCheckoutForm'])->middleware('auth');
 Route::post('/toko/pesanan/{order}/checkout', [ShopController::class, 'dealCheckout'])->middleware('auth');
 Route::post('/toko/pesanan/{order}/chat-penjual', [ShopController::class, 'chatPenjual'])->middleware('auth');
+Route::post('/toko/produk/{product}/chat-penjual', [PembeliLanjutanController::class, 'chatPenjualProduk'])->middleware('auth');
+Route::post('/toko/toko/{store}/ikuti', [PembeliLanjutanController::class, 'ikutiToko'])->middleware('auth');
+Route::get('/toko/nego-lanjutan', [PembeliLanjutanController::class, 'negoLanjutan'])->middleware('auth');
+Route::post('/toko/nego-lanjutan/{conversation}/ajukan', [PembeliLanjutanController::class, 'ajukanNegoLanjutan'])->middleware('auth');
+Route::post('/toko/poin/tukar', [PembeliLanjutanController::class, 'tukarPoin'])->middleware('auth');
 Route::post('/toko/produk/{product}/kabari', [ShopController::class, 'kabari'])->middleware('auth');
 Route::post('/toko/produk/{product}/wishlist', [ShopController::class, 'wishlistToggle'])->middleware('auth');
 Route::get('/toko/wishlist', [ShopController::class, 'wishlist'])->middleware('auth');

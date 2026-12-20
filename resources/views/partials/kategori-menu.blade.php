@@ -21,7 +21,7 @@
                 <span class="mx-auto mb-4 block h-1.5 w-12 rounded-full bg-slate-300" aria-hidden="true"></span>
                 <div class="flex items-center justify-between gap-3">
                     <p class="font-display text-base font-semibold text-lp-ink">Kategori</p>
-                    <button type="button" data-kategori-tutup aria-label="Tutup panel kategori" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 p-0 text-slate-600"><svg class="block h-3.5 w-3.5" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+                    <button type="button" data-kategori-tutup aria-label="Tutup panel kategori" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 p-0 text-slate-600" style="display:flex;width:36px;height:36px;align-items:center;justify-content:center;padding:0;line-height:0"><svg class="block h-4 w-4" style="display:block;width:16px;height:16px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                 </div>
             </div>
         @endif

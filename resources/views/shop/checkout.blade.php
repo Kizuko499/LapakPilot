@@ -1,6 +1,9 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-display text-lg font-semibold text-lp-ink">Checkout</p>
+<p class="font-display text-lg font-semibold text-lp-ink">Checkout satu halaman</p>
+<ol class="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold text-lp-deep" aria-label="Langkah checkout">
+    <li class="rounded-full bg-lp-sky/25 px-2.5 py-1">1 Alamat</li><li class="rounded-full bg-lp-sky/25 px-2.5 py-1">2 Barang dan kupon</li><li class="rounded-full bg-lp-sky/25 px-2.5 py-1">3 Pembayaran</li><li class="rounded-full bg-lp-primary px-2.5 py-1 text-white">Bayar di bar bawah</li>
+</ol>
 <form method="POST" action="/toko/checkout" class="mt-3 space-y-3">
     @csrf
     {{-- Kartu alamat pola checkout marketplace --}}

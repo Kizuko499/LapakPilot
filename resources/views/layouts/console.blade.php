@@ -15,6 +15,7 @@
     $ikon = [
         '' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
         'kotak-masuk' => '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21l3.5-4"/>',
+        'nego-lanjutan' => '<path d="M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/>',
         'persetujuan' => '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
         'pesanan' => '<path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8"/><path d="M12 12.5V20"/>',
         'katalog' => '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
@@ -34,6 +35,7 @@
         ['kotak-masuk', 'Kotak Masuk'],
         ['asisten', 'Asisten Pemilik'],
         ['persetujuan', 'Persetujuan'],
+        ['nego-lanjutan', 'Nego Lanjutan'],
         ['statistik-agen', 'Statistik Agen'],
         ['pesanan', 'Pesanan'],
         ['katalog', 'Katalog & Stok'],

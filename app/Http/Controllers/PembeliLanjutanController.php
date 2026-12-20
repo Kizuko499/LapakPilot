@@ -1,0 +1,132 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\Conversation;
+use App\Models\Kupon;
+use App\Models\Message;
+use App\Models\NegoLanjutan;
+use App\Models\Order;
+use App\Models\PoinPenukaran;
+use App\Models\Product;
+use App\Models\Store;
+use App\Models\TokoDiikuti;
+use App\Support\PoinHemat;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class PembeliLanjutanController extends Controller {
+    /** Chat penjual langsung dari detail produk, terpisah dari agen nego. */
+    public function chatPenjualProduk(Product $product) {
+        abort_unless($product->is_active && $product->store?->is_active, 404);
+        $conv = Conversation::firstOrCreate(
+            ['store_id' => $product->store_id, 'user_id' => auth()->id(), 'channel' => 'penjual', 'product_id' => $product->id],
+            ['buyer_name' => auth()->user()->name, 'status' => 'owner']);
+        if ($conv->status === 'agent') $conv->update(['status' => 'owner']);
+        if ($conv->messages()->count() === 0) {
+            Message::create(['conversation_id' => $conv->id, 'sender' => 'system',
+                'body' => 'Chat penjual untuk ' . $product->name . '. Tulis pertanyaanmu, pemilik toko yang membalas di sini.']);
+        }
+        return redirect('/toko/chat/' . $conv->id);
+    }
+
+    public function ikutiToko(Store $store) {
+        abort_unless($store->is_active, 404);
+        $ada = TokoDiikuti::where('user_id', auth()->id())->where('store_id', $store->id)->first();
+        if ($ada) { $ada->delete(); return back()->with('sukses', 'Berhenti mengikuti ' . $store->name . '.'); }
+        TokoDiikuti::create(['user_id' => auth()->id(), 'store_id' => $store->id]);
+        return back()->with('sukses', 'Mengikuti ' . $store->name . '. Produk baru dan promo toko ini muncul di Notifikasi.');
+    }
+
+    /** Harga terakhir yang benar benar ditawarkan agen, bukan harga lantai eskalasi. */
+    public static function hargaTerakhirNego(Conversation $conv): int {
+        $pesan = $conv->messages()->where('sender', 'agent')->orderByDesc('id')->get()
+            ->first(fn ($m) => in_array($m->meta['decision'] ?? null, ['counter', 'accept'], true) && isset($m->meta['agent_price']));
+        if ($pesan) return (int) $pesan->meta['agent_price'];
+        $order = Order::where('conversation_id', $conv->id)->where('status', 'cancelled')->latest('id')->first();
+        if ($order && $order->qty > 0) return intdiv((int) $order->final_price, (int) $order->qty);
+        return (int) ($conv->product?->price ?? 0);
+    }
+
+    public function negoLanjutan() {
+        $user = auth()->user();
+        $pengajuan = NegoLanjutan::with(['conversation', 'store', 'product'])
+            ->where('user_id', $user->id)->latest()->get();
+        $convIds = $pengajuan->where('status', 'pending')->pluck('conversation_id');
+        $kandidat = Conversation::with(['store', 'product', 'messages'])
+            ->where('user_id', $user->id)->whereNotNull('product_id')
+            ->where(fn ($q) => $q->whereNull('channel')->orWhere('channel', '!=', 'penjual'))
+            ->latest()->get()
+            ->filter(function ($c) use ($convIds) {
+                if (! $c->product || ! $c->product->negotiable || $convIds->contains($c->id)) return false;
+                $aktif = Order::where('conversation_id', $c->id)
+                    ->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed', 'shipped'])->exists();
+                if ($aktif) return false;
+                $adaNego = $c->messages->contains(fn ($m) => $m->sender === 'buyer')
+                    || Order::where('conversation_id', $c->id)->where('status', 'cancelled')->exists();
+                return $adaNego;
+            })
+            ->map(fn ($c) => ['conv' => $c, 'harga' => self::hargaTerakhirNego($c)])->values();
+        return view('shop.nego-lanjutan', ['store' => null, 'pengajuan' => $pengajuan, 'kandidat' => $kandidat]);
+    }
+
+    public function ajukanNegoLanjutan(Conversation $conversation) {
+        abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
+        abort_unless($conversation->product && $conversation->product->negotiable, 403);
+        $aktif = Order::where('conversation_id', $conversation->id)
+            ->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed', 'shipped'])->exists();
+        if ($aktif) return back()->with('gagal', 'Masih ada pesanan aktif dari nego ini, selesaikan dulu sebelum mengajukan lanjut nego.');
+        $pending = NegoLanjutan::where('conversation_id', $conversation->id)->where('status', 'pending')->exists();
+        if ($pending) return back()->with('gagal', 'Pengajuan lanjut nego ini masih menunggu persetujuan penjual.');
+        NegoLanjutan::create(['conversation_id' => $conversation->id, 'user_id' => auth()->id(),
+            'store_id' => $conversation->store_id, 'product_id' => $conversation->product_id,
+            'harga_terakhir' => self::hargaTerakhirNego($conversation), 'status' => 'pending']);
+        Message::create(['conversation_id' => $conversation->id, 'sender' => 'system',
+            'body' => 'Pembeli mengajukan lanjut nego dari harga terakhir. Menunggu persetujuan penjual, agen belum membuka nego lagi.']);
+        return redirect('/toko/nego-lanjutan')->with('sukses', 'Pengajuan lanjut nego terkirim. Penjual harus menyetujui dulu sebelum nego dibuka lagi.');
+    }
+
+    /** Menu penjual khusus nego lanjutan. */
+    public function negoLanjutanPenjual() {
+        $store = auth()->user()->store;
+        abort_unless($store, 403);
+        $daftar = NegoLanjutan::with(['conversation', 'user', 'product'])
+            ->where('store_id', $store->id)->latest()->get();
+        return view('nego-lanjutan.index', ['title' => 'Nego Lanjutan', 'daftar' => $daftar]);
+    }
+
+    public function putuskanNegoLanjutan(NegoLanjutan $nego, Request $request) {
+        $store = auth()->user()->store;
+        abort_unless($store && $nego->store_id === $store->id, 403);
+        $setuju = $request->input('keputusan') === 'setuju';
+        $hasil = DB::transaction(function () use ($nego, $setuju) {
+            $n = NegoLanjutan::whereKey($nego->id)->lockForUpdate()->first();
+            if (! $n || $n->status !== 'pending') return false;
+            $n->update(['status' => $setuju ? 'approved' : 'rejected', 'decided_at' => now()]);
+            $conv = Conversation::whereKey($n->conversation_id)->lockForUpdate()->first();
+            if ($conv) {
+                if ($setuju) $conv->update(['status' => 'agent']);
+                Message::create(['conversation_id' => $conv->id, 'sender' => 'system', 'body' => $setuju
+                    ? 'Penjual menyetujui lanjut nego. Chat nego dibuka lagi dari harga terakhir Rp' . number_format($n->harga_terakhir, 0, ',', '.') . ', silakan tawar lagi ya, Kak.'
+                    : 'Penjual belum menyetujui lanjut nego untuk saat ini. Kamu tetap bisa membeli di harga katalog atau menawar produk lain.']);
+            }
+            return true;
+        });
+        return back()->with($hasil ? 'sukses' : 'gagal', $hasil
+            ? ($setuju ? 'Lanjut nego disetujui, chat nego pembeli dibuka lagi.' : 'Lanjut nego ditolak, pembeli dikabari di chat.')
+            : 'Pengajuan ini sudah diputuskan sebelumnya.');
+    }
+
+    public function tukarPoin(Request $request) {
+        $data = $request->validate(['kupon_id' => ['required', 'integer']]);
+        $kupon = Kupon::with('store')->whereKey($data['kupon_id'])->where('aktif', true)->first();
+        if (! $kupon) return back()->with('gagal', 'Kupon toko peserta itu sudah tidak aktif.');
+        $ringkas = PoinHemat::ringkasan(auth()->id());
+        if ($ringkas['saldo'] < PoinHemat::POIN_TUKAR) {
+            return back()->with('gagal', 'Poinmu belum cukup. Butuh ' . PoinHemat::POIN_TUKAR . ' poin, saldomu ' . $ringkas['saldo'] . ' poin.');
+        }
+        PoinPenukaran::create(['user_id' => auth()->id(), 'store_id' => $kupon->store_id,
+            'kupon_id' => $kupon->id, 'poin' => PoinHemat::POIN_TUKAR, 'kupon_kode' => $kupon->kode]);
+        session(['kupon_pilihan' => $kupon->kode]);
+        return redirect('/toko/kupon')->with('sukses', PoinHemat::POIN_TUKAR . ' poin ditukar. Kupon aktif ' . $kupon->kode
+            . ' dari ' . $kupon->store->name . ' dipilih untuk checkout berikutnya, potongannya tetap dari kupon toko itu.');
+    }
+}

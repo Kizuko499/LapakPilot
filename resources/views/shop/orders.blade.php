@@ -32,11 +32,25 @@
         </select>
     </div>
 </form>
-<div class="sticky top-[104px] z-10 -mx-1 mt-3 flex gap-2 overflow-x-auto bg-lp-bg/95 px-1 py-2 backdrop-blur-md [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:top-[68px]">
+<div id="tab-status-pesanan" class="sticky top-[104px] z-10 -mx-1 mt-3 flex cursor-grab touch-pan-x snap-x gap-2 overflow-x-auto overscroll-x-contain scroll-smooth bg-lp-bg/95 px-1 py-2 backdrop-blur-md select-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:top-[68px]" aria-label="Tab status pesanan, geser kanan kiri">
     @foreach ($tabStatus as $kunci => $label)
-        <a href="/toko/pesanan{{ $kunci ? '?status=' . $kunci : '' }}" class="tnum shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold {{ ($status ?? null) === $kunci ? 'border-lp-primary bg-lp-primary text-white shadow-sm shadow-blue-600/20' : 'border-slate-200 bg-white text-slate-600' }}">{{ $label }} <span class="{{ ($status ?? null) === $kunci ? 'text-white/80' : 'text-slate-400' }}">{{ $kunci ? ($hitungStatus[$kunci] ?? 0) : ($totalSemua ?? 0) }}</span></a>
+        <a href="/toko/pesanan{{ $kunci ? '?status=' . $kunci : '' }}" data-tab-aktif="{{ ($status ?? null) === $kunci ? '1' : '0' }}" draggable="false" class="tnum shrink-0 snap-start rounded-full border px-3.5 py-1.5 text-xs font-semibold {{ ($status ?? null) === $kunci ? 'border-lp-primary bg-lp-primary text-white shadow-sm shadow-blue-600/20' : 'border-slate-200 bg-white text-slate-600' }}">{{ $label }} <span class="{{ ($status ?? null) === $kunci ? 'text-white/80' : 'text-slate-400' }}">{{ $kunci ? ($hitungStatus[$kunci] ?? 0) : ($totalSemua ?? 0) }}</span></a>
     @endforeach
 </div>
+<script>
+(function(){
+var el=document.getElementById('tab-status-pesanan');if(!el)return;
+var aktif=el.querySelector('[data-tab-aktif="1"]');
+if(aktif)requestAnimationFrame(function(){aktif.scrollIntoView({behavior:'auto',inline:'center',block:'nearest'})});
+var turun=false,mulaiX=0,mulaiScroll=0,bergerak=false;
+el.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse')return;turun=true;bergerak=false;mulaiX=e.clientX;mulaiScroll=el.scrollLeft;el.style.cursor='grabbing';el.setPointerCapture(e.pointerId)});
+el.addEventListener('pointermove',function(e){if(!turun)return;var dx=e.clientX-mulaiX;if(Math.abs(dx)>4)bergerak=true;el.scrollLeft=mulaiScroll-dx});
+function lepas(){turun=false;el.style.cursor='grab';setTimeout(function(){bergerak=false},0)}
+el.addEventListener('pointerup',lepas);el.addEventListener('pointercancel',lepas);
+el.addEventListener('click',function(e){if(bergerak){e.preventDefault();e.stopPropagation()}},true);
+el.addEventListener('dragstart',function(e){e.preventDefault()});
+})();
+</script>
 @forelse ($grup as $judulGrup => $daftar)
     @if ($daftar->isNotEmpty())
     <p class="font-display mt-5 text-sm font-semibold text-lp-ink">{{ $judulGrup }}</p>

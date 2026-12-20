@@ -106,14 +106,17 @@ class ShopController extends Controller {
             : $toko->sortByDesc('total_terjual'))->values();
         return view('shop.semua-toko', ['toko' => $toko, 'q' => $q, 'kategori' => $kategori, 'kota' => $kota, 'urut' => $urut,
             'daftarKategori' => Store::where('is_active', true)->distinct()->orderBy('category')->pluck('category'),
-            'daftarKota' => Store::where('is_active', true)->distinct()->orderBy('city')->pluck('city')]);
+            'daftarKota' => Store::where('is_active', true)->distinct()->orderBy('city')->pluck('city'),
+            'diikuti' => auth()->check() ? \App\Models\TokoDiikuti::where('user_id', auth()->id())->pluck('store_id')->all() : []]);
     }
 
     public function storefront(Request $request, Store $store) {
         abort_unless($store->is_active, 404);
         [$products, $q, $kat] = $this->saringProduk($request,
             $store->products()->where('is_active', true));
-        return view('shop.store', ['store' => $store, 'products' => $products, 'q' => $q, 'kategori' => $kat]);
+        return view('shop.store', ['store' => $store, 'products' => $products, 'q' => $q, 'kategori' => $kat,
+            'diikuti' => auth()->check() && \App\Models\TokoDiikuti::where('user_id', auth()->id())->where('store_id', $store->id)->exists(),
+            'pengikut' => \App\Models\TokoDiikuti::where('store_id', $store->id)->count()]);
     }
 
     public function product(Product $product) {
@@ -135,7 +138,16 @@ class ShopController extends Controller {
             ->orderByDesc('sold_count')->limit(24)->get()
             ->sortByDesc(fn ($x) => $x->store->category === $product->store->category ? 1 : 0)
             ->take(12)->values();
+        $bandingDetail = Product::with(['store', 'reviews'])->where('is_active', true)->whereKeyNot($product->id)
+            ->where(fn ($q) => $q->where('store_id', $product->store_id)
+                ->orWhereHas('store', fn ($x) => $x->where('category', $product->store->category)))
+            ->orderByRaw('ABS(price - ?)', [$product->price])->orderByDesc('sold_count')->limit(3)->get()
+            ->each(fn ($x) => $x->rating_rata = $x->reviews->count() ? round($x->reviews->avg('rating'), 1) : null);
+        $product->load('reviews');
+        $product->rating_rata = $product->reviews->count() ? round($product->reviews->avg('rating'), 1) : null;
         return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya, 'luarToko' => $luarToko,
+            'bandingDetail' => $bandingDetail,
+            'diikutiToko' => auth()->check() && \App\Models\TokoDiikuti::where('user_id', auth()->id())->where('store_id', $product->store_id)->exists(),
             'diWishlist' => $diWishlist, 'peringatanAktif' => $peringatanAktif,
             'ulasan' => $ulasan, 'rataUlasan' => $ulasan->isNotEmpty() ? round($ulasan->avg('rating'), 1) : null,
             'ringkasanUlasan' => RingkasanUlasan::ringkasan($ulasan), 'chipUlasan' => RingkasanUlasan::kataKunci($ulasan)]);
@@ -311,6 +323,13 @@ class ShopController extends Controller {
     public function send(Request $request, Conversation $conversation, AgentService $agent) {
         abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
         $data = $request->validate(['body' => ['required', 'string', 'max:1000']]);
+        $menungguNego = \App\Models\NegoLanjutan::where('conversation_id', $conversation->id)->where('status', 'pending')->exists();
+        if ($menungguNego && $conversation->channel !== 'penjual') {
+            Message::create(['conversation_id' => $conversation->id, 'sender' => 'buyer', 'body' => $data['body']]);
+            Message::create(['conversation_id' => $conversation->id, 'sender' => 'system',
+                'body' => 'Pengajuan lanjut nego masih menunggu persetujuan penjual. Agen belum membuka nego lagi sampai penjual menyetujui di menu Nego Lanjutan.']);
+            return back();
+        }
         if ($conversation->status === 'agent') {
             $agent->handle($conversation, $data['body']);
         } else {
@@ -372,7 +391,8 @@ class ShopController extends Controller {
                 abs($x->price - $hargaAcuan),
                 -$x->sold_count,
             ])->take(4)->values();
-        return view('shop.order-detail', ['store' => null, 'o' => $order, 'rekomendasi' => $rekomendasi, 'ulasanSaya' => $ulasanSaya]);
+        return view('shop.order-detail', ['store' => null, 'o' => $order, 'rekomendasi' => $rekomendasi, 'ulasanSaya' => $ulasanSaya,
+            'lacak' => \App\Support\LacakPengiriman::buat($order, auth()->user()?->city)]);
     }
 
     public function orderInvoice(\App\Models\Order $order) {
@@ -631,8 +651,8 @@ class ShopController extends Controller {
 
     public function notifications() {
         \App\Support\DealKedaluwarsa::cek(auth()->id());
-        $nama = session('buyer_name');
         $user = auth()->user();
+        $nama = session('buyer_name') ?: $user?->name;
         $pref = $this->preferensi();
         // Saklar per jenis benar benar menyaring isi halaman ini. Jenis yang
         // mati tidak ditampilkan dan peringatan harga tidak ikut dinonaktifkan,
@@ -668,7 +688,19 @@ class ShopController extends Controller {
                     ->where('jenis', 'like', 'Masuk%')->latest()->limit(5)->get();
             } catch (\Throwable) {}
         }
-        $terakhirDibaca = session('notif_terakhir_dibaca');
+        $produkBaruToko = collect(); $keputusanNego = collect();
+        if ($user && $pref['notif_promo']) {
+            $ikut = \App\Models\TokoDiikuti::where('user_id', $user->id)->get();
+            foreach ($ikut as $ik) {
+                $produkBaruToko = $produkBaruToko->concat(Product::with('store')->where('store_id', $ik->store_id)
+                    ->where('is_active', true)->where('created_at', '>', $ik->created_at)->latest('id')->limit(3)->get());
+            }
+        }
+        if ($user && $pref['notif_chat']) {
+            $keputusanNego = \App\Models\NegoLanjutan::with(['store', 'product'])->where('user_id', $user->id)
+                ->whereIn('status', ['approved', 'rejected'])->whereNotNull('decided_at')->latest('decided_at')->limit(5)->get();
+        }
+                $terakhirDibaca = session('notif_terakhir_dibaca');
         $diarsip = session('notif_diarsip', []);
         $item = collect();
         foreach ($keamanan as $a) $item->push(['kunci' => 'keamanan-' . $a->id, 'jenis' => 'keamanan', 'judul' => 'Peringatan masuk baru',
@@ -682,6 +714,14 @@ class ShopController extends Controller {
             'judul' => 'Promo ' . $k->store->name . ': kupon ' . $k->kode,
             'isi' => 'Diskon ' . $k->persen . ' persen untuk barang dari toko ini. Pakai kodenya saat checkout.',
             'waktu' => $k->created_at, 'url' => '/toko/' . $k->store->slug, 'aksi' => 'Lihat toko', 'gambar' => null]);
+        foreach ($produkBaruToko as $pr) $item->push(['kunci' => 'toko-baru-' . $pr->id, 'jenis' => 'promo',
+            'judul' => 'Produk baru di ' . $pr->store->name . ': ' . $pr->name,
+            'isi' => 'Rp' . number_format($pr->price, 0, ',', '.') . ($pr->negotiable ? ', bisa nego ke agen.' : ', harga pas.'),
+            'waktu' => $pr->created_at, 'url' => '/toko/produk/' . $pr->id, 'aksi' => 'Lihat produk', 'gambar' => $pr->image]);
+        foreach ($keputusanNego as $n) $item->push(['kunci' => 'nego-lanjutan-' . $n->id . '-' . $n->status, 'jenis' => 'chat',
+            'judul' => $n->status === 'approved' ? 'Lanjut nego disetujui penjual' : 'Lanjut nego ditolak penjual',
+            'isi' => ($n->product->name ?? 'Produk') . ' di ' . ($n->store->name ?? 'toko') . ', harga terakhir Rp' . number_format($n->harga_terakhir, 0, ',', '.') . '.',
+            'waktu' => $n->decided_at, 'url' => '/toko/chat/' . $n->conversation_id, 'aksi' => 'Buka chat', 'gambar' => $n->product->image ?? null]);
         foreach ($pesanan as $o) $item->push(['kunci' => 'pesanan-' . $o->id . '-' . $o->status, 'jenis' => 'pesanan',
             'judul' => 'Pesanan #' . $o->id . ' · ' . ($o->product->name ?? 'Produk'),
             'isi' => 'Status: ' . \App\Support\StatusPesanan::labelPesanan($o) . ' · Rp' . number_format($o->final_price, 0, ',', '.'),
@@ -730,7 +770,8 @@ class ShopController extends Controller {
     public function kuponPembeli() {
         $kupon = \App\Models\Kupon::with('store')->where('aktif', true)->orderByDesc('persen')->get();
         return view('shop.kupon', ['store' => null, 'kupon' => $kupon,
-            'kuponDipakai' => strtoupper(trim((string) session('kupon_pilihan', '')))]);
+            'kuponDipakai' => strtoupper(trim((string) session('kupon_pilihan', ''))),
+            'poin' => auth()->check() ? \App\Support\PoinHemat::ringkasan(auth()->id()) : null]);
     }
 
     /** Pilih kupon untuk checkout berikutnya; potongan tetap dihitung server saat checkout. */
@@ -784,6 +825,7 @@ class ShopController extends Controller {
             'jumlahUlasan' => $ulasan,
             'jumlahWishlist' => $user ? \App\Models\Wishlist::where('user_id', $user->id)->count() : 0,
             'level' => \App\Support\LevelPembeli::hitung($selesai->count(), $hemat),
+            'poin' => $user ? \App\Support\PoinHemat::ringkasan($user->id) : null,
         ];
     }
 
@@ -852,7 +894,7 @@ class ShopController extends Controller {
             'notif_peringatan_harga' => true, 'notif_keamanan' => true,
             'privasi_kota' => true, 'privasi_personalisasi' => true]
             + \App\Support\IzinAsisten::bawaan();
-        $tersimpan = auth()->user()?->preferences ?? session('preferensi', []);
+        $tersimpan = auth()->check() ? (auth()->user()->preferences ?? []) : session('preferensi', []);
         $hasil = array_merge($bawaan, is_array($tersimpan) ? $tersimpan : []);
         if (! in_array($hasil['mode_tampilan'], ['terang', 'gelap'], true)) $hasil['mode_tampilan'] = 'terang';
         return array_merge($hasil, \App\Support\IzinAsisten::dariPreferensi($hasil));

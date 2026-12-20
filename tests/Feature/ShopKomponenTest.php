@@ -97,6 +97,8 @@ class ShopKomponenTest extends TestCase
             ->assertSee('Geser turun untuk menutup panel kategori')
             ->assertSee('data-kategori-portal', false)
             ->assertSee('place-items-center', false)
+            ->assertSee('style="display:flex;width:36px;height:36px;align-items:center;justify-content:center;padding:0;line-height:0"', false)
+            ->assertSee('style="display:block;width:16px;height:16px;flex:none"', false)
             ->assertSee("prefers-reduced-motion: reduce", false);
     }
 }

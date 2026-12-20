@@ -70,6 +70,12 @@
 </div>
 <div class="mt-4">@include('partials.lencana-level')</div>
 <div class="mt-4">@include('partials.statistik-akun')</div>
+@auth
+<a href="/toko/kupon" class="mt-3 flex items-center justify-between gap-3 rounded-3xl border border-lp-sky bg-lp-sky/10 p-4">
+    <span><span class="font-display block font-bold text-lp-ink">Poin Hemat Nego</span><span class="text-xs text-slate-500">Dari pesanan selesai berkupon toko peserta, tukar kupon aktif toko.</span></span>
+    <b class="tnum shrink-0 rounded-full bg-white px-3 py-1.5 text-sm text-lp-deep">{{ $statistik['poin']['saldo'] ?? 0 }} poin</b>
+</a>
+@endauth
 {{-- Baris status transaksi pola marketplace --}}
 <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
     <div class="flex items-baseline justify-between">
@@ -129,6 +135,10 @@
         <a href="/toko/kupon" class="group">
             @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'mx-auto h-11 w-11'])
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Kupon Promo</span>
+        </a>
+        <a href="/toko/nego-lanjutan" class="group">
+            @include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'mx-auto h-11 w-11'])
+            <span class="mt-1 block text-[11px] font-medium text-slate-600">Nego Lanjutan</span>
         </a>
         <a href="/toko/bantuan" class="group">
             @include('partials.ikon-pengaturan', ['nama' => 'bantuan', 'class' => 'mx-auto h-11 w-11'])

@@ -85,17 +85,28 @@
 @endif
 
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5">
-    <p class="font-display font-bold text-lp-ink">Lacak pesanan</p>
-    <ol class="mt-3 space-y-2.5 text-sm">
-        @foreach (['created' => 'Dibuat', 'paid' => 'Dibayar', 'packed' => 'Dikemas', 'shipped' => 'Dikirim', 'done' => 'Selesai'] as $kunci => $label)
-            @php $urutan = ['created','paid','packed','shipped','done']; $aktif = $o->status !== 'cancelled' && array_search($kunci, $urutan) <= array_search($o->status, $urutan); @endphp
-            <li class="flex items-center gap-3"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold {{ $aktif ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-400' }}">{{ $aktif ? '✓' : '·' }}</span>
-            <span class="{{ $aktif ? 'font-semibold text-slate-800' : 'text-slate-400' }}">{{ $label }}</span>
-            @if ($kunci === 'created')<span class="tnum ml-auto text-xs text-slate-400">{{ $o->created_at->translatedFormat('d M Y H:i') }}</span>@endif
-            @if ($kunci === $o->status && $kunci !== 'created')<span class="tnum ml-auto text-xs text-slate-400">terakhir diperbarui {{ $o->updated_at->translatedFormat('d M Y H:i') }}</span>@endif</li>
+    <div class="flex flex-wrap items-start justify-between gap-2">
+        <p class="font-display font-bold text-lp-ink">Lacak pengiriman</p>
+        <span class="rounded-full bg-lp-sky/20 px-2.5 py-1 text-[11px] font-bold text-lp-deep">Simulasi demo</span>
+    </div>
+    <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ $lacak['label'] }}</p>
+    <p class="tnum mt-2 text-sm font-semibold text-lp-deep">Estimasi tiba {{ $lacak['etaAwal']->translatedFormat('d M Y') }} sampai {{ $lacak['etaAkhir']->translatedFormat('d M Y') }}</p>
+    <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow="{{ $lacak['progres'] }}" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full bg-lp-primary" style="width:{{ $lacak['progres'] }}%"></div></div>
+    <ol class="mt-4 space-y-0 text-sm">
+        @foreach ($lacak['events'] as $ev)
+        <li class="relative flex gap-3 pb-4 last:pb-0">
+            <span class="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold {{ $ev['selesai'] ? 'bg-lp-deep text-white' : ($ev['aktif'] ? 'bg-lp-primary text-white ring-4 ring-lp-sky/30' : 'bg-slate-100 text-slate-400') }}">{{ $ev['selesai'] ? '✓' : '·' }}</span>
+            <span class="min-w-0 flex-1">
+                <span class="block {{ $ev['aktif'] || $ev['selesai'] ? 'font-semibold text-slate-800' : 'text-slate-400' }}">{{ $ev['judul'] }}</span>
+                <span class="block text-xs text-slate-500">{{ $ev['isi'] }}</span>
+            </span>
+            <span class="tnum shrink-0 text-right text-[11px] text-slate-400">
+                @if ($ev['waktu']){{ $ev['waktu']->translatedFormat('d M H:i') }}
+                @elseif ($ev['perkiraan'])perkiraan {{ $ev['perkiraan']->translatedFormat('d M') }}@endif
+            </span>
+        </li>
         @endforeach
     </ol>
-    <p class="mt-3 text-xs text-slate-400">Estimasi tiba perkiraan demo 2 sampai 4 hari dari {{ $o->store->city ?? 'kota toko' }}, bukan janji pengiriman.</p>
 </div>
 
 @if ($o->conversation && $o->conversation->messages->isNotEmpty())
@@ -114,17 +125,24 @@
     <p class="font-display font-bold text-lp-ink">Ulasanmu sudah terkirim</p>
     <p class="tnum mt-2 text-sm font-semibold text-lp-deep">{{ $ulasanSaya->rating }} bintang</p>
     <p class="mt-1 text-sm text-slate-600">{{ $ulasanSaya->body }}</p>
+    @if ($ulasanSaya->fotoUrl())<img src="{{ $ulasanSaya->fotoUrl() }}" alt="Foto ulasanmu" class="mt-2.5 aspect-square w-28 rounded-xl border border-slate-200 object-cover">@endif
     <p class="mt-2 text-[11px] text-slate-400">Ulasan hanya bisa dikirim satu kali untuk pesanan yang sudah Selesai.</p>
 </div>
 @elseif ($o->status === 'done' && $o->product)
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5">
     <p class="font-display font-bold text-lp-ink">Beri ulasan</p>
-    <form method="POST" action="/toko/pesanan/{{ $o->id }}/ulasan" class="mt-3 space-y-3">@csrf
+    <form method="POST" action="/toko/pesanan/{{ $o->id }}/ulasan" enctype="multipart/form-data" class="mt-3 space-y-3">@csrf
         <select name="rating" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
             @for ($i = 5; $i >= 1; $i--)<option value="{{ $i }}">{{ $i }} bintang</option>@endfor
         </select>
         <textarea name="body" required maxlength="500" rows="3" placeholder="Bagaimana produknya?" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></textarea>
+        <label class="block text-sm font-semibold text-lp-ink">Foto ulasan <span class="font-normal text-slate-400">(opsional, maks 2 MB)</span>
+            <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" capture="environment" data-foto-ulasan class="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-lp-sky/30 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-lp-deep">
+        </label>
+        <img data-pratinjau-foto alt="Pratinjau foto ulasan" class="hidden aspect-square w-28 rounded-xl border border-slate-200 object-cover">
+        <p class="text-[11px] text-slate-400">Foto JPG, PNG, atau WebP maksimal 2 MB. Di HP bisa ambil foto langsung dari kamera.</p>
         <button class="btn-press w-full rounded-2xl bg-lp-primary py-3 font-semibold text-white">Kirim ulasan</button>
+        <script>document.querySelector('[data-foto-ulasan]')?.addEventListener('change',function(e){var f=e.target.files[0],img=document.querySelector('[data-pratinjau-foto]');if(!f||!img)return;img.src=URL.createObjectURL(f);img.classList.remove('hidden')});</script>
     </form>
 </div>
 @endif

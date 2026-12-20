@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#172554">
+    @yield('meta')
     <style>html{scroll-padding-top:170px;scroll-padding-bottom:104px}</style>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

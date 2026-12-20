@@ -3,6 +3,7 @@
                 <input type="checkbox" name="ids[]" value="{{ $p->id }}" form="form-bandingkan" class="cek-bandingkan accent-lp-primary" style="height:.85rem;width:.85rem;margin:0" aria-label="Pilih {{ $p->name }} untuk dibandingkan">
                 <span class="teks-bandingkan">Bandingkan</span>
             </label>
+            <span class="absolute left-2 top-2 z-10">@include('partials.tombol-bagikan', ['p' => $p, 'class' => 'btn-press inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-lp-deep shadow-sm ring-1 ring-slate-200 [&_span]:sr-only'])</span>
             <a href="/toko/produk/{{ $p->id }}" class="block">
                 @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
                     <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">

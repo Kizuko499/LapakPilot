@@ -21,6 +21,13 @@
         <p class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI toko ini aktif, nego di dalam pagar pemilik</p>
     </div>
 </div>
+@auth
+<form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="mt-2">@csrf
+    <button class="btn-press w-full rounded-2xl border {{ ($diikuti ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} py-2.5 text-sm font-semibold">{{ ($diikuti ?? false) ? 'Mengikuti toko ini' : 'Ikuti toko' }} · {{ $pengikut ?? 0 }} pengikut, kabar produk baru di Notifikasi</button>
+</form>
+@else
+<a href="/toko/masuk" class="mt-2 block rounded-2xl border border-lp-primary bg-white py-2.5 text-center text-sm font-semibold text-lp-deep">Masuk untuk mengikuti toko ini</a>
+@endauth
 {{-- Pencarian khusus toko ini --}}
 <form method="GET" action="{{ $dasar }}" class="mt-3 flex items-center gap-2">
     <label class="kotak-cari flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 transition">
