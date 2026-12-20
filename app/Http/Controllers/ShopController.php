@@ -15,7 +15,13 @@ class ShopController extends Controller {
         $q = trim((string) $request->query('q', ''));
         $kat = (string) $request->query('kategori', 'semua');
         if ($q !== '') {
-            $query->where('name', 'like', '%' . $q . '%');
+            // Token warna dan jenis dari cari foto dicocokkan ke nama,
+            // deskripsi, dan kategori toko. Bukan pengenalan gambar AI.
+            foreach (array_filter(preg_split('/\s+/', strtolower($q))) as $token) {
+                $query->where(fn ($x) => $x->where('name', 'like', '%' . $token . '%')
+                    ->orWhere('description', 'like', '%' . $token . '%')
+                    ->orWhereHas('store', fn ($t) => $t->where('category', 'like', '%' . $token . '%')));
+            }
         }
         if ($kat === 'nego') {
             $query->where('negotiable', true);
@@ -159,7 +165,7 @@ class ShopController extends Controller {
         $jenis = $product->stock < 1 ? 'stok' : 'harga';
         \App\Models\PeringatanProduk::updateOrCreate(
             ['user_id' => auth()->id(), 'product_id' => $product->id, 'jenis' => $jenis],
-            ['harga_awal' => $product->price, 'aktif' => true]);
+            ['harga_awal' => $product->price, 'stok_awal' => $product->stock, 'aktif' => true]);
         return back()->with('sukses', $jenis === 'stok'
             ? 'Siap, kamu akan dikabari di Notifikasi saat stok ' . $product->name . ' kembali.'
             : 'Siap, kamu akan dikabari di Notifikasi saat harga ' . $product->name . ' turun dari Rp' . number_format($product->price, 0, ',', '.') . '.');
@@ -693,7 +699,7 @@ class ShopController extends Controller {
         ][$data['metode']];
         $sisa = array_diff_key(session('cart', []), array_flip(array_map(fn ($it) => $it['product']->id, $items)));
         session(['cart' => $sisa]);
-        session()->forget(['cart_pilih', 'kupon_pilihan', 'kupon_pilihan_id']);
+        session()->forget(['cart_pilih', 'kupon_pilihan', 'kupon_pilihan_id', 'kupon_sumber']);
         session(['buyer_name' => $data['buyer_name']]);
         return redirect('/toko/pesanan?nama=' . urlencode($data['buyer_name']))
             ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Total ongkir Rp' . number_format($totalOngkir, 0, ',', '.') . ($user?->city ? ' terdeteksi otomatis dari kota profilmu' : '') . ', dibayar ' . $labelMetode . '. Petunjuk pembayaran dikirim sesudah pesanan dibuat.');
@@ -719,7 +725,8 @@ class ShopController extends Controller {
         if ($user && $pref['notif_peringatan_harga']) {
             $peringatan = \App\Models\PeringatanProduk::with('product')->where('user_id', $user->id)->where('aktif', true)->get()
                 ->filter(fn ($x) => $x->product && (($x->jenis === 'harga' && $x->product->price < $x->harga_awal)
-                    || ($x->jenis === 'stok' && $x->product->stock > 0)));
+                    || ($x->jenis === 'stok' && $x->product->stock > 0
+                        && ($x->stok_awal === null || $x->stok_awal < 1))));
             // Sekali tampil lalu nonaktif, supaya tidak muncul berulang. Demo: dicek saat halaman dibuka.
             $peringatan->each(fn ($x) => $x->update(['aktif' => false]));
         }
@@ -738,7 +745,16 @@ class ShopController extends Controller {
                     ->where('jenis', 'like', 'Masuk%')->latest()->limit(5)->get();
             } catch (\Throwable) {}
         }
-        $produkBaruToko = collect(); $keputusanNego = collect();
+        $produkBaruToko = collect(); $keputusanNego = collect(); $beliUlang = collect();
+        if ($user && $pref['notif_peringatan_harga'] && ($user->preferences['pengingat_beli_ulang'] ?? false)) {
+            $kataHabis = ['sabun', 'sampo', 'deterjen', 'tisu', 'kopi', 'teh', 'gula', 'beras', 'minyak',
+                'pasta gigi', 'skincare', 'vitamin', 'baterai', 'refill', 'isi ulang', 'susu'];
+            $beliUlang = Order::with('product')->where('user_id', $user->id)->where('status', 'done')
+                ->where('created_at', '<=', now()->subDays(14))->latest()->get()
+                ->filter(fn ($o) => $o->product && collect($kataHabis)->contains(
+                    fn ($k) => str_contains(strtolower($o->product->name . ' ' . $o->product->description), $k)))
+                ->unique('product_id')->take(3)->values();
+        }
         if ($user && $pref['notif_promo']) {
             $ikut = \App\Models\TokoDiikuti::where('user_id', $user->id)->get();
             foreach ($ikut as $ik) {
@@ -772,6 +788,12 @@ class ShopController extends Controller {
             'judul' => $n->status === 'approved' ? 'Lanjut nego disetujui penjual' : 'Lanjut nego ditolak penjual',
             'isi' => ($n->product->name ?? 'Produk') . ' di ' . ($n->store->name ?? 'toko') . ', harga terakhir Rp' . number_format($n->harga_terakhir, 0, ',', '.') . '.',
             'waktu' => $n->decided_at, 'url' => '/toko/chat/' . $n->conversation_id, 'aksi' => 'Buka chat', 'gambar' => $n->product->image ?? null]);
+        foreach ($beliUlang as $o) $item->push(['kunci' => 'beli-ulang-' . $o->product_id . '-' . $o->id, 'jenis' => 'promo',
+            'judul' => 'Waktunya beli ulang: ' . $o->product->name,
+            'isi' => 'Terakhir dibeli ' . $o->created_at->translatedFormat('d M Y') . ', harga sekarang Rp'
+                . number_format($o->product->price, 0, ',', '.') . '. Perintah Asisten Belanja: siapkan beli ulang.',
+            'waktu' => $o->created_at->copy()->addDays(14), 'url' => '/toko/asisten', 'aksi' => 'Buka Asisten',
+            'gambar' => $o->product->image]);
         foreach ($pesanan as $o) $item->push(['kunci' => 'pesanan-' . $o->id . '-' . $o->status, 'jenis' => 'pesanan',
             'judul' => 'Pesanan #' . $o->id . ' · ' . ($o->product->name ?? 'Produk'),
             'isi' => 'Status: ' . \App\Support\StatusPesanan::labelPesanan($o) . ' · Rp' . number_format($o->final_price, 0, ',', '.'),
@@ -838,7 +860,7 @@ class ShopController extends Controller {
             return back()->withInput()->with('gagal', $hasil['pesan']);
         }
         $kupon = $hasil['kupon'];
-        session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id]);
+        session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id, 'kupon_sumber' => 'redeem']);
         if ($request->expectsJson()) return response()->json(['ok' => true, 'kode' => $kupon->kode,
             'kupon_id' => $kupon->id, 'toko' => $kupon->store->name, 'persen' => $kupon->persen,
             'diskon' => $hasil['diskon'], 'pesan' => $hasil['pesan']]);
@@ -868,7 +890,7 @@ class ShopController extends Controller {
                     return back()->with('gagal', $pesan);
                 }
             }
-            session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id]);
+            session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id, 'kupon_sumber' => 'daftar']);
             if ($request->expectsJson()) return response()->json(['ok' => true, 'kode' => $kupon->kode, 'kupon_id' => $kupon->id]);
             [$items] = $this->isiKeranjang(true);
             return $items !== [] ? redirect('/toko/checkout')->with('sukses', 'Kupon ' . $kupon->kode . ' sedang dipakai di checkout ini.')
@@ -878,7 +900,7 @@ class ShopController extends Controller {
     }
 
     public function kuponLepas(Request $request) {
-        session()->forget(['kupon_pilihan', 'kupon_pilihan_id']);
+        session()->forget(['kupon_pilihan', 'kupon_pilihan_id', 'kupon_sumber']);
         if ($request->expectsJson()) return response()->json(['ok' => true]);
         return back()->with('sukses', 'Kupon dilepas, tidak lagi dipakai di checkout.');
     }

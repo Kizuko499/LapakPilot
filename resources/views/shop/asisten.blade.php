@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<div class="mx-auto w-full max-w-2xl">
+<div class="mx-auto w-full max-w-2xl pb-36 md:pb-28">
     <p class="font-display text-lg font-semibold text-lp-ink">Asisten Belanja</p>
 @include('partials.panel-chat', ['baru' => '/toko/asisten/baru', 'buka' => '/toko/asisten/buka', 'hapus' => '/toko/asisten/hapus', 'ubah' => '/toko/asisten/ubah'])
 
@@ -56,7 +56,7 @@
         </div>
     @endif
     <div class="mt-4 flex flex-wrap gap-1.5">
-        @foreach (['Riwayat pembelianku', 'Status pesananku', 'Beli lagi barang terakhirku', 'Rekomendasi untukku', 'Cari sepatu lari sekitar 200 ribu', 'Yang bisa nego sekitar 100 ribu'] as $cepat)
+        @foreach (['Riwayat pembelianku', 'Di mana pesananku', 'Nego pintar Sepatu Runner X anggaran 200 ribu', 'Pantau wishlistku', 'Paket hemat lintas toko di bawah 300 ribu', 'Mode hemat target 100 ribu bulan ini', 'Ingatkan beli ulang', 'Cari dari foto sepatu warna putih'] as $cepat)
             <form method="POST" action="/toko/asisten">@csrf<input type="hidden" name="chat_id" value="{{ $aktifId ?? '' }}">
                 <input type="hidden" name="pesan" value="{{ $cepat }}">
                 <button class="btn-press rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-lp-primary hover:text-lp-deep">{{ $cepat }}</button>

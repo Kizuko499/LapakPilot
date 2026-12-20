@@ -17,6 +17,9 @@
         'ai_wishlist' => 'M12 20s-7-4.3-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.7-9 9-9 9z',
         'ai_kupon_promo' => 'M3 9V7a2 2 0 012-2h14a2 2 0 012 2v2a3 3 0 000 6v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a3 3 0 000-6zM13 5v2M13 11v2M13 17v2',
         'ai_batal_pesanan' => 'M12 21a9 9 0 100-18 9 9 0 000 18zM9 9l6 6M15 9l-6 6',
+        'ai_mode_hemat' => 'M12 3v18M7 7c0-1.7 2.2-3 5-3s5 1.3 5 3-2.2 3-5 3-5 1.3-5 3 2.2 3 5 3 5-1.3 5-3',
+        'ai_beli_ulang' => 'M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2M20 4v4h-4M4 20v-4h4',
+        'ai_cari_foto' => 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
     ];
     $mode = [
         ['tertentu', 'Minta izin untuk aksi tertentu', 'Asisten meminta persetujuan di chat sebelum aksi yang mengubah data, seperti memasukkan ke keranjang, mengelola wishlist, memakai kupon, memulai nego, menyimpan peringatan harga, dan membatalkan pesanan.'],
@@ -53,7 +56,7 @@
             @if ($ubahData == $mengubah)
                 <div class="flex items-center gap-4 py-4">
                     <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lp-sky/15">
-                        <svg class="h-5 w-5 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $ikon[$kunci] }}"/></svg>
+                        <svg class="h-5 w-5 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $ikon[$kunci] ?? $ikon['ai_cari_produk'] }}"/></svg>
                     </span>
                     <span class="min-w-0 flex-1 leading-tight">
                         <span class="block font-semibold text-lp-ink">{{ $judul }}</span>

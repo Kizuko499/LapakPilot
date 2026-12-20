@@ -25,6 +25,9 @@ class IzinAsisten {
         'ai_nego' => ['Memulai nego', 'Mengarahkanmu memulai tawar menawar dengan agen AI toko.', true],
         'ai_peringatan_harga' => ['Peringatan harga dan stok', 'Menyimpan pantauan turun harga atau stok kembali untuk akunmu.', true],
         'ai_batal_pesanan' => ['Membatalkan pesanan belum dibayar', 'Membatalkan pesananmu yang masih Menunggu pembayaran dan mengembalikan stoknya.', true],
+        'ai_mode_hemat' => ['Mode hemat dan target hemat', 'Menyimpan target hemat bulananmu dan menunjukkan kupon serta peluang nego paling menghemat dari data server.', true],
+        'ai_beli_ulang' => ['Mengingatkan dan menyiapkan beli ulang', 'Mengecek barang habis pakai dari riwayatmu, mengingatkan di Notifikasi, dan menyiapkan keranjang beli ulang.', true],
+        'ai_cari_foto' => ['Mencari dari warna dan jenis foto', 'Mencocokkan warna dominan dan jenis barang dari foto ke katalog, bukan pengenalan gambar AI.', false],
     ];
 
     public static function bawaan(): array {
@@ -77,6 +80,25 @@ class IzinAsisten {
         $p = strtolower($pesan);
         // Urutan dari yang paling spesifik: batal, wishlist, kupon, dan
         // ingatkan ulasan harus menang atas kata kunci umum di bawahnya.
+        if (preg_match('/mode hemat|target hemat|hemat bulan ini|targetku.*hemat/', $p)) {
+            return 'ai_mode_hemat';
+        }
+        if (preg_match('/ingatkan.*beli (lagi|ulang)|beli ulang|pengingat beli|barang habis pakai|stok rumah.*habis/', $p)) {
+            return 'ai_beli_ulang';
+        }
+        if (preg_match('/cari.*(foto|gambar)|dari foto|foto.*(warna|jenis)|warna.*foto/', $p)) {
+            return 'ai_cari_foto';
+        }
+        if (preg_match('/(pantau|awasi|kabari|ingatkan).*(wishlist|daftar keinginan|daftar favorit)|(wishlist|daftar keinginan).*(pantau|harga|stok)/', $p)) {
+            return 'ai_peringatan_harga';
+        }
+        if (preg_match('/(nego|tawar).*(pintar|otomatis|buatkan|mulai|susun|tawaran)|buatkan tawaran|susun tawaran|mulai nego|negoin|tawarin/', $p)
+            && ! preg_match('/cara (nego|menawar|tawar)/', $p)) {
+            return 'ai_nego';
+        }
+        if (preg_match('/di mana pesananku|pesananku di mana|kapan.*(sampai|tiba).*pesanan|pesanan.*kapan (sampai|tiba)|kenapa status|status.*kenapa|pesanan.*belum (sampai|dikirim|bergerak)/', $p)) {
+            return 'ai_riwayat_pesanan';
+        }
         if (preg_match('/(batalkan|batalin|cancel).*(pesanan|order|checkout)|pesanan.*(batalkan|dibatalkan)/', $p)) {
             return 'ai_batal_pesanan';
         }
