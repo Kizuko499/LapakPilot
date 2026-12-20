@@ -1,11 +1,15 @@
-            <div class="rise overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-md" >
+            <div class="rise relative overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-md" >
+            <label title="Bandingkan {{ $p->name }}" aria-label="Bandingkan {{ $p->name }}" class="absolute z-10 flex cursor-pointer items-center justify-center rounded-full bg-white/95 shadow-sm ring-1 ring-slate-200" style="top:.5rem;right:.5rem;height:2rem;width:2rem">
+                <input type="checkbox" name="ids[]" value="{{ $p->id }}" form="form-bandingkan" class="cek-bandingkan h-4 w-4 accent-lp-primary">
+                <span class="sr-only">Bandingkan</span>
+            </label>
             <a href="/toko/produk/{{ $p->id }}" class="block">
                 @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
                     <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
                 @else
                     <div class="flex aspect-square items-center justify-center bg-lp-bg text-4xl font-bold text-lp-deep">{{ substr($p->name, 0, 1) }}</div>
                 @endif
-                <div class="p-3 pb-0">
+                <div class="p-2.5 pb-0">
                     <p class="line-clamp-2 min-h-10 text-sm leading-snug text-slate-800">{{ $p->name }}</p>
                     <p class="tnum font-display mt-1 text-base font-bold text-lp-ink">Rp{{ number_format($p->price, 0, ',', '.') }}</p>
                     <div class="mt-1.5 flex flex-wrap items-center gap-1">
@@ -30,21 +34,18 @@
                     @endif
                 </div>
             </a>
-            <div class="p-3 pt-2">
-            <label class="mb-2 flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                <input type="checkbox" name="ids[]" value="{{ $p->id }}" form="form-bandingkan" class="cek-bandingkan h-3.5 w-3.5 accent-lp-primary"> Bandingkan
-            </label>
+            <div class="p-2.5 pt-2">
             @if ($p->stock > 0)
-                <div class="flex gap-1.5">
+                <div class="flex items-stretch gap-1.5">
                     @if ($p->negotiable)
                         <form method="POST" action="/toko/chat" class="shrink-0">@csrf
                             <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? 'Pembeli' }}">
                             <input type="hidden" name="product_id" value="{{ $p->id }}">
-                            <button class="btn-press flex items-center gap-1 rounded-xl bg-lp-sky/25 py-1 pr-2.5 pl-1 text-xs font-semibold text-lp-deep" aria-label="Nego {{ $p->name }} dengan agen AI">@include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'h-6 w-6'])Nego</button>
+                            <button class="btn-press flex items-center justify-center gap-1 rounded-full bg-lp-sky/25 text-xs font-semibold whitespace-nowrap text-lp-deep" style="height:2.25rem;padding:0 .65rem 0 .35rem" aria-label="Nego {{ $p->name }} dengan agen AI">@include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'h-5 w-5 shrink-0'])Nego</button>
                         </form>
                     @endif
                     <form method="POST" action="/toko/keranjang/{{ $p->id }}" data-keranjang class="min-w-0 flex-1">@csrf
-                        <button class="btn-press w-full rounded-xl border border-lp-primary bg-white px-2 py-1.5 text-xs font-semibold text-lp-deep">+ Keranjang</button>
+                        <button class="btn-press flex w-full items-center justify-center rounded-full border border-lp-primary bg-white text-xs font-semibold whitespace-nowrap text-lp-deep" style="height:2.25rem;padding:0 .5rem" aria-label="Tambah {{ $p->name }} ke keranjang">+ Keranjang</button>
                     </form>
                 </div>
             @else

@@ -92,18 +92,38 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
         </a>
     @endforeach
 </div>
-{{-- Baris ikon kategori, label wajib satu baris --}}
-<div class="sticky top-[104px] z-10 mt-4 flex justify-around gap-1 rounded-3xl border border-slate-200/80 bg-white/95 px-2 py-2.5 shadow-sm shadow-slate-100 backdrop-blur-md md:top-[68px]">
+{{-- Baris ikon kategori: besar di atas, menyusut jadi pill ringkas saat scroll supaya tidak menutupi kartu --}}
+<style>
+.bar-saringan{transition:padding .2s ease,border-radius .2s ease,margin .2s ease}
+.bar-saringan.ringkas{top:57px;margin-left:-1.25rem;margin-right:-1.25rem;justify-content:flex-start;gap:.5rem;overflow-x:auto;border-left:0;border-right:0;border-radius:0;background:#fff;padding:.5rem 1.25rem;scrollbar-width:none}
+.bar-saringan.ringkas::-webkit-scrollbar{display:none}
+.bar-saringan.ringkas a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.375rem;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:.45rem .8rem}
+.bar-saringan.ringkas a.saringan-aktif{border-color:#1D4ED8;background:#EFF6FF}
+.bar-saringan.ringkas .ikon-saringan{display:none}
+.bar-saringan.ringkas .label-saringan{margin-top:0;font-size:12px}
+.bar-saringan.ringkas .hitung-saringan{margin-top:0}
+@media (min-width:768px){.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;padding-left:2rem;padding-right:2rem}}
+@media (prefers-reduced-motion:reduce){.bar-saringan{transition:none}}
+</style>
+<div id="penanda-saringan" aria-hidden="true"></div>
+<div id="bar-saringan" class="bar-saringan sticky top-[104px] z-10 mt-4 flex justify-around gap-1 rounded-3xl border border-slate-200/80 bg-white px-2 py-2.5 shadow-sm shadow-slate-100 md:top-[68px]">
     @foreach ($kategoriIkon as [$kunci, $label, $ikon, $path])
-        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 text-center sm:max-w-36 {{ $kategori === $kunci ? 'bg-lp-sky/15' : '' }}">
-            <span class="relative flex h-10 w-10 items-center justify-center">
+        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 text-center sm:max-w-36 {{ $kategori === $kunci ? 'saringan-aktif bg-lp-sky/15' : '' }}">
+            <span class="ikon-saringan relative flex h-10 w-10 items-center justify-center">
                 @include('partials.ikon-menu', ['nama' => $ikon, 'class' => 'h-10 w-10 ' . ($kategori === $kunci ? 'ring-2 ring-lp-primary' : 'opacity-80')])
             </span>
-            <span class="mt-1.5 block max-w-full whitespace-nowrap text-[10px] leading-tight min-[400px]:text-[11px] {{ $kategori === $kunci ? 'font-bold text-lp-deep' : 'font-medium text-slate-600' }}">{{ $label }}</span>
-            <span class="tnum mt-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-500' }}">{{ $hitungBar[$kunci] ?? 0 }}</span>
+            <span class="label-saringan mt-1.5 block max-w-full whitespace-nowrap text-[10px] leading-tight min-[400px]:text-[11px] {{ $kategori === $kunci ? 'font-bold text-lp-deep' : 'font-medium text-slate-600' }}">{{ $label }}</span>
+            <span class="hitung-saringan tnum mt-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-500' }}">{{ $hitungBar[$kunci] ?? 0 }}</span>
         </a>
     @endforeach
 </div>
+<script>
+(function(){var bar=document.getElementById('bar-saringan'),penanda=document.getElementById('penanda-saringan'),kategori=document.getElementById('bar-kategori'),ringkas=false,tunggu=false;
+function cek(){tunggu=false;var atas=penanda.getBoundingClientRect().top;
+if(!ringkas&&atas<104){ringkas=true;bar.classList.add('ringkas');if(kategori&&innerWidth<768)kategori.style.display='none'}
+else if(ringkas&&atas>170){ringkas=false;bar.classList.remove('ringkas');if(kategori)kategori.style.display=''}}
+addEventListener('scroll',function(){if(!tunggu){tunggu=true;requestAnimationFrame(cek)}},{passive:true});cek()})();
+</script>
 @include('shop._grid', ['tampilToko' => true, 'judulUmpan' => 'Buat kamu', 'judulKategori' => collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? ['elektronik' => 'Elektronik', 'fashion' => 'Fashion', 'olahraga' => 'Olahraga', 'rumah-tangga' => 'Rumah Tangga'][$kategori] ?? 'Produk'])
 
 @if ($kategori === 'semua' && $q === '')

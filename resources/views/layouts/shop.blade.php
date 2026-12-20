@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#172554">
+    <style>html{scroll-padding-top:170px;scroll-padding-bottom:104px}</style>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
@@ -70,7 +71,7 @@
             @endauth
         </span>
     </header>
-    <div class="sticky top-[57px] z-10 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2 backdrop-blur-md md:hidden">
+    <div id="bar-kategori" class="sticky top-[57px] z-10 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2 backdrop-blur-md md:hidden">
         @include('partials.kategori-menu')
         <a href="/semua-toko" class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-sm font-medium text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6'])Semua Toko</a>
     </div>
@@ -105,7 +106,7 @@
             @endauth
         </div>
     </header>
-    <main class="px-5 py-4 pb-28 md:px-8 md:pb-12">
+    <main class="px-5 py-4 pb-32 md:px-8 md:pb-12">
         @if (session('sukses'))
             <div class="mb-3 rounded-lg border border-lp-green/60 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('sukses') }}</div>
         @endif
