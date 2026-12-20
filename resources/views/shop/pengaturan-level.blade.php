@@ -12,7 +12,7 @@
     {{-- Posisi sekarang --}}
     <div class="mt-4 rounded-3xl bg-lp-sidebar p-5 text-white shadow-sm">
         <div class="flex flex-wrap items-center gap-3">
-            <img src="{{ \App\Support\LencanaLevelGambar::untuk($level['tingkat']) }}" alt="Lencana {{ $level['nama'] }}" class="h-14 w-14 shrink-0 rounded-full">
+            <img src="{{ \App\Support\LencanaLevelGambar::untuk($level['tingkat']) }}" alt="Lencana {{ $level['nama'] }}" class="ikon-lingkaran h-14 w-14 shrink-0 rounded-full">
             <div class="min-w-0 flex-1 basis-44 leading-tight">
                 <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">POSISIMU SEKARANG · LEVEL {{ $level['tingkat'] }}</p>
                 <p class="font-display break-words text-xl font-bold leading-snug">{{ $level['nama'] }}</p>
@@ -39,7 +39,7 @@
             @endphp
             <div class="rounded-3xl border bg-white p-5 shadow-sm shadow-slate-100 {{ $sekarang ? 'border-lp-primary ring-1 ring-lp-sky/60' : 'border-slate-200/80' }}">
                 <div class="flex flex-wrap items-center gap-3">
-                    <img src="{{ \App\Support\LencanaLevelGambar::untuk($item['tingkat']) }}" alt="Lencana {{ $item['nama'] }}" class="h-14 w-14 shrink-0 rounded-full {{ $tercapai || $sekarang ? '' : 'opacity-50 grayscale' }}">
+                    <img src="{{ \App\Support\LencanaLevelGambar::untuk($item['tingkat']) }}" alt="Lencana {{ $item['nama'] }}" class="ikon-lingkaran h-14 w-14 shrink-0 rounded-full {{ $tercapai || $sekarang ? '' : 'opacity-50 grayscale' }}">
                     <div class="min-w-0 flex-1 basis-44 leading-tight">
                         <p class="font-display break-words text-base font-semibold leading-snug text-lp-ink">{{ $item['nama'] }}</p>
                         <p class="mt-0.5 text-[13px] leading-relaxed text-slate-500">{{ $item['keterangan'] }}</p>

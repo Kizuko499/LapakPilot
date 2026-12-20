@@ -32,6 +32,14 @@ class ShopKomponenTest extends TestCase
             ->assertDontSee('.bar-saringan{top:68px;margin-left:-2rem', false);
     }
 
+    public function test_mode_gelap_berlaku_di_etalase_dan_konsol_penjual(): void
+    {
+        session(['preferensi.mode_tampilan' => 'gelap']);
+        $this->get('/')->assertOk()->assertSee('class="gelap"', false)->assertSee('ikon-lingkaran', false);
+        $this->actingAs(\App\Models\User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail());
+        $this->get('/konsol')->assertOk()->assertSee('class="gelap"', false);
+    }
+
     public function test_keranjang_dan_checkout_membuat_pesanan_dan_mengurangi_stok(): void
     {
         $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());

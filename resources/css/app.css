@@ -152,15 +152,61 @@
     ::-webkit-scrollbar-thumb:hover { background: var(--color-lp-sky); }
 }
 
-/* Mode gelap pembeli: permukaan putih dan teks slate dibalik, biru merek tetap. */
-html.gelap body { background: #0b1220; }
-html.gelap .bg-lp-bg { background-color: #0b1220 !important; }
-html.gelap .bg-white { background-color: #131e33 !important; }
-html.gelap .bg-white\/85 { background-color: rgb(19 30 51 / 0.9) !important; }
-html.gelap .bg-slate-100 { background-color: #1c2a45 !important; }
-html.gelap .text-lp-ink, html.gelap .text-slate-800, html.gelap .text-slate-700 { color: #e8eef9 !important; }
-html.gelap .text-slate-600, html.gelap .text-slate-500 { color: #a9b8d0 !important; }
-html.gelap .text-slate-400 { color: #7e90ad !important; }
-html.gelap .border-slate-200, html.gelap .border-slate-300, html.gelap .border-slate-100 { border-color: #263650 !important; }
-html.gelap input, html.gelap textarea, html.gelap select { background-color: #0f1930; color: #e8eef9; }
-html.gelap .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #263650 !important; }
+/* Mode gelap pembeli, token global: navy lembut bukan hitam pekat, permukaan
+   bertingkat jelas, teks aksen biru langit supaya terbaca di latar gelap. */
+:root {
+    --lp-bar: #ffffff;
+    --lp-pill: #ffffff;
+    --lp-pill-aktif: #eff6ff;
+    --lp-pill-garis: #e2e8f0;
+}
+html.gelap {
+    color-scheme: dark;
+    --lp-bar: #121f38;
+    --lp-pill: #1a2947;
+    --lp-pill-aktif: #1d4ed8;
+    --lp-pill-garis: #2a3f66;
+    --gelap-bg: #0e1729;
+    --gelap-kartu: #16233c;
+    --gelap-angkat: #1d2e4e;
+    --gelap-inset: #101c31;
+    --gelap-garis: #24365a;
+    --gelap-teks: #e9effa;
+    --gelap-teks-2: #b3c2da;
+    --gelap-teks-3: #8ba0bf;
+    --gelap-aksen: #7dd3fc;
+}
+html.gelap body { background: var(--gelap-bg); color: var(--gelap-teks-2); }
+html.gelap .bg-lp-bg { background-color: var(--gelap-inset) !important; }
+html.gelap .bg-white { background-color: var(--gelap-kartu) !important; }
+html.gelap .bg-white\/60, html.gelap .bg-white\/80, html.gelap .bg-white\/85, html.gelap .bg-white\/90, html.gelap .bg-white\/95 { background-color: rgb(16 26 45 / 0.92) !important; }
+html.gelap .\[\&\>li\]\:bg-slate-50 > li { background-color: #1a2947 !important; }
+html.gelap h1, html.gelap h2, html.gelap h3, html.gelap .font-display { color: var(--gelap-teks); }
+html.gelap .bg-slate-50, html.gelap .bg-slate-50\/60 { background-color: #1a2947 !important; }
+html.gelap .bg-slate-100 { background-color: var(--gelap-angkat) !important; }
+html.gelap .bg-slate-200 { background-color: #2a3f66 !important; }
+html.gelap .bg-slate-300 { background-color: #33497a !important; }
+html.gelap .bg-lp-sidebar { background-color: #1a2c5c !important; }
+html.gelap .bg-emerald-50 { background-color: rgb(74 222 128 / 0.14) !important; }
+html.gelap .text-lp-ink, html.gelap .text-slate-900, html.gelap .text-slate-800, html.gelap .text-slate-700, html.gelap .text-lp-sidebar { color: var(--gelap-teks) !important; }
+html.gelap .text-slate-600, html.gelap .text-slate-500 { color: var(--gelap-teks-2) !important; }
+html.gelap .text-slate-400 { color: var(--gelap-teks-3) !important; }
+html.gelap .text-slate-300 { color: var(--gelap-teks-3) !important; }
+html.gelap .text-lp-deep, html.gelap .text-lp-primary { color: var(--gelap-aksen) !important; }
+html.gelap .bg-lp-sky, html.gelap .bg-lp-sky .text-lp-deep { color: #172554 !important; }
+html.gelap .text-lp-positif, html.gelap .text-emerald-600, html.gelap .text-emerald-700 { color: #4ade80 !important; }
+html.gelap .text-lp-ungu { color: #c4b5fd !important; }
+html.gelap .border-slate-100, html.gelap .border-slate-200, html.gelap .border-slate-200\/70,
+html.gelap .border-slate-200\/80, html.gelap .border-slate-300 { border-color: var(--gelap-garis) !important; }
+html.gelap .border-lp-deep\/40 { border-color: rgb(125 211 252 / 0.4) !important; }
+html.gelap .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--gelap-garis) !important; }
+html.gelap .ring-white { --tw-ring-color: var(--gelap-kartu) !important; }
+html.gelap .shadow-slate-100, html.gelap .shadow-slate-200\/60, html.gelap .shadow-slate-900\/20 { --tw-shadow-color: rgb(0 0 0 / 0.35) !important; }
+html.gelap input, html.gelap textarea, html.gelap select { background-color: var(--gelap-inset); color: var(--gelap-teks); }
+html.gelap input::placeholder, html.gelap textarea::placeholder { color: #6d82a3; }
+html.gelap .hover\:bg-white:hover, html.gelap .focus-within\:bg-white:focus-within { background-color: var(--gelap-angkat) !important; }
+html.gelap .hover\:text-lp-deep:hover { color: var(--gelap-aksen) !important; }
+html.gelap [role="switch"] .bg-white { background-color: #ffffff !important; }
+html.gelap .ikon-lingkaran { filter: brightness(0.8) saturate(0.85); box-shadow: 0 0 0 1px rgb(125 211 252 / 0.18); }
+html.gelap ::-webkit-scrollbar-thumb { background: #2a3f66; border-color: var(--gelap-bg); }
+html.gelap ::selection { background: var(--gelap-aksen); color: #172554; }

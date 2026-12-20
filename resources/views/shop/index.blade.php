@@ -114,10 +114,12 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
 <style>
 .bar-saringan{transition:padding .25s ease,border-radius .25s ease,margin .25s ease,box-shadow .25s ease}
 .bar-saringan .ikon-saringan{transition:width .25s ease,height .25s ease}
-.bar-saringan.ringkas{top:57px;margin-left:-1.25rem;margin-right:-1.25rem;justify-content:flex-start;gap:.5rem;overflow-x:auto;border-left:0;border-right:0;border-radius:0;background:#fff;padding:.5rem 1.25rem;box-shadow:0 6px 16px -10px rgba(30,64,175,.35);scrollbar-width:none}
+.bar-saringan.ringkas{top:57px;margin-left:-1.25rem;margin-right:-1.25rem;justify-content:flex-start;gap:.5rem;overflow-x:auto;border-left:0;border-right:0;border-radius:0;background:var(--lp-bar);padding:.5rem 1.25rem;box-shadow:0 6px 16px -10px rgba(30,64,175,.35);scrollbar-width:none}
 .bar-saringan.ringkas::-webkit-scrollbar{display:none}
-.bar-saringan.ringkas>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.375rem;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:.45rem .8rem}
-.bar-saringan.ringkas>a.saringan-aktif{border-color:#1D4ED8;background:#EFF6FF}
+.bar-saringan.ringkas>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.375rem;border:1px solid var(--lp-pill-garis);border-radius:999px;background:var(--lp-pill);padding:.45rem .8rem}
+.bar-saringan.ringkas>a.saringan-aktif{border-color:#1D4ED8;background:var(--lp-pill-aktif)}
+html.gelap .bar-saringan.ringkas>a.saringan-aktif .label-saringan{color:#fff}
+html.gelap .bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rgba(255,255,255,.25);color:#fff}
 .bar-saringan.ringkas .ikon-saringan{display:none}
 .bar-saringan.ringkas .label-saringan{margin-top:0;font-size:12px}
 .bar-saringan.ringkas .hitung-saringan{margin-top:0}
@@ -129,8 +131,8 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
 .bar-saringan{padding:1rem 2.5rem}
 .bar-saringan .ikon-saringan{height:2.75rem;width:2.75rem}
 .bar-saringan .label-saringan{font-size:13px}
-.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;justify-content:flex-start;gap:.5rem;border-left:0;border-right:0;border-radius:0;background:#fff;padding:.55rem 2rem;overflow:visible}
-.bar-saringan.ringkas>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.4rem;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:.45rem .85rem}
+.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;justify-content:flex-start;gap:.5rem;border-left:0;border-right:0;border-radius:0;background:var(--lp-bar);padding:.55rem 2rem;overflow:visible}
+.bar-saringan.ringkas>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.4rem;border:1px solid var(--lp-pill-garis);border-radius:999px;background:var(--lp-pill);padding:.45rem .85rem}
 .bar-saringan.ringkas>a.saringan-aktif{border-color:#1D4ED8;background:#1D4ED8}
 .bar-saringan.ringkas>a.saringan-aktif .label-saringan{color:#fff}
 .bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rgba(255,255,255,.25);color:#fff}

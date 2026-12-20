@@ -62,7 +62,7 @@
                 <p class="mt-1 text-[11px] leading-tight text-white/70">Chat dengan agen</p>
             </a>
             <a href="/toko/pesanan?status=done" class="rounded-2xl bg-white/[0.07] px-1 py-3 ring-1 ring-white/10 transition hover:bg-white/[0.12]">
-                <img src="{{ $ikonTransaksi['selesai'] }}" alt="" aria-hidden="true" loading="lazy" class="mx-auto h-8 w-8 rounded-full object-cover">
+                <img src="{{ $ikonTransaksi['selesai'] }}" alt="" aria-hidden="true" loading="lazy" class="ikon-lingkaran mx-auto h-8 w-8 rounded-full object-cover">
                 <p class="tnum font-display mt-1.5 text-lg font-bold leading-none text-white">{{ $statusCounts['done'] ?? 0 }}</p>
                 <p class="mt-1 text-[11px] leading-tight text-white/70">Pesanan selesai</p>
             </a>
@@ -80,7 +80,7 @@
     <div class="mt-3 flex">
         @foreach ($transaksi as [$kunci, $label, $ikon])
             <a href="/toko/pesanan?status={{ $kunci }}" class="group relative min-w-0 flex-1 text-center">
-                <img src="{{ $ikonTransaksi[$ikon] }}" alt="Ikon {{ $label }}" class="mx-auto h-12 w-12 rounded-full object-cover transition group-hover:scale-105" loading="lazy">
+                <img src="{{ $ikonTransaksi[$ikon] }}" alt="Ikon {{ $label }}" class="ikon-lingkaran mx-auto h-12 w-12 rounded-full object-cover transition group-hover:scale-105" loading="lazy">
                 <span class="mt-1 block text-[11px] font-medium leading-tight text-slate-600 group-hover:text-lp-deep">{{ $label }}</span>
                 @if (($statusCounts[$kunci] ?? 0) > 0)
                     <span class="tnum absolute top-0 right-1/2 translate-x-7 rounded-full bg-lp-deep px-1.5 py-px text-[10px] font-bold text-white ring-2 ring-white">{{ $statusCounts[$kunci] }}</span>

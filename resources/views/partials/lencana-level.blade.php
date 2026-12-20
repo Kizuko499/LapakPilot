@@ -1,7 +1,7 @@
 {{-- Lencana level pembeli dari pesanan selesai dan hemat nego (data server). Ketuk untuk tab peringkat. --}}
 <a href="/toko/pengaturan/level" class="block rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 transition hover:border-lp-sky" aria-label="Lihat peringkat Level Pembeli">
     <div class="flex flex-wrap items-center gap-3">
-        <img src="{{ \App\Support\LencanaLevelGambar::untuk($level['tingkat']) }}" alt="Lencana {{ $level['nama'] }}" class="h-12 w-12 shrink-0 rounded-full">
+        <img src="{{ \App\Support\LencanaLevelGambar::untuk($level['tingkat']) }}" alt="Lencana {{ $level['nama'] }}" class="ikon-lingkaran h-12 w-12 shrink-0 rounded-full">
         <div class="min-w-0 flex-1 basis-40 leading-tight">
             <p class="text-[11px] font-bold tracking-[0.14em] text-lp-deep">LEVEL PEMBELI {{ $level['tingkat'] }}</p>
             <p class="font-display break-words text-base font-semibold leading-snug text-lp-ink">{{ $level['nama'] }}</p>

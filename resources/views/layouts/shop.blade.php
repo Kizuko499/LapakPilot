@@ -52,17 +52,17 @@
     <header class="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2.5 backdrop-blur-md md:hidden">
         <a href="/" class="flex items-center gap-2">
             @include('partials.logo')
-            <span class="font-display text-base font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></span>
+            <span class="font-display text-base font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span>
         </a>
         <span class="ml-auto flex items-center gap-1">
             <a href="/toko/notifikasi" aria-label="Notifikasi" class="relative flex h-10 w-10 items-center justify-center rounded-full {{ request()->is('toko/notifikasi') ? 'bg-lp-sky/25 text-lp-deep' : 'text-slate-500' }}">
-                <img src="{{ $ikonMenu['notifikasi'] }}" alt="" aria-hidden="true" class="h-9 w-9 rounded-full object-cover {{ request()->is('toko/notifikasi') ? 'ring-2 ring-lp-primary' : '' }}">
+                <img src="{{ $ikonMenu['notifikasi'] }}" alt="" aria-hidden="true" class="ikon-lingkaran h-9 w-9 rounded-full object-cover {{ request()->is('toko/notifikasi') ? 'ring-2 ring-lp-primary' : '' }}">
                 @if ($jumlahNotif > 0)
                     <span class="tnum absolute top-0.5 right-0.5 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $jumlahNotif }}</span>
                 @endif
             </a>
             <a href="/toko/wishlist" aria-label="Wishlist" class="flex h-10 w-10 items-center justify-center rounded-full {{ request()->is('toko/wishlist') ? 'bg-lp-sky/25 text-lp-deep' : 'text-slate-500' }}">
-                <img src="{{ $ikonMenu['wishlist'] }}" alt="" aria-hidden="true" class="h-9 w-9 rounded-full object-cover {{ request()->is('toko/wishlist') ? 'ring-2 ring-lp-primary' : '' }}">
+                <img src="{{ $ikonMenu['wishlist'] }}" alt="" aria-hidden="true" class="ikon-lingkaran h-9 w-9 rounded-full object-cover {{ request()->is('toko/wishlist') ? 'ring-2 ring-lp-primary' : '' }}">
             </a>
             @auth
                 <a href="/toko/akun" aria-label="Akun {{ auth()->user()->name }}" class="ml-1">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-8 w-8 text-xs'])</a>
@@ -80,13 +80,13 @@
         <div class="flex items-center gap-6 px-8 py-3">
             <a href="/" class="flex items-center gap-2.5">
                 @include('partials.logo')
-                <span class="font-display text-lg font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></span>
+                <span class="font-display text-lg font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span>
             </a>
             @include('partials.kategori-menu')
             <nav class="ml-auto flex items-center gap-1">
                 @foreach ($nav as [$url, $label, $aktif])
                     <a href="{{ $url }}" class="relative flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm {{ $aktif ? 'bg-lp-sky/20 font-semibold text-lp-deep' : 'font-medium text-slate-500 hover:bg-white hover:text-lp-deep' }}">
-                        <img src="{{ $ikonMenu[$namaIkonMenu[$label]] }}" alt="" aria-hidden="true" class="h-6 w-6 rounded-full object-cover {{ $aktif ? 'ring-2 ring-lp-primary' : 'opacity-80' }}">
+                        <img src="{{ $ikonMenu[$namaIkonMenu[$label]] }}" alt="" aria-hidden="true" class="ikon-lingkaran h-6 w-6 rounded-full object-cover {{ $aktif ? 'ring-2 ring-lp-primary' : 'opacity-80' }}">
                         {{ $bahasaEn ? $labelEn[$label] : $label }}
                         @if ($label === 'Keranjang' && $isiKeranjang > 0)
                             <span data-badge-keranjang class="tnum absolute -top-1 -right-1 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
@@ -118,7 +118,7 @@
     </main>
     <footer class="mt-10 border-t border-slate-200/70 px-5 pt-6 pb-28 md:px-8 md:pb-10">
         <div class="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center">
-            <a href="/" class="flex items-center gap-2">@include('partials.logo')<span class="font-display text-sm font-bold"><span class="text-[#1E40AF]">Lapak</span><span class="text-[#38BDF8]">Pilot</span></span></a>
+            <a href="/" class="flex items-center gap-2">@include('partials.logo')<span class="font-display text-sm font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span></a>
             <nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-semibold text-lp-deep">
                 <a href="/cara-pakai">Cara Pakai</a><a href="/developers">API Publik</a>
                 <a href="/toko/pemberitahuan-privasi">Privasi</a><a href="/toko/syarat">Syarat</a>
@@ -130,7 +130,7 @@
         @foreach ($navBawah as [$url, $label, $aktif])
             <a href="{{ $url }}" class="relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-xs {{ $aktif ? 'font-semibold text-lp-primary' : 'font-medium text-slate-400' }}">
                 @if ($aktif)<span class="absolute top-0 h-0.5 w-8 rounded-full bg-lp-primary"></span>@endif
-                <img src="{{ $ikonMenu[$namaIkonMenu[$label]] }}" alt="" aria-hidden="true" class="h-8 w-8 rounded-full object-cover {{ $aktif ? 'ring-2 ring-lp-primary' : 'opacity-70' }}">
+                <img src="{{ $ikonMenu[$namaIkonMenu[$label]] }}" alt="" aria-hidden="true" class="ikon-lingkaran h-8 w-8 rounded-full object-cover {{ $aktif ? 'ring-2 ring-lp-primary' : 'opacity-70' }}">
                 {{ $bahasaEn ? $labelEn[$label] : $label }}
                 @if ($label === 'Keranjang' && $isiKeranjang > 0)
                     <span data-badge-keranjang class="tnum absolute top-1.5 right-1/2 translate-x-6 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
