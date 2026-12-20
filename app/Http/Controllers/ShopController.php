@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
 use App\Services\Agent\AgentService;
+use App\Support\RingkasanUlasan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 class ShopController extends Controller {
@@ -113,7 +114,8 @@ class ShopController extends Controller {
         abort_unless($product->is_active && $product->store?->is_active, 404);
         $lainnya = $product->store->products()->where('is_active', true)
             ->whereKeyNot($product->id)->orderByDesc('sold_count')->limit(6)->get();
-        $ulasan = $product->reviews()->latest()->get();
+        $ulasan = $product->reviews()->withCount('helpfuls')->latest()->get();
+        $ulasan->each(fn ($u) => $u->sayaMembantu = auth()->check() && \App\Models\ReviewHelpful::where('review_id', $u->id)->where('user_id', auth()->id())->exists());
         $diWishlist = false; $peringatanAktif = false;
         if (auth()->check()) {
             \App\Models\DilihatProduk::updateOrCreate(
@@ -129,7 +131,8 @@ class ShopController extends Controller {
             ->take(12)->values();
         return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya, 'luarToko' => $luarToko,
             'diWishlist' => $diWishlist, 'peringatanAktif' => $peringatanAktif,
-            'ulasan' => $ulasan, 'rataUlasan' => $ulasan->isNotEmpty() ? round($ulasan->avg('rating'), 1) : null]);
+            'ulasan' => $ulasan, 'rataUlasan' => $ulasan->isNotEmpty() ? round($ulasan->avg('rating'), 1) : null,
+            'ringkasanUlasan' => RingkasanUlasan::ringkasan($ulasan), 'chipUlasan' => RingkasanUlasan::kataKunci($ulasan)]);
     }
 
     /** Kabari saya: peringatan harga turun atau stok kembali, dicek saat halaman notifikasi dibuka. */
@@ -206,17 +209,40 @@ class ShopController extends Controller {
         if ($alamat->utama) auth()->user()->update(['city' => $alamat->kota, 'address' => $alamat->alamat]);
         return back()->with('sukses', 'Alamat ' . $alamat->label . ' diperbarui.');
     }
-    /** Halaman semua ulasan produk dengan filter rating. */
+    /** Halaman semua ulasan produk: filter bintang, kata kunci, foto, dan urutan. */
     public function ulasanProduk(Request $request, Product $product) {
         abort_unless($product->is_active && $product->store?->is_active, 404);
         $rating = $request->query('rating');
         $rating = in_array((string) $rating, ['1','2','3','4','5'], true) ? (int) $rating : null;
-        $semua = $product->reviews()->latest()->get();
-        $ulasan = $rating ? $semua->where('rating', $rating)->values() : $semua;
+        $kata = RingkasanUlasan::labelValid($request->query('kata'));
+        $denganFoto = $request->boolean('foto');
+        $urut = in_array($request->query('urut'), ['terbaru', 'membantu', 'rating'], true) ? $request->query('urut') : 'terbaru';
+        $semua = $product->reviews()->withCount('helpfuls')->latest()->get();
+        $semua->each(fn ($u) => $u->sayaMembantu = auth()->check() && \App\Models\ReviewHelpful::where('review_id', $u->id)->where('user_id', auth()->id())->exists());
+        $ulasan = $semua
+            ->when($rating, fn ($c) => $c->where('rating', $rating))
+            ->when($kata, fn ($c) => $c->filter(fn ($u) => RingkasanUlasan::cocokKataKunci($u, $kata)))
+            ->when($denganFoto, fn ($c) => $c->filter(fn ($u) => ! empty($u->foto)))
+            ->values();
+        $ulasan = match ($urut) {
+            'membantu' => $ulasan->sortByDesc(fn ($u) => [$u->helpfuls_count, $u->created_at->timestamp])->values(),
+            'rating' => $ulasan->sortByDesc(fn ($u) => [$u->rating, $u->created_at->timestamp])->values(),
+            default => $ulasan,
+        };
         return view('shop.ulasan', ['store' => $product->store, 'product' => $product, 'ulasan' => $ulasan,
-            'rating' => $rating, 'total' => $semua->count(),
+            'rating' => $rating, 'kata' => $kata, 'denganFoto' => $denganFoto, 'urut' => $urut,
+            'total' => $semua->count(), 'totalFoto' => $semua->filter(fn ($u) => ! empty($u->foto))->count(),
             'rataUlasan' => $semua->isNotEmpty() ? round($semua->avg('rating'), 1) : null,
+            'ringkasanUlasan' => RingkasanUlasan::ringkasan($semua),
+            'chipUlasan' => RingkasanUlasan::kataKunci($semua),
             'hitung' => $semua->countBy('rating')]);
+    }
+    /** Tandai ulasan membantu, satu akun satu suara, bisa dibatalkan. */
+    public function ulasanMembantu(\App\Models\Review $review) {
+        $ada = \App\Models\ReviewHelpful::where('review_id', $review->id)->where('user_id', auth()->id())->first();
+        if ($ada) { $ada->delete(); return back()->with('sukses', 'Tanda membantu dibatalkan.'); }
+        \App\Models\ReviewHelpful::create(['review_id' => $review->id, 'user_id' => auth()->id()]);
+        return back()->with('sukses', 'Terima kasih, ulasan ditandai membantu.');
     }
     public function startChat(Request $request, AgentService $agent) {
         $data = $request->validate([
@@ -355,9 +381,11 @@ class ShopController extends Controller {
         $sudah = \App\Models\Review::where('order_id', $order->id)->exists()
             || \App\Models\Review::where('user_id', auth()->id())->where('product_id', $order->product_id)->whereNull('order_id')->exists();
         if ($sudah) return back()->with('gagal', 'Ulasan untuk pesanan ini sudah terkirim dan hanya bisa dikirim satu kali.');
-        $data = $request->validate(['rating' => 'required|integer|min:1|max:5', 'body' => 'required|string|max:500']);
+        $data = $request->validate(['rating' => 'required|integer|min:1|max:5', 'body' => 'required|string|max:500',
+            'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048']);
+        $foto = $request->hasFile('foto') ? $request->file('foto')->store('ulasan', 'public') : null;
         \App\Models\Review::create(['product_id' => $order->product_id, 'user_id' => auth()->id(), 'order_id' => $order->id,
-            'buyer_name' => auth()->user()->name, 'rating' => $data['rating'], 'body' => $data['body']]);
+            'buyer_name' => auth()->user()->name, 'rating' => $data['rating'], 'body' => $data['body'], 'foto' => $foto]);
         return back()->with('sukses', 'Ulasanmu terkirim. Terima kasih.');
     }
 
@@ -734,11 +762,12 @@ class ShopController extends Controller {
         $bawaan = ['bahasa' => 'id', 'safe_mode' => false, 'mode_tampilan' => 'terang',
             'notif_pesanan' => true, 'notif_chat' => true, 'notif_promo' => false,
             'notif_peringatan_harga' => true, 'notif_keamanan' => true,
-            'privasi_kota' => true, 'privasi_personalisasi' => true];
+            'privasi_kota' => true, 'privasi_personalisasi' => true]
+            + \App\Support\IzinAsisten::bawaan();
         $tersimpan = auth()->user()?->preferences ?? session('preferensi', []);
         $hasil = array_merge($bawaan, is_array($tersimpan) ? $tersimpan : []);
         if (! in_array($hasil['mode_tampilan'], ['terang', 'gelap'], true)) $hasil['mode_tampilan'] = 'terang';
-        return $hasil;
+        return array_merge($hasil, \App\Support\IzinAsisten::dariPreferensi($hasil));
     }
 
     private function simpanPreferensi(array $ubah): void {
@@ -904,16 +933,24 @@ class ShopController extends Controller {
     public function pengaturanNotifikasi() {
         return view('shop.pengaturan-notifikasi', ['store' => null, 'pref' => $this->preferensi()]);
     }
+    public function pengaturanIzinAi() {
+        return view('shop.pengaturan-izin-ai', ['store' => null, 'user' => auth()->user(),
+            'pref' => $this->preferensi(), 'kemampuan' => \App\Support\IzinAsisten::KEMAMPUAN]);
+    }
     public function pengaturanPrivasi() {
         return view('shop.pengaturan-privasi', ['store' => null, 'user' => auth()->user(),
             'nama' => session('buyer_name') ?? auth()->user()?->name, 'pref' => $this->preferensi()]);
     }
     /** Satu pintu simpan saklar Pengaturan: notifikasi, privasi, safe mode, mode tampilan. */
     public function simpanSaklar(Request $request) {
-        $kunci = ['safe_mode', 'notif_pesanan', 'notif_chat', 'notif_promo', 'notif_peringatan_harga', 'notif_keamanan', 'privasi_kota', 'privasi_personalisasi'];
+        $kunci = array_merge(['safe_mode', 'notif_pesanan', 'notif_chat', 'notif_promo', 'notif_peringatan_harga', 'notif_keamanan', 'privasi_kota', 'privasi_personalisasi'],
+            array_keys(\App\Support\IzinAsisten::KEMAMPUAN));
         $ubah = [];
         foreach ($kunci as $k) {
             if ($request->has($k)) $ubah[$k] = $request->boolean($k);
+        }
+        if ($request->has('ai_mode_izin')) {
+            $ubah['ai_mode_izin'] = $request->validate(['ai_mode_izin' => ['in:tertentu,selalu']])['ai_mode_izin'];
         }
         if ($request->has('mode_tampilan')) {
             $ubah['mode_tampilan'] = $request->validate(['mode_tampilan' => ['in:terang,gelap']])['mode_tampilan'];

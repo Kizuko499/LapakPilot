@@ -41,27 +41,31 @@
                     </form>
                 @endforeach
             </div>
-            <div class="mt-5 rounded-3xl bg-slate-900 p-4 text-white">
-                <p class="flex items-center gap-2 text-sm font-semibold">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.9 4.6a2.1 2.1 0 013 3L8 19.5 3.5 21l1.5-4.5Z"/></svg>
+            <div class="mt-5 rounded-3xl border border-lp-sky/40 bg-lp-sky/10 p-4">
+                <p class="flex items-center gap-2 text-sm font-semibold text-lp-ink">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white text-lp-deep shadow-sm">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.9 4.6a2.1 2.1 0 013 3L8 19.5 3.5 21l1.5-4.5Z"/></svg>
+                    </span>
                     Custom avatar sendiri
                 </p>
-                <p class="mt-1 text-[13px] leading-relaxed text-white/70">Pakai foto kamu sendiri dari album, atau ambil foto sekarang lewat kamera.</p>
-                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <p class="mt-1.5 text-[13px] leading-relaxed text-slate-500">Pakai fotomu sendiri dari album, atau ambil foto sekarang lewat kamera.</p>
+                <div class="mt-3 grid grid-cols-2 gap-2.5">
                     <form method="POST" action="/toko/akun/avatar" enctype="multipart/form-data">@csrf
-                        <label class="btn-press flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3.5 text-sm font-semibold text-lp-deep">
+                        <label class="btn-press flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-center text-[13px] font-semibold text-lp-deep shadow-sm transition hover:border-lp-sky">
+                            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 16l-5-5-9 9"/></svg>
                             Dari album foto
                             <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" class="hidden" style="display:none" onchange="this.form.submit()">
                         </label>
                     </form>
                     <form method="POST" action="/toko/akun/avatar" enctype="multipart/form-data">@csrf
-                        <label class="btn-press flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-lp-sky px-4 py-3.5 text-sm font-semibold text-lp-deep">
+                        <label class="btn-press flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-lp-primary px-3 py-3 text-center text-[13px] font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">
+                            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="14" r="3.5"/></svg>
                             Ambil foto sekarang
                             <input type="file" name="foto" accept="image/*" capture="user" class="hidden" style="display:none" onchange="this.form.submit()">
                         </label>
                     </form>
                 </div>
-                <p class="mt-2.5 text-xs leading-relaxed text-white/60">JPG, PNG, atau WebP, maksimal 2 MB. Kamera dibuka browser HP bila didukung, di desktop pilihan ini biasanya membuka penjelajah berkas.</p>
+                <p class="mt-2.5 text-xs leading-relaxed text-slate-400">JPG, PNG, atau WebP, maksimal 2 MB. Di desktop pilihan kamera biasanya membuka penjelajah berkas.</p>
             </div>
         </div>
       </div>

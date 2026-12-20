@@ -1,0 +1,96 @@
+<?php
+namespace App\Support;
+
+/**
+ * Izin Asisten AI pembeli, diatur pemilik akun di Pengaturan, Izin Asisten AI.
+ * Saklar per kemampuan ditegakkan server sebelum asisten membaca data akun
+ * atau mengubah data. Mode izin meniru pola Permissions: minta izin untuk
+ * aksi tertentu (yang mengubah data), atau selalu minta izin sebelum aksi.
+ */
+class IzinAsisten {
+    /** Kemampuan: kunci preferensi, label, keterangan, mengubah data atau tidak. */
+    public const KEMAMPUAN = [
+        'ai_cari_produk' => ['Mencari produk', 'Mencari, membandingkan, dan menyusun paket dari katalog semua toko.', false],
+        'ai_riwayat_pesanan' => ['Melihat riwayat dan status pesanan', 'Membaca riwayat, status, lacak, dan total belanja akunmu sendiri.', false],
+        'ai_rekomendasi_personal' => ['Rekomendasi personal', 'Memakai riwayat belanjamu untuk menyarankan produk yang cocok.', false],
+        'ai_alamat_ongkir' => ['Memakai alamat tersimpan untuk ongkir', 'Memakai kota alamat utama akunmu saat memperkirakan ongkir.', false],
+        'ai_keranjang' => ['Memasukkan ke keranjang', 'Menambah produk ke keranjangmu, termasuk beli lagi barang terakhir.', true],
+        'ai_nego' => ['Memulai nego', 'Mengarahkanmu memulai tawar menawar dengan agen AI toko.', true],
+        'ai_peringatan_harga' => ['Peringatan harga dan stok', 'Menyimpan pantauan turun harga atau stok kembali untuk akunmu.', true],
+    ];
+
+    public static function bawaan(): array {
+        $hasil = ['ai_mode_izin' => 'tertentu'];
+        foreach (self::KEMAMPUAN as $kunci => $info) $hasil[$kunci] = true;
+        return $hasil;
+    }
+
+    public static function dariPreferensi(?array $preferensi): array {
+        $hasil = array_merge(self::bawaan(), is_array($preferensi) ? $preferensi : []);
+        if (! in_array($hasil['ai_mode_izin'], ['tertentu', 'selalu'], true)) $hasil['ai_mode_izin'] = 'tertentu';
+        foreach (self::KEMAMPUAN as $kunci => $info) $hasil[$kunci] = (bool) $hasil[$kunci];
+        return $hasil;
+    }
+
+    public static function untukPengguna(): array {
+        return self::dariPreferensi(auth()->user()?->preferences);
+    }
+
+    public static function boleh(array $izin, string $kunci): bool {
+        return (bool) ($izin[$kunci] ?? true);
+    }
+
+    /** Mode selalu: semua kemampuan minta persetujuan. Mode tertentu: hanya yang mengubah data. */
+    public static function perluMinta(array $izin, string $kunci): bool {
+        if (($izin['ai_mode_izin'] ?? 'tertentu') === 'selalu') return true;
+        return (bool) (self::KEMAMPUAN[$kunci][2] ?? false);
+    }
+
+    public static function label(string $kunci): string {
+        return self::KEMAMPUAN[$kunci][0] ?? $kunci;
+    }
+
+    public static function pesanTolak(string $kunci): string {
+        return 'Maaf, izin "' . self::label($kunci) . '" sedang mati di Pengaturan, Izin Asisten AI, '
+            . 'jadi saya tidak menjalankannya. Nyalakan saklarnya di sana bila kamu mau saya membantu itu lagi.';
+    }
+
+    public static function pesanMinta(string $kunci): string {
+        return 'Sebelum saya jalankan, saya minta izin dulu ya: ' . lcfirst(self::label($kunci)) . '. '
+            . 'Ketuk Setuju untuk melanjutkan, atau Batal bila tidak jadi. '
+            . 'Aturan ini bisa diubah di Pengaturan, Izin Asisten AI.';
+    }
+
+    /**
+     * Kemampuan yang diminta pesan pembeli, atau null untuk obrolan umum.
+     * Urutan penting: peringatan dan keranjang sebelum kata kunci akun dan cari.
+     */
+    public static function kemampuanUntuk(string $pesan): ?string {
+        $p = strtolower($pesan);
+        if (preg_match('/kabari|kabarin|beri tahu|beritahu|kasih tahu|ingatkan|pantau|awasi/', $p)
+            && preg_match('/turun harga|harga turun|lebih murah|diskon|promo|stok|restock|tersedia lagi/', $p)) {
+            return 'ai_peringatan_harga';
+        }
+        if (preg_match('/(masukkan|tambah|taruh).*(keranjang)|beli lagi|pesan lagi|masukkan itu|beli itu|ulang pesanan/', $p)) {
+            return 'ai_keranjang';
+        }
+        if (preg_match('/ongkir|ongkos kirim|biaya kirim|biaya pengiriman/', $p)) {
+            return 'ai_alamat_ongkir';
+        }
+        if (preg_match('/rekomendasi|sarankan|cocok untukku|cocok buat saya|kasih saran|bingung mau beli/', $p)) {
+            return 'ai_rekomendasi_personal';
+        }
+        if (preg_match('/\b(tawar|nego)\b/', $p)
+            && ! preg_match('/bisa nego|yang nego|produk nego|cari.*nego|nego.*(ribu|juta|sekitar)/', $p)
+            && ! preg_match('/cara (nego|menawar|tawar)/', $p)) {
+            return 'ai_nego';
+        }
+        if (preg_match('/riwayat|transaksiku|transaksi saya|pesananku|pesanan saya|status pesanan|cek pesanan|total belanja|pengeluaran|hemat|ulasanku|akunku|profilku|keranjangku|isi keranjang|lacak|sampai mana|paketku|belum diulas|ingatkan ulasan|ringkasan checkout|siapkan checkout|checkoutkan/', $p)) {
+            return 'ai_riwayat_pesanan';
+        }
+        if (preg_match('/cari|carikan|paket hemat|buatkan paket|bandingkan|rating|terbagus|kata pembeli|kata orang|murah|sepatu|elektronik|fashion|olahraga|rumah tangga|gadget|earbuds|baju|tas|jaket/', $p)) {
+            return 'ai_cari_produk';
+        }
+        return null;
+    }
+}

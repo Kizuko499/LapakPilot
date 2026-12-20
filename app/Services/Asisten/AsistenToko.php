@@ -12,6 +12,13 @@ use App\Models\Store;
  * pembobolan, serangan siber, dan pengambilan data apa pun.
  */
 class AsistenToko {
+    /** Persetujuan sekali jalan dari tombol Setuju di chat, untuk aksi yang meminta izin. */
+    public bool $izinDisetujui = false;
+    private ?array $izinCache = null;
+    private function izin(): array {
+        return $this->izinCache ??= \App\Support\IzinAsisten::untukPengguna();
+    }
+
     private const TERLARANG = ['hack','bobol','pembobolan','serangan','cyber','siber','password','kata sandi akun',
         'harga lantai','harga modal','modal produk','floor','database','sql','token','api key','env',
         'data pembeli','nomor hp pembeli','email pembeli','alamat pembeli','toko lain','semua toko'];
@@ -84,6 +91,27 @@ class AsistenToko {
                 . 'Saya tidak bisa membuka data toko, harga modal, kredensial, atau membantu pembobolan dan serangan siber.',
                 'produk' => collect()];
         }
+        // Gerbang Izin Asisten AI: saklar mati ditolak sopan, mode izin meminta
+        // persetujuan di chat sebelum aksi dijalankan. Alamat ongkir khusus:
+        // saklar mati berarti ongkir dijawab tanpa membaca alamat tersimpan.
+        $kemampuan = \App\Support\IzinAsisten::kemampuanUntuk($pesan);
+        if ($kemampuan !== null && $kemampuan !== 'ai_alamat_ongkir') {
+            if (! \App\Support\IzinAsisten::boleh($this->izin(), $kemampuan)) {
+                return ['teks' => \App\Support\IzinAsisten::pesanTolak($kemampuan), 'produk' => collect()];
+            }
+            if (! $this->izinDisetujui && \App\Support\IzinAsisten::perluMinta($this->izin(), $kemampuan)) {
+                return ['teks' => \App\Support\IzinAsisten::pesanMinta($kemampuan), 'produk' => collect(),
+                    'minta_izin' => ['kemampuan' => $kemampuan, 'pesan' => $pesan]];
+            }
+        }
+        // Kota tujuan yang disebut sendiri tidak memakai alamat tersimpan, jadi tidak perlu minta izin alamat.
+        $pakaiAlamatTersimpan = ! preg_match('/\bke\s+(?!alamatku|rumahku|alamat saya|rumah saya)[a-z]{3,}/', strtolower($pesan));
+        if ($kemampuan === 'ai_alamat_ongkir' && $pakaiAlamatTersimpan && ! $this->izinDisetujui
+            && \App\Support\IzinAsisten::boleh($this->izin(), $kemampuan)
+            && \App\Support\IzinAsisten::perluMinta($this->izin(), $kemampuan)) {
+            return ['teks' => \App\Support\IzinAsisten::pesanMinta($kemampuan), 'produk' => collect(),
+                'minta_izin' => ['kemampuan' => $kemampuan, 'pesan' => $pesan]];
+        }
         // Informasi akun sendiri: hanya data milik pengguna yang sedang masuk,
         // supaya pengguna tidak perlu membuka halaman satu per satu.
         $akun = $this->infoAkunPembeli($pesan);
@@ -115,6 +143,9 @@ class AsistenToko {
         if ($maksud && ($maksud['jenis'] ?? '') === 'umum') {
             return ['teks' => $maksud['jawaban'] ?? 'Saya Asisten Belanja LapakPilot, siap mencarikan barang sesuai anggaranmu.',
                 'produk' => collect()];
+        }
+        if (! \App\Support\IzinAsisten::boleh($this->izin(), 'ai_cari_produk')) {
+            return ['teks' => \App\Support\IzinAsisten::pesanTolak('ai_cari_produk'), 'produk' => collect()];
         }
         $p = strtolower($pesan);
         $anggaran = null;
@@ -407,7 +438,7 @@ class AsistenToko {
                     }
                 }
             }
-            if (! $kotaTujuan && $user) {
+            if (! $kotaTujuan && $user && \App\Support\IzinAsisten::boleh($this->izin(), 'ai_alamat_ongkir')) {
                 $pref = is_array($user->preferences ?? null) ? $user->preferences : [];
                 $kotaTujuan = $user->city ?: ($pref['city'] ?? $pref['kota'] ?? $pref['alamat_kota'] ?? null);
                 if ($kotaTujuan) $sumberTujuan = 'dari kota alamat akunmu';

@@ -109,6 +109,7 @@ class FiturPembeliTest extends TestCase {
         $this->actingAs($this->pembeli())->post('/toko/asisten', ['pesan' => 'buatkan paket di bawah 300 ribu'])->assertRedirect('/toko/asisten');
         $this->actingAs($this->pembeli())->get('/toko/asisten')->assertOk()->assertSee('paket')->assertSee('total');
         $this->actingAs($this->pembeli())->post('/toko/asisten', ['pesan' => 'kabari kalau Sepatu Runner X turun harga'])->assertRedirect('/toko/asisten');
+        $this->actingAs($this->pembeli())->post('/toko/asisten/izin', ['keputusan' => 'setuju'])->assertRedirect('/toko/asisten');
         $this->assertDatabaseHas('peringatan_produk', ['product_id' => $this->runner()->id, 'jenis' => 'harga', 'aktif' => 1]);
         $this->actingAs($this->pembeli())->post('/toko/asisten', ['pesan' => 'ongkir Sepatu Runner X ke Rembang berapa sampai kapan'])->assertRedirect('/toko/asisten');
         $this->actingAs($this->pembeli())->get('/toko/asisten')->assertOk()->assertSee('Perkiraan demo');

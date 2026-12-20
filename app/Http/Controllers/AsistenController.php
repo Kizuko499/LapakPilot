@@ -80,10 +80,29 @@ class AsistenController extends Controller {
     }
     public function pembeli() {
         return view('shop.asisten', ['riwayat' => $this->aktif('pembeli')['riwayat'] ?? [],
-            'chats' => $this->chats('pembeli'), 'aktifId' => session('asisten_pembeli_aktif')]);
+            'chats' => $this->chats('pembeli'), 'aktifId' => session('asisten_pembeli_aktif'),
+            'izinPending' => session('asisten_izin_pending')]);
+    }
+    /** Persetujuan Izin Asisten AI di chat: Setuju menjalankan aksi tertunda sekali, Batal membatalkannya. */
+    public function izinPembeli(Request $request, AsistenToko $asisten) {
+        $keputusan = $request->validate(['keputusan' => ['required', 'in:setuju,batal']])['keputusan'];
+        $pending = session('asisten_izin_pending');
+        session()->forget('asisten_izin_pending');
+        if (! $pending || empty($pending['pesan'])) return redirect('/toko/asisten');
+        if ($keputusan === 'batal') {
+            $riwayat = $this->aktif('pembeli')['riwayat'] ?? [];
+            $riwayat[] = ['dari' => 'agen', 'teks' => 'Baik, tidak saya jalankan. Beri tahu saya bila kamu berubah pikiran.', 'produk' => []];
+            $this->simpan('pembeli', $riwayat, $pending['pesan']);
+            return redirect('/toko/asisten');
+        }
+        return $this->prosesPembeli($pending['pesan'], $asisten, true, false);
     }
     public function tanyaPembeli(Request $request, AsistenToko $asisten) {
         $pesan = trim((string) $request->validate(['pesan' => ['required', 'string', 'max:500']])['pesan']);
+        return $this->prosesPembeli($pesan, $asisten, false, true);
+    }
+    private function prosesPembeli(string $pesan, AsistenToko $asisten, bool $izinDisetujui, bool $catatPengguna) {
+        $asisten->izinDisetujui = $izinDisetujui;
         // Konteks obrolan: "coba cari lagi" dan sejenisnya mengulang pencarian terakhir.
         if (preg_match('/^(coba )?(cari|ulang|ulangi|lagi|yang lain|lainnya|tampilkan lagi)/i', $pesan)
             && ! preg_match('/sepatu|elektronik|fashion|rumah|murah|ribu|juta/i', $pesan)) {
@@ -94,7 +113,16 @@ class AsistenController extends Controller {
         }
         $asisten->memori = array_slice($this->aktif('pembeli')['riwayat'] ?? [], -6);
         // Aksi Navigator pembeli: memasukkan produk ke keranjang atas perintah chat.
-        if (preg_match('/(masukkan|tambah|taruh).*(keranjang)/i', $pesan)) {
+        // Gerbang Izin Asisten AI dicek sebelum keranjang diubah.
+        $izin = \App\Support\IzinAsisten::untukPengguna();
+        if (preg_match('/(masukkan|tambah|taruh).*(keranjang)/i', $pesan)
+            && ! \App\Support\IzinAsisten::boleh($izin, 'ai_keranjang')) {
+            $hasil = ['teks' => \App\Support\IzinAsisten::pesanTolak('ai_keranjang'), 'produk' => collect()];
+        } elseif (preg_match('/(masukkan|tambah|taruh).*(keranjang)/i', $pesan)
+            && ! $izinDisetujui && \App\Support\IzinAsisten::perluMinta($izin, 'ai_keranjang')) {
+            $hasil = ['teks' => \App\Support\IzinAsisten::pesanMinta('ai_keranjang'), 'produk' => collect(),
+                'minta_izin' => ['kemampuan' => 'ai_keranjang', 'pesan' => $pesan]];
+        } elseif (preg_match('/(masukkan|tambah|taruh).*(keranjang)/i', $pesan)) {
             $produk = \App\Models\Product::where('is_active', true)->where('stock', '>', 0)->get()
                 ->first(fn ($x) => str_contains(strtolower($pesan), strtolower($x->name))
                     || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
@@ -111,8 +139,11 @@ class AsistenController extends Controller {
         } else {
             $hasil = $asisten->jawabPembeli($pesan);
         }
+        if (! empty($hasil['minta_izin'])) {
+            session(['asisten_izin_pending' => $hasil['minta_izin']]);
+        }
         $riwayat = $this->aktif('pembeli')['riwayat'] ?? [];
-        $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan, 'produk' => []];
+        if ($catatPengguna) $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan, 'produk' => []];
         $riwayat[] = ['dari' => 'agen', 'teks' => $hasil['teks'],
             'langkah' => array_merge($asisten->langkah('pembeli', $pesan, ! str_contains($hasil['teks'], 'di luar batas')),
                 [$asisten->pakaiGemini ? 'Mesin: Gemini API aktif.' : 'Mesin: lokal, GEMINI_API_KEY belum terbaca di server ini.']),

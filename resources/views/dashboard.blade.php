@@ -156,21 +156,7 @@
     </div>
     <div class="mt-4 space-y-3">
         @forelse ($pesananTerbaru as $o)
-            <div class="rounded-xl border border-slate-200 p-4">
-                <div class="flex items-center justify-between gap-3">
-                    <p class="text-sm text-slate-500"><span class="font-medium text-slate-700">{{ $o->buyer_name }}</span> · {{ $o->created_at->translatedFormat('d M Y') }}</p>
-                    <span class="shrink-0 rounded-md border px-2 py-0.5 text-xs font-semibold {{ $badgeStatus[$o->status] ?? 'border-lp-sky bg-lp-sky/20 text-lp-deep' }}">{{ $labelStatus[$o->status] ?? $o->status }}</span>
-                </div>
-                <p class="mt-2 font-semibold">{{ $o->product->name ?? 'Produk' }} <span class="text-sm font-normal text-slate-500">· {{ $o->qty }} pcs</span></p>
-                <div class="mt-2 flex items-end justify-between gap-3 border-t border-slate-100 pt-2">
-                    <p class="text-sm text-slate-500">Total belanja<br><span class="tnum text-base font-bold text-slate-800">Rp{{ number_format($o->final_price, 0, ',', '.') }}</span></p>
-                    @if ($o->source === 'agent')
-                        <span class="shrink-0 rounded-full bg-lp-sky/25 px-2 py-0.5 text-[11px] font-semibold text-lp-deep">{{ $labelSumber[$o->source] }}</span>
-                    @else
-                        <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{{ $labelSumber[$o->source] ?? $o->source }}</span>
-                    @endif
-                </div>
-            </div>
+            @include('partials.kartu-pesanan-penjual', ['o' => $o, 'aksi' => false])
         @empty
             <p class="py-2 text-sm text-slate-500">Belum ada pesanan pada filter ini.</p>
         @endforelse

@@ -71,9 +71,10 @@
             @endauth
         </span>
     </header>
-    <div id="bar-kategori" class="sticky top-[57px] z-10 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2 backdrop-blur-md md:hidden">
-        @include('partials.kategori-menu')
-        <a href="/semua-toko" class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-sm font-medium text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6'])Semua Toko</a>
+    <div id="bar-kategori" class="sticky top-[57px] z-10 flex items-center gap-2 overflow-x-auto border-b border-slate-200/70 bg-white/90 px-5 py-2 backdrop-blur-md [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
+        @include('partials.kategori-menu', ['sheet' => true])
+        <a href="/semua-toko" class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6'])Semua Toko</a>
+        <a href="/?kategori=nego#katalog" class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep">@include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'h-6 w-6'])Bisa Nego</a>
     </div>
     <header class="sticky top-0 z-20 hidden border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:block">
         <div class="flex items-center gap-6 px-8 py-3">

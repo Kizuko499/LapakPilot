@@ -1,0 +1,69 @@
+@extends('layouts.shop')
+@section('content')
+@php
+    $ikon = [
+        'ai_cari_produk' => 'M11 5a6 6 0 104.2 10.2L20 20M11 8v3l2 2',
+        'ai_riwayat_pesanan' => 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
+        'ai_rekomendasi_personal' => 'M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z',
+        'ai_alamat_ongkir' => 'M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11zM12 13a3 3 0 100-6 3 3 0 000 6z',
+        'ai_keranjang' => 'M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6M9.5 20h.01M17 20h.01',
+        'ai_nego' => 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z',
+        'ai_peringatan_harga' => 'M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0',
+    ];
+    $mode = [
+        ['tertentu', 'Minta izin untuk aksi tertentu', 'Asisten meminta persetujuan di chat sebelum aksi yang mengubah data, seperti memasukkan ke keranjang, memulai nego, dan menyimpan peringatan harga.'],
+        ['selalu', 'Selalu minta izin', 'Asisten meminta persetujuan di chat sebelum setiap aksi, termasuk mencari produk dan membaca riwayat pesananmu.'],
+    ];
+@endphp
+<div class="mx-auto max-w-2xl">
+@include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
+<p class="font-display mt-2 text-xl font-semibold text-lp-ink">Izin Asisten AI</p>
+<p class="mt-1 text-sm leading-relaxed text-slate-500">Atur yang boleh dilakukan Asisten Belanja untuk akunmu. Saklar yang mati membuat asisten menolak sopan dan tidak menjalankan kemampuan itu. Asisten hanya memakai data akunmu sendiri, harga dan stok selalu dari server, dan batas harga terendah toko tidak pernah dibuka.</p>
+
+<p class="font-display mt-6 text-base font-semibold text-lp-ink">Cara asisten meminta izin</p>
+<div class="mt-2 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm shadow-slate-100">
+    @foreach ($mode as [$nilai, $judul, $sub])
+        <form method="POST" action="/toko/pengaturan/saklar" class="{{ $loop->first ? '' : 'border-t border-slate-100' }}">@csrf
+            <input type="hidden" name="ai_mode_izin" value="{{ $nilai }}">
+            <button class="flex w-full items-start gap-4 px-5 py-4 text-left {{ $pref['ai_mode_izin'] === $nilai ? 'bg-lp-sky/10' : '' }}" aria-pressed="{{ $pref['ai_mode_izin'] === $nilai ? 'true' : 'false' }}">
+                <span class="min-w-0 flex-1 leading-tight">
+                    <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
+                    <span class="mt-0.5 block text-[13px] leading-relaxed text-slate-500">{{ $sub }}</span>
+                </span>
+                @if ($pref['ai_mode_izin'] === $nilai)
+                    <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-lp-primary text-sm font-bold text-white" aria-hidden="true">✓</span>
+                @endif
+            </button>
+        </form>
+    @endforeach
+</div>
+
+@foreach ([false => 'Membaca dan mencari', true => 'Mengubah data, selalu minta izin di mode tertentu'] as $mengubah => $judulGrup)
+    <p class="font-display mt-6 text-base font-semibold text-lp-ink">{{ $judulGrup }}</p>
+    <div class="mt-2 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-5 shadow-sm shadow-slate-100">
+        @foreach ($kemampuan as $kunci => [$judul, $sub, $ubahData])
+            @if ($ubahData == $mengubah)
+                <div class="flex items-center gap-4 py-4">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lp-sky/15">
+                        <svg class="h-5 w-5 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $ikon[$kunci] }}"/></svg>
+                    </span>
+                    <span class="min-w-0 flex-1 leading-tight">
+                        <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
+                        <span class="mt-0.5 block text-[13px] leading-relaxed text-slate-500">{{ $sub }}</span>
+                    </span>
+                    <form method="POST" action="/toko/pengaturan/saklar">@csrf
+                        <input type="hidden" name="{{ $kunci }}" value="{{ $pref[$kunci] ? 0 : 1 }}">
+                        <button role="switch" aria-checked="{{ $pref[$kunci] ? 'true' : 'false' }}" aria-label="{{ $judul }}" class="relative h-8 w-14 shrink-0 rounded-full transition {{ $pref[$kunci] ? 'bg-lp-primary shadow-sm shadow-blue-600/20 hover:bg-lp-deep' : 'bg-slate-300' }}">
+                            <span class="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all {{ $pref[$kunci] ? 'left-7' : 'left-1' }}"></span>
+                        </button>
+                    </form>
+                </div>
+            @endif
+        @endforeach
+    </div>
+@endforeach
+
+<a href="/toko/asisten" class="btn-press mt-5 block rounded-2xl bg-lp-primary px-4 py-3 text-center text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Buka Asisten Belanja</a>
+<p class="mt-3 pb-2 text-center text-xs leading-relaxed text-slate-400">Pilihan tersimpan di akunmu dan langsung berlaku di chat berikutnya.</p>
+</div>
+@endsection

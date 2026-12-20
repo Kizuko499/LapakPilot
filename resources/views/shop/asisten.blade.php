@@ -38,6 +38,23 @@
             <p class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">Halo, lagi cari apa? Misalnya: cari sepatu lari sekitar 200 ribu.</p>
         @endforelse
     </div>
+    @if (! empty($izinPending))
+        <div class="mt-4 rounded-3xl border border-lp-primary/40 bg-lp-sky/10 p-4">
+            <p class="text-sm font-semibold text-lp-ink">Asisten meminta izinmu</p>
+            <p class="mt-1 text-[13px] leading-relaxed text-slate-600">{{ \App\Support\IzinAsisten::label($izinPending['kemampuan'] ?? '') }} belum dijalankan. Setujui untuk melanjutkan sekali ini, atau batalkan.</p>
+            <div class="mt-3 flex gap-2">
+                <form method="POST" action="/toko/asisten/izin" class="flex-1">@csrf
+                    <input type="hidden" name="keputusan" value="setuju">
+                    <button class="btn-press w-full rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Setuju, jalankan</button>
+                </form>
+                <form method="POST" action="/toko/asisten/izin" class="flex-1">@csrf
+                    <input type="hidden" name="keputusan" value="batal">
+                    <button class="btn-press w-full rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600">Batal</button>
+                </form>
+            </div>
+            <a href="/toko/pengaturan/izin-ai" class="mt-2.5 block text-center text-xs font-semibold text-lp-deep">Atur Izin Asisten AI</a>
+        </div>
+    @endif
     <div class="mt-4 flex flex-wrap gap-1.5">
         @foreach (['Riwayat pembelianku', 'Status pesananku', 'Beli lagi barang terakhirku', 'Rekomendasi untukku', 'Cari sepatu lari sekitar 200 ribu', 'Yang bisa nego sekitar 100 ribu'] as $cepat)
             <form method="POST" action="/toko/asisten">@csrf

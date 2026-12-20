@@ -107,6 +107,7 @@ Route::get('/toko/pesanan', [ShopController::class, 'orders'])->middleware('auth
 Route::get('/toko/pesanan/{order}', [ShopController::class, 'orderDetail'])->middleware('auth');
 Route::get('/toko/pesanan/{order}/invoice', [ShopController::class, 'orderInvoice'])->middleware('auth');
 Route::post('/toko/pesanan/{order}/ulasan', [ShopController::class, 'orderReview'])->middleware('auth');
+Route::post('/toko/ulasan/{review}/membantu', [ShopController::class, 'ulasanMembantu'])->middleware('auth');
 Route::post('/toko/pesanan/{order}/batal', [ShopController::class, 'orderCancel'])->middleware('auth');
 Route::get('/toko/pesanan/{order}/checkout', [ShopController::class, 'dealCheckoutForm'])->middleware('auth');
 Route::post('/toko/pesanan/{order}/checkout', [ShopController::class, 'dealCheckout'])->middleware('auth');
@@ -117,6 +118,7 @@ Route::get('/toko/wishlist', [ShopController::class, 'wishlist'])->middleware('a
 Route::get('/toko/bandingkan', [ShopController::class, 'bandingkan']);
 Route::get('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'pembeli'])->middleware('auth');
 Route::post('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'tanyaPembeli'])->middleware('auth');
+Route::post('/toko/asisten/izin', [\App\Http\Controllers\AsistenController::class, 'izinPembeli'])->middleware('auth');
 Route::post('/toko/asisten/baru', [\App\Http\Controllers\AsistenController::class, 'baruPembeli'])->middleware('auth');
 Route::get('/toko/asisten/buka/{id}', [\App\Http\Controllers\AsistenController::class, 'bukaPembeli'])->middleware('auth');
 Route::post('/toko/asisten/ubah/{id}', [\App\Http\Controllers\AsistenController::class, 'ubahPembeli'])->middleware('auth');
@@ -153,6 +155,7 @@ Route::get('/toko/pengaturan/bahasa', [ShopController::class, 'pengaturanBahasa'
 Route::post('/toko/pengaturan/bahasa', [ShopController::class, 'simpanBahasa']);
 Route::get('/toko/pengaturan/notifikasi', [ShopController::class, 'pengaturanNotifikasi']);
 Route::get('/toko/pengaturan/privasi', [ShopController::class, 'pengaturanPrivasi']);
+Route::get('/toko/pengaturan/izin-ai', [ShopController::class, 'pengaturanIzinAi'])->middleware('auth');
 Route::post('/toko/pengaturan/saklar', [ShopController::class, 'simpanSaklar']);
 Route::get('/toko/syarat', [ShopController::class, 'syarat']);
 Route::get('/toko/pemberitahuan-privasi', [ShopController::class, 'pemberitahuanPrivasi']);
