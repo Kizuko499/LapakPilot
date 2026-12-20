@@ -54,7 +54,7 @@
 
     <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         @forelse ($toko as $s)
-            <a href="/toko/{{ $s->slug }}" class="group flex min-w-0 flex-col rounded-[1.75rem] border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 transition hover:-translate-y-0.5 hover:border-lp-sky hover:shadow-md hover:shadow-slate-100">
+            <a href="/toko/{{ $s->slug }}" class="group flex min-w-0 flex-col rounded-[1.75rem] border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 kartu-tautan">
                 <span class="flex min-w-0 items-start gap-3">
                     <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-lp-sidebar font-display text-lg font-bold text-lp-sky">{{ substr($s->name, 0, 1) }}</span>
                     <span class="min-w-0 flex-1 pt-0.5">

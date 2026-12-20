@@ -94,7 +94,7 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
 </div>
 <div class="mt-3 flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     @foreach ($stores as $t)
-        <a href="/toko/{{ $t->slug }}" class="flex w-56 shrink-0 snap-start flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 transition hover:-translate-y-0.5 hover:border-lp-sky hover:shadow-md">
+        <a href="/toko/{{ $t->slug }}" class="flex w-56 shrink-0 snap-start flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 kartu-tautan">
             <span class="flex min-w-0 items-start gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lp-sidebar font-display text-base font-bold text-lp-sky">{{ substr($t->name, 0, 1) }}</span>
                 <span class="min-w-0 flex-1">

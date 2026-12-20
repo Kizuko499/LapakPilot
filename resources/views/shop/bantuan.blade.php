@@ -12,7 +12,7 @@
             ['/toko/pengaturan/keamanan', 'Keamanan Akun', 'Kata sandi, verifikasi dua langkah, email, dan nomor.'],
             ['/toko/pengaturan/izin-ai', 'Izin Asisten AI', 'Atur apa saja yang boleh dilakukan asisten untuk akunmu.'],
         ] as [$url, $judul, $ket])
-            <a href="{{ $url }}" class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 transition hover:border-lp-sky">
+            <a href="{{ $url }}" class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 kartu-tautan">
                 <span class="min-w-0 flex-1">
                     <span class="block font-display text-sm font-semibold text-lp-ink">{{ $judul }}</span>
                     <span class="mt-0.5 block text-xs text-slate-500">{{ $ket }}</span>

@@ -1,6 +1,6 @@
 {{-- Lencana level pembeli dari pesanan selesai dan hemat nego (data server). Ketuk untuk tab peringkat. --}}
 @php $latarGelapLevel = \App\Support\LevelPembeli::latarGelap($level['tingkat']); @endphp
-<a href="/toko/pengaturan/level" class="relative block overflow-hidden rounded-3xl border border-transparent p-4 shadow-sm transition hover:ring-2 hover:ring-lp-sky/60" aria-label="Lihat peringkat Level Pembeli">
+<a href="/toko/pengaturan/level" class="relative block overflow-hidden rounded-3xl border border-transparent p-4 kartu-tautan shadow-sm" aria-label="Lihat peringkat Level Pembeli">
     <img src="{{ \App\Support\LevelPembeli::latar($level['tingkat']) }}" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover">
     <span aria-hidden="true" class="pointer-events-none absolute inset-0" style="background:linear-gradient(90deg,{{ $latarGelapLevel ? 'rgba(11,18,38,.55)' : 'rgba(255,255,255,.45)' }},transparent 75%)"></span>
     <div class="relative flex flex-wrap items-center gap-3">
