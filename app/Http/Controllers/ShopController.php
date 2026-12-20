@@ -55,6 +55,12 @@ class ShopController extends Controller {
             });
         };
         $products = $kaya($products->load('reviews'));
+        $urut = in_array($request->query('urut'), ['harga-rendah', 'rating'], true) ? $request->query('urut') : 'terlaris';
+        if ($urut === 'harga-rendah') {
+            $products = $products->sortBy('price')->values();
+        } elseif ($urut === 'rating') {
+            $products = $products->sortByDesc(fn ($x) => [$x->rating_rata ?? 0, $x->jumlah_ulasan])->values();
+        }
         $stores = Store::where('is_active', true)->with(['products' => fn ($x) => $x->where('is_active', true)->with('reviews')])->get()
             ->each(function ($s) {
                 $ulasan = $s->products->flatMap->reviews;
@@ -65,7 +71,7 @@ class ShopController extends Controller {
         $hematSaya = $user ? Order::with('product')->where('user_id', $user->id)->where('status', 'done')->get()
             ->sum(fn ($o) => max(0, (($o->product->price ?? 0) * $o->qty) - $o->final_price)) : 0;
         return view('shop.index', ['store' => null, 'products' => $products, 'q' => $q, 'kategori' => $kat,
-            'stores' => $stores, 'hematSaya' => $hematSaya,
+            'stores' => $stores, 'hematSaya' => $hematSaya, 'urut' => $urut,
             'hitungBar' => ['semua' => $semuaProduk->count(), 'nego' => $semuaProduk->where('negotiable', true)->count(),
                 'pas' => $semuaProduk->where('negotiable', false)->count(),
                 'menipis' => $semuaProduk->whereBetween('stock', [1, 3])->count(),

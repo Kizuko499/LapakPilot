@@ -66,8 +66,14 @@ class FiturPembeliTest extends TestCase {
         $this->get('/toko/bandingkan?ids[]=' . $a->id . '&ids[]=' . $b->id)->assertOk()
             ->assertSee('Bandingkan produk')->assertSee('Sepatu Runner X')->assertSee('Ongkir');
         // Pill Bandingkan di kartu produk berlabel terlihat, bukan kotak centang polos.
+        // Mode Bandingkan: saklar di kiri, pill kartu tersembunyi sampai mode aktif.
         $this->get('/')->assertOk()->assertSee('label-bandingkan')->assertSee('teks-bandingkan')
-            ->assertSee('Ketuk pill')->assertSee('Terpilih', false);
+            ->assertSee('saklar-bandingkan')->assertSee('Mode Bandingkan')->assertSee('display:none;top:.45rem', false)
+            ->assertSee('Terpilih', false)->assertSee('Urutkan')->assertSee('Harga terendah');
+        // Urutan harga terendah benar benar mengurutkan katalog.
+        $isi = $this->get('/?urut=harga-rendah')->assertOk()->getContent();
+        $html = substr($isi, strpos($isi, 'id="katalog"'));
+        $this->assertLessThan(strpos($html, 'Sepatu Runner X'), strpos($html, 'Sepatu Court Putih'));
     }
     public function test_chat_penjual_dari_detail_pesanan_terpisah_dari_agen(): void {
         $order = Order::where('user_id', $this->pembeli()->id)->first()

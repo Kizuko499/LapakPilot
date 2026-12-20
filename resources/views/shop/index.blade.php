@@ -112,7 +112,23 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
 .pill-ringkas{display:none}
 @media (max-width:767px){.bar-saringan.ringkas .pill-ringkas{display:flex;flex:0 0 auto;align-items:center}}
 .bar-saringan.ringkas .pill-ringkas a,.bar-saringan.ringkas .pill-ringkas summary{min-height:44px}
-@media (min-width:768px){.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;padding-left:2rem;padding-right:2rem}}
+.toolbar-kanan{display:none}
+@media (min-width:768px){
+.bar-saringan{top:68px;margin-left:-2rem;margin-right:-2rem;justify-content:flex-start;gap:.5rem;border-left:0;border-right:0;border-radius:0;background:#fff;padding:.55rem 2rem;box-shadow:0 6px 16px -10px rgba(30,64,175,.35)}
+.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;padding:.55rem 2rem;overflow:visible}
+.bar-saringan>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.4rem;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:.45rem .85rem}
+.bar-saringan>a.saringan-aktif{border-color:#1D4ED8;background:#1D4ED8}
+.bar-saringan>a.saringan-aktif .label-saringan{color:#fff}
+.bar-saringan>a.saringan-aktif .hitung-saringan{background:rgba(255,255,255,.25);color:#fff}
+.bar-saringan .ikon-saringan{height:1.35rem;width:1.35rem}
+.bar-saringan .ikon-saringan img{height:100%;width:100%;box-shadow:none}
+.bar-saringan .label-saringan{margin-top:0;font-size:12.5px}
+.bar-saringan .hitung-saringan{margin-top:0}
+.toolbar-kanan{display:flex}
+.bar-saringan.ringkas .ikon-saringan{display:flex}
+.bar-saringan.ringkas>a.saringan-aktif{border-color:#1D4ED8;background:#1D4ED8}
+.bar-saringan.ringkas>a{padding:.45rem .85rem}
+}
 @media (prefers-reduced-motion:reduce){.bar-saringan{transition:none}}
 </style>
 <div id="penanda-saringan" aria-hidden="true"></div>
@@ -120,7 +136,7 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
     <span class="pill-ringkas">@include('partials.kategori-menu', ['sheet' => true])</span>
     <span class="pill-ringkas"><a href="/semua-toko" class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6'])Semua Toko</a></span>
     @foreach ($kategoriIkon as [$kunci, $label, $ikon, $path])
-        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" class="group flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 text-center sm:max-w-36 {{ $kategori === $kunci ? 'saringan-aktif bg-lp-sky/15' : '' }}">
+        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}{{ ($urut ?? 'terlaris') !== 'terlaris' ? '&urut=' . $urut : '' }}#katalog" class="group flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 text-center sm:max-w-36 {{ $kategori === $kunci ? 'saringan-aktif bg-lp-sky/15' : '' }}">
             <span class="ikon-saringan relative flex h-10 w-10 items-center justify-center">
                 @include('partials.ikon-menu', ['nama' => $ikon, 'class' => 'h-10 w-10 ' . ($kategori === $kunci ? 'ring-2 ring-lp-primary' : 'opacity-80')])
             </span>
@@ -128,6 +144,13 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
             <span class="hitung-saringan tnum mt-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-500' }}">{{ $hitungBar[$kunci] ?? 0 }}</span>
         </a>
     @endforeach
+    <span class="toolbar-kanan ml-auto items-center gap-1.5">
+        <span class="text-xs font-medium text-slate-400">Urutkan</span>
+        @foreach ([['terlaris', 'Terlaris'], ['harga-rendah', 'Harga terendah'], ['rating', 'Rating']] as [$kunciUrut, $labelUrut])
+            <a href="/?kategori={{ $kategori }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}{{ $kunciUrut !== 'terlaris' ? '&urut=' . $kunciUrut : '' }}#katalog" class="rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap {{ ($urut ?? 'terlaris') === $kunciUrut ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-lp-sky/15 hover:text-lp-deep' }}">{{ $labelUrut }}</a>
+        @endforeach
+        <span class="tnum ml-1 text-xs whitespace-nowrap text-slate-400">{{ $products->count() }} produk</span>
+    </span>
 </div>
 <script>
 (function(){var bar=document.getElementById('bar-saringan'),penanda=document.getElementById('penanda-saringan'),kategori=document.getElementById('bar-kategori'),ringkas=false,tunggu=false;

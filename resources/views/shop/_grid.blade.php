@@ -2,8 +2,12 @@
 <div id="katalog" class="mt-5">
     <form method="GET" action="/toko/bandingkan" id="form-bandingkan"></form>
     <div class="mb-1 flex items-center gap-2">
-        <p class="text-xs text-slate-400">Ketuk pill <b>Bandingkan</b> di pojok dua produk untuk membandingkan harga, rating, stok, dan ongkir.</p>
-        <button form="form-bandingkan" id="tombol-bandingkan" disabled class="btn-press ml-auto shrink-0 rounded-full bg-lp-primary px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Bandingkan (0/2)</button>
+        <button type="button" id="saklar-bandingkan" aria-pressed="false" title="Klik untuk masuk mode bandingkan, klik lagi untuk keluar" class="btn-press flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-lp-deep shadow-sm transition">
+            <span aria-hidden="true">⇄</span> Mode Bandingkan
+            <span id="keadaan-bandingkan" class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Mati</span>
+        </button>
+        <p id="petunjuk-bandingkan" class="hidden min-w-0 text-xs text-slate-400 sm:block">Aktifkan mode untuk memilih dua produk.</p>
+        <button form="form-bandingkan" id="tombol-bandingkan" disabled class="btn-press ml-auto hidden shrink-0 rounded-full bg-lp-primary px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Bandingkan (0/2)</button>
     </div>
     <div class="flex items-baseline gap-2">
         @if ($q !== '')
@@ -28,5 +32,20 @@
     </div>
 </div>
 <script>
-(function(){var c=document.querySelectorAll(".cek-bandingkan"),b=document.getElementById("tombol-bandingkan");function u(){var n=[].filter.call(c,function(x){return x.checked}).length;b.textContent="Bandingkan ("+n+"/2)";b.disabled=n!==2;c.forEach(function(x){x.disabled=!x.checked&&n>=2;var l=x.closest(".label-bandingkan");if(!l)return;var t=l.querySelector(".teks-bandingkan");if(t)t.textContent=x.checked?"Terpilih":"Bandingkan";l.style.background=x.checked?"#1D4ED8":"rgba(255,255,255,.95)";l.style.color=x.checked?"#fff":"#1E40AF";l.style.opacity=x.disabled?".55":"1";l.title=x.checked?"Terpilih untuk dibandingkan, ketuk lagi untuk membatalkan":"Ketuk untuk membandingkan produk ini dengan produk lain"})}c.forEach(function(x){x.addEventListener("change",u)});u()})();
+(function(){var c=document.querySelectorAll(".cek-bandingkan"),b=document.getElementById("tombol-bandingkan"),
+s=document.getElementById("saklar-bandingkan"),k=document.getElementById("keadaan-bandingkan"),
+p=document.getElementById("petunjuk-bandingkan"),mode=false;
+function u(){var n=[].filter.call(c,function(x){return x.checked}).length;b.textContent="Bandingkan ("+n+"/2)";b.disabled=n!==2;
+c.forEach(function(x){x.disabled=!x.checked&&n>=2;var l=x.closest(".label-bandingkan");if(!l)return;
+var t=l.querySelector(".teks-bandingkan");if(t)t.textContent=x.checked?"Terpilih":"Bandingkan";
+l.style.background=x.checked?"#1D4ED8":"rgba(255,255,255,.95)";l.style.color=x.checked?"#fff":"#1E40AF";
+l.style.opacity=x.disabled?".55":"1"})}
+function terapkan(){document.querySelectorAll(".label-bandingkan").forEach(function(l){l.style.display=mode?"flex":"none"});
+b.classList.toggle("hidden",!mode);s.setAttribute("aria-pressed",mode?"true":"false");
+s.style.background=mode?"#1D4ED8":"#fff";s.style.color=mode?"#fff":"#1E40AF";s.style.borderColor=mode?"#1D4ED8":"#e2e8f0";
+k.textContent=mode?"Aktif":"Mati";k.style.background=mode?"rgba(255,255,255,.25)":"#f1f5f9";k.style.color=mode?"#fff":"#64748b";
+if(p)p.textContent=mode?"Ketuk pill Bandingkan di pojok dua produk, lalu tekan Bandingkan (n/2).":"Aktifkan mode untuk memilih dua produk.";
+if(!mode){c.forEach(function(x){x.checked=false})}u()}
+s.addEventListener("click",function(){mode=!mode;terapkan()});
+c.forEach(function(x){x.addEventListener("change",u)});terapkan()})();
 </script>
