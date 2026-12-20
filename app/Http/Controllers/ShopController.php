@@ -502,14 +502,42 @@ class ShopController extends Controller {
         return $perToko;
     }
 
+    /** Daftar kupon aktif untuk checkout: kelayakan dan potongan dihitung server dari isi keranjang. */
+    private function daftarKuponCheckout(array $items): array {
+        $totalPerToko = [];
+        foreach ($items as $it) {
+            $totalPerToko[$it['product']->store_id][] = $it['total'];
+        }
+        $daftar = \App\Models\Kupon::with('store')->where('aktif', true)->get()
+            ->map(function ($k) use ($totalPerToko) {
+                $adaBarang = isset($totalPerToko[$k->store_id]);
+                // Sama persis dengan hitungan checkout: potongan per barang, dibulatkan ke bawah.
+                $diskon = $adaBarang
+                    ? array_sum(array_map(fn ($t) => intdiv($t * $k->persen, 100), $totalPerToko[$k->store_id]))
+                    : 0;
+                $bisa = $adaBarang && $diskon > 0;
+                return ['kupon' => $k, 'bisa' => $bisa, 'diskon' => $diskon,
+                    'alasan' => $bisa ? null : (! $adaBarang
+                        ? 'Belum bisa dipakai: tidak ada barang dari ' . ($k->store->name ?? 'toko ini') . ' di keranjangmu.'
+                        : 'Belum bisa dipakai: potongannya Rp0 untuk isi keranjangmu.')];
+            })
+            ->sortByDesc(fn ($d) => [$d['bisa'] ? 1 : 0, $d['diskon'], $d['kupon']->persen])
+            ->values()->all();
+        return $daftar;
+    }
+
     public function checkoutForm() {
         [$items, $subtotal] = $this->isiKeranjang(true);
         if ($items === []) return redirect('/toko/keranjang')->with('gagal', 'Belum ada barang yang dicentang untuk checkout.')->with('gagal', 'Keranjang masih kosong. Tambahkan produk dulu sebelum checkout.');
         $storesToko = collect($items)->pluck('product.store')->filter()->unique('id')->values();
         $user = auth()->user();
         $ongkirAuto = ($user && $user->city) ? $this->ongkirPerToko($items, $user->city, null) : null;
+        $daftarKupon = $this->daftarKuponCheckout($items);
+        $kodeTerpilih = strtoupper(trim((string) session('_old_input.kupon', session('kupon_pilihan', ''))));
+        $kuponTerpilih = collect($daftarKupon)->first(fn ($d) => $d['bisa'] && $d['kupon']->kode === $kodeTerpilih);
         return view('shop.checkout', ['store' => null, 'items' => $items, 'subtotal' => $subtotal, 'storesToko' => $storesToko,
             'profil' => $user, 'ongkirAuto' => $ongkirAuto,
+            'daftarKupon' => $daftarKupon, 'kuponTerpilih' => $kuponTerpilih,
             'alamats' => $user ? \App\Models\Alamat::where('user_id', $user->id)->orderByDesc('utama')->get() : collect()]);
     }
 
@@ -684,7 +712,32 @@ class ShopController extends Controller {
 
     public function kuponPembeli() {
         $kupon = \App\Models\Kupon::with('store')->where('aktif', true)->orderByDesc('persen')->get();
-        return view('shop.kupon', ['store' => null, 'kupon' => $kupon]);
+        return view('shop.kupon', ['store' => null, 'kupon' => $kupon,
+            'kuponDipakai' => strtoupper(trim((string) session('kupon_pilihan', '')))]);
+    }
+
+    /** Pilih kupon untuk checkout berikutnya; potongan tetap dihitung server saat checkout. */
+    public function kuponPakai(Request $request) {
+        $data = $request->validate(['kode' => ['required', 'string', 'max:30']]);
+        $kupon = \App\Models\Kupon::where('kode', strtoupper(trim($data['kode'])))
+            ->where('aktif', true)->first();
+        if (! $kupon) {
+            if ($request->expectsJson()) return response()->json(['ok' => false, 'pesan' => 'Kupon tidak ditemukan atau sudah tidak aktif.'], 422);
+            return back()->with('gagal', 'Kupon tidak ditemukan atau sudah tidak aktif.');
+        }
+        session(['kupon_pilihan' => $kupon->kode]);
+        if ($request->expectsJson()) return response()->json(['ok' => true, 'kode' => $kupon->kode]);
+        [$items] = $this->isiKeranjang(true);
+        if ($items !== []) return redirect('/toko/checkout')
+            ->with('sukses', 'Kupon ' . $kupon->kode . ' sedang dipakai di checkout ini.');
+        return redirect('/toko/kupon')
+            ->with('sukses', 'Kupon ' . $kupon->kode . ' dipilih dan akan terpakai saat checkout.');
+    }
+
+    public function kuponLepas(Request $request) {
+        session()->forget('kupon_pilihan');
+        if ($request->expectsJson()) return response()->json(['ok' => true]);
+        return back()->with('sukses', 'Kupon dilepas, tidak lagi dipakai di checkout.');
     }
 
     public function bantuan() {

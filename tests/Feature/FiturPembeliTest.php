@@ -46,6 +46,35 @@ class FiturPembeliTest extends TestCase {
         $this->actingAs($this->pembeli())->get('/toko/pesanan/' . $order->id)->assertOk()
             ->assertSee('Diskon kupon HEMAT10')->assertSee('Chat penjual untuk komplain');
     }
+    public function test_daftar_kupon_checkout_dan_kupon_terpakai(): void {
+        $p = $this->runner();
+        $tokoLain = \App\Models\Store::where('id', '!=', $p->store_id)->firstOrFail();
+        Kupon::create(['store_id' => $p->store_id, 'kode' => 'HEMAT10', 'persen' => 10, 'aktif' => true]);
+        Kupon::create(['store_id' => $tokoLain->id, 'kode' => 'LAIN20', 'persen' => 20, 'aktif' => true]);
+        Kupon::create(['store_id' => $p->store_id, 'kode' => 'MATI50', 'persen' => 50, 'aktif' => false]);
+        $this->actingAs($this->pembeli())->post('/toko/keranjang/' . $p->id);
+        $diskon = intdiv($p->price * 10, 100);
+        // Daftar kupon: yang bisa dipakai tampil potongan server, yang tidak memenuhi syarat ada alasannya, yang mati tidak tampil.
+        $this->actingAs($this->pembeli())->get('/toko/checkout')->assertOk()
+            ->assertSee('Kupon yang bisa dipakai')->assertSee('HEMAT10')
+            ->assertSee('Hemat Rp' . number_format($diskon, 0, ',', '.'))
+            ->assertSee('LAIN20')->assertSee('Belum bisa dipakai: tidak ada barang dari ' . $tokoLain->name)
+            ->assertDontSee('MATI50');
+        // Pilih kupon: tersimpan, checkout menandai terpakai dan ringkasan memotong total.
+        $this->actingAs($this->pembeli())->postJson('/toko/kupon/pakai', ['kode' => 'hemat10'])
+            ->assertOk()->assertJson(['ok' => true, 'kode' => 'HEMAT10']);
+        $this->actingAs($this->pembeli())->get('/toko/checkout')->assertOk()
+            ->assertSee('sedang dipakai')->assertSee('Terpakai')->assertSee('Potongan kupon')
+            ->assertSee('-Rp' . number_format($diskon, 0, ',', '.'));
+        // Halaman Kupon menandai kupon yang sedang dipakai, lalu bisa dilepas.
+        $this->actingAs($this->pembeli())->get('/toko/kupon')->assertOk()
+            ->assertSee('Sedang dipakai untuk checkout berikutnya.')->assertSee('Terpakai')->assertSee('Lepas');
+        $this->actingAs($this->pembeli())->postJson('/toko/kupon/lepas')->assertOk();
+        $this->actingAs($this->pembeli())->get('/toko/kupon')->assertOk()
+            ->assertDontSee('Sedang dipakai untuk checkout berikutnya.');
+        // Kupon tidak aktif ditolak saat dipilih.
+        $this->actingAs($this->pembeli())->postJson('/toko/kupon/pakai', ['kode' => 'MATI50'])->assertStatus(422);
+    }
     public function test_banyak_alamat_dan_pilih_saat_checkout(): void {
         $this->actingAs($this->pembeli())->post('/toko/pengaturan/alamat', [
             'label' => 'Kos', 'kota' => 'Rembang', 'alamat' => 'Jl. Kos 2', 'utama' => 1,

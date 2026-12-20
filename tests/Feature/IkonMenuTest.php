@@ -32,6 +32,20 @@ class IkonMenuTest extends TestCase {
         $this->get('/')->assertOk()->assertSee('Lihat produk yang bisa ditawar')->assertDontSee('Lihat produk yang bisa ditawar<span', false);
     }
 
+    public function test_lima_ikon_transaksi_gelap_navy_dan_tampil_di_akun(): void {
+        $semua = \App\Support\IkonTransaksiGelapGambar::semua();
+        $this->assertSame(['menunggu-bayar', 'dibayar', 'dikemas', 'dikirim', 'selesai'], array_keys($semua));
+        foreach ($semua as $svg) {
+            $this->assertStringStartsWith('<svg', $svg);
+            $this->assertStringContainsString('#16233C', $svg);
+            $this->assertStringContainsString('#7DD3FC', $svg);
+            $this->assertStringNotContainsString('<script', $svg);
+        }
+        $rani = User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $this->actingAs($rani)->get('/toko/akun')->assertOk()
+            ->assertSee('Transaksi')->assertSee('Menunggu bayar')->assertSee('ikon-gelap', false);
+    }
+
     public function test_ikon_menu_tampil_di_akun_pengaturan_dan_beranda(): void {
         $rani = User::where('email', 'pembeli@contoh.id')->firstOrFail();
         $this->actingAs($rani)->get('/toko/akun')->assertOk()
