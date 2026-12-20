@@ -39,15 +39,17 @@ i.addEventListener('input',tampil);i.addEventListener('focus',tampil);
 document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target!==i)b.classList.add('hidden')})})();
 </script>
 {{-- Hero keunggulan: layar pertama membuktikan ide produk, contoh nego nyata sampai deal --}}
-<div class="rise mt-3 rounded-2xl bg-lp-sidebar p-3.5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-6 lg:p-6">
-    <div class="lg:col-span-6">
+<div class="rise relative mt-3 overflow-hidden rounded-2xl bg-lp-sidebar p-3.5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-6 lg:p-6">
+    <img src="/images/latar-banner-hero.svg" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right">
+    <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-r from-lp-sidebar/70 via-lp-sidebar/25 to-transparent"></span>
+    <div class="relative lg:col-span-6">
     <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">AGEN TOKO 24 JAM</p>
     <p class="font-display mt-1 text-xl font-bold leading-snug text-white">Tawar langsung, agen toko yang menjawab.</p>
     <p class="mt-1 text-[13px] leading-snug text-white/80">Setiap toko punya agen AI yang bernegosiasi di dalam pagar harga pemiliknya. Kamu menawar, agen membalas saat itu juga.</p>
         <a href="/?kategori=nego#katalog" class="btn-press mt-3 inline-block rounded-full bg-lp-sky px-5 py-2.5 text-sm font-bold text-lp-deep shadow-lg shadow-sky-400/20">Lihat produk yang bisa ditawar</a>
         @auth @if (($hematSaya ?? 0) > 0)<p class="tnum mt-2.5 inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-lp-sky">Hemat negomu Rp{{ number_format($hematSaya, 0, ',', '.') }}</p>@endif @endauth
     </div>
-    <div class="mt-3 rounded-2xl bg-white p-3 text-slate-800 lg:col-span-6 lg:mt-0">
+    <div class="relative mt-3 rounded-2xl bg-white p-3 text-slate-800 shadow-lg shadow-black/10 lg:col-span-6 lg:mt-0">
         <div class="flex"><p id="hero-tawar" class="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-lp-sky/20 px-3 py-2 text-[13px] text-lp-deep transition-opacity duration-300">Kak, Runner X bisa <b class="tnum">Rp180.000</b>?</p></div>
         <div class="mt-1.5 flex"><p id="hero-agen" class="max-w-[85%] rounded-2xl rounded-bl-sm bg-lp-bg px-3 py-2 text-[13px] transition-opacity duration-300">Belum bisa segitu kak, saya kasih <b class="tnum">Rp215.000</b> ya.</p></div>
         <p id="hero-ketik" class="mt-1.5 hidden text-[11px] font-medium text-slate-400">Agen sedang mengetik…</p>
