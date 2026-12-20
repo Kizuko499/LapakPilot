@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="524 549 192 192" role="img" aria-label="Avatar anonim-hantu"><defs><clipPath id="c"><circle cx="620" cy="645" r="96"/></clipPath></defs><g xmlns="http://www.w3.org/2000/svg" clip-path="url(#c)">
+    <circle cx="620" cy="645" r="96" fill="#DBEAFE" />
+    
+    <path d="M 564,748 C 564,676 588,612 620,612 C 652,612 676,676 676,748 Z" fill="#1E40AF" />
+    
+    <path d="M 580,612 L 570,584 L 604,602 Z" fill="#1E40AF" stroke="#1E40AF" stroke-width="6" stroke-linejoin="round" />
+    <path d="M 660,612 L 670,584 L 636,602 Z" fill="#1E40AF" stroke="#1E40AF" stroke-width="6" stroke-linejoin="round" />
+    
+    <ellipse cx="620" cy="712" rx="34" ry="38" fill="#7DD3FC" fill-opacity="0.55" />
+    
+    <circle cx="601" cy="638" r="17" fill="#FFFFFF" />
+    <circle cx="639" cy="638" r="17" fill="#FFFFFF" />
+    <circle cx="603" cy="639" r="8" fill="#172554" />
+    <circle cx="637" cy="639" r="8" fill="#172554" />
+    <circle cx="606" cy="636" r="2.8" fill="#FFFFFF" />
+    <circle cx="640" cy="636" r="2.8" fill="#FFFFFF" />
+    
+    <polygon points="612,652 628,652 620,666" fill="#7DD3FC" />
+  </g>
+
+  
+  </svg>

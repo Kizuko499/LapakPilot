@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="284 549 192 192" role="img" aria-label="Avatar anonim-kucing"><defs><clipPath id="c"><circle cx="380" cy="645" r="96"/></clipPath></defs><g xmlns="http://www.w3.org/2000/svg" clip-path="url(#c)">
+    <circle cx="380" cy="645" r="96" fill="#FEF3C7" />
+    
+    <path d="M 326,748 C 326,706 348,686 380,686 C 412,686 434,706 434,748 Z" fill="#FB923C" />
+    
+    <polygon points="334,638 338,582 374,610" fill="#FB923C" stroke="#FB923C" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="426,638 422,582 386,610" fill="#FB923C" stroke="#FB923C" stroke-width="8" stroke-linejoin="round" />
+    <polygon points="344,628 346,596 367,614" fill="#FED7AA" />
+    <polygon points="416,628 414,596 393,614" fill="#FED7AA" />
+    
+    <ellipse cx="380" cy="648" rx="48" ry="42" fill="#FB923C" />
+    
+    <path d="M 372,610 L 372,622 M 380,608 L 380,624 M 388,610 L 388,622" stroke="#EA580C" stroke-width="4" stroke-linecap="round" />
+    
+    <circle cx="362" cy="645" r="5" fill="#172554" />
+    <circle cx="398" cy="645" r="5" fill="#172554" />
+    <ellipse cx="380" cy="662" rx="14" ry="10" fill="#FFF7ED" />
+    <polygon points="374,656 386,656 380,663" fill="#EA580C" />
+    <path d="M 372,665 Q 376,670 380,665 Q 384,670 388,665" fill="none" stroke="#172554" stroke-width="2.6" stroke-linecap="round" />
+    
+    <g stroke="#EA580C" stroke-width="2.6" stroke-linecap="round">
+      <line x1="324" y1="652" x2="342" y2="655" />
+      <line x1="326" y1="664" x2="343" y2="662" />
+      <line x1="436" y1="652" x2="418" y2="655" />
+      <line x1="434" y1="664" x2="417" y2="662" />
+    </g>
+  </g>
+
+  
+  </svg>

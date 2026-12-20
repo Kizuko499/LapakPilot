@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="764 259 192 192" role="img" aria-label="Avatar anonim-topi"><defs><clipPath id="c"><circle cx="860" cy="355" r="96"/></clipPath></defs><g xmlns="http://www.w3.org/2000/svg" clip-path="url(#c)">
+    <circle cx="860" cy="355" r="96" fill="#172554" />
+    
+    <path d="M 794,458 C 794,414 823,390 860,390 C 897,390 926,414 926,458 Z" fill="#7DD3FC" />
+    
+    <circle cx="860" cy="348" r="32" fill="#FFFFFF" />
+    
+    <path d="M 826,336 C 826,308 841,294 860,294 C 879,294 894,308 894,336 Z" fill="#1E40AF" />
+    
+    <circle cx="860" cy="293" r="4.5" fill="#7DD3FC" />
+    
+    <path d="M 822,334 L 906,334 C 910,334 912,340 906,342 L 826,342 C 821,342 819,336 822,334 Z" fill="#7DD3FC" />
+  </g>
+
+  
+
+  
+  </svg>

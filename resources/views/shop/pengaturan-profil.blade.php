@@ -29,7 +29,7 @@
             <p class="text-sm font-semibold text-lp-ink">Pilih karakter bawaan</p>
             <p class="mt-0.5 text-[13px] text-slate-500">Ketuk karakter untuk langsung memakai.</p>
             <div class="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-8">
-                @foreach (\App\Support\AvatarPreset::semua() as $id => $preset)
+                @foreach (\App\Support\AvatarPreset::karakter() as $id => $preset)
                     <form method="POST" action="/toko/akun/avatar">@csrf
                         <input type="hidden" name="preset" value="{{ $id }}">
                         <button class="group w-full text-center" aria-label="Pakai avatar {{ $preset['nama'] }}">
@@ -37,6 +37,21 @@
                                 @include('partials.avatar', ['user' => (object) ['name' => $preset['nama'], 'avatar' => 'preset:' . $id], 'class' => 'h-14 w-14'])
                             </span>
                             <span class="mt-1 block text-[11px] font-medium text-slate-500">{{ $preset['nama'] }}</span>
+                        </button>
+                    </form>
+                @endforeach
+            </div>
+            <p class="mt-5 text-sm font-semibold text-lp-ink">Pilih avatar anonim</p>
+            <p class="mt-0.5 text-[13px] text-slate-500">Tanpa foto pun profilmu memakai avatar anonim, bukan huruf awal.</p>
+            <div class="mt-3 grid grid-cols-4 gap-3 sm:grid-cols-8">
+                @foreach (\App\Support\AvatarPreset::anonim() as $id => $preset)
+                    <form method="POST" action="/toko/akun/avatar">@csrf
+                        <input type="hidden" name="preset" value="{{ $id }}">
+                        <button class="group w-full text-center" aria-label="Pakai avatar {{ $preset['nama'] }}">
+                            <span class="mx-auto block h-14 w-14 overflow-hidden rounded-full ring-2 {{ \App\Support\AvatarPreset::idResmi(str_starts_with($user->avatar ?? '', 'preset:') ? substr($user->avatar, 7) : null) === $id ? 'ring-lp-primary' : 'ring-transparent group-hover:ring-lp-sky' }}">
+                                @include('partials.avatar', ['user' => (object) ['name' => $preset['nama'], 'avatar' => 'preset:' . $id], 'class' => 'h-14 w-14'])
+                            </span>
+                            <span class="mt-1 block text-[11px] font-medium text-slate-500">{{ str_replace('Anonim ', '', $preset['nama']) }}</span>
                         </button>
                     </form>
                 @endforeach

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="764 549 192 192" role="img" aria-label="Avatar anonim-keranjang"><defs><clipPath id="c"><circle cx="860" cy="645" r="96"/></clipPath></defs><g xmlns="http://www.w3.org/2000/svg" clip-path="url(#c)">
+    <circle cx="860" cy="645" r="96" fill="#1E40AF" />
+    
+    <path d="M 822,630 C 822,592 840,578 860,578 C 880,578 898,592 898,630" fill="none" stroke="#7DD3FC" stroke-width="10" stroke-linecap="round" />
+    
+    <path d="M 798,634 L 922,634 L 908,698 C 906,708 898,714 888,714 L 832,714 C 822,714 814,708 812,698 Z" fill="#FFFFFF" />
+    
+    <rect x="790" y="622" width="140" height="18" rx="9" fill="#7DD3FC" />
+    
+    <circle cx="838" cy="666" r="6" fill="#172554" />
+    <circle cx="882" cy="666" r="6" fill="#172554" />
+    <path d="M 844,682 Q 860,696 876,682" fill="none" stroke="#1E40AF" stroke-width="5.5" stroke-linecap="round" />
+    
+    <circle cx="826" cy="677" r="4.5" fill="#7DD3FC" fill-opacity="0.7" />
+    <circle cx="894" cy="677" r="4.5" fill="#7DD3FC" fill-opacity="0.7" />
+  </g>
+</svg>

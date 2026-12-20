@@ -38,6 +38,30 @@ class ShopKomponenTest extends TestCase
             ->assertSee('translateX(200%)', false);
     }
 
+    public function test_avatar_anonim_pilihan_dan_cadangan_tanpa_huruf(): void
+    {
+        $pembeli = \App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $this->actingAs($pembeli);
+        $this->get('/toko/pengaturan/profil')->assertOk()
+            ->assertSee('Pilih avatar anonim')
+            ->assertSee('Pakai avatar Anonim Robot')
+            ->assertSee('data-avatar-anonim', false);
+        $this->post('/toko/akun/avatar', ['preset' => 'anonim-robot'])->assertRedirect();
+        $this->assertSame('preset:anonim-robot', $pembeli->fresh()->avatar);
+        $produk = Product::whereHas('reviews')->firstOrFail();
+        $this->get('/toko/produk/' . $produk->id)->assertOk()
+            ->assertSee('data-avatar-anonim', false);
+    }
+
+    public function test_banner_hp_potret_picture_responsif(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('data-banner-hp="nego-agen"', false)
+            ->assertSee('data-banner-hp="asisten-belanja"', false)
+            ->assertSee('media="(max-width: 1023px)"', false);
+        $this->assertCount(5, \App\Support\BannerGambarHp::semua());
+    }
+
     public function test_toolbar_saringan_ringkas_hanya_saat_scroll(): void
     {
         $this->get('/')->assertOk()

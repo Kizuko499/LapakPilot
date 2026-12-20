@@ -6,7 +6,7 @@
 @forelse ($ulasan as $u)
     <div class="rounded-2xl border border-slate-200 bg-white p-4">
         <div class="flex flex-wrap items-center gap-2">
-            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-lp-sky/25 font-display text-xs font-bold text-lp-deep">{{ substr($u->buyer_name, 0, 1) }}</span>
+            <img src="{{ \App\Support\AvatarPreset::bawaanAnonim($u->buyer_name)['gambar'] }}" alt="Avatar anonim {{ $u->buyer_name }}" class="h-8 w-8 shrink-0 rounded-full object-cover" data-avatar-anonim>
             <span class="text-sm font-semibold text-lp-ink">{{ $u->buyer_name }}</span>
             <span class="text-xs text-slate-400">{{ $u->product->name }} · {{ $u->created_at->translatedFormat('d M Y') }}</span>
             <span class="tnum ml-auto text-sm text-amber-500">{{ str_repeat('★', $u->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $u->rating) }}</span></span>

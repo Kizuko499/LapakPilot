@@ -1,7 +1,7 @@
 {{-- Kartu satu ulasan ala marketplace. Butuh $u (Review), $store, opsional $product. --}}
 <article class="py-4">
     <div class="flex items-center gap-2.5">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lp-sky/30 font-display text-sm font-bold text-lp-deep">{{ mb_strtoupper(mb_substr($u->buyer_name, 0, 1)) }}</span>
+        <img src="{{ \App\Support\AvatarPreset::bawaanAnonim($u->buyer_name)['gambar'] }}" alt="Avatar anonim {{ $u->buyer_name }}" class="h-9 w-9 shrink-0 rounded-full object-cover" data-avatar-anonim>
         <span class="min-w-0">
             <span class="block truncate text-sm font-semibold text-lp-ink">{{ $u->buyer_name }}</span>
             @include('partials.bintang-ulasan', ['nilai' => $u->rating, 'ukuran' => 'text-[13px]'])

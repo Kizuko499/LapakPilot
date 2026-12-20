@@ -30,15 +30,15 @@
 <style>
 .panel-cari{margin-top:.6rem;border:1px solid #dbeafe;background:#fff;border-radius:1.4rem;padding:1rem;box-shadow:0 18px 40px -18px rgb(30 64 175/.35)}
 html.gelap .panel-cari{background:linear-gradient(160deg,#1b2b4d,#121e36);border-color:#24365a;color:#f2f6ff}
-.mic-bulat{position:relative;width:76px;height:76px;flex:none;display:grid;place-items:center}
-.mic-bulat .cincin{position:absolute;inset:0;border-radius:9999px;border:2px solid rgb(59 130 246/.55);transition:transform .08s linear,opacity .08s linear;pointer-events:none}
+.mic-bulat{position:relative;width:92px;height:92px;flex:none;display:grid;place-items:center}
+.mic-bulat .cincin{position:absolute;inset:17px;border-radius:9999px;border:2px solid rgb(56 189 248/.8);opacity:0;transition:transform .09s linear,opacity .12s linear;pointer-events:none}
 .mic-bulat .inti{width:54px;height:54px;border-radius:9999px;display:grid;place-items:center;background:linear-gradient(145deg,#3b82f6,#1e40af);color:#fff;box-shadow:0 10px 24px -8px rgb(29 78 216/.7)}
 @media (prefers-reduced-motion:reduce){.mic-bulat .cincin{transition:none}}
 </style>
 <div id="panel-suara" class="panel-cari hidden" role="dialog" aria-label="Cari dengan suara">
     <div class="flex items-center gap-4">
         <div class="mic-bulat" aria-hidden="true">
-            <span class="cincin" id="cincin-1"></span><span class="cincin" id="cincin-2"></span><span class="cincin" id="cincin-3"></span>
+            <span class="cincin" id="cincin-1"></span><span class="cincin" id="cincin-2"></span><span class="cincin" id="cincin-3"></span><span class="cincin" id="cincin-4"></span>
             <span class="inti"><svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
         </div>
         <div class="min-w-0 flex-1">
@@ -75,13 +75,23 @@ function sembunyiKabar(){kabar.classList.add('hidden')}
 
 /* ---------- Cari suara: panel, gelombang mengikuti suara, transkrip langsung ---------- */
 var panelSuara=document.getElementById('panel-suara'),statusSuara=document.getElementById('status-suara'),
-    transkrip=document.getElementById('transkrip-suara'),cincin=[1,2,3].map(function(i){return document.getElementById('cincin-'+i)});
+    transkrip=document.getElementById('transkrip-suara'),cincin=[1,2,3,4].map(function(i){return document.getElementById('cincin-'+i)});
 var recog=null,streamSuara=null,ctxSuara=null,rafSuara=null,teksAkhir='',batalSuara=false;
+var kurangiGerakSuara=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var riwayatLevel=[];
 function gelombang(level){
+    if(kurangiGerakSuara){cincin.forEach(function(c){c.style.transform='scale(1)';c.style.opacity='0'});return}
+    /* Gelombang radio: cincin berdenyut keluar bergantian mengikuti level
+       suara asli, cincin luar memakai level sesaat sebelumnya. Senyap
+       di bawah ambang membuat semua cincin berhenti dan memudar. */
+    var bersih=level<0.045?0:Math.min(1,(level-0.045)/0.955);
+    riwayatLevel.unshift(bersih);
+    if(riwayatLevel.length>24)riwayatLevel.pop();
     cincin.forEach(function(c,i){
-        var s=1+level*(0.25+i*0.28);
+        var tertunda=riwayatLevel[Math.min(riwayatLevel.length-1,i*5)]||0;
+        var s=1+tertunda*(0.32+i*0.34);
         c.style.transform='scale('+s.toFixed(3)+')';
-        c.style.opacity=String(Math.max(0.12,0.75-i*0.2-level*0.25));
+        c.style.opacity=tertunda<=0?'0':String(Math.max(0.08,0.85-i*0.18));
     });
 }
 gelombang(0);
@@ -323,8 +333,8 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
 .banner-utama .btn-press{width:100%;padding-inline:.8rem}
 .banner-kartu{padding:.75rem}
 }
-.banner-gambar{object-position:36% center}
-.banner-gradien{background:linear-gradient(90deg,rgba(23,37,84,.97) 0%,rgba(23,37,84,.88) 48%,rgba(23,37,84,.38) 78%,rgba(23,37,84,.12) 100%)}
+@media (max-width:1023px){.banner-gambar{height:66%;object-position:center 78%}}
+.banner-gradien{background:linear-gradient(180deg,rgba(23,37,84,.92) 0%,rgba(23,37,84,.72) 34%,rgba(23,37,84,.18) 62%,rgba(23,37,84,.42) 100%)}
 .banner-slide .font-display,.banner-slide p{text-shadow:0 1px 12px rgba(2,6,23,.45)}
 @media (min-width:1024px){.banner-slide{display:grid}.banner-kartu{margin-top:0}.banner-gambar{object-position:right center}.banner-gradien{background:linear-gradient(90deg,rgba(23,37,84,.94) 0%,rgba(23,37,84,.72) 42%,rgba(23,37,84,.18) 72%,rgba(23,37,84,.04) 100%)}}
 .titik-banner{position:relative;width:8px;height:8px;flex:none;border-radius:999px;background:#cbd5e1;transition:width .25s ease,background .25s ease}
@@ -337,7 +347,7 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
 <div class="rise relative mt-3" style="scroll-margin-top:6rem">
 <div id="banner-carousel" class="banner-carousel rounded-3xl" aria-label="Banner LapakPilot, geser untuk melihat banner lain">
 <div class="banner-slide relative overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
-    <img src="{{ \App\Support\BannerGambar::ambil('nego-agen') }}" data-banner-gambar="nego-agen" alt="" aria-hidden="true" class="banner-gambar pointer-events-none absolute inset-0 h-full w-full object-cover">
+    <picture class="pointer-events-none absolute inset-0 h-full w-full"><source media="(max-width: 1023px)" srcset="{{ \App\Support\BannerGambarHp::ambil('nego-agen') }}"><img src="{{ \App\Support\BannerGambar::ambil('nego-agen') }}" data-banner-gambar="nego-agen" data-banner-hp="nego-agen" alt="" aria-hidden="true" class="banner-gambar h-full w-full object-cover"></picture>
     <span aria-hidden="true" class="banner-gradien pointer-events-none absolute inset-0"></span>
     <div class="banner-utama relative lg:col-span-6">
     <p class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-lp-sky backdrop-blur"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>AGEN TOKO 24 JAM</p>
@@ -387,7 +397,7 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
 @endphp
 @foreach ($bannerLain as [$labelBanner, $judulBanner, $isiBanner, $tautanBanner, $tombolBanner, $kartuJudul, $kartuIsi, $gambarBanner])
 <div class="banner-slide relative overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
-    <img src="{{ \App\Support\BannerGambar::ambil($gambarBanner) }}" data-banner-gambar="{{ $gambarBanner }}" alt="" aria-hidden="true" class="banner-gambar pointer-events-none absolute inset-0 h-full w-full object-cover">
+    <picture class="pointer-events-none absolute inset-0 h-full w-full"><source media="(max-width: 1023px)" srcset="{{ \App\Support\BannerGambarHp::ambil($gambarBanner) }}"><img src="{{ \App\Support\BannerGambar::ambil($gambarBanner) }}" data-banner-gambar="{{ $gambarBanner }}" data-banner-hp="{{ $gambarBanner }}" alt="" aria-hidden="true" class="banner-gambar h-full w-full object-cover"></picture>
     <span aria-hidden="true" class="banner-gradien pointer-events-none absolute inset-0"></span>
     <div class="banner-utama relative lg:col-span-6">
         <p class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-lp-sky backdrop-blur"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>{{ $labelBanner }}</p>

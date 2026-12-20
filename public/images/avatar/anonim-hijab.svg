@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="524 259 192 192" role="img" aria-label="Avatar anonim-hijab"><defs><clipPath id="c"><circle cx="620" cy="355" r="96"/></clipPath></defs><g xmlns="http://www.w3.org/2000/svg" clip-path="url(#c)">
+    <circle cx="620" cy="355" r="96" fill="#E0F2FE" />
+    
+    <path d="M 552,458 C 552,402 580,378 620,378 C 660,378 688,402 688,458 Z" fill="#1E40AF" />
+    
+    <path d="M 578,348 C 578,314 596,296 620,296 C 644,296 662,314 662,348 L 664,386 C 648,396 592,396 576,386 Z" fill="#1E40AF" />
+    
+    <ellipse cx="620" cy="345" rx="25" ry="29" fill="#FFFFFF" />
+    
+    <path d="M 588,398 Q 620,418 652,398" fill="none" stroke="#7DD3FC" stroke-width="5" stroke-linecap="round" />
+  </g>
+
+  
+  </svg>

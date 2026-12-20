@@ -8,7 +8,7 @@ class AvatarPreset {
         'kucing' => 'hijab-biru', 'ninja' => 'pemuda-biru', 'bintang' => 'perempuan-cokelat',
         'daun' => 'hijab-krem', 'ombak' => 'bapak-polo',
     ];
-    public static function semua(): array {
+    public static function karakter(): array {
         $gambar = AvatarPresetGambar::semua();
         $nama = [
             'hijab-biru' => 'Hijab Biru', 'pemuda-biru' => 'Pemuda Biru',
@@ -22,6 +22,31 @@ class AvatarPreset {
                 'berkas' => 'images/avatar/' . $id . '.jpg'];
         }
         return $hasil;
+    }
+    /** Delapan avatar anonim SVG dari user, pilihan profil dan cadangan tanpa foto. */
+    public static function anonim(): array {
+        $gambar = AvatarAnonimGambar::semua();
+        $nama = [
+            'anonim-netral' => 'Anonim Netral', 'anonim-kacamata' => 'Anonim Kacamata',
+            'anonim-hijab' => 'Anonim Hijab', 'anonim-topi' => 'Anonim Topi',
+            'anonim-robot' => 'Anonim Robot', 'anonim-kucing' => 'Anonim Kucing',
+            'anonim-hantu' => 'Anonim Hantu', 'anonim-keranjang' => 'Anonim Keranjang',
+        ];
+        $hasil = [];
+        foreach ($nama as $id => $label) {
+            $hasil[$id] = ['nama' => $label, 'gambar' => $gambar[$id] ?? null,
+                'berkas' => 'images/avatar/' . $id . '.svg'];
+        }
+        return $hasil;
+    }
+    public static function semua(): array {
+        return array_merge(self::karakter(), self::anonim());
+    }
+    /** Avatar anonim bawaan yang konsisten per nama, menggantikan huruf awal dan tanda tanya. */
+    public static function bawaanAnonim(?string $nama): array {
+        $daftar = array_values(self::anonim());
+        $indeks = $nama ? crc32(mb_strtolower(trim($nama))) % count($daftar) : 0;
+        return $daftar[abs($indeks)];
     }
     public static function idResmi(?string $id): ?string {
         if ($id === null) return null;
