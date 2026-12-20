@@ -115,6 +115,8 @@ Route::post('/toko/pesanan/{order}/chat-penjual', [ShopController::class, 'chatP
 Route::post('/toko/produk/{product}/kabari', [ShopController::class, 'kabari'])->middleware('auth');
 Route::post('/toko/produk/{product}/wishlist', [ShopController::class, 'wishlistToggle'])->middleware('auth');
 Route::get('/toko/wishlist', [ShopController::class, 'wishlist'])->middleware('auth');
+Route::get('/toko/kupon', [ShopController::class, 'kuponPembeli']);
+Route::get('/toko/bantuan', [ShopController::class, 'bantuan']);
 Route::get('/toko/bandingkan', [ShopController::class, 'bandingkan']);
 Route::get('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'pembeli'])->middleware('auth');
 Route::post('/toko/asisten', [\App\Http\Controllers\AsistenController::class, 'tanyaPembeli'])->middleware('auth');

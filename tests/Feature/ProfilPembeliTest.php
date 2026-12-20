@@ -39,7 +39,15 @@ class ProfilPembeliTest extends TestCase {
         foreach (range(1, 3) as $i) $this->pesananSelesai($rani); // hemat 3 x 50000
         $this->actingAs($rani)->get('/toko/pengaturan/profil')->assertOk()
             ->assertSee('LEVEL PEMBELI')->assertSee('Pembeli Setia')->assertSee('Rp150.000');
-        $this->actingAs($rani)->get('/toko/akun')->assertOk()->assertSee('Pembeli Setia');
+        $this->actingAs($rani)->get('/toko/akun')->assertOk()->assertSee('Pembeli Setia')
+            ->assertSee('/images/latar-kartu-statistik.svg', false)
+            ->assertSee('Hemat 20% dari harga katalog')
+            ->assertSee('data-hemat="150000"', false)
+            ->assertSee('prefers-reduced-motion', false)
+            ->assertSee('Kupon Promo')->assertSee('/toko/kupon', false)
+            ->assertSee('Bantuan')->assertSee('/toko/bantuan', false);
+        $this->actingAs($rani)->get('/toko/kupon')->assertOk()->assertSee('Kupon Promo');
+        $this->actingAs($rani)->get('/toko/bantuan')->assertOk()->assertSee('Bantuan')->assertSee('Cara Pakai');
     }
 
     public function test_tab_level_pembeli_semua_peringkat_syarat_dan_benefit_jujur(): void {
@@ -76,8 +84,8 @@ class ProfilPembeliTest extends TestCase {
         $this->assertSame('Rp124.000', \App\Support\Uang::ringkas(124000));
         $this->assertSame('Rp1,2 jt', \App\Support\Uang::ringkas(1200000));
         $this->assertSame('Rp1,2 M', \App\Support\Uang::ringkas(1234567890));
-        $this->assertSame('text-2xl', \App\Support\Uang::kelasUkuran('Rp124.000'));
-        $this->assertSame('text-base', \App\Support\Uang::kelasUkuran('Rp123.456.789.000'));
+        $this->assertSame('text-xl', \App\Support\Uang::kelasUkuran('Rp124.000'));
+        $this->assertSame('text-sm', \App\Support\Uang::kelasUkuran('Rp123.456.789.000'));
         $rani = $this->rani();
         Order::where('user_id', $rani->id)->delete();
         $this->runner()->update(['price' => 2000000000]);

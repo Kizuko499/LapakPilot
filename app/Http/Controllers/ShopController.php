@@ -682,6 +682,15 @@ class ShopController extends Controller {
         return back()->with('sukses', 'Chat nego dihapus dari daftarmu. Pesanan yang sudah jadi tidak ikut terhapus.');
     }
 
+    public function kuponPembeli() {
+        $kupon = \App\Models\Kupon::with('store')->where('aktif', true)->orderByDesc('persen')->get();
+        return view('shop.kupon', ['store' => null, 'kupon' => $kupon]);
+    }
+
+    public function bantuan() {
+        return view('shop.bantuan', ['store' => null]);
+    }
+
     /** Statistik akun dari data server: pesanan, hemat nego pesanan selesai, ulasan, wishlist, level. */
     private function statistikPembeli(): array {
         $user = auth()->user();
@@ -691,6 +700,9 @@ class ShopController extends Controller {
         // Hemat nego hanya dari pesanan selesai: selisih harga katalog dan harga final yang dibayar.
         $hemat = (int) $selesai->sum(fn ($o) => $o->product
             ? max(0, $o->product->price * $o->qty - $o->final_price) : 0);
+        // Persen hemat jujur: hemat dibagi total harga katalog pesanan selesai yang sama.
+        $totalKatalogSelesai = (int) $selesai->sum(fn ($o) => $o->product ? $o->product->price * $o->qty : 0);
+        $persenHemat = $totalKatalogSelesai > 0 ? round($hemat / $totalKatalogSelesai * 100, 1) : 0.0;
         $ulasan = $user
             ? \App\Models\Review::where('user_id', $user->id)->count()
             : ($nama ? \App\Models\Review::whereNull('user_id')->where('buyer_name', $nama)->count() : 0);
@@ -698,7 +710,7 @@ class ShopController extends Controller {
             'pesanan' => $pesanan,
             'jumlahPesanan' => $pesanan->count(),
             'jumlahSelesai' => $selesai->count(),
-            'hematNego' => $hemat,
+            'hematNego' => $hemat, 'persenHemat' => $persenHemat,
             'jumlahUlasan' => $ulasan,
             'jumlahWishlist' => $user ? \App\Models\Wishlist::where('user_id', $user->id)->count() : 0,
             'level' => \App\Support\LevelPembeli::hitung($selesai->count(), $hemat),

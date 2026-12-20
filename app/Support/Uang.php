@@ -25,10 +25,11 @@ class Uang {
     public static function kelasUkuran(string $teks): string {
         $panjang = strlen($teks);
         return match (true) {
-            $panjang <= 9 => 'text-2xl',
-            $panjang <= 12 => 'text-xl',
-            $panjang <= 15 => 'text-lg',
-            default => 'text-base',
+            $panjang <= 7 => 'text-2xl',
+            $panjang <= 9 => 'text-xl',
+            $panjang <= 11 => 'text-lg',
+            $panjang <= 13 => 'text-base',
+            default => 'text-sm',
         };
     }
 }

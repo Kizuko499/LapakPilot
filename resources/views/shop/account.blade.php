@@ -29,26 +29,44 @@
     <a href="/toko/pengaturan" aria-label="Pengaturan" class="ml-auto shrink-0">@include('partials.ikon-menu', ['nama' => 'pengaturan', 'class' => 'h-10 w-10'])</a>
 </div>
 {{-- Kartu hemat dari nego, keunggulan yang tidak ada di marketplace biasa --}}
-<div class="mt-4 rounded-3xl bg-lp-sidebar p-5 shadow-sm text-white">
-    <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">HEMATMU DARI NEGO AGEN</p>
-    <p class="tnum font-display mt-1 break-words text-3xl font-bold leading-tight text-white" title="{{ \App\Support\Uang::penuh($hematNego ?? 0) }}">{{ \App\Support\Uang::ringkas($hematNego ?? 0) }}</p>
-    @if (\App\Support\Uang::ringkas($hematNego ?? 0) !== \App\Support\Uang::penuh($hematNego ?? 0))
-        <p class="tnum text-xs text-white/60">{{ \App\Support\Uang::penuh($hematNego ?? 0) }}</p>
-    @endif
-    <p class="mt-1 text-[13px] leading-snug text-white/80">Selisih harga katalog dan harga final pada pesanan selesai yang kamu bayar. Di LapakPilot harga turun karena kamu menawar, bukan karena voucher.</p>
-    <div class="mt-3 grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-3 text-center">
-        <a href="/toko/pesanan" class="px-1">
-            <p class="tnum font-display text-lg font-bold text-white">{{ $jumlahPesanan }}</p>
-            <p class="text-[11px] text-white/70">Pesanan saya</p>
-        </a>
-        <a href="/toko/notifikasi" class="px-1">
-            <p class="tnum font-display text-lg font-bold text-white">{{ $jumlahChat }}</p>
-            <p class="text-[11px] text-white/70">Chat dengan agen</p>
-        </a>
-        <a href="/" class="px-1">
-            <p class="tnum font-display text-lg font-bold text-white">{{ $statusCounts['done'] ?? 0 }}</p>
-            <p class="text-[11px] text-white/70">Pesanan selesai</p>
-        </a>
+<div class="relative mt-4 overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white shadow-sm sm:p-6">
+    <img src="/images/latar-kartu-statistik.svg" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right">
+    <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-r from-lp-sidebar/70 via-lp-sidebar/25 to-transparent"></span>
+    <div class="relative">
+        <div class="flex items-center justify-between gap-3">
+            <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">HEMATMU DARI NEGO AGEN</p>
+            <span class="shrink-0 rounded-full bg-white/10 p-1 ring-1 ring-white/15">@include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'h-8 w-8'])</span>
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p id="nominal-hemat" data-hemat="{{ (int) ($hematNego ?? 0) }}" class="tnum font-display whitespace-nowrap text-4xl font-bold leading-none tracking-tight text-white sm:text-[42px]" title="{{ \App\Support\Uang::penuh($hematNego ?? 0) }}">{{ \App\Support\Uang::ringkas($hematNego ?? 0) }}</p>
+            @if (($statistik['persenHemat'] ?? 0) > 0)
+                <span class="rounded-full bg-lp-green/15 px-2.5 py-1 text-[11px] font-bold text-lp-green ring-1 ring-lp-green/30">Hemat {{ rtrim(rtrim(number_format($statistik['persenHemat'], 1, ',', '.'), '0'), ',') }}% dari harga katalog</span>
+            @endif
+        </div>
+        <script>
+        (function(){var el=document.getElementById('nominal-hemat');if(!el||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var target=parseInt(el.dataset.hemat||'0',10);if(!target||target>=1000000)return;var mulai=null;function langkah(w){if(!mulai)mulai=w;var t=Math.min(1,(w-mulai)/900);var nilai=Math.round(target*(1-Math.pow(1-t,3)));el.textContent='Rp'+nilai.toLocaleString('id-ID');if(t<1)requestAnimationFrame(langkah);}requestAnimationFrame(langkah);})();
+        </script>
+        @if (\App\Support\Uang::ringkas($hematNego ?? 0) !== \App\Support\Uang::penuh($hematNego ?? 0))
+            <p class="tnum mt-1.5 whitespace-nowrap text-xs text-white/60">{{ \App\Support\Uang::penuh($hematNego ?? 0) }}</p>
+        @endif
+        <p class="mt-2 max-w-md text-[13px] leading-relaxed text-white/75">Selisih harga katalog dan harga final pesanan selesai. Harga turun karena kamu menawar, bukan voucher.</p>
+        <div class="mt-4 grid grid-cols-3 gap-2 text-center sm:gap-3">
+            <a href="/toko/pesanan" class="rounded-2xl bg-white/[0.07] px-1 py-3 ring-1 ring-white/10 transition hover:bg-white/[0.12]">
+                @include('partials.ikon-menu', ['nama' => 'pesanan', 'class' => 'mx-auto h-8 w-8'])
+                <p class="tnum font-display mt-1.5 text-lg font-bold leading-none text-white">{{ $jumlahPesanan }}</p>
+                <p class="mt-1 text-[11px] leading-tight text-white/70">Pesanan saya</p>
+            </a>
+            <a href="/toko/notifikasi" class="rounded-2xl bg-white/[0.07] px-1 py-3 ring-1 ring-white/10 transition hover:bg-white/[0.12]">
+                @include('partials.ikon-menu', ['nama' => 'asisten', 'class' => 'mx-auto h-8 w-8'])
+                <p class="tnum font-display mt-1.5 text-lg font-bold leading-none text-white">{{ $jumlahChat }}</p>
+                <p class="mt-1 text-[11px] leading-tight text-white/70">Chat dengan agen</p>
+            </a>
+            <a href="/toko/pesanan?status=done" class="rounded-2xl bg-white/[0.07] px-1 py-3 ring-1 ring-white/10 transition hover:bg-white/[0.12]">
+                <img src="{{ $ikonTransaksi['selesai'] }}" alt="" aria-hidden="true" loading="lazy" class="mx-auto h-8 w-8 rounded-full object-cover">
+                <p class="tnum font-display mt-1.5 text-lg font-bold leading-none text-white">{{ $statusCounts['done'] ?? 0 }}</p>
+                <p class="mt-1 text-[11px] leading-tight text-white/70">Pesanan selesai</p>
+            </a>
+        </div>
     </div>
 </div>
 <div class="mt-4">@include('partials.lencana-level')</div>
@@ -108,6 +126,14 @@
         <a href="/cara-pakai" class="group">
             @include('partials.ikon-menu', ['nama' => 'cara-pakai', 'class' => 'mx-auto h-11 w-11'])
             <span class="mt-1 block text-[11px] font-medium text-slate-600">Cara Pakai</span>
+        </a>
+        <a href="/toko/kupon" class="group">
+            @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'mx-auto h-11 w-11'])
+            <span class="mt-1 block text-[11px] font-medium text-slate-600">Kupon Promo</span>
+        </a>
+        <a href="/toko/bantuan" class="group">
+            @include('partials.ikon-pengaturan', ['nama' => 'bantuan', 'class' => 'mx-auto h-11 w-11'])
+            <span class="mt-1 block text-[11px] font-medium text-slate-600">Bantuan</span>
         </a>
     </div>
 </div>
