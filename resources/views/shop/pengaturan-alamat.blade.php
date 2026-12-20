@@ -21,6 +21,7 @@
             Kota terdeteksi untuk ongkir otomatis
         </p>
         <a href="/toko/pengaturan/profil" class="btn-press mt-3 block rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-center text-sm font-semibold text-slate-600">Ubah alamat</a>
+        <button type="button" id="tombol-tambah-alamat" aria-label="Tambah alamat baru" title="Tambah alamat baru" class="btn-press mx-auto mt-3 flex items-center justify-center rounded-full bg-lp-primary font-light text-white shadow-sm shadow-blue-600/25" style="height:2.75rem;width:2.75rem;font-size:1.75rem;line-height:1">+</button>
     </div>
     <p class="mt-3 text-xs text-slate-400">Alamat utama dari profilmu terisi otomatis saat checkout. Tambah alamat lain di bawah, misalnya rumah, kos, atau kantor.</p>
     @else
@@ -46,12 +47,12 @@
         </div>
     </div>
     @endforeach
-    <form method="POST" action="/toko/pengaturan/alamat" class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <form id="form-tambah-alamat" method="POST" action="/toko/pengaturan/alamat" class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
         @csrf
         <p class="font-display text-sm font-semibold text-lp-ink">Tambah alamat</p>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
             <label class="block"><span class="text-xs font-medium text-slate-500">Label</span>
-                <input name="label" required maxlength="30" placeholder="Rumah, Kos, Kantor" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
+                <input id="label-alamat-baru" name="label" required maxlength="30" placeholder="Rumah, Kos, Kantor" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
             <label class="block"><span class="text-xs font-medium text-slate-500">Kota</span>
                 <input name="kota" required maxlength="60" placeholder="Rembang" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
         </div>
@@ -69,4 +70,8 @@
 </div>
 @endauth
 </div>
+<script>
+(function(){var t=document.getElementById('tombol-tambah-alamat'),f=document.getElementById('form-tambah-alamat'),l=document.getElementById('label-alamat-baru');
+if(t&&f)t.addEventListener('click',function(){f.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(function(){if(l)l.focus({preventScroll:true})},450)})})();
+</script>
 @endsection
