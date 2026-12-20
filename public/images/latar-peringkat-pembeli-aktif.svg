@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 500" width="1600" height="500" role="img" aria-label="Latar Kartu Peringkat Pembeli Aktif LapakPilot 16:5">
+  <defs>
+    <!-- Gradient #38BDF8 to #7DD3FC (deeper #38BDF8 on left for crisp white text contrast) -->
+    <linearGradient id="aktifBg" x1="0%" y1="60%" x2="100%" y2="20%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="52%" stop-color="#5AC8FA"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+
+    <!-- Gentle bright highlight on upper-right to reinforce upward motion -->
+    <radialGradient id="aktifGlow" cx="86%" cy="22%" r="42%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#E0F2FE" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0"/>
+    </radialGradient>
+
+    <clipPath id="aktifClip">
+      <rect width="1600" height="500"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#aktifClip)">
+    <!-- Clean flat gradient base -->
+    <rect width="1600" height="500" fill="url(#aktifBg)"/>
+    <rect width="1600" height="500" fill="url(#aktifGlow)"/>
+
+    <!-- Faint diagonal speed arcs sweeping upward on the right -->
+    <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
+      <path d="M 980,500 Q 1240,380 1600,190" stroke-width="2" stroke-opacity="0.18"/>
+      <path d="M 1090,500 Q 1320,400 1600,265" stroke-width="1.6" stroke-opacity="0.14"/>
+      <path d="M 880,500 Q 1160,340 1560,70" stroke-width="1.4" stroke-opacity="0.11"/>
+    </g>
+
+    <!-- ================= RISING DASHED PAPER AIRPLANE TRAILS ================= -->
+    <path d="M 1010,420 C 1105,360 1175,300 1265,245 C 1345,196 1412,162 1478,108"
+          fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-opacity="0.48"
+          stroke-dasharray="9 11" stroke-linecap="round"/>
+
+    <path d="M 1110,468 C 1210,420 1320,350 1425,270"
+          fill="none" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.26"
+          stroke-dasharray="6 10" stroke-linecap="round"/>
+
+    <!-- Paper airplane riding upward -->
+    <g transform="translate(1498, 92) rotate(-32)" opacity="0.72">
+      <path d="M -26,-9 L 30,0 L -19,20 L -11,2 Z" fill="#FFFFFF" fill-opacity="0.78" stroke="#1E40AF" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="-11" y1="2" x2="30" y2="0" stroke="#1E40AF" stroke-width="2" stroke-linecap="round"/>
+    </g>
+
+    <!-- ================= RISING NEGOTIATION CHAT BUBBLES ================= -->
+    <!-- Lower-right small bubble -->
+    <g transform="translate(1152, 378) rotate(-8)" opacity="0.28">
+      <path d="M -32,-18 L 32,-18 C 37,-18 40,-14 40,-9 L 40,11 C 40,16 37,20 32,20 L -8,20 L -22,32 L -22,20 L -32,20 C -37,20 -40,16 -40,11 L -40,-9 C -40,-14 -37,-18 -32,-18 Z"
+            fill="#FFFFFF" fill-opacity="0.30" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="-14" cy="1" r="3.4" fill="#FFFFFF"/>
+      <circle cx="0" cy="1" r="3.4" fill="#FFFFFF"/>
+      <circle cx="14" cy="1" r="3.4" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Mid-right rising bubble -->
+    <g transform="translate(1338, 256) rotate(6)" opacity="0.34">
+      <path d="M -40,-22 L 40,-22 C 46,-22 50,-18 50,-12 L 50,14 C 50,20 46,24 40,24 L 22,24 L 34,38 L 8,24 L -40,24 C -46,24 -50,20 -50,14 L -50,-12 C -50,-18 -46,-22 -40,-22 Z"
+            fill="#FFFFFF" fill-opacity="0.32" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
+      <line x1="-26" y1="-4" x2="22" y2="-4" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+      <line x1="-26" y1="8" x2="8" y2="8" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+    </g>
+
+    <!-- Upper-middle tiny floating bubble -->
+    <g transform="translate(1208, 126) rotate(-10)" opacity="0.22">
+      <rect x="-24" y="-14" width="48" height="28" rx="10" fill="#FFFFFF" fill-opacity="0.22" stroke="#FFFFFF" stroke-width="2.2"/>
+      <path d="M -10,14 L -18,22 L -1,14" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+
+    <!-- ================= RISING FAINT PRICE TAGS ================= -->
+    <!-- Larger angled price tag rising bottom-right -->
+    <g transform="translate(1456, 366) rotate(-32)" opacity="0.26">
+      <path d="M -32,-18 L 16,-18 L 36,0 L 16,18 L -32,18 C -37,18 -40,15 -40,10 L -40,-10 C -40,-15 -37,-18 -32,-18 Z"
+            fill="#FFFFFF" fill-opacity="0.22" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="17" cy="0" r="5" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>
+      <line x1="-25" y1="-5" x2="-4" y2="-5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-25" y1="5" x2="-10" y2="5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Smaller faint price tag floating mid-right -->
+    <g transform="translate(1078, 224) rotate(-24)" opacity="0.20">
+      <path d="M -22,-12 L 10,-12 L 24,0 L 10,12 L -22,12 C -26,12 -28,10 -28,6 L -28,-6 C -28,-10 -26,-12 -22,-12 Z"
+            fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="12" cy="0" r="3.4" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Subtle rising dots / energy sparkles -->
+    <g fill="#FFFFFF" opacity="0.34">
+      <circle cx="1052" cy="340" r="3"/>
+      <circle cx="1256" cy="358" r="3.8"/>
+      <circle cx="1410" cy="186" r="3.2"/>
+      <circle cx="1528" cy="242" r="2.8"/>
+      <circle cx="1308" cy="112" r="3.4"/>
+      <circle cx="1148" cy="244" r="2.4"/>
+    </g>
+    <!-- Small subtle crisp motion chevrons pointing up-right -->
+    <g fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.26">
+      <path d="M 1408,300 L 1424,284 L 1420,306"/>
+      <path d="M 1280,180 L 1296,164 L 1292,186"/>
+    </g>
+  </g>
+</svg>

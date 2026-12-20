@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 500" width="1600" height="500" role="img" aria-label="Latar Kartu Peringkat Pembeli Setia LapakPilot 16:5">
+  <defs>
+    <!-- Gradient deep blue #1E40AF to dark navy #172554 -->
+    <linearGradient id="setiaBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E40AF"/>
+      <stop offset="55%" stop-color="#1B327E"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+
+    <!-- Refined sky blue #7DD3FC ambient glow tucked in right zone -->
+    <radialGradient id="setiaGlow" cx="84%" cy="46%" r="40%">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.18"/>
+      <stop offset="55%" stop-color="#7DD3FC" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#172554" stop-opacity="0"/>
+    </radialGradient>
+
+    <clipPath id="setiaClip">
+      <rect width="1600" height="500"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#setiaClip)">
+    <!-- Solid flat gradient base -->
+    <rect width="1600" height="500" fill="url(#setiaBg)"/>
+    <rect width="1600" height="500" fill="url(#setiaGlow)"/>
+
+    <!-- ================= RIGHT CORNER CONCENTRIC CIRCLES ================= -->
+    <g fill="none" stroke="#7DD3FC" stroke-linecap="round">
+      <circle cx="1430" cy="250" r="105" stroke-width="1.6" stroke-opacity="0.20"/>
+      <circle cx="1430" cy="250" r="175" stroke-width="1.5" stroke-opacity="0.15"/>
+      <circle cx="1430" cy="250" r="250" stroke-width="1.3" stroke-opacity="0.11"/>
+      <circle cx="1430" cy="250" r="335" stroke-width="1.1" stroke-opacity="0.07"/>
+      <circle cx="1430" cy="250" r="425" stroke-width="1" stroke-opacity="0.04"/>
+    </g>
+
+    <!-- ================= SUBTLE PREMIUM SHIELD MOTIF ================= -->
+    <!-- Main large faint shield centered gracefully on right -->
+    <g transform="translate(1335, 250)" opacity="0.22">
+      <!-- Outer shield -->
+      <path d="M 0,-118 L 92,-82 L 92,0 C 92,58 52,100 0,126 C -52,100 -92,58 -92,0 L -92,-82 Z"
+            fill="#7DD3FC" fill-opacity="0.10" stroke="#7DD3FC" stroke-width="3" stroke-linejoin="round"/>
+      <!-- Inner double-line shield for loyalty prestige -->
+      <path d="M 0,-94 L 72,-66 L 72,-2 C 72,44 40,78 0,99 C -40,78 -72,44 -72,-2 L -72,-66 Z"
+            fill="none" stroke="#7DD3FC" stroke-width="1.8" stroke-opacity="0.65" stroke-linejoin="round"/>
+      <!-- Minimalist 3-point loyalty star cluster inside shield -->
+      <path d="M 0,-36 L 8,-14 L 31,-12 L 13,3 L 18,26 L 0,13 L -18,26 L -13,3 L -31,-12 L -8,-14 Z"
+            fill="#7DD3FC" fill-opacity="0.24" stroke="#7DD3FC" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Secondary smaller whisper shield (lower-right background depth) -->
+    <g transform="translate(1152, 338) rotate(-8)" opacity="0.11">
+      <path d="M 0,-38 L 30,-26 L 30,0 C 30,19 17,32 0,40 C -17,32 -30,19 -30,0 L -30,-26 Z"
+            fill="#7DD3FC" fill-opacity="0.14" stroke="#7DD3FC" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+
+    <!-- ================= SMALL FAINT STARS ================= -->
+    <!-- 4-point and 5-point clean minimalist stars -->
+    <g fill="#7DD3FC">
+      <path d="M 1192,132 L 1196,144 L 1208,148 L 1196,152 L 1192,164 L 1188,152 L 1176,148 L 1188,144 Z" opacity="0.30"/>
+      <path d="M 1488,128 L 1491,138 L 1501,141 L 1491,144 L 1488,154 L 1485,144 L 1475,141 L 1485,138 Z" opacity="0.26"/>
+      <path d="M 1468,368 L 1471,376 L 1479,379 L 1471,382 L 1468,390 L 1465,382 L 1457,379 L 1465,376 Z" opacity="0.24"/>
+      <path d="M 1086,214 L 1088,220 L 1094,222 L 1088,224 L 1086,230 L 1084,224 L 1078,222 L 1084,220 Z" opacity="0.20"/>
+      <path d="M 1244,398 L 1246,404 L 1252,406 L 1246,408 L 1244,414 L 1242,408 L 1236,406 L 1242,404 Z" opacity="0.22"/>
+    </g>
+
+    <!-- Ultra-subtle ambient star dust dots -->
+    <g fill="#7DD3FC" opacity="0.20">
+      <circle cx="1126" cy="158" r="2.4"/>
+      <circle cx="1276" cy="86" r="2.8"/>
+      <circle cx="1528" cy="242" r="2.4"/>
+      <circle cx="1410" cy="422" r="2.6"/>
+      <circle cx="1044" cy="368" r="2.2"/>
+      <circle cx="1196" cy="282" r="2"/>
+    </g>
+
+    <!-- Delicate top hairline accent -->
+    <line x1="0" y1="1" x2="1600" y2="1" stroke="#7DD3FC" stroke-width="2" stroke-opacity="0.14"/>
+  </g>
+</svg>

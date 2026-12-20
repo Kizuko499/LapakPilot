@@ -40,6 +40,20 @@ class ShopKomponenTest extends TestCase
         $this->get('/konsol')->assertOk()->assertSee('class="gelap"', false);
     }
 
+    public function test_latar_peringkat_level_pembeli_terpasang(): void
+    {
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
+        $this->get('/toko/pengaturan/level')->assertOk()
+            ->assertSee('/images/latar-peringkat-pemula.svg', false)
+            ->assertSee('/images/latar-peringkat-pembeli-aktif.svg', false)
+            ->assertSee('/images/latar-peringkat-pembeli-setia.svg', false)
+            ->assertSee('/images/latar-peringkat-pembeli-andal.svg', false)
+            ->assertSee('/images/latar-peringkat-master-nego.svg', false);
+        foreach (['pemula', 'pembeli-aktif', 'pembeli-setia', 'pembeli-andal', 'master-nego'] as $slug) {
+            $this->assertFileExists(public_path("images/latar-peringkat-{$slug}.svg"));
+        }
+    }
+
     public function test_keranjang_dan_checkout_membuat_pesanan_dan_mengurangi_stok(): void
     {
         $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());

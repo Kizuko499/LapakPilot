@@ -9,23 +9,26 @@
         </div>
     </div>
 
-    {{-- Posisi sekarang --}}
-    <div class="mt-4 rounded-3xl bg-lp-sidebar p-5 text-white shadow-sm">
-        <div class="flex flex-wrap items-center gap-3">
+    {{-- Posisi sekarang, latar sesuai peringkatnya --}}
+    @php $posisiGelap = \App\Support\LevelPembeli::latarGelap($level['tingkat']); @endphp
+    <div class="relative mt-4 overflow-hidden rounded-3xl bg-lp-sidebar p-5 shadow-sm">
+        <img src="{{ \App\Support\LevelPembeli::latar($level['tingkat']) }}" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover">
+        <span aria-hidden="true" class="pointer-events-none absolute inset-0" style="background:linear-gradient(90deg,{{ $posisiGelap ? 'rgba(11,18,38,.55)' : 'rgba(255,255,255,.45)' }},transparent 75%)"></span>
+        <div class="relative flex flex-wrap items-center gap-3">
             <img src="{{ \App\Support\LencanaLevelGambar::untuk($level['tingkat']) }}" alt="Lencana {{ $level['nama'] }}" class="ikon-lingkaran h-14 w-14 shrink-0 rounded-full">
             <div class="min-w-0 flex-1 basis-44 leading-tight">
-                <p class="text-[11px] font-bold tracking-[0.14em] text-lp-sky">POSISIMU SEKARANG · LEVEL {{ $level['tingkat'] }}</p>
-                <p class="font-display break-words text-xl font-bold leading-snug">{{ $level['nama'] }}</p>
+                <p class="text-[11px] font-bold tracking-[0.14em]" style="color:{{ $posisiGelap ? '#7dd3fc' : '#1e40af' }}">POSISIMU SEKARANG · LEVEL {{ $level['tingkat'] }}</p>
+                <p class="font-display break-words text-xl font-bold leading-snug" style="color:{{ $posisiGelap ? '#ffffff' : '#172554' }}">{{ $level['nama'] }}</p>
             </div>
-            <span class="tnum order-3 w-full shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-center text-xs font-semibold text-white sm:order-none sm:w-auto">{{ $level['selesai'] }} selesai · hemat Rp{{ number_format($level['hemat'], 0, ',', '.') }}</span>
+            <span class="tnum order-3 w-full shrink-0 rounded-full px-3 py-1.5 text-center text-xs font-semibold backdrop-blur sm:order-none sm:w-auto" style="background:{{ $posisiGelap ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.65)' }};color:{{ $posisiGelap ? '#ffffff' : '#172554' }}">{{ $level['selesai'] }} selesai · hemat Rp{{ number_format($level['hemat'], 0, ',', '.') }}</span>
         </div>
         @if ($level['berikutnya'])
-            <div class="mt-4 h-2 overflow-hidden rounded-full bg-white/15">
-                <div class="h-full rounded-full bg-lp-sky" style="width: {{ $level['progres'] }}%"></div>
+            <div class="relative mt-4 h-2 overflow-hidden rounded-full" style="background:{{ $posisiGelap ? 'rgba(255,255,255,.18)' : 'rgba(30,64,175,.18)' }}">
+                <div class="h-full rounded-full {{ $posisiGelap ? 'bg-lp-sky' : 'bg-lp-primary' }}" style="width: {{ $level['progres'] }}%"></div>
             </div>
-            <p class="mt-2 text-[13px] leading-relaxed text-white/80">Menuju <b class="text-white">{{ $level['berikutnya'] }}</b>: {{ $level['syarat'] }}.</p>
+            <p class="relative mt-2 text-[13px] leading-relaxed" style="color:{{ $posisiGelap ? 'rgba(255,255,255,.85)' : '#334155' }}">Menuju <b style="color:{{ $posisiGelap ? '#ffffff' : '#172554' }}">{{ $level['berikutnya'] }}</b>: {{ $level['syarat'] }}.</p>
         @else
-            <p class="mt-3 text-[13px] leading-relaxed text-white/80">Kamu sudah di peringkat tertinggi.</p>
+            <p class="relative mt-3 text-[13px] leading-relaxed" style="color:{{ $posisiGelap ? 'rgba(255,255,255,.85)' : '#334155' }}">Kamu sudah di peringkat tertinggi.</p>
         @endif
     </div>
 
@@ -36,35 +39,38 @@
             @php
                 $sekarang = $item['tingkat'] === $level['tingkat'];
                 $tercapai = $item['tingkat'] < $level['tingkat'];
+                $latarGelap = \App\Support\LevelPembeli::latarGelap($item['tingkat']);
             @endphp
-            <div class="rounded-3xl border bg-white p-5 shadow-sm shadow-slate-100 {{ $sekarang ? 'border-lp-primary ring-1 ring-lp-sky/60' : 'border-slate-200/80' }}">
-                <div class="flex flex-wrap items-center gap-3">
+            <div class="relative overflow-hidden rounded-3xl border p-5 shadow-sm {{ $sekarang ? 'border-lp-primary ring-2 ring-lp-sky/70' : 'border-transparent' }}">
+                <img src="{{ \App\Support\LevelPembeli::latar($item['tingkat']) }}" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover {{ $tercapai || $sekarang ? '' : 'opacity-60 saturate-50' }}">
+                <span aria-hidden="true" class="pointer-events-none absolute inset-0" style="background:linear-gradient(90deg,{{ $latarGelap ? 'rgba(11,18,38,.5)' : 'rgba(255,255,255,.4)' }},transparent 78%)"></span>
+                <div class="relative flex flex-wrap items-center gap-3">
                     <img src="{{ \App\Support\LencanaLevelGambar::untuk($item['tingkat']) }}" alt="Lencana {{ $item['nama'] }}" class="ikon-lingkaran h-14 w-14 shrink-0 rounded-full {{ $tercapai || $sekarang ? '' : 'opacity-50 grayscale' }}">
                     <div class="min-w-0 flex-1 basis-44 leading-tight">
-                        <p class="font-display break-words text-base font-semibold leading-snug text-lp-ink">{{ $item['nama'] }}</p>
-                        <p class="mt-0.5 text-[13px] leading-relaxed text-slate-500">{{ $item['keterangan'] }}</p>
+                        <p class="font-display break-words text-base font-semibold leading-snug" style="color:{{ $latarGelap ? '#ffffff' : '#172554' }}">{{ $item['nama'] }}</p>
+                        <p class="mt-0.5 text-[13px] leading-relaxed" style="color:{{ $latarGelap ? 'rgba(255,255,255,.85)' : '#334155' }}">{{ $item['keterangan'] }}</p>
                     </div>
                     @if ($sekarang)
-                        <span class="shrink-0 rounded-full bg-lp-primary px-2.5 py-1 text-[11px] font-bold text-white">Posisi kamu</span>
+                        <span class="shrink-0 rounded-full bg-lp-primary px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">Posisi kamu</span>
                     @elseif ($tercapai)
-                        <span class="shrink-0 rounded-full bg-lp-sky/25 px-2.5 py-1 text-[11px] font-bold text-lp-deep">Tercapai</span>
+                        <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold" style="background:#4ade80;color:#172554">Tercapai</span>
                     @else
-                        <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">Belum</span>
+                        <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur" style="background:{{ $latarGelap ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.7)' }};color:{{ $latarGelap ? 'rgba(255,255,255,.9)' : '#475569' }}">Belum</span>
                     @endif
                 </div>
-                <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div class="rounded-2xl bg-slate-50 p-3">
-                        <p class="text-[11px] font-bold tracking-[0.12em] text-slate-400">SYARAT</p>
-                        <p class="tnum mt-1 text-[13px] leading-relaxed text-slate-600">
+                <div class="relative mt-4 grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-2xl p-3 backdrop-blur" style="background:{{ $latarGelap ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.62)' }}">
+                        <p class="text-[11px] font-bold tracking-[0.12em]" style="color:{{ $latarGelap ? '#7dd3fc' : '#64748b' }}">SYARAT</p>
+                        <p class="tnum mt-1 text-[13px] leading-relaxed" style="color:{{ $latarGelap ? '#ffffff' : '#334155' }}">
                             Minimal {{ $item['minimalSelesai'] }} pesanan selesai
                             @if ($item['minimalHemat'] > 0)
                                 dan hemat nego Rp{{ number_format($item['minimalHemat'], 0, ',', '.') }}
                             @endif
                         </p>
                     </div>
-                    <div class="rounded-2xl bg-lp-sky/10 p-3">
-                        <p class="text-[11px] font-bold tracking-[0.12em] text-lp-deep">BENEFIT</p>
-                        <p class="mt-1 text-[13px] leading-relaxed text-slate-600">{{ $item['benefit'] }}</p>
+                    <div class="rounded-2xl p-3 backdrop-blur" style="background:{{ $latarGelap ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.62)' }}">
+                        <p class="text-[11px] font-bold tracking-[0.12em]" style="color:{{ $latarGelap ? '#7dd3fc' : '#1e40af' }}">BENEFIT</p>
+                        <p class="mt-1 text-[13px] leading-relaxed" style="color:{{ $latarGelap ? '#ffffff' : '#334155' }}">{{ $item['benefit'] }}</p>
                     </div>
                 </div>
             </div>

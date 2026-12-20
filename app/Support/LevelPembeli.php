@@ -25,6 +25,16 @@ class LevelPembeli {
         5 => ['Peringkat tertinggi dari pesanan selesai dan hemat nego.', 'Lencana Master Nego tampil di Akun dan Profil sebagai pengakuan peringkat tertinggi.'],
     ];
 
+    /** Latar kartu hasil generate user per peringkat, di public/images. */
+    public static function latar(int $tingkat): string {
+        return '/images/latar-peringkat-' . [1 => 'pemula', 2 => 'pembeli-aktif', 3 => 'pembeli-setia', 4 => 'pembeli-andal', 5 => 'master-nego'][$tingkat] . '.svg';
+    }
+
+    /** Latar peringkat 3 ke atas gelap sehingga teksnya putih, 1 dan 2 terang teksnya navy. */
+    public static function latarGelap(int $tingkat): bool {
+        return $tingkat >= 3;
+    }
+
     /** Semua peringkat beserta syarat, keterangan, dan benefit untuk tab Level Pembeli. */
     public static function daftar(): array {
         return array_map(fn ($t) => [
