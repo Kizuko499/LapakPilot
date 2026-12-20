@@ -297,8 +297,21 @@ b.classList.remove('hidden')}
 i.addEventListener('input',tampil);i.addEventListener('focus',tampil);
 document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target!==i)b.classList.add('hidden')})})();
 </script>
-{{-- Hero keunggulan: layar pertama membuktikan ide produk, contoh nego nyata sampai deal --}}
-<div class="rise relative mt-3 overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
+{{-- Banner hero carousel: geser sentuh dan mouse, titik indikator, otomatis berhenti saat disentuh --}}
+<style>
+.banner-carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;cursor:grab}
+.banner-carousel::-webkit-scrollbar{display:none}
+.banner-carousel.menyeret{scroll-behavior:auto;scroll-snap-type:none;cursor:grabbing;user-select:none}
+.banner-slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.titik-banner{width:8px;height:8px;border-radius:999px;background:#cbd5e1;transition:width .25s ease,background .25s ease}
+.titik-banner.aktif{width:26px;background:#1d4ed8}
+html.gelap .titik-banner{background:#334155}
+html.gelap .titik-banner.aktif{background:#7dd3fc}
+@media (prefers-reduced-motion:reduce){.banner-carousel{scroll-behavior:auto}.titik-banner{transition:none}}
+</style>
+<div class="rise relative mt-3">
+<div id="banner-carousel" class="banner-carousel rounded-3xl" aria-label="Banner LapakPilot, geser untuk melihat banner lain">
+<div class="banner-slide relative overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
     <img src="/images/latar-banner-hero.svg" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right">
     <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-r from-lp-sidebar/70 via-lp-sidebar/25 to-transparent"></span>
     <div class="relative lg:col-span-6">
@@ -339,6 +352,75 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
         </div>
     </div>
 </div>
+@php
+    $bannerLain = [
+        ['KUPON TOKO', 'Hemat lagi pakai <span class="text-lp-sky">kupon toko</span>.', 'Lihat kupon aktif dari toko peserta, pakai langsung saat checkout, potongannya dihitung server.', '/toko/kupon', 'Lihat kupon', 'HEMAT10', 'Potongan kupon tampil di ringkasan checkout sebelum kamu bayar.'],
+        ['NEGO LANJUTAN', 'Deal belum jadi? <span class="text-lp-sky">Lanjut nego</span> lagi.', 'Ajukan nego lanjutan dari harga terakhir. Penjual menyetujui dulu, baru chat nego dibuka kembali.', '/toko/nego-lanjutan', 'Buka Nego Lanjutan', 'Menunggu persetujuan penjual', 'Setuju, chat nego dibuka. Tolak, kamu langsung berkabar.'],
+        ['IKUTI TOKO', 'Ikuti toko favoritmu, <span class="text-lp-sky">dapat kabar</span> produk baru.', 'Produk baru dari toko yang kamu ikuti muncul di Notifikasi, tanpa perlu cek satu satu.', '/semua-toko', 'Pilih toko favorit', 'Kabar produk baru', 'Muncul di Notifikasi mengikuti saklar promo kamu.'],
+        ['ASISTEN BELANJA', 'Bingung pilih? Tanya <span class="text-lp-sky">Asisten Belanja</span>.', 'Sebut barang dan anggaranmu, asisten mencarikan dari katalog semua toko dan membantu membandingkan.', '/toko/asisten', 'Tanya asisten', 'Cari sepatu lari sekitar 200 ribu', 'Asisten menjawab dari data katalog dan akunmu sendiri.'],
+    ];
+@endphp
+@foreach ($bannerLain as [$labelBanner, $judulBanner, $isiBanner, $tautanBanner, $tombolBanner, $kartuJudul, $kartuIsi])
+<div class="banner-slide relative overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
+    <img src="/images/latar-banner-hero.svg" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-70">
+    <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-r from-lp-sidebar/80 via-lp-sidebar/35 to-transparent"></span>
+    <div class="relative lg:col-span-6">
+        <p class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-lp-sky backdrop-blur"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>{{ $labelBanner }}</p>
+        <p class="font-display mt-3.5 text-2xl font-bold leading-tight text-white lg:text-4xl lg:leading-[1.15]">{!! $judulBanner !!}</p>
+        <p class="mt-2.5 max-w-md text-sm leading-relaxed text-white/75">{{ $isiBanner }}</p>
+        <div class="mt-5"><a href="{{ $tautanBanner }}" class="btn-press inline-flex items-center gap-2 rounded-full bg-lp-sky px-6 py-3 text-sm font-bold text-lp-deep shadow-lg shadow-sky-400/25 transition hover:bg-white">{{ $tombolBanner }}</a></div>
+    </div>
+    <div class="relative mt-5 rounded-2xl bg-white p-4 text-slate-800 shadow-lg shadow-black/10 lg:col-span-6 lg:mt-0">
+        <p class="font-display text-base font-bold text-lp-sidebar">{{ $kartuJudul }}</p>
+        <p class="mt-1.5 text-[13px] leading-relaxed text-slate-600">{{ $kartuIsi }}</p>
+        <p class="mt-3 border-t border-dashed border-slate-200 pt-3 text-[11px] font-semibold uppercase tracking-wide text-lp-deep">Geser untuk banner berikutnya</p>
+    </div>
+</div>
+@endforeach
+</div>
+<div class="mt-2.5 flex items-center justify-center gap-1.5" role="tablist" aria-label="Pilih banner">
+    @for ($i = 0; $i < 5; $i++)
+        <button type="button" class="titik-banner {{ $i === 0 ? 'aktif' : '' }}" data-banner-ke="{{ $i }}" aria-label="Banner {{ $i + 1 }}"></button>
+    @endfor
+</div>
+</div>
+<script>
+(function(){
+var wadah=document.getElementById('banner-carousel');if(!wadah)return;
+var slide=wadah.children,titik=document.querySelectorAll('[data-banner-ke]'),aktif=0,jeda=false,timer=null;
+var kurangGerak=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tandai(){for(var i=0;i<titik.length;i++)titik[i].classList.toggle('aktif',i===aktif)}
+function ke(i){aktif=(i+slide.length)%slide.length;wadah.scrollTo({left:aktif*wadah.clientWidth,behavior:kurangGerak?'auto':'smooth'});tandai()}
+function mulai(){if(kurangGerak||timer)return;timer=setInterval(function(){if(!jeda&&!document.hidden)ke(aktif+1)},5200)}
+function berhentiSementara(){jeda=true;clearTimeout(wadah._jeda);wadah._jeda=setTimeout(function(){jeda=false},7000)}
+wadah.addEventListener('scroll',function(){
+    var i=Math.round(wadah.scrollLeft/Math.max(1,wadah.clientWidth));
+    if(i!==aktif&&i>=0&&i<slide.length){aktif=i;tandai()}
+},{passive:true});
+titik.forEach(function(t){t.addEventListener('click',function(){berhentiSementara();ke(Number(t.dataset.bannerKe))})});
+['touchstart','pointerdown','mouseenter','focusin'].forEach(function(e){wadah.addEventListener(e,berhentiSementara,{passive:true})});
+wadah.addEventListener('mouseleave',function(){jeda=false});
+/* Seret mouse, sentuh memakai gulir bawaan */
+var seret=false,awalX=0,awalKiri=0,bergerak=false;
+wadah.addEventListener('pointerdown',function(e){
+    if(e.pointerType!=='mouse')return;
+    seret=true;bergerak=false;awalX=e.clientX;awalKiri=wadah.scrollLeft;
+    wadah.classList.add('menyeret');
+});
+addEventListener('pointermove',function(e){
+    if(!seret)return;
+    var dx=e.clientX-awalX;
+    if(Math.abs(dx)>6)bergerak=true;
+    wadah.scrollLeft=awalKiri-dx;
+});
+addEventListener('pointerup',function(){
+    if(!seret)return;seret=false;wadah.classList.remove('menyeret');
+    ke(Math.round(wadah.scrollLeft/Math.max(1,wadah.clientWidth)));
+});
+wadah.addEventListener('click',function(e){if(bergerak){e.preventDefault();bergerak=false}},true);
+mulai();
+})();
+</script>
 {{-- Chip keunggulan platform, semuanya benar-benar jalan di produk ini --}}
 <div class="mt-3 flex flex-wrap gap-2 text-xs font-medium">
     <span class="rounded-full bg-white px-3 py-1.5 text-lp-deep shadow-sm">COD tersedia</span>

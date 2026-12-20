@@ -183,4 +183,15 @@ class PembeliLanjutanTest extends TestCase {
             ->assertSee('scrollIntoView', false)->assertSee('pointermove', false)
             ->assertSee('[scrollbar-width:none]', false);
     }
+    public function test_banner_hero_carousel_geser_dan_banner_fitur(): void {
+        $this->get('/')->assertOk()
+            ->assertSee('banner-carousel', false)->assertSee('data-banner-ke="4"', false)
+            ->assertSee('prefers-reduced-motion', false)->assertSee('touchstart', false)
+            ->assertSee('pointermove', false)
+            ->assertSee('Hemat lagi pakai')->assertSee('/toko/kupon', false)
+            ->assertSee('Lanjut nego')->assertSee('/toko/nego-lanjutan', false)
+            ->assertSee('Menunggu persetujuan penjual')
+            ->assertSee('Ikuti toko favoritmu')->assertSee('/semua-toko', false)
+            ->assertSee('Asisten Belanja')->assertSee('/toko/asisten', false);
+    }
 }
