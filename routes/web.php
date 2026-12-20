@@ -43,6 +43,7 @@ Route::middleware('penjual')->group(function () {
     Route::post('/kotak-masuk/{conversation}/pesan', [InboxController::class, 'send']);
     Route::post('/kotak-masuk/{conversation}/balasan-pemilik', [InboxController::class, 'ownerReply']);
     Route::post('/kotak-masuk/{conversation}/kembalikan', [InboxController::class, 'returnToAgent']);
+    Route::post('/kotak-masuk/{conversation}/ambil-alih', [InboxController::class, 'ambilAlih']);
     Route::get('/katalog', [ProductController::class, 'index']);
     Route::get('/katalog/baru', [ProductController::class, 'create']);
     Route::post('/katalog', [ProductController::class, 'store']);

@@ -47,19 +47,38 @@ class InboxController extends Controller {
         $agent->handle($conversation, $data['body']);
         return back();
     }
+    public function ambilAlih(Conversation $conversation) {
+        $this->pastikanMilikToko($conversation);
+        if ($conversation->status !== 'human') {
+            $conversation->update(['status' => 'human']);
+            AgentLog::create(['store_id' => $conversation->store_id, 'conversation_id' => $conversation->id,
+                'action' => 'ambil_alih_penjual', 'context' => json_encode(['status' => 'human']),
+                'reason' => 'Penjual mengambil alih chat dari Agen AI.', 'result' => 'Agen berhenti membalas otomatis.']);
+        }
+        return back()->with('sukses', 'Chat diambil alih penjual. Agen AI berhenti membalas otomatis.');
+    }
     public function ownerReply(Request $request, Conversation $conversation) {
         $this->pastikanMilikToko($conversation);
         $data = $request->validate(['body' => ['required', 'string', 'max:1000']]);
+        $baruAmbilAlih = $conversation->status !== 'human';
         \App\Models\Message::create(['conversation_id' => $conversation->id, 'sender' => 'owner', 'body' => $data['body']]);
         if (in_array($conversation->status, ['agent', 'waiting_human', 'owner'], true)) {
             $conversation->update(['status' => 'human']);
         }
-        return back()->with('sukses', 'Balasan pemilik terkirim. Agen berhenti menjawab sampai chat dikembalikan.');
+        if ($baruAmbilAlih) {
+            AgentLog::create(['store_id' => $conversation->store_id, 'conversation_id' => $conversation->id,
+                'action' => 'ambil_alih_penjual', 'context' => json_encode(['status' => 'human']),
+                'reason' => 'Penjual membalas langsung sebagai penjual.', 'result' => 'Agen berhenti membalas otomatis.']);
+        }
+        return back()->with('sukses', 'Balasan penjual terkirim. Agen berhenti menjawab sampai chat diserahkan kembali.');
     }
     public function returnToAgent(Conversation $conversation) {
         $this->pastikanMilikToko($conversation);
         $conversation->update(['status' => 'agent']);
-        return back()->with('sukses', 'Chat dikembalikan ke agen.');
+        AgentLog::create(['store_id' => $conversation->store_id, 'conversation_id' => $conversation->id,
+            'action' => 'serahkan_ke_agen', 'context' => json_encode(['status' => 'agent']),
+            'reason' => 'Penjual menyerahkan chat kembali ke Agen AI.', 'result' => 'Agen lanjut membalas di dalam pagar pemilik.']);
+        return back()->with('sukses', 'Chat diserahkan ke Agen AI. Agen lanjut membalas di dalam pagar pemilik.');
     }
     /** Template awal untuk komplain. Penjual memilih lalu mengedit teksnya sebelum menekan kirim. */
     private function balasanCepatKomplain(Conversation $conversation): array {
