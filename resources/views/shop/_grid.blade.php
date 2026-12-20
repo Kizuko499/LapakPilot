@@ -2,7 +2,7 @@
 <div id="katalog" class="mt-5">
     <form method="GET" action="/toko/bandingkan" id="form-bandingkan"></form>
     <div class="mb-1 flex items-center gap-2">
-        <p class="text-xs text-slate-400">Centang dua produk untuk membandingkan harga, rating, stok, dan ongkir.</p>
+        <p class="text-xs text-slate-400">Ketuk pill <b>Bandingkan</b> di pojok dua produk untuk membandingkan harga, rating, stok, dan ongkir.</p>
         <button form="form-bandingkan" id="tombol-bandingkan" disabled class="btn-press ml-auto shrink-0 rounded-full bg-lp-primary px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Bandingkan (0/2)</button>
     </div>
     <div class="flex items-baseline gap-2">
@@ -28,5 +28,5 @@
     </div>
 </div>
 <script>
-(function(){var c=document.querySelectorAll(".cek-bandingkan"),b=document.getElementById("tombol-bandingkan");function u(){var n=[].filter.call(c,function(x){return x.checked}).length;b.textContent="Bandingkan ("+n+"/2)";b.disabled=n!==2;c.forEach(function(x){x.disabled=!x.checked&&n>=2})}c.forEach(function(x){x.addEventListener("change",u)});u()})();
+(function(){var c=document.querySelectorAll(".cek-bandingkan"),b=document.getElementById("tombol-bandingkan");function u(){var n=[].filter.call(c,function(x){return x.checked}).length;b.textContent="Bandingkan ("+n+"/2)";b.disabled=n!==2;c.forEach(function(x){x.disabled=!x.checked&&n>=2;var l=x.closest(".label-bandingkan");if(!l)return;var t=l.querySelector(".teks-bandingkan");if(t)t.textContent=x.checked?"Terpilih":"Bandingkan";l.style.background=x.checked?"#1D4ED8":"rgba(255,255,255,.95)";l.style.color=x.checked?"#fff":"#1E40AF";l.style.opacity=x.disabled?".55":"1";l.title=x.checked?"Terpilih untuk dibandingkan, ketuk lagi untuk membatalkan":"Ketuk untuk membandingkan produk ini dengan produk lain"})}c.forEach(function(x){x.addEventListener("change",u)});u()})();
 </script>

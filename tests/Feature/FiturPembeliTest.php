@@ -65,6 +65,9 @@ class FiturPembeliTest extends TestCase {
         $b = Product::where('name', 'Sepatu Court Putih')->firstOrFail();
         $this->get('/toko/bandingkan?ids[]=' . $a->id . '&ids[]=' . $b->id)->assertOk()
             ->assertSee('Bandingkan produk')->assertSee('Sepatu Runner X')->assertSee('Ongkir');
+        // Pill Bandingkan di kartu produk berlabel terlihat, bukan kotak centang polos.
+        $this->get('/')->assertOk()->assertSee('label-bandingkan')->assertSee('teks-bandingkan')
+            ->assertSee('Ketuk pill')->assertSee('Terpilih', false);
     }
     public function test_chat_penjual_dari_detail_pesanan_terpisah_dari_agen(): void {
         $order = Order::where('user_id', $this->pembeli()->id)->first()

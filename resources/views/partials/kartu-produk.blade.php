@@ -1,7 +1,7 @@
             <div class="rise relative overflow-hidden rounded-2xl border border-slate-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:shadow-md" >
-            <label title="Bandingkan {{ $p->name }}" aria-label="Bandingkan {{ $p->name }}" class="absolute z-10 flex cursor-pointer items-center justify-center rounded-full bg-white/95 shadow-sm ring-1 ring-slate-200" style="top:.5rem;right:.5rem;height:2rem;width:2rem">
-                <input type="checkbox" name="ids[]" value="{{ $p->id }}" form="form-bandingkan" class="cek-bandingkan h-4 w-4 accent-lp-primary">
-                <span class="sr-only">Bandingkan</span>
+            <label title="Ketuk untuk membandingkan {{ $p->name }} dengan produk lain" aria-label="Bandingkan {{ $p->name }}" class="label-bandingkan absolute z-10 flex cursor-pointer items-center rounded-full shadow-sm ring-1 ring-slate-200" style="top:.45rem;right:.45rem;height:1.5rem;gap:.3rem;padding:0 .55rem;background:rgba(255,255,255,.95);color:#1E40AF;font-size:11px;font-weight:600;line-height:1">
+                <input type="checkbox" name="ids[]" value="{{ $p->id }}" form="form-bandingkan" class="cek-bandingkan accent-lp-primary" style="height:.85rem;width:.85rem;margin:0" aria-label="Pilih {{ $p->name }} untuk dibandingkan">
+                <span class="teks-bandingkan">Bandingkan</span>
             </label>
             <a href="/toko/produk/{{ $p->id }}" class="block">
                 @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
