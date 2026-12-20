@@ -39,7 +39,9 @@ class IkonMenuTest extends TestCase {
             $this->assertStringStartsWith('<svg', $svg);
             $this->assertStringContainsString('#16233C', $svg);
             $this->assertStringContainsString('#7DD3FC', $svg);
+            $this->assertStringContainsString('#E2EEFF', $svg);
             $this->assertStringNotContainsString('<script', $svg);
+            $this->assertStringNotContainsString('href=', $svg);
         }
         $rani = User::where('email', 'pembeli@contoh.id')->firstOrFail();
         $this->actingAs($rani)->get('/toko/akun')->assertOk()

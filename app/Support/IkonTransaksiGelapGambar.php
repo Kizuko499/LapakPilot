@@ -1,43 +1,24 @@
 <?php
 namespace App\Support;
 
-/** Lima ikon transaksi khusus mode gelap, lingkaran kaca navy garis biru langit sejalan lembar ikon gelap 30. */
+/** Lima ikon transaksi khusus mode gelap dari user, urutan menunggu bayar, dibayar, dikemas, dikirim, selesai, dibersihkan tanpa teks, skrip, atau tautan luar. */
 class IkonTransaksiGelapGambar {
     public static function semua(): array {
         return [
-            // Dokumen dengan jam: menunggu pembayaran.
-            'menunggu-bayar' => self::bungkus(
-                '<path d="M36 26h16l10 10v34H36z"/><path d="M52 26v10h10"/><circle cx="49" cy="55" r="9"/><path d="M49 50v5l4 3"/>'
-            ),
-            // Kartu dengan centang hijau: sudah dibayar.
-            'dibayar' => self::bungkus(
-                '<rect x="26" y="34" width="44" height="30" rx="5"/><path d="M26 43h44"/>'
-                . '<path d="M41 55l5 5 10-11" stroke="#4ADE80"/>'
-            ),
-            // Kotak paket lakban: dikemas.
-            'dikemas' => self::bungkus(
-                '<path d="M28 38l20-9 20 9v24l-20 9-20-9z"/><path d="M28 38l20 9 20-9"/><path d="M48 47v24"/><path d="M38 33l20 9"/>'
-            ),
-            // Truk kirim: dikirim.
-            'dikirim' => self::bungkus(
-                '<path d="M24 36h30v24H24z"/><path d="M54 45h9l9 9v6H54z"/>'
-                . '<circle cx="34" cy="64" r="5"/><circle cx="63" cy="64" r="5"/><path d="M39 64h19"/>'
-            ),
-            // Lingkaran centang hijau: selesai.
-            'selesai' => self::bungkus(
-                '<circle cx="48" cy="48" r="21"/><path d="M37 48l8 8 15-17" stroke="#4ADE80"/>'
-            ),
+            // Dokumen dengan jam kecil: menunggu pembayaran.
+            'menunggu-bayar' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-92 -92 184 184" role="img" aria-hidden="true"><style>.itg-glass{fill:#16233C;stroke:#7DD3FC;stroke-opacity:.30;stroke-width:2}.itg-w{stroke:#E2EEFF;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-s{stroke:#7DD3FC;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-sf{stroke:#7DD3FC;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#7DD3FC;fill-opacity:.16}.itg-g{stroke:#4ADE80;stroke-width:3.8;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-gf{stroke:#4ADE80;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#4ADE80;fill-opacity:.18}</style><circle r="78" class="itg-glass"/> <rect x="-28" y="-32" width="48" height="62" rx="7" class="itg-w"/> <line x1="-17" y1="-16" x2="9" y2="-16" class="itg-s"/> <line x1="-17" y1="-4" x2="9" y2="-4" class="itg-s"/> <line x1="-17" y1="8" x2="-3" y2="8" class="itg-s"/> <circle cx="19" cy="19" r="15" fill="#16233C" stroke="#7DD3FC" stroke-width="3.4"/> <circle cx="19" cy="19" r="13" fill="#7DD3FC" fill-opacity="0.14"/> <path d="M 19,12 L 19,19 L 25,22" class="itg-w" stroke-width="3"/></svg>',
+            // Kartu pembayaran dengan centang: dibayar.
+            'dibayar' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-92 -92 184 184" role="img" aria-hidden="true"><style>.itg-glass{fill:#16233C;stroke:#7DD3FC;stroke-opacity:.30;stroke-width:2}.itg-w{stroke:#E2EEFF;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-s{stroke:#7DD3FC;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-sf{stroke:#7DD3FC;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#7DD3FC;fill-opacity:.16}.itg-g{stroke:#4ADE80;stroke-width:3.8;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-gf{stroke:#4ADE80;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#4ADE80;fill-opacity:.18}</style><circle r="78" class="itg-glass"/> <rect x="-34" y="-24" width="64" height="44" rx="7" class="itg-w"/> <line x1="-34" y1="-10" x2="30" y2="-10" class="itg-s"/> <rect x="-34" y="-10" width="64" height="8" fill="#7DD3FC" fill-opacity="0.22"/> <line x1="-22" y1="8" x2="-4" y2="8" class="itg-s"/> <circle cx="22" cy="18" r="15" fill="#16233C" stroke="#4ADE80" stroke-width="3.4"/> <circle cx="22" cy="18" r="13" fill="#4ADE80" fill-opacity="0.16"/> <path d="M 15.5,18.5 L 20,23 L 28.5,13.5" class="itg-g" stroke-width="3.2"/></svg>',
+            // Kotak paket lakban silang: dikemas.
+            'dikemas' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-92 -92 184 184" role="img" aria-hidden="true"><style>.itg-glass{fill:#16233C;stroke:#7DD3FC;stroke-opacity:.30;stroke-width:2}.itg-w{stroke:#E2EEFF;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-s{stroke:#7DD3FC;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-sf{stroke:#7DD3FC;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#7DD3FC;fill-opacity:.16}.itg-g{stroke:#4ADE80;stroke-width:3.8;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-gf{stroke:#4ADE80;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#4ADE80;fill-opacity:.18}</style><circle r="78" class="itg-glass"/> <polygon points="0,-33 31,-16 31,16 0,33 -31,16 -31,-16" class="itg-w"/> <polyline points="-31,-16 0,0 31,-16" class="itg-w"/> <line x1="0" y1="0" x2="0" y2="33" class="itg-w"/> <line x1="-15.5" y1="-24.5" x2="15.5" y2="-7.5" class="itg-s"/> <line x1="15.5" y1="-24.5" x2="-15.5" y2="-7.5" class="itg-s"/> <path d="M 15.5,-7.5 L 15.5,2" class="itg-s"/> <path d="M -15.5,-7.5 L -15.5,2" class="itg-s"/></svg>',
+            // Truk pengiriman cepat: dikirim.
+            'dikirim' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-92 -92 184 184" role="img" aria-hidden="true"><style>.itg-glass{fill:#16233C;stroke:#7DD3FC;stroke-opacity:.30;stroke-width:2}.itg-w{stroke:#E2EEFF;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-s{stroke:#7DD3FC;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-sf{stroke:#7DD3FC;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#7DD3FC;fill-opacity:.16}.itg-g{stroke:#4ADE80;stroke-width:3.8;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-gf{stroke:#4ADE80;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#4ADE80;fill-opacity:.18}</style><circle r="78" class="itg-glass"/> <line x1="-38" y1="-10" x2="-24" y2="-10" class="itg-s"/> <line x1="-34" y1="2" x2="-24" y2="2" class="itg-s"/> <path d="M -19,-22 L 11,-22 L 11,16 L -19,16 Z" class="itg-w"/> <path d="M 11,-10 L 25,-10 L 34,2 L 34,16 L 11,16 Z" class="itg-sf"/> <circle cx="-6" cy="20" r="7" fill="#16233C" stroke="#E2EEFF" stroke-width="3.6"/> <circle cx="22" cy="20" r="7" fill="#16233C" stroke="#E2EEFF" stroke-width="3.6"/></svg>',
+            // Lingkaran centang besar hijau: selesai.
+            'selesai' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-92 -92 184 184" role="img" aria-hidden="true"><style>.itg-glass{fill:#16233C;stroke:#7DD3FC;stroke-opacity:.30;stroke-width:2}.itg-w{stroke:#E2EEFF;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-s{stroke:#7DD3FC;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-sf{stroke:#7DD3FC;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#7DD3FC;fill-opacity:.16}.itg-g{stroke:#4ADE80;stroke-width:3.8;stroke-linecap:round;stroke-linejoin:round;fill:none}.itg-gf{stroke:#4ADE80;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:#4ADE80;fill-opacity:.18}</style><circle r="78" class="itg-glass"/> <circle cx="0" cy="0" r="32" class="itg-gf"/> <path d="M -14,1 L -4,11 L 16,-11" class="itg-g" stroke-width="4.6"/></svg>',
         ];
     }
 
     public static function ambil(string $nama): ?string {
         return self::semua()[$nama] ?? null;
-    }
-
-    private static function bungkus(string $isi): string {
-        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-hidden="true">'
-            . '<circle cx="48" cy="48" r="46" fill="#16233C" stroke="#7DD3FC" stroke-opacity="0.30" stroke-width="2"/>'
-            . '<g fill="none" stroke="#7DD3FC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'
-            . $isi . '</g></svg>';
     }
 }

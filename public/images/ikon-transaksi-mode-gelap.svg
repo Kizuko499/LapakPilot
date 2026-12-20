@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 280" width="1160" height="280" role="img" aria-label="5 Ikon Status Transaksi LapakPilot Mode Gelap">
+  <defs>
+    <style>
+      .glass { fill: #16233C; stroke: #7DD3FC; stroke-opacity: 0.30; stroke-width: 2; }
+      .w { stroke: #E2EEFF; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+      .s { stroke: #7DD3FC; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+      .sf { stroke: #7DD3FC; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; fill: #7DD3FC; fill-opacity: 0.16; }
+      .g { stroke: #4ADE80; stroke-width: 3.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+      .gf { stroke: #4ADE80; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; fill: #4ADE80; fill-opacity: 0.18; }
+    </style>
+  </defs>
+
+  <!-- Deep navy dark mode background -->
+  <rect width="1160" height="280" fill="#0C1428"/>
+
+  <!-- 1. Menunggu pembayaran: dokumen dengan jam kecil -->
+  <g transform="translate(140,140)">
+    <circle r="78" class="glass"/>
+    <rect x="-28" y="-32" width="48" height="62" rx="7" class="w"/>
+    <line x1="-17" y1="-16" x2="9" y2="-16" class="s"/>
+    <line x1="-17" y1="-4" x2="9" y2="-4" class="s"/>
+    <line x1="-17" y1="8" x2="-3" y2="8" class="s"/>
+    <!-- Small clock badge bottom-right -->
+    <circle cx="19" cy="19" r="15" fill="#16233C" stroke="#7DD3FC" stroke-width="3.4"/>
+    <circle cx="19" cy="19" r="13" fill="#7DD3FC" fill-opacity="0.14"/>
+    <path d="M 19,12 L 19,19 L 25,22" class="w" stroke-width="3"/>
+  </g>
+
+  <!-- 2. Dibayar: kartu pembayaran dengan centang -->
+  <g transform="translate(360,140)">
+    <circle r="78" class="glass"/>
+    <rect x="-34" y="-24" width="64" height="44" rx="7" class="w"/>
+    <line x1="-34" y1="-10" x2="30" y2="-10" class="s"/>
+    <rect x="-34" y="-10" width="64" height="8" fill="#7DD3FC" fill-opacity="0.22"/>
+    <line x1="-22" y1="8" x2="-4" y2="8" class="s"/>
+    <!-- Small checkmark badge bottom-right -->
+    <circle cx="22" cy="18" r="15" fill="#16233C" stroke="#4ADE80" stroke-width="3.4"/>
+    <circle cx="22" cy="18" r="13" fill="#4ADE80" fill-opacity="0.16"/>
+    <path d="M 15.5,18.5 L 20,23 L 28.5,13.5" class="g" stroke-width="3.2"/>
+  </g>
+
+  <!-- 3. Dikemas: kotak paket dengan lakban silang -->
+  <g transform="translate(580,140)">
+    <circle r="78" class="glass"/>
+    <polygon points="0,-33 31,-16 31,16 0,33 -31,16 -31,-16" class="w"/>
+    <polyline points="-31,-16 0,0 31,-16" class="w"/>
+    <line x1="0" y1="0" x2="0" y2="33" class="w"/>
+    <!-- Cross tape across top face -->
+    <line x1="-15.5" y1="-24.5" x2="15.5" y2="-7.5" class="s"/>
+    <line x1="15.5" y1="-24.5" x2="-15.5" y2="-7.5" class="s"/>
+    <!-- Small front tape tabs -->
+    <path d="M 15.5,-7.5 L 15.5,2" class="s"/>
+    <path d="M -15.5,-7.5 L -15.5,2" class="s"/>
+  </g>
+
+  <!-- 4. Dikirim: truk pengiriman cepat menghadap kanan -->
+  <g transform="translate(800,140)">
+    <circle r="78" class="glass"/>
+    <!-- Thin speed lines -->
+    <line x1="-38" y1="-10" x2="-24" y2="-10" class="s"/>
+    <line x1="-34" y1="2" x2="-24" y2="2" class="s"/>
+    <!-- Cargo box -->
+    <path d="M -19,-22 L 11,-22 L 11,16 L -19,16 Z" class="w"/>
+    <!-- Truck cab -->
+    <path d="M 11,-10 L 25,-10 L 34,2 L 34,16 L 11,16 Z" class="sf"/>
+    <!-- Wheels -->
+    <circle cx="-6" cy="20" r="7" fill="#16233C" stroke="#E2EEFF" stroke-width="3.6"/>
+    <circle cx="22" cy="20" r="7" fill="#16233C" stroke="#E2EEFF" stroke-width="3.6"/>
+  </g>
+
+  <!-- 5. Selesai: lingkaran dengan centang besar hijau -->
+  <g transform="translate(1020,140)">
+    <circle r="78" class="glass"/>
+    <circle cx="0" cy="0" r="32" class="gf"/>
+    <path d="M -14,1 L -4,11 L 16,-11" class="g" stroke-width="4.6"/>
+  </g>
+</svg>
