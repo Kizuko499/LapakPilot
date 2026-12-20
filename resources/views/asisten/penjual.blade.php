@@ -5,9 +5,9 @@
 @include('partials.panel-chat', ['baru' => '/asisten/baru', 'buka' => '/asisten/buka', 'hapus' => '/asisten/hapus', 'ubah' => '/asisten/ubah'])
 
     <p class="mt-1 text-sm text-slate-500">Tanya soal tokomu sendiri, misalnya ringkasan laba setahun, omzet bulan ini, stok menipis, produk terlaris, atau pesanan yang menunggu. Asisten ini hanya membaca data tokomu dan tidak bisa dipakai untuk hal di luar toko.</p>
-    <div class="mt-4 space-y-3">
+    <div id="daftar-chat" class="mt-4 space-y-3">
         @forelse ($riwayat as $r)
-            <div class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-lp-bg text-slate-700' }} w-fit max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}
+            <div @if ($loop->last) id="pesan-terbaru" @endif data-pesan-chat class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-lp-bg text-slate-700' }} w-fit max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}
                 @if (! empty($r['langkah']))
                     <span class="mt-2 block space-y-0.5 border-t border-slate-200/70 pt-2 text-[11px] leading-snug opacity-75">
                         <details><summary class="cursor-pointer font-semibold">Aktivitas Agen</summary>
@@ -24,19 +24,35 @@
     </div>
     <div class="mt-4 flex flex-wrap gap-1.5">
         @foreach (['Ringkas laba setahun', 'Omzet bulan ini', 'Stok apa yang menipis?', 'Produk terlaris', 'Berapa pesanan yang menunggu?'] as $cepat)
-            <form method="POST" action="/asisten">@csrf
+            <form method="POST" action="/asisten">@csrf<input type="hidden" name="chat_id" value="{{ $aktifId ?? '' }}">
                 <input type="hidden" name="pesan" value="{{ $cepat }}">
                 <button class="btn-press rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-lp-primary hover:text-lp-deep">{{ $cepat }}</button>
             </form>
         @endforeach
     </div>
-    <form method="POST" action="/asisten" data-berpikir class="mt-3 flex gap-2">
-        @csrf
-        <input name="pesan" required maxlength="500" placeholder="Tulis pertanyaan soal tokomu..." class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
-        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
+    <div data-komposer-chat class="fixed right-4 bottom-4 left-4 z-20 max-w-2xl md:left-[calc(16rem+2rem)] rounded-3xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur-md md:bottom-4">
+        <p class="px-2 pb-1.5 text-[11px] font-semibold text-lp-deep">{{ ! empty($riwayat) ? 'Lanjut chat ini, tidak perlu chat baru' : 'Mulai obrolan baru' }}</p>
+    <form method="POST" action="/asisten" data-berpikir class="flex gap-2">
+        @csrf<input type="hidden" name="chat_id" value="{{ $aktifId ?? '' }}">
+        <input name="pesan" required maxlength="500" autofocus autocomplete="off" aria-label="Pesan untuk asisten" placeholder="Lanjut tanya soal tokomu..." class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+        <button type="submit" class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
     </form>
+    </div>
 </div>
 <script>
+// Sesudah jawaban atau refresh, tetap di obrolan yang sama: gulir ke pesan
+// terakhir dan fokuskan kotak lanjut chat, tombol selalu aktif lagi.
+(function () {
+    var input = document.querySelector('[data-komposer-chat] input[name="pesan"]');
+    var terbaru = document.getElementById('pesan-terbaru');
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    if (input) input.focus({preventScroll: true});
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('[data-komposer-chat] button[type="submit"]').forEach(function (b) {
+            b.disabled = false; b.textContent = 'Kirim';
+        });
+    });
+})();
 // Agen berpikir dulu: gelembung titik bergerak tampil sebelum jawaban datang.
 document.querySelectorAll('form[data-berpikir], form[action="/asisten"]').forEach(function (form) {
     form.addEventListener('submit', function () {
@@ -45,7 +61,7 @@ document.querySelectorAll('form[data-berpikir], form[action="/asisten"]').forEac
         gelembung.id = 'agen-berpikir';
         gelembung.className = 'mr-auto w-fit rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-500';
         gelembung.innerHTML = 'Agen sedang berpikir dan mencari<span class="animate-pulse">...</span>';
-        var daftar = document.querySelector('.space-y-3');
+        var daftar = document.getElementById('daftar-chat') || document.querySelector('.space-y-3');
         if (daftar) { daftar.appendChild(gelembung); gelembung.scrollIntoView({behavior: 'smooth', block: 'center'}); }
         var tombol = form.querySelector('button');
         if (tombol) { tombol.disabled = true; tombol.textContent = 'Mencari...'; }

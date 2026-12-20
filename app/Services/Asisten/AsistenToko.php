@@ -125,6 +125,11 @@ class AsistenToko {
         // supaya pengguna tidak perlu membuka halaman satu per satu.
         $akun = $this->infoAkunPembeli($pesan);
         if ($akun !== null) return ['teks' => $akun, 'produk' => collect()];
+
+        // Lanjutan obrolan yang sama: pilihan urutan, lebih murah, dan
+        // penyaringan hasil terakhir tidak boleh dianggap chat atau cari baru.
+        $lanjutan = $this->lanjutanPembeli($pesan);
+        if ($lanjutan !== null) return $lanjutan;
         if (preg_match('/yang tadi|itu tadi|harganya berapa|stoknya|bisa nego|masukkan itu|beli itu/', strtolower($pesan))
             && ! preg_match('/paket\s+(hemat|di bawah|dibawah)|buatkan paket|kabari|beri tahu|beritahu|kasih tahu|ongkir|ongkos kirim|biaya kirim/', strtolower($pesan))) {
             $terakhir = collect($this->memori)->where('dari', 'agen')->last();
@@ -233,6 +238,54 @@ class AsistenToko {
             . 'beserta harga dan tokonya persis seperti data, jangan mengarang barang atau harga lain, akhiri dengan ajakan '
             . 'mengetuk kartu untuk detail atau nego. Maksimal 5 kalimat.', 'pembeli');
         return ['teks' => $susun ?? ($awal . ' ' . $baris . '. Ketuk kartunya untuk melihat detail atau mulai nego.'), 'produk' => $produk];
+    }
+
+
+    /** Jawab rujukan ke hasil terakhir dalam obrolan aktif yang sama. */
+    private function lanjutanPembeli(string $pesan): ?array {
+        $p = $this->normalisasiPesan($pesan);
+        $terakhir = collect($this->memori)->reverse()
+            ->first(fn ($m) => ($m['dari'] ?? '') === 'agen' && ! empty($m['produk']));
+        $daftar = collect($terakhir['produk'] ?? []);
+        if ($daftar->isEmpty()) return null;
+
+        $urutan = ['pertama' => 0, 'kedua' => 1, 'ketiga' => 2, 'keempat' => 3, 'kelima' => 4, 'keenam' => 5];
+        foreach ($urutan as $kata => $indeks) {
+            if (! preg_match('/\byang ' . $kata . '\b/', $p)) continue;
+            $pilihan = $daftar->get($indeks);
+            if (! $pilihan) return ['teks' => 'Di hasil terakhir hanya ada ' . $daftar->count() . ' pilihan, jadi yang ' . $kata . ' tidak ada. Mau saya carikan pilihan lain?', 'produk' => collect()];
+            $produk = Product::with('store')->whereKey($pilihan['id'] ?? 0)->where('is_active', true)->first();
+            if (! $produk) return ['teks' => 'Pilihan yang ' . $kata . ' tadi sudah tidak tersedia. Mau saya carikan penggantinya?', 'produk' => collect()];
+            return ['teks' => 'Yang ' . $kata . ' itu ' . $produk->name . ' di ' . $produk->store->name
+                . ', harga ' . $this->rp($produk->price) . ', stok ' . $produk->stock . ' pcs, '
+                . ($produk->negotiable ? 'bisa ditawar ke agen toko.' : 'harga pas.')
+                . ' Ketuk kartunya untuk detail atau nego.', 'produk' => collect([$produk])];
+        }
+
+        if (preg_match('/\b(lebih murah|murahan|turunkan anggaran|ada yang murah)\b/', $p)
+            && ! preg_match('/\b(cari|carikan)\b.*\b(elektronik|fashion|sepatu|baju|tas|blender|earbuds)\b/', $p)) {
+            $acuan = $daftar->min('price');
+            $kategori = Product::with('store')->whereIn('id', $daftar->pluck('id')->filter()->all())->get()
+                ->pluck('store.category')->filter()->unique()->all();
+            $produk = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+                ->whereHas('store', fn ($q) => $q->where('is_active', true)
+                    ->when($kategori !== [], fn ($q) => $q->whereIn('category', $kategori)))
+                ->where('price', '<', $acuan)->orderByDesc('price')->limit(6)->get();
+            if ($produk->isEmpty()) return ['teks' => 'Dari hasil tadi, belum ada yang lebih murah dari ' . $this->rp((int) $acuan) . ' di katalog aktif. Mau naikkan sedikit anggarannya atau ganti kategori?', 'produk' => collect()];
+            $baris = $produk->map(fn ($x) => $x->name . ' di ' . $x->store->name . ' ' . $this->rp($x->price))->implode('. ');
+            return ['teks' => 'Ada yang lebih murah dari hasil tadi: ' . $baris . '. Ketuk kartunya untuk detail atau nego.', 'produk' => $produk];
+        }
+
+        if (preg_match('/^(terus|lanjut|lanjutkan|kemudian)\b/', $p) || preg_match('/\byang bisa nego\b.*\b(mana|apa)\b/', $p)) {
+            $ids = $daftar->pluck('id')->filter()->all();
+            $produk = Product::with('store')->whereIn('id', $ids)->where('is_active', true)->get()
+                ->sortBy(fn ($x) => array_search($x->id, $ids, true))->values();
+            if (str_contains($p, 'nego')) $produk = $produk->where('negotiable', true)->values();
+            if ($produk->isEmpty()) return ['teks' => 'Dari hasil terakhir belum ada yang bisa nego. Mau saya carikan barang lain yang bisa ditawar?', 'produk' => collect()];
+            $baris = $produk->map(fn ($x) => $x->name . ' ' . $this->rp($x->price) . ' di ' . $x->store->name)->implode('. ');
+            return ['teks' => 'Melanjutkan hasil tadi, pilihannya: ' . $baris . '. Mau yang mana, atau saya carikan yang lebih murah?', 'produk' => $produk];
+        }
+        return null;
     }
 
     /** Riwayat dan ringkasan akun pembeli yang sedang masuk, murni user_id sendiri. */
@@ -787,12 +840,12 @@ class AsistenToko {
 
     /** Pertanyaan umum seputar LapakPilot dijawab sesuai konteks, bukan dilempar ke pencarian produk. */
     public bool $pakaiGemini = false;
-    /** Memori pendek: 2 sampai 3 pertukaran chat sebelumnya dari obrolan aktif. */
+    /** Memori obrolan aktif: sampai 6 pertukaran chat sebelumnya dari obrolan aktif. */
     public array $memori = [];
     private function teksMemori(): string {
         if ($this->memori === []) return '';
         $baris = collect($this->memori)->map(fn ($m) => ($m['dari'] === 'kamu' ? 'Pengguna' : 'Asisten') . ': ' . $m['teks'])->implode("\n");
-        return " Konteks 2 sampai 3 chat sebelumnya:\n" . $baris . "\nGunakan konteks itu bila pesan sekarang merujuk yang tadi, itu, atau lanjutannya.";
+        return " Konteks chat sebelumnya dalam obrolan yang sama:\n" . $baris . "\nGunakan konteks itu bila pesan sekarang merujuk yang tadi, itu, atau lanjutannya.";
     }
 
     private function normalisasiPesan(string $pesan): string {

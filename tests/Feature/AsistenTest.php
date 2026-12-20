@@ -68,6 +68,47 @@ class AsistenTest extends TestCase {
         $this->assertNotCount(0, $hasil['produk']);
     }
 
+    public function test_chat_asisten_bisa_dilanjutkan_banyak_giliran_tanpa_chat_baru(): void {
+        $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        config(['services.gemini.key' => '']);
+        $this->actingAs($pembeli);
+
+        $pesan = [
+            'siapa ini',
+            'kamu bisa apa aja',
+            'cari sepatu lari sekitar 200 ribu',
+            'yang kedua harganya berapa',
+            'ada yang lebih murah dari itu',
+            'terus yang bisa nego yang mana',
+            'halo',
+            'terima kasih',
+            'cari barang elektronik yang murah',
+            'yang tadi stoknya berapa',
+            'rekomendasi untukku',
+            'status pesananku',
+        ];
+        foreach ($pesan as $i => $teks) {
+            $this->post('/toko/asisten', ['pesan' => $teks])->assertRedirect('/toko/asisten');
+            if ($i === 0) $chatId = session('asisten_pembeli_aktif');
+            $this->assertSame($chatId, session('asisten_pembeli_aktif'), 'Obrolan aktif tidak boleh berganti di tengah percakapan.');
+        }
+
+        $halaman = $this->get('/toko/asisten')->assertOk();
+        foreach ($pesan as $teks) $halaman->assertSee($teks);
+        $halaman->assertSee('data-komposer-chat', false)
+            ->assertSee('fixed bottom-[76px]', false)
+            ->assertSee('autofocus', false)
+            ->assertSee('name="chat_id" value="' . $chatId . '"', false)
+            ->assertSee('Lanjut chat ini');
+        $this->assertCount(1, session('asisten_pembeli_chats', []));
+        $this->assertCount(24, session('asisten_pembeli_chats')[0]['riwayat']);
+
+        // Refresh tidak mengosongkan riwayat dan input tetap siap dipakai.
+        $this->get('/toko/asisten')->assertOk()->assertSee('siapa ini')->assertSee('status pesananku')
+            ->assertDontSee('type="submit" disabled', false)
+            ->assertDontSee('name="pesan" required maxlength="500" autofocus autocomplete="off" aria-label="Pesan untuk asisten" disabled', false);
+    }
+
     public function test_asisten_pembeli_paham_kategori_dan_minta_murah(): void {
         $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
         $this->actingAs($pembeli)->post('/toko/asisten', ['pesan' => 'carikan barang elektronik'])->assertRedirect('/toko/asisten');

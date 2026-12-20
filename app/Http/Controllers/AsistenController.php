@@ -22,15 +22,27 @@ class AsistenController extends Controller {
         $id = session('asisten_' . $peran . '_aktif');
         $ketemu = false;
         foreach ($chats as $i => $c) {
-            if ($c['id'] === $id) { $chats[$i]['riwayat'] = array_slice($riwayat, -20); $ketemu = true; }
+            if ($c['id'] === $id) {
+                $c['riwayat'] = array_slice($riwayat, -100);
+                unset($chats[$i]);
+                array_unshift($chats, $c);
+                $ketemu = true;
+                break;
+            }
         }
         if (! $ketemu) {
             $id = uniqid('chat');
             array_unshift($chats, ['id' => $id, 'judul' => mb_substr($pesanPertama, 0, 42),
-                'riwayat' => array_slice($riwayat, -20)]);
+                'riwayat' => array_slice($riwayat, -100)]);
             session(['asisten_' . $peran . '_aktif' => $id]);
         }
         session(['asisten_' . $peran . '_chats' => array_slice($chats, 0, 8)]);
+    }
+    private function pilihChat(string $peran, ?string $id): void {
+        if (! $id) return;
+        foreach ($this->chats($peran) as $c) {
+            if ($c['id'] === $id) { session(['asisten_' . $peran . '_aktif' => $id]); return; }
+        }
     }
     public function hapusPenjual(string $id) { return $this->hapus('penjual', $id, '/asisten'); }
     public function hapusPembeli(string $id) { return $this->hapus('pembeli', $id, '/toko/asisten'); }
@@ -68,10 +80,12 @@ class AsistenController extends Controller {
             'aktifId' => session('asisten_penjual_aktif')]);
     }
     public function tanyaPenjual(Request $request, AsistenToko $asisten) {
-        $pesan = trim((string) $request->validate(['pesan' => ['required', 'string', 'max:500']])['pesan']);
+        $data = $request->validate(['pesan' => ['required', 'string', 'max:500'], 'chat_id' => ['nullable', 'string', 'max:64']]);
+        $this->pilihChat('penjual', $data['chat_id'] ?? null);
+        $pesan = trim((string) $data['pesan']);
         $riwayat = $this->aktif('penjual')['riwayat'] ?? [];
         $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan];
-        $asisten->memori = array_slice($riwayat, -6);
+        $asisten->memori = array_slice($riwayat, -12);
         $jawaban = $asisten->jawabPenjual($this->tokoAktif(), $pesan);
         $riwayat[] = ['dari' => 'agen', 'teks' => $jawaban,
             'langkah' => $asisten->langkah('penjual', $pesan, ! str_contains($jawaban, 'di luar batas'))];
@@ -85,7 +99,9 @@ class AsistenController extends Controller {
     }
     /** Persetujuan Izin Asisten AI di chat: Setuju menjalankan aksi tertunda sekali, Batal membatalkannya. */
     public function izinPembeli(Request $request, AsistenToko $asisten) {
-        $keputusan = $request->validate(['keputusan' => ['required', 'in:setuju,batal']])['keputusan'];
+        $dataIzin = $request->validate(['keputusan' => ['required', 'in:setuju,batal'], 'chat_id' => ['nullable', 'string', 'max:64']]);
+        $keputusan = $dataIzin['keputusan'];
+        $this->pilihChat('pembeli', $dataIzin['chat_id'] ?? null);
         $pending = session('asisten_izin_pending');
         session()->forget('asisten_izin_pending');
         if (! $pending || empty($pending['pesan'])) return redirect('/toko/asisten');
@@ -98,7 +114,9 @@ class AsistenController extends Controller {
         return $this->prosesPembeli($pending['pesan'], $asisten, true, false);
     }
     public function tanyaPembeli(Request $request, AsistenToko $asisten) {
-        $pesan = trim((string) $request->validate(['pesan' => ['required', 'string', 'max:500']])['pesan']);
+        $data = $request->validate(['pesan' => ['required', 'string', 'max:500'], 'chat_id' => ['nullable', 'string', 'max:64']]);
+        $this->pilihChat('pembeli', $data['chat_id'] ?? null);
+        $pesan = trim((string) $data['pesan']);
         return $this->prosesPembeli($pesan, $asisten, false, true);
     }
     private function prosesPembeli(string $pesan, AsistenToko $asisten, bool $izinDisetujui, bool $catatPengguna) {
@@ -111,7 +129,7 @@ class AsistenController extends Controller {
                 ->reject(fn ($x) => preg_match('/^(coba )?(cari|ulang|lagi|yang lain)/i', $x))->last();
             if ($sebelumnya) $pesan = $sebelumnya;
         }
-        $asisten->memori = array_slice($this->aktif('pembeli')['riwayat'] ?? [], -6);
+        $asisten->memori = array_slice($this->aktif('pembeli')['riwayat'] ?? [], -12);
         // Aksi Navigator pembeli: memasukkan produk ke keranjang atas perintah chat.
         // Gerbang Izin Asisten AI dicek sebelum keranjang diubah.
         $izin = \App\Support\IzinAsisten::untukPengguna();
