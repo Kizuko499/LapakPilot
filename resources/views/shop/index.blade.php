@@ -303,6 +303,10 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
 .banner-carousel::-webkit-scrollbar{display:none}
 .banner-carousel.menyeret{scroll-behavior:auto;scroll-snap-type:none;cursor:grabbing;user-select:none}
 .banner-slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.banner-gambar{object-position:36% center}
+.banner-gradien{background:linear-gradient(90deg,rgba(23,37,84,.97) 0%,rgba(23,37,84,.88) 48%,rgba(23,37,84,.38) 78%,rgba(23,37,84,.12) 100%)}
+.banner-slide .font-display,.banner-slide p{text-shadow:0 1px 12px rgba(2,6,23,.45)}
+@media (min-width:1024px){.banner-gambar{object-position:right center}.banner-gradien{background:linear-gradient(90deg,rgba(23,37,84,.94) 0%,rgba(23,37,84,.72) 42%,rgba(23,37,84,.18) 72%,rgba(23,37,84,.04) 100%)}}
 .titik-banner{width:8px;height:8px;border-radius:999px;background:#cbd5e1;transition:width .25s ease,background .25s ease}
 .titik-banner.aktif{width:26px;background:#1d4ed8}
 html.gelap .titik-banner{background:#334155}
@@ -312,8 +316,8 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
 <div class="rise relative mt-3">
 <div id="banner-carousel" class="banner-carousel rounded-3xl" aria-label="Banner LapakPilot, geser untuk melihat banner lain">
 <div class="banner-slide relative overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
-    <img src="/images/latar-banner-hero.svg" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right">
-    <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-r from-lp-sidebar/70 via-lp-sidebar/25 to-transparent"></span>
+    <img src="{{ \App\Support\BannerGambar::ambil('nego-agen') }}" data-banner-gambar="nego-agen" alt="" aria-hidden="true" class="banner-gambar pointer-events-none absolute inset-0 h-full w-full object-cover">
+    <span aria-hidden="true" class="banner-gradien pointer-events-none absolute inset-0"></span>
     <div class="relative lg:col-span-6">
     <p class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-lp-sky backdrop-blur"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>AGEN TOKO 24 JAM</p>
     <p class="font-display mt-3.5 text-2xl font-bold leading-tight text-white lg:text-4xl lg:leading-[1.15]">Tawar langsung, <span class="text-lp-sky">agen toko</span> yang menjawab.</p>
@@ -354,16 +358,16 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
 </div>
 @php
     $bannerLain = [
-        ['KUPON TOKO', 'Hemat lagi pakai <span class="text-lp-sky">kupon toko</span>.', 'Lihat kupon aktif dari toko peserta, pakai langsung saat checkout, potongannya dihitung server.', '/toko/kupon', 'Lihat kupon', 'HEMAT10', 'Potongan kupon tampil di ringkasan checkout sebelum kamu bayar.'],
-        ['NEGO LANJUTAN', 'Deal belum jadi? <span class="text-lp-sky">Lanjut nego</span> lagi.', 'Ajukan nego lanjutan dari harga terakhir. Penjual menyetujui dulu, baru chat nego dibuka kembali.', '/toko/nego-lanjutan', 'Buka Nego Lanjutan', 'Menunggu persetujuan penjual', 'Setuju, chat nego dibuka. Tolak, kamu langsung berkabar.'],
-        ['IKUTI TOKO', 'Ikuti toko favoritmu, <span class="text-lp-sky">dapat kabar</span> produk baru.', 'Produk baru dari toko yang kamu ikuti muncul di Notifikasi, tanpa perlu cek satu satu.', '/semua-toko', 'Pilih toko favorit', 'Kabar produk baru', 'Muncul di Notifikasi mengikuti saklar promo kamu.'],
-        ['ASISTEN BELANJA', 'Bingung pilih? Tanya <span class="text-lp-sky">Asisten Belanja</span>.', 'Sebut barang dan anggaranmu, asisten mencarikan dari katalog semua toko dan membantu membandingkan.', '/toko/asisten', 'Tanya asisten', 'Cari sepatu lari sekitar 200 ribu', 'Asisten menjawab dari data katalog dan akunmu sendiri.'],
+        ['KUPON TOKO', 'Hemat lagi pakai <span class="text-lp-sky">kupon toko</span>.', 'Lihat kupon aktif dari toko peserta, pakai langsung saat checkout, potongannya dihitung server.', '/toko/kupon', 'Lihat kupon', 'HEMAT10', 'Potongan kupon tampil di ringkasan checkout sebelum kamu bayar.', 'kupon'],
+        ['NEGO LANJUTAN', 'Deal belum jadi? <span class="text-lp-sky">Lanjut nego</span> lagi.', 'Ajukan nego lanjutan dari harga terakhir. Penjual menyetujui dulu, baru chat nego dibuka kembali.', '/toko/nego-lanjutan', 'Buka Nego Lanjutan', 'Menunggu persetujuan penjual', 'Setuju, chat nego dibuka. Tolak, kamu langsung berkabar.', 'nego-lanjutan'],
+        ['IKUTI TOKO', 'Ikuti toko favoritmu, <span class="text-lp-sky">dapat kabar</span> produk baru.', 'Produk baru dari toko yang kamu ikuti muncul di Notifikasi, tanpa perlu cek satu satu.', '/semua-toko', 'Pilih toko favorit', 'Kabar produk baru', 'Muncul di Notifikasi mengikuti saklar promo kamu.', 'ikuti-toko'],
+        ['ASISTEN BELANJA', 'Bingung pilih? Tanya <span class="text-lp-sky">Asisten Belanja</span>.', 'Sebut barang dan anggaranmu, asisten mencarikan dari katalog semua toko dan membantu membandingkan.', '/toko/asisten', 'Tanya asisten', 'Cari sepatu lari sekitar 200 ribu', 'Asisten menjawab dari data katalog dan akunmu sendiri.', 'asisten-belanja'],
     ];
 @endphp
-@foreach ($bannerLain as [$labelBanner, $judulBanner, $isiBanner, $tautanBanner, $tombolBanner, $kartuJudul, $kartuIsi])
+@foreach ($bannerLain as [$labelBanner, $judulBanner, $isiBanner, $tautanBanner, $tombolBanner, $kartuJudul, $kartuIsi, $gambarBanner])
 <div class="banner-slide relative overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
-    <img src="/images/latar-banner-hero.svg" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-70">
-    <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-r from-lp-sidebar/80 via-lp-sidebar/35 to-transparent"></span>
+    <img src="{{ \App\Support\BannerGambar::ambil($gambarBanner) }}" data-banner-gambar="{{ $gambarBanner }}" alt="" aria-hidden="true" class="banner-gambar pointer-events-none absolute inset-0 h-full w-full object-cover">
+    <span aria-hidden="true" class="banner-gradien pointer-events-none absolute inset-0"></span>
     <div class="relative lg:col-span-6">
         <p class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-lp-sky backdrop-blur"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>{{ $labelBanner }}</p>
         <p class="font-display mt-3.5 text-2xl font-bold leading-tight text-white lg:text-4xl lg:leading-[1.15]">{!! $judulBanner !!}</p>

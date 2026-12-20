@@ -192,6 +192,12 @@ class PembeliLanjutanTest extends TestCase {
             ->assertSee('Lanjut nego')->assertSee('/toko/nego-lanjutan', false)
             ->assertSee('Menunggu persetujuan penjual')
             ->assertSee('Ikuti toko favoritmu')->assertSee('/semua-toko', false)
-            ->assertSee('Asisten Belanja')->assertSee('/toko/asisten', false);
+            ->assertSee('Asisten Belanja')->assertSee('/toko/asisten', false)
+            ->assertSee('data-banner-gambar="nego-agen"', false)
+            ->assertSee('data-banner-gambar="kupon"', false)
+            ->assertSee('data-banner-gambar="nego-lanjutan"', false)
+            ->assertSee('data-banner-gambar="ikuti-toko"', false)
+            ->assertSee('data-banner-gambar="asisten-belanja"', false)
+            ->assertSee('data:image/webp;base64,', false);
     }
 }
