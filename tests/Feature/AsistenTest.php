@@ -28,6 +28,46 @@ class AsistenTest extends TestCase {
         $this->assertStringContainsString('TOTAL', $isi);
     }
 
+    public function test_asisten_pembeli_tidak_mencari_produk_untuk_pertanyaan_umum(): void {
+        $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $this->actingAs($pembeli);
+        config(['services.gemini.key' => '']);
+        $asisten = new \App\Services\Asisten\AsistenToko();
+
+        foreach (['siapa ini', 'ini siapa', 'siapa kamu', 'kamu siapa', 'namamu siapa', 'perkenalkan dirimu'] as $pesan) {
+            $hasil = $asisten->jawabPembeli($pesan);
+            $this->assertStringContainsString('Asisten Belanja LapakPilot', $hasil['teks'], $pesan);
+            $this->assertCount(0, $hasil['produk'], $pesan);
+        }
+        foreach (['halo', 'hai kak', 'selamat pagi', 'assalamualaikum'] as $pesan) {
+            $hasil = $asisten->jawabPembeli($pesan);
+            $this->assertStringContainsString('Halo', $hasil['teks'], $pesan);
+            $this->assertCount(0, $hasil['produk'], $pesan);
+        }
+        foreach (['terima kasih', 'makasih kak', 'oke terima kasih banyak'] as $pesan) {
+            $hasil = $asisten->jawabPembeli($pesan);
+            $this->assertStringContainsString('Sama sama', $hasil['teks'], $pesan);
+            $this->assertCount(0, $hasil['produk'], $pesan);
+        }
+        foreach (['kamu bisa apa', 'apa itu LapakPilot', 'LapakPilot itu apa', 'fiturnya apa saja', 'cuaca hari ini gimana', 'ceritakan lelucon', 'cara nego', 'cara beli'] as $pesan) {
+            $hasil = $asisten->jawabPembeli($pesan);
+            $this->assertStringNotContainsString('Sudah saya carikan', $hasil['teks'], $pesan);
+            $this->assertCount(0, $hasil['produk'], $pesan);
+        }
+        foreach (['asdfghjkl', 'qwertyuiop', 'zzzzzz', 'xkcdz'] as $pesan) {
+            $hasil = $asisten->jawabPembeli($pesan);
+            $this->assertStringContainsString('belum paham', $hasil['teks'], $pesan);
+            $this->assertCount(0, $hasil['produk'], $pesan);
+        }
+
+        $hasil = $asisten->jawabPembeli('cari sepatu lari sekitar 200 ribu');
+        $this->assertNotCount(0, $hasil['produk']);
+        $hasil = $asisten->jawabPembeli('sepatu lari');
+        $this->assertNotCount(0, $hasil['produk']);
+        $hasil = $asisten->jawabPembeli('halo, cari sepatu lari sekitar 200 ribu');
+        $this->assertNotCount(0, $hasil['produk']);
+    }
+
     public function test_asisten_pembeli_paham_kategori_dan_minta_murah(): void {
         $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
         $this->actingAs($pembeli)->post('/toko/asisten', ['pesan' => 'carikan barang elektronik'])->assertRedirect('/toko/asisten');

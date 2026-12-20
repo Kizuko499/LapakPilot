@@ -91,6 +91,15 @@ class AsistenToko {
                 . 'Saya tidak bisa membuka data toko, harga modal, kredensial, atau membantu pembobolan dan serangan siber.',
                 'produk' => collect()];
         }
+        // Identitas, sapaan, terima kasih, dan pertanyaan umum yang jelas
+        // dijawab langsung. Pesan seperti "siapa ini" tidak boleh jatuh ke
+        // pencarian produk hanya karena kata "ini" muncul di deskripsi barang.
+        $umumAwal = $this->jawabUmumPembeli($pesan, true);
+        if ($umumAwal !== null) return ['teks' => $umumAwal, 'produk' => collect()];
+        if ($this->gibberish($pesan)) {
+            return ['teks' => 'Maaf, saya belum paham maksud pesan itu. Sebut barang yang kamu cari dan anggarannya ya, misalnya: cari sepatu lari sekitar 200 ribu.',
+                'produk' => collect()];
+        }
         // Gerbang Izin Asisten AI: saklar mati ditolak sopan, mode izin meminta
         // persetujuan di chat sebelum aksi dijalankan. Alamat ongkir khusus:
         // saklar mati berarti ongkir dijawab tanpa membaca alamat tersimpan.
@@ -137,11 +146,18 @@ class AsistenToko {
         }
         $aksi = $this->aksiPembeli($pesan);
         if ($aksi !== null) return $aksi;
-        // Alur: pertanyaan dioper ke Gemini dulu. Gemini menentukan maksudnya,
-        // database hanya dibuka bila maksudnya mencari atau menanyakan barang.
-        $maksud = $this->maksudGemini($pesan, 'pembeli');
-        if ($maksud && ($maksud['jenis'] ?? '') === 'umum') {
-            return ['teks' => $maksud['jawaban'] ?? 'Saya Asisten Belanja LapakPilot, siap mencarikan barang sesuai anggaranmu.',
+        // Database katalog hanya dibuka bila maksud mencari barang jelas dari
+        // barang, kategori, anggaran, atau frasa pendek nama barang. Gemini
+        // boleh membantu menjawab pertanyaan umum, tetapi klasifikasinya
+        // tidak boleh mengubah pertanyaan umum menjadi daftar produk.
+        if (! $this->maksudCariJelas($pesan)) {
+            $umum = $this->jawabUmumPembeli($pesan);
+            if ($umum !== null) return ['teks' => $umum, 'produk' => collect()];
+            $maksud = $this->maksudGemini($pesan, 'pembeli');
+            if ($maksud && ($maksud['jenis'] ?? '') === 'umum' && trim((string) ($maksud['jawaban'] ?? '')) !== '') {
+                return ['teks' => $maksud['jawaban'], 'produk' => collect()];
+            }
+            return ['teks' => 'Saya belum menangkap barang yang kamu maksud. Sebut jenis barang, kategori, atau anggarannya ya, misalnya: cari sepatu lari sekitar 200 ribu, atau barang elektronik yang murah.',
                 'produk' => collect()];
         }
         if (! \App\Support\IzinAsisten::boleh($this->izin(), 'ai_cari_produk')) {
@@ -170,9 +186,13 @@ class AsistenToko {
             if (str_contains($p, $kataKat)) { $kategori = $namaKat; break; }
         }
         $mintaMurah = str_contains($p, 'murah') || str_contains($p, 'termurah') || ($paham['urut_murah'] ?? false);
+        $kataUmum = ['cari','carikan','mau','ingin','yang','untuk','dengan','harga','sekitar','budget','anggaran','di','ke','dan','atau','ribu','juta','tolong','ada','barang','produk','beli','murah','bagus','penting','elektronik','fashion','olahraga','gadget',
+            'ini','itu','siapa','kamu','anda','halo','hai','terima','kasih','makasih','apa','bagaimana','gimana','kenapa','kapan','dimana','apakah','kak','dong','ya','saya','aku'];
         $kata = array_values(array_filter(preg_split('/[^a-z0-9]+/', $p), fn ($w) =>
-            strlen($w) >= 3 && ! in_array($w, ['cari','carikan','mau','ingin','yang','untuk','dengan','harga','sekitar','budget','anggaran','di','ke','dan','atau','ribu','juta','tolong','ada','barang','produk','beli','murah','bagus','penting','elektronik','fashion','olahraga','gadget'])));
-        $kata = array_values(array_unique(array_merge($kata, array_map('strtolower', $kataGemini))));
+            strlen($w) >= 3 && ! in_array($w, $kataUmum, true)));
+        $kataGemini = array_values(array_filter(array_map(fn ($w) => strtolower(trim((string) $w)), $kataGemini),
+            fn ($w) => strlen($w) >= 3 && ! in_array($w, $kataUmum, true)));
+        $kata = array_values(array_unique(array_merge($kata, $kataGemini)));
         $produk = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
             ->whereHas('store', fn ($q) => $q->where('is_active', true))->get()
             ->map(function ($x) use ($kata, $anggaran, $kategori, $mintaMurah) {
@@ -775,16 +795,69 @@ class AsistenToko {
         return " Konteks 2 sampai 3 chat sebelumnya:\n" . $baris . "\nGunakan konteks itu bila pesan sekarang merujuk yang tadi, itu, atau lanjutannya.";
     }
 
-    private function jawabUmumPembeli(string $pesan): ?string {
-        $p = strtolower($pesan);
-        if (preg_match('/siapa(kah)? (kamu|kmau|anda)|kamu siapa|perkenalkan/', $p)) {
+    private function normalisasiPesan(string $pesan): string {
+        return trim(preg_replace('/\s+/', ' ', preg_replace('/[^a-z0-9]+/', ' ', strtolower($pesan))));
+    }
+
+    private function gibberish(string $pesan): bool {
+        $p = $this->normalisasiPesan($pesan);
+        if ($p === '') return true;
+        $kata = explode(' ', $p);
+        if (count($kata) !== 1) return false;
+        $w = $kata[0];
+        if (strlen($w) < 4) return false;
+        if (preg_match('/(.)\1{3,}/', $w)) return true;
+        if (! preg_match('/[aiueo]/', $w)) return true;
+        foreach (['qwerty', 'asdf', 'zxcv', 'hjkl', 'uiop'] as $pola) {
+            if (str_contains($w, $pola)) return true;
+        }
+        return false;
+    }
+
+    /** Pencarian katalog hanya untuk barang, kategori, anggaran, atau nama barang yang jelas. */
+    private function maksudCariJelas(string $pesan): bool {
+        $p = $this->normalisasiPesan($pesan);
+        if ($p === '' || $this->gibberish($pesan)) return false;
+        if (preg_match('/\b(siapa|cuaca|lelucon|puisi|cerita|berita|terjemahkan|hitung)\b/', $p)) return false;
+        if (preg_match('/^cara\b|\b(pembayaran|retur|refund|komplain)\b/', $p)) return false;
+        if (preg_match('/\b(terlaris|paling laku|produk apa|barang apa)\b/', $p)) return true;
+        if (preg_match('/\b(cari|carikan|tampilkan|lihatkan|tunjukkan|rekomendasikan|butuh)\b/', $p)) return true;
+        if (preg_match('/\b(mau|ingin|pengen|pengin)\s+(beli|belanja)\b/', $p)) return true;
+        if (preg_match('/\b(elektronik|fashion|olahraga|rumah tangga|gadget|sepatu|baju|pakaian|tas|jaket|kaos|celana|kemeja|earbuds|blender|stand hp|hp)\b/', $p)) return true;
+        if (preg_match('/\b(murah|termurah|bisa nego|yang nego)\b/', $p)) return true;
+        if (preg_match('/\b\d+(?:[.,]\d+)?\s*(juta|jt|ribu|rb|k)\b/', $p)
+            || preg_match('/\brp\s*[\d.]+\b/', $p)
+            || preg_match('/\b(anggaran|budget)\b/', $p)) return true;
+        if (preg_match('/\b(apa|bagaimana|gimana|kenapa|kapan|dimana|apakah|siapa)\b/', $p)) return false;
+        if (preg_match('/^(aku|saya|kamu|dia|kami|kita)\b/', $p)) return false;
+        $kata = array_values(array_filter(explode(' ', $p), fn ($w) =>
+            ! in_array($w, ['tolong', 'dong', 'kak', 'ya', 'min', 'admin', 'please'], true)));
+        if ($kata === [] || count($kata) > 4) return false;
+        // Frasa pendek seperti "sepatu lari" atau "kasur empuk" adalah nama
+        // barang. Kata tanpa vokal sudah ditolak sebagai gibberish di atas.
+        return collect($kata)->every(fn ($w) => preg_match('/[aiueo]/', $w) || $w === 'hp');
+    }
+
+    private function jawabUmumPembeli(string $pesan, bool $awal = false): ?string {
+        $p = $this->normalisasiPesan($pesan);
+        if (preg_match('/\b(siapa ini|ini siapa|siapa kamu|siapa kmau|kamu siapa|siapa anda|namamu siapa|nama kamu siapa|perkenalkan dirimu|perkenalkan diri|kamu itu siapa|ini asisten apa|asisten apa ini|kamu apa|apa ini|ini apa)\b/', $p)) {
             return 'Saya Asisten Belanja LapakPilot. Saya membantu mencarikan produk dari semua toko sesuai anggaranmu, membandingkan opsi, dan memasukkan pilihanmu ke keranjang. Untuk menawar harga, saya arahkan ke agen AI tiap toko yang bernegosiasi di dalam pagar pemiliknya.';
         }
-        if (preg_match('/^(halo|hai|hei|selamat|assalamu)/', $p)) {
+        if (preg_match('/^(halo|hai|hei|hello|selamat pagi|selamat siang|selamat sore|selamat malam|assalamualaikum)( kak| min| admin)?$/', $p)) {
             return 'Halo! Mau cari barang apa hari ini? Sebut jenis barang dan anggarannya, misalnya: cari sepatu lari sekitar 200 ribu.';
         }
-        if (str_contains($p, 'terima kasih') || str_contains($p, 'makasih')) {
+        if (preg_match('/^(oke |ok |baik |siap )?(terima kasih|makasih|thanks)( banyak| kak| ya)?$/', $p)) {
             return 'Sama sama, senang bisa membantu. Kalau mau lanjut cari barang lain atau menawar harga, tinggal bilang.';
+        }
+        if (preg_match('/\b(kamu bisa apa|bisa apa saja|bisa apa aja|fiturmu apa|fiturnya apa saja|apa saja yang bisa kamu|apa yang bisa kamu)\b/', $p)) {
+            return 'Saya Asisten Belanja LapakPilot. Saya bisa mencarikan produk sesuai anggaran, membandingkan opsi, membaca riwayat dan status pesanan akunmu, mengelola wishlist dan kupon, menyiapkan ringkasan checkout, dan mengarahkan nego ke agen AI tiap toko. Mau mulai dari cari barang apa?';
+        }
+        if (preg_match('/\b(apa itu lapakpilot|lapakpilot itu apa|lapakpilot apa)\b/', $p)) {
+            return 'LapakPilot adalah marketplace UMKM dengan agen AI nego di dalam pagar pemilik toko. Saya Asisten Belanjanya, siap mencarikan produk dari semua toko sesuai anggaranmu atau membantu urusan pesanan akunmu.';
+        }
+        if ($awal) return null;
+        if (preg_match('/\b(cuaca|lelucon|puisi|cerita|berita)\b/', $p)) {
+            return 'Itu di luar tugas saya sebagai Asisten Belanja LapakPilot, jadi saya tidak mau menjawab asal. Saya bisa membantu mencarikan barang sesuai anggaran, membandingkan produk, atau mengecek pesanan akunmu. Mau cari barang apa?';
         }
         if (preg_match('/cara (nego|menawar|tawar)|bagaimana.*nego/', $p)) {
             return 'Cara nego: buka produk bertanda bisa nego, tekan Tawar ke Agen AI, lalu sebut harga tawaranmu. Agen toko membalas saat itu juga dan berhenti di batas harga terendah pemilik. Tawaran di bawah batas itu diteruskan ke pemilik untuk diputuskan.';
