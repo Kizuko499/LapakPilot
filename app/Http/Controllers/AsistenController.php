@@ -75,7 +75,16 @@ class AsistenController extends Controller {
     public function bukaPembeli(string $id) { session(['asisten_pembeli_aktif' => $id]); return redirect('/toko/asisten'); }
 
     public function penjual() {
-        return view('asisten.penjual', ['title' => 'Asisten Pemilik', 'store' => $this->tokoAktif(),
+        $store = $this->tokoAktif();
+        $panel = [
+            'omzet30' => (int) \App\Models\Order::where('store_id', $store->id)
+                ->where('created_at', '>=', now()->subDays(30))->where('status', '!=', 'cancelled')->sum('final_price'),
+            'menunggu' => \App\Models\Order::where('store_id', $store->id)->whereIn('status', ['created', 'paid'])->count(),
+            'antrean' => \App\Models\Approval::where('store_id', $store->id)->where('status', 'pending')->count(),
+            'stokKritis' => $store->products()->where('is_active', true)->where('stock', '<=', 3)->orderBy('stock')->take(5)->get(),
+            'sambungan' => \App\Models\SambunganToko::where('store_id', $store->id)->get()->keyBy('channel'),
+        ];
+        return view('asisten.penjual', ['title' => 'Asisten Pemilik', 'store' => $store, 'panel' => $panel,
             'riwayat' => $this->aktif('penjual')['riwayat'] ?? [], 'chats' => $this->chats('penjual'),
             'aktifId' => session('asisten_penjual_aktif')]);
     }

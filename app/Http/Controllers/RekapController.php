@@ -40,7 +40,49 @@ class RekapController extends Controller {
             'hari' => $hari,
             'kritis' => $store->products()->where('is_active', true)->where('stock', '<=', 3)->get(),
             'rekapTersimpan' => DailyRecap::where('store_id', $store->id)->latest('date')->limit(7)->get(),
-        ]);
+        ] + $this->grafikRekap($store));
+    }
+
+    private function irisanDonut($baris, bool $uang): array {
+        $warna = ['#1d4ed8', '#38bdf8', '#172554', '#7dd3fc', '#4ade80', '#93c5fd'];
+        $total = max(1, (int) collect($baris)->sum('nilai'));
+        $offset = 0; $hasil = [];
+        foreach (array_values($baris) as $i => $b) {
+            $dash = round($b['nilai'] / $total * 289.03, 2);
+            $hasil[] = ['label' => $b['label'], 'nilai' => (int) $b['nilai'],
+                'persen' => (int) round($b['nilai'] / $total * 100),
+                'teks' => $uang ? 'Rp' . number_format($b['nilai'], 0, ',', '.') : number_format($b['nilai'], 0, ',', '.') . ' pesanan',
+                'warna' => $warna[$i % count($warna)], 'dash' => $dash, 'offset' => $offset];
+            $offset += $dash;
+        }
+        return $hasil;
+    }
+    private function grafikRekap(Store $store): array {
+        $orders = Order::with('product')->where('store_id', $store->id)
+            ->where('created_at', '>=', now()->subDays(30))->get();
+        $sah = $orders->where('status', '!=', 'cancelled');
+        $perProduk = $sah->groupBy(fn ($o) => $o->product->name ?? 'Produk terhapus')
+            ->map(fn ($g, $nama) => ['label' => $nama, 'nilai' => (int) $g->sum('final_price')])
+            ->sortByDesc('nilai')->values();
+        $atas = $perProduk->take(5)->all();
+        if ($perProduk->count() > 5) $atas[] = ['label' => 'Produk lain', 'nilai' => (int) $perProduk->skip(5)->sum('nilai')];
+        $perStatus = $orders->groupBy('status')
+            ->map(fn ($g, $status) => ['label' => \App\Support\StatusPesanan::label($status), 'nilai' => $g->count()])
+            ->sortByDesc('nilai')->values()->all();
+        $labelMetode = fn ($m) => ! $m ? 'Belum tercatat' : ($m === 'cod' ? 'COD' : (str_starts_with($m, 'ewallet') ? 'E-Wallet' : 'Virtual Account'));
+        $perMetode = $orders->groupBy(fn ($o) => $labelMetode($o->payment_method))
+            ->map(fn ($g, $nama) => ['label' => $nama, 'nilai' => $g->count()])
+            ->sortByDesc('nilai')->values()->all();
+        $hemat = $sah->groupBy(fn ($o) => $o->product->name ?? 'Produk terhapus')
+            ->map(fn ($g, $nama) => ['label' => $nama,
+                'nilai' => (int) $g->sum(fn ($o) => max(0, (int) ($o->product->price ?? 0) * $o->qty - $o->final_price))])
+            ->filter(fn ($b) => $b['nilai'] > 0)->sortByDesc('nilai')->take(5)->values();
+        $maksHemat = max(1, (int) $hemat->max('nilai'));
+        $hemat = $hemat->map(fn ($b) => $b + ['persen' => (int) round($b['nilai'] / $maksHemat * 100)])->all();
+        return ['donutProduk' => $this->irisanDonut($atas, true),
+            'donutStatus' => $this->irisanDonut($perStatus, false),
+            'donutMetode' => $this->irisanDonut($perMetode, false),
+            'hematNego' => $hemat, 'totalHemat' => (int) collect($hemat)->sum('nilai')];
     }
     /** Data pesanan 30 hari terakhir toko aktif, dipakai ekspor CSV dan PDF. */
     private function pesananEkspor(Store $store)

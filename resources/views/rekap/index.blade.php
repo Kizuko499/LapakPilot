@@ -34,17 +34,51 @@
 </div>
 <div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm" style="--d:240ms">
     <p class="font-semibold text-lp-deep">Omzet 30 hari terakhir</p>
-    <div class="mt-4 flex h-36 items-end gap-1">
+    <div class="relative mt-4">
+        <svg class="pointer-events-none absolute inset-0 z-10 h-36 w-full" viewBox="0 0 290 100" preserveAspectRatio="none" aria-hidden="true">
+            <polyline fill="none" stroke="#1e40af" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"
+                points="@foreach ($hari as $h){{ $loop->index * 10 }},{{ 100 - $h['persen'] }} @endforeach"/>
+        </svg>
+        <div class="flex h-36 items-end gap-1">
         @foreach ($hari as $h)
             <div class="flex h-full flex-1 flex-col items-center justify-end gap-1" title="{{ $h['label'] }}: Rp{{ number_format($h['nilai'], 0, ',', '.') }}">
-                <div class="w-full rounded-t bg-lp-ungu" style="height: {{ max($h['persen'], $h['nilai'] > 0 ? 4 : 0) }}%"></div>
+                <div class="w-full rounded-t bg-lp-sky" style="height: {{ max($h['persen'], $h['nilai'] > 0 ? 4 : 0) }}%"></div>
             </div>
         @endforeach
+        </div>
     </div>
+    <p class="mt-2 text-xs text-slate-500">Batang omzet harian, garis biru tua trennya. Angka dari pesanan asli toko, arahkan kursor ke batang untuk nilai rupiahnya.</p>
     <div class="mt-1 flex gap-1 text-[10px] text-slate-400">
         @foreach ($hari as $h)
             <div class="flex-1 text-center">{{ $loop->iteration % 5 === 1 || $loop->last ? $h['label'] : '' }}</div>
         @endforeach
+    </div>
+</div>
+<div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+    @include('partials.donut', ['judul' => 'Omzet per produk', 'keterangan' => '30 hari terakhir, pesanan batal tidak dihitung.', 'irisan' => $donutProduk])
+    @include('partials.donut', ['judul' => 'Status pesanan', 'keterangan' => 'Jumlah pesanan 30 hari terakhir per status.', 'irisan' => $donutStatus])
+    @include('partials.donut', ['judul' => 'Metode pembayaran', 'keterangan' => 'Dari checkout tercatat. Pesanan lama sebelum pencatatan tampil Belum tercatat.', 'irisan' => $donutMetode])
+</div>
+<div class="rise mt-4 rounded-xl bg-white p-6 shadow-sm">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <p class="font-semibold text-lp-deep">Hemat dari nego dan kupon per produk</p>
+        <p class="tnum text-sm font-bold text-lp-deep">Total Rp{{ number_format($totalHemat, 0, ',', '.') }}</p>
+    </div>
+    <p class="mt-1 text-xs text-slate-500">Selisih harga katalog dan harga final pesanan 30 hari terakhir, dihitung server.</p>
+    <div class="mt-4 space-y-3">
+        @forelse ($hematNego as $h)
+            <div>
+                <div class="flex items-baseline justify-between gap-3 text-sm">
+                    <span class="min-w-0 truncate font-medium">{{ $h['label'] }}</span>
+                    <span class="tnum shrink-0 font-semibold">Rp{{ number_format($h['nilai'], 0, ',', '.') }}</span>
+                </div>
+                <div class="mt-1 h-3 overflow-hidden rounded-full bg-lp-sky/20">
+                    <div class="h-full rounded-full bg-gradient-to-r from-lp-sky to-lp-primary" style="width: {{ $h['persen'] }}%"></div>
+                </div>
+            </div>
+        @empty
+            <p class="text-sm text-slate-500">Belum ada hemat nego atau kupon pada periode ini.</p>
+        @endforelse
     </div>
 </div>
 <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

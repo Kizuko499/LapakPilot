@@ -1,6 +1,7 @@
 @extends('layouts.console')
 @section('content')
-<div class="max-w-2xl rounded-2xl bg-white p-6 shadow-sm">
+<div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+<div class="min-w-0 rounded-2xl bg-white p-5 shadow-sm sm:p-6">
     <p class="font-display text-lg font-semibold text-lp-ink">Asisten Pemilik {{ $store->name }}</p>
 @include('partials.panel-chat', ['baru' => '/asisten/baru', 'buka' => '/asisten/buka', 'hapus' => '/asisten/hapus', 'ubah' => '/asisten/ubah'])
 
@@ -30,7 +31,7 @@
             </form>
         @endforeach
     </div>
-    <div data-komposer-chat class="fixed right-4 bottom-4 left-4 z-20 max-w-2xl md:left-[calc(16rem+2rem)] rounded-3xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur-md md:bottom-4">
+    <div data-komposer-chat class="sticky bottom-4 z-20 mt-4 rounded-3xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur-md">
         <p class="px-2 pb-1.5 text-[11px] font-semibold text-lp-deep">{{ ! empty($riwayat) ? 'Lanjut chat ini, tidak perlu chat baru' : 'Mulai obrolan baru' }}</p>
     <form method="POST" action="/asisten" data-berpikir class="flex gap-2">
         @csrf<input type="hidden" name="chat_id" value="{{ $aktifId ?? '' }}">
@@ -38,6 +39,46 @@
         <button type="submit" class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
     </form>
     </div>
+</div>
+<aside class="space-y-4 xl:sticky xl:top-24" aria-label="Ringkasan toko">
+    <div class="rounded-2xl bg-white p-5 shadow-sm">
+        <p class="font-display font-bold text-lp-deep">Ringkasan {{ $store->name }}</p>
+        <dl class="mt-3 space-y-2.5 text-sm">
+            <div class="flex justify-between gap-3"><dt class="text-slate-500">Omzet 30 hari</dt><dd class="tnum font-bold">Rp{{ number_format($panel['omzet30'], 0, ',', '.') }}</dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-500">Pesanan perlu diproses</dt><dd class="tnum font-bold">{{ $panel['menunggu'] }}</dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-500">Antrean persetujuan</dt><dd class="tnum font-bold">{{ $panel['antrean'] }}</dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-500">Agen AI</dt><dd class="font-bold">{{ $store->agenAktif() ? 'Aktif' : 'Di luar jam kerja' }} <span class="tnum font-medium text-slate-400">{{ $store->jamKerjaLabel() }}</span></dd></div>
+        </dl>
+        <div class="mt-4 grid grid-cols-2 gap-2">
+            <a href="/rekap" class="rounded-full border border-lp-primary px-3 py-2 text-center text-sm font-bold text-lp-deep hover:bg-lp-sky/15">Lihat Rekap</a>
+            <a href="/pesanan" class="rounded-full bg-lp-primary px-3 py-2 text-center text-sm font-bold text-white hover:bg-lp-deep">Pesanan</a>
+        </div>
+    </div>
+    <div class="rounded-2xl bg-white p-5 shadow-sm">
+        <p class="font-display font-bold text-lp-deep">Stok menipis</p>
+        <div class="mt-3 space-y-2 text-sm">
+            @forelse ($panel['stokKritis'] as $produkKritis)
+                <div class="flex justify-between gap-3"><span class="min-w-0 truncate">{{ $produkKritis->name }}</span><span class="tnum shrink-0 font-bold text-lp-deep">sisa {{ $produkKritis->stock }}</span></div>
+            @empty
+                <p class="text-slate-500">Stok semua produk aktif aman.</p>
+            @endforelse
+        </div>
+    </div>
+    <div class="rounded-2xl bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-3">
+            <p class="font-display font-bold text-lp-deep">Sambungan</p>
+            <a href="/sambungan" class="text-sm font-bold text-lp-primary hover:underline">Kelola</a>
+        </div>
+        <dl class="mt-3 space-y-2.5 text-sm">
+            @foreach (['telegram' => 'Telegram', 'discord' => 'Discord', 'whatsapp' => 'WhatsApp', 'email' => 'Email', 'drive' => 'Google Drive'] as $kanal => $labelKanal)
+                <div class="flex justify-between gap-3"><dt class="text-slate-500">{{ $labelKanal }}</dt><dd class="font-semibold">{{ $panel['sambungan']->get($kanal)?->labelStatus() ?? 'Belum terhubung' }}</dd></div>
+            @endforeach
+            @if (($panel['sambungan']->get('drive')?->folder_nama))
+                <p class="text-xs text-slate-500">Folder Drive pilihan: {{ $panel['sambungan']->get('drive')->folder_nama }}</p>
+            @endif
+        </dl>
+    </div>
+</aside>
 </div>
 <script>
 // Sesudah jawaban atau refresh, tetap di obrolan yang sama: gulir ke pesan

@@ -56,5 +56,6 @@
         </table>
     </div>
     @endif
+    @include('partials.pagination', ['paginator' => $products])
 </div>
 @endsection

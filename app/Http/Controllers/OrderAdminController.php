@@ -16,7 +16,7 @@ class OrderAdminController extends Controller
         $status = $request->query('status');
         $orders = $store->orders()->with('product')
             ->when($status, fn ($q) => $q->where('status', $status))
-            ->latest()->limit(100)->get();
+            ->latest()->paginate(10)->withQueryString();
         $hitung = $store->orders()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
         return view('pesanan.index', ['store' => $store, 'orders' => $orders,
             'status' => $status, 'hitung' => $hitung, 'label' => self::LABEL, 'alur' => self::ALUR]);

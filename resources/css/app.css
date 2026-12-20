@@ -584,8 +584,8 @@ html.gelap .konsol-cari input{color:#f2f6ff}
  .konsol-sidebar{position:sticky;top:0;height:100vh;width:288px;flex-shrink:0;transform:none;box-shadow:none}
  #buka-drawer-konsol,#tutup-drawer-konsol{display:none!important}
  .konsol-sidebar{transition:transform 300ms cubic-bezier(.22,1,.36,1),width 320ms cubic-bezier(.22,1,.36,1),opacity 240ms ease}
- .konsol-sidebar>*{min-width:288px}
  html.sidebar-konsol-tertutup .konsol-sidebar{width:0;opacity:0;pointer-events:none;overflow:hidden}
+ .konsol-sidebar>*{min-width:288px}
  .konsol-bar-atas{padding:14px 28px}.konsol-isi{padding:24px 28px}
 }
 @media(min-width:1280px){
@@ -617,6 +617,22 @@ html:not(.gelap) .konsol-mode button{color:#1e40af}
 html:not(.gelap) .konsol-mode button.aktif{background:#1d4ed8;color:#fff}
 .konsol-sidebar .konsol-nav{padding:14px 12px}
 .konsol-sidebar .konsol-menu{min-height:46px}
+
+.lp-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:20px;padding:10px 14px;border:1px solid #dbeafe;border-radius:99px;background:linear-gradient(180deg,#fff,#eef6ff);box-shadow:0 10px 24px rgb(30 64 175/.08)}
+.lp-page-panah,.lp-page-nomor{display:flex;width:40px;height:40px;align-items:center;justify-content:center;border-radius:99px;font-size:15px;font-weight:700;color:#1e40af;transition:background .2s,color .2s,transform .2s}
+.lp-page-panah{border:1px solid #bfdbfe;background:#fff;font-size:20px}
+.lp-page-nomor:hover,.lp-page-panah:hover{background:#dbeafe;transform:translateY(-1px)}
+.lp-page-nomor.aktif{background:linear-gradient(145deg,#1d4ed8,#172554);color:#fff;box-shadow:0 8px 18px rgb(29 78 216/.3)}
+.lp-page-panah.mati{opacity:.35;pointer-events:none}
+.lp-page-titik{color:#7dd3fc;font-weight:800}
+.lp-page-ke{display:flex;align-items:center;gap:7px;margin-left:6px;font-size:13px;font-weight:600;color:#475569}
+.lp-page-ke select{border:1px solid #bfdbfe;border-radius:99px;background:#fff;padding:8px 10px;font-weight:700;color:#172554}
+.lp-page-ke button{border-radius:99px;background:#1d4ed8;padding:9px 16px;font-weight:800;color:#fff;box-shadow:0 8px 18px rgb(29 78 216/.25)}
+html.gelap .lp-pagination{background:linear-gradient(180deg,#16233c,#101c33);border-color:#24365a}
+html.gelap .lp-page-panah,html.gelap .lp-page-ke select{background:#0e1729;border-color:#24365a;color:#7dd3fc}
+html.gelap .lp-page-nomor{color:#bae6fd}
+html.gelap .lp-page-nomor:hover,html.gelap .lp-page-panah:hover{background:#1e3a6e}
+html.gelap .lp-page-ke{color:#b9c8e2}
 #saklar-sidebar-konsol{display:none}
 @media(min-width:768px){#saklar-sidebar-konsol{display:flex}}
 @media(prefers-reduced-motion:reduce){.konsol-sidebar,.konsol-menu,.konsol-chevron{transition:none}.konsol-submenu{animation:none}}

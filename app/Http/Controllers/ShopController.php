@@ -327,7 +327,7 @@ class ShopController extends Controller {
             'alamat_id' => 'nullable|integer',
             'metode' => 'required|in:cod,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata']);
         $order->update(['buyer_name' => $data['buyer_name'], 'deal_checkout_at' => now(),
-            'status' => $data['metode'] === 'cod' ? 'created' : 'paid']);
+            'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'payment_method' => $data['metode']]);
         return redirect('/toko/pesanan/' . $order->id)->with('sukses',
             'Checkout deal berhasil di harga Rp' . number_format($order->final_price, 0, ',', '.')
             . '. Pembayaran simulasi demo, petunjuk dikirim sesudah pesanan dibuat.');
@@ -679,7 +679,7 @@ class ShopController extends Controller {
                     'store_id' => $produk->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
                     'product_id' => $produk->id, 'buyer_name' => $data['buyer_name'],
                     'qty' => $it['qty'], 'final_price' => $subtotalItem - $diskon, 'source' => 'human',
-                    'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'deal_checkout_at' => now(),
+                    'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'deal_checkout_at' => now(), 'payment_method' => $data['metode'],
                     'kupon_kode' => $diskon > 0 ? $kuponSegar->kode : null, 'diskon_kupon' => $diskon,
                 ]);
                 $produk->decrement('stock', $it['qty']);

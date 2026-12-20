@@ -9,7 +9,7 @@ class ProductController extends Controller {
         $products = Product::where('store_id', $this->tokoAktif()->id)
             ->when($q !== '', fn ($query) => $query->where('name', 'like', '%' . $q . '%'))
             ->when($request->query('stok') === 'menipis', fn ($query) => $query->where('is_active', true)->where('stock', '<=', 3))
-            ->orderBy('name')->get();
+            ->orderBy('name')->paginate(12)->withQueryString();
         return view('katalog.index', ['title' => 'Produk', 'products' => $products, 'q' => $q]);
     }
     public function create() {

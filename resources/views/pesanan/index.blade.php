@@ -16,5 +16,6 @@
             @include('partials.kosong', ['judul' => 'Belum ada pesanan pada filter ini', 'teks' => 'Pesanan dari agen, persetujuan, dan checkout langsung akan tampil di sini.'])
         @endforelse
     </div>
+    @include('partials.pagination', ['paginator' => $orders])
 </div>
 @endsection
