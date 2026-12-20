@@ -44,7 +44,8 @@ class ProfilPembeliTest extends TestCase {
             ->assertSee('Hemat 20% dari harga katalog')
             ->assertSee('data-hemat="150000"', false)
             ->assertSee('prefers-reduced-motion', false)
-            ->assertSee('Kupon Promo')->assertSee('/toko/kupon', false)
+            ->assertSee('Kuponku')->assertDontSee('Kupon Promo')->assertSee('/toko/kupon', false)
+            ->assertSee('menu-ikon-label', false)
             ->assertSee('Bantuan')->assertSee('/toko/bantuan', false);
         $this->actingAs($rani)->get('/toko/kupon')->assertOk()->assertSee('Kupon Promo');
         $this->actingAs($rani)->get('/toko/bantuan')->assertOk()->assertSee('Bantuan')->assertSee('Cara Pakai');

@@ -120,7 +120,13 @@ class ShopController extends Controller {
         abort_unless($store->is_active, 404);
         [$products, $q, $kat] = $this->saringProduk($request,
             $store->products()->where('is_active', true));
+        $daftarToko = Store::where('is_active', true)->orderBy('name')->get(['id', 'name', 'slug']);
+        $posisiToko = $daftarToko->search(fn ($t) => $t->id === $store->id);
+        $jumlahToko = $daftarToko->count();
         return view('shop.store', ['store' => $store, 'products' => $products, 'q' => $q, 'kategori' => $kat,
+            'tokoSebelum' => $jumlahToko > 1 ? $daftarToko[($posisiToko - 1 + $jumlahToko) % $jumlahToko] : null,
+            'tokoSesudah' => $jumlahToko > 1 ? $daftarToko[($posisiToko + 1) % $jumlahToko] : null,
+            'posisiToko' => $posisiToko === false ? 1 : $posisiToko + 1, 'jumlahToko' => $jumlahToko,
             'diikuti' => auth()->check() && \App\Models\TokoDiikuti::where('user_id', auth()->id())->where('store_id', $store->id)->exists(),
             'pengikut' => \App\Models\TokoDiikuti::where('store_id', $store->id)->count()]);
     }

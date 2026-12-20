@@ -11,8 +11,18 @@
     $dasar = '/toko/' . $store->slug;
 @endphp
 @include('partials.tombol-kembali', ['href' => '/', 'label' => 'Semua toko'])
-{{-- Kepala toko --}}
-<section class="mt-3 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+{{-- Kepala toko, geser kiri kanan untuk pindah toko --}}
+<style>
+#kepala-toko-geser{touch-action:pan-y;cursor:grab;will-change:transform}
+#kepala-toko-geser.menyeret{cursor:grabbing;user-select:none;-webkit-user-select:none}
+#kepala-toko-geser.kembali{transition:transform .25s ease}
+.geser-toko-nav a{min-width:0}
+.geser-toko-nav .nama-toko{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kepala-toko-geser[data-arah="sesudah"] .geser-sesudah,#kepala-toko-geser[data-arah="sebelum"] .geser-sebelum{color:#1e40af;font-weight:700}
+html.gelap #kepala-toko-geser[data-arah="sesudah"] .geser-sesudah,html.gelap #kepala-toko-geser[data-arah="sebelum"] .geser-sebelum{color:#7dd3fc}
+@media (prefers-reduced-motion:reduce){#kepala-toko-geser.kembali{transition:none}}
+</style>
+<section id="kepala-toko-geser" tabindex="0" aria-label="Kartu toko {{ $store->name }}. Geser kiri untuk toko berikutnya, geser kanan untuk toko sebelumnya." @if (($tokoSesudah ?? null) && ($tokoSebelum ?? null)) data-toko-sebelum="/toko/{{ $tokoSebelum->slug }}" data-toko-sesudah="/toko/{{ $tokoSesudah->slug }}" @endif class="mt-3 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
     <div class="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
         <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-xl font-bold text-lp-deep shadow-sm sm:h-16 sm:w-16 sm:text-2xl">{{ substr($store->name, 0, 1) }}</span>
         <div class="min-w-0 flex-1">
@@ -48,7 +58,63 @@
         <a href="/toko/masuk" class="btn-press inline-flex min-h-10 shrink-0 items-center rounded-full border border-lp-primary bg-white px-4 py-2 text-sm font-semibold text-lp-deep">Masuk untuk mengikuti</a>
         @endauth
     </div>
+    @if (($tokoSebelum ?? null) && ($tokoSesudah ?? null))
+    <nav class="geser-toko-nav flex items-center gap-1 border-t border-slate-100 px-3 py-2 text-xs text-slate-500 sm:px-4" aria-label="Pindah toko">
+        <a href="/toko/{{ $tokoSebelum->slug }}" class="geser-sebelum flex min-h-10 flex-1 items-center gap-1 rounded-full px-2 py-1.5 transition hover:bg-slate-50 hover:text-lp-deep" aria-label="Toko sebelumnya, {{ $tokoSebelum->name }}">
+            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>
+            <span class="nama-toko">{{ $tokoSebelum->name }}</span>
+        </a>
+        <span class="shrink-0 px-1 text-center text-[11px] font-medium leading-tight text-slate-400">Geser kartu<br><span class="tnum">{{ $posisiToko }}/{{ $jumlahToko }}</span></span>
+        <a href="/toko/{{ $tokoSesudah->slug }}" class="geser-sesudah flex min-h-10 flex-1 items-center justify-end gap-1 rounded-full px-2 py-1.5 text-right transition hover:bg-slate-50 hover:text-lp-deep" aria-label="Toko berikutnya, {{ $tokoSesudah->name }}">
+            <span class="nama-toko">{{ $tokoSesudah->name }}</span>
+            <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>
+        </a>
+    </nav>
+    @endif
 </section>
+<script>
+(function(){
+var kartu=document.getElementById('kepala-toko-geser');
+if(!kartu||!kartu.dataset.tokoSesudah)return;
+var kurangGerak=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var mulai=null,geser=false,dx=0,dy=0;
+function interaktif(el){return el.closest('a,button,form,input,select,textarea,label')}
+function kembali(){kartu.classList.remove('menyeret');kartu.classList.add('kembali');kartu.style.transform='';delete kartu.dataset.arah;mulai=null;geser=false;dx=0;dy=0}
+kartu.addEventListener('pointerdown',function(e){
+    if(interaktif(e.target)||(e.pointerType==='mouse'&&e.button!==0))return;
+    mulai={x:e.clientX,y:e.clientY,id:e.pointerId};geser=false;dx=0;dy=0;
+    kartu.classList.remove('kembali');
+});
+kartu.addEventListener('pointermove',function(e){
+    if(!mulai||e.pointerId!==mulai.id)return;
+    dx=e.clientX-mulai.x;dy=e.clientY-mulai.y;
+    if(!geser){
+        if(Math.abs(dy)>12&&Math.abs(dy)>=Math.abs(dx)){mulai=null;return}
+        if(Math.abs(dx)<10||Math.abs(dx)<=Math.abs(dy)*1.2)return;
+        geser=true;kartu.classList.add('menyeret');
+        try{kartu.setPointerCapture(e.pointerId)}catch(_){}
+    }
+    e.preventDefault();
+    var jarak=Math.max(-64,Math.min(64,dx*0.35));
+    kartu.style.transform=kurangGerak?'':'translateX('+jarak+'px)';
+    kartu.dataset.arah=dx<0?'sesudah':'sebelum';
+});
+function selesai(e){
+    if(!mulai||e.pointerId!==mulai.id)return;
+    var pindah=geser&&Math.abs(dx)>=60;
+    var tujuan=dx<0?kartu.dataset.tokoSesudah:kartu.dataset.tokoSebelum;
+    kembali();
+    if(pindah)location.href=tujuan;
+}
+kartu.addEventListener('pointerup',selesai);
+kartu.addEventListener('pointercancel',kembali);
+kartu.addEventListener('dragstart',function(e){e.preventDefault()});
+kartu.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft')location.href=kartu.dataset.tokoSebelum;
+    if(e.key==='ArrowRight')location.href=kartu.dataset.tokoSesudah;
+});
+})();
+</script>
 {{-- Cari dan saringan khusus toko ini --}}
 <section class="mt-3 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
     <form method="GET" action="{{ $dasar }}" class="flex items-center gap-2">

@@ -58,7 +58,11 @@ class MarketplaceTest extends TestCase
             ->assertDontSee('Sepatu Runner X');
         $this->get('/toko/kickshub-semarang')->assertOk()
             ->assertSee('Sepatu Runner X')
-            ->assertDontSee('TWS Earbuds Pro');
+            ->assertDontSee('TWS Earbuds Pro')
+            ->assertSee('kepala-toko-geser', false)
+            ->assertSee('data-toko-sebelum=', false)->assertSee('data-toko-sesudah=', false)
+            ->assertSee('Geser kartu')->assertSee('Toko sebelumnya,')->assertSee('Toko berikutnya,')
+            ->assertSee('touch-action:pan-y', false)->assertSee('pointermove', false);
     }
 
     public function test_chat_produk_dilayani_agen_toko_pemiliknya(): void

@@ -9,6 +9,10 @@
         ['done', 'Selesai', 'selesai'],
     ];
 @endphp
+<style>
+.menu-ikon-item{display:flex;min-width:0;flex-direction:column;align-items:center}
+.menu-ikon-label{display:flex;min-height:2.5em;align-items:flex-start;justify-content:center;padding-inline:.1rem;text-align:center;line-height:1.25;overflow-wrap:anywhere}
+</style>
 <div class="mx-auto max-w-2xl">
 {{-- Kepala akun pola marketplace --}}
 <div class="flex items-center gap-3">
@@ -84,9 +88,9 @@
     </div>
     <div class="mt-3 flex">
         @foreach ($transaksi as [$kunci, $label, $ikon])
-            <a href="/toko/pesanan?status={{ $kunci }}" class="group relative min-w-0 flex-1 text-center">
+            <a href="/toko/pesanan?status={{ $kunci }}" class="menu-ikon-item group relative min-w-0 flex-1 text-center">
                 <span class="block transition group-hover:scale-105">@include('partials.ikon-transaksi', ['nama' => $ikon, 'alt' => 'Ikon ' . $label, 'class' => 'mx-auto h-12 w-12'])</span>
-                <span class="mt-1 block text-[11px] font-medium leading-tight text-slate-600 group-hover:text-lp-deep">{{ $label }}</span>
+                <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600 group-hover:text-lp-deep">{{ $label }}</span>
                 @if (($statusCounts[$kunci] ?? 0) > 0)
                     <span class="tnum absolute top-0 right-1/2 translate-x-7 rounded-full bg-lp-deep px-1.5 py-px text-[10px] font-bold text-white ring-2 ring-white">{{ $statusCounts[$kunci] }}</span>
                 @endif
@@ -100,49 +104,49 @@
     <div class="mt-3 grid grid-cols-4 gap-y-4 text-center">
         @auth
             @if ($user->store)
-                <a href="/konsol" class="group">
+                <a href="/konsol" class="menu-ikon-item group">
                     @include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'mx-auto h-11 w-11'])
-                    <span class="mt-1 block text-[11px] font-medium text-slate-600">Konsol toko</span>
+                    <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Konsol toko</span>
                 </a>
             @else
-                <a href="/toko/pengaturan" class="group">
+                <a href="/toko/pengaturan" class="menu-ikon-item group">
                     @include('partials.ikon-menu', ['nama' => 'pengaturan', 'class' => 'mx-auto h-11 w-11'])
-                    <span class="mt-1 block text-[11px] font-medium text-slate-600">Pengaturan</span>
+                    <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Pengaturan</span>
                 </a>
             @endif
         @else
-            <a href="/toko/pengaturan" class="group">
+            <a href="/toko/pengaturan" class="menu-ikon-item group">
                 @include('partials.ikon-menu', ['nama' => 'pengaturan', 'class' => 'mx-auto h-11 w-11'])
-                <span class="mt-1 block text-[11px] font-medium text-slate-600">Pengaturan</span>
+                <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Pengaturan</span>
             </a>
         @endauth
-        <a href="/toko/keranjang" class="group">
+        <a href="/toko/keranjang" class="menu-ikon-item group">
             @include('partials.ikon-menu', ['nama' => 'keranjang', 'class' => 'mx-auto h-11 w-11'])
-            <span class="mt-1 block text-[11px] font-medium text-slate-600">Keranjang</span>
+            <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Keranjang</span>
         </a>
-        <a href="/toko/notifikasi" class="group">
+        <a href="/toko/notifikasi" class="menu-ikon-item group">
             @include('partials.ikon-menu', ['nama' => 'notifikasi', 'class' => 'mx-auto h-11 w-11'])
-            <span class="mt-1 block text-[11px] font-medium text-slate-600">Notifikasi</span>
+            <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Notifikasi</span>
         </a>
-        <a href="/toko/wishlist" class="group">
+        <a href="/toko/wishlist" class="menu-ikon-item group">
             @include('partials.ikon-menu', ['nama' => 'wishlist', 'class' => 'mx-auto h-11 w-11'])
-            <span class="mt-1 block text-[11px] font-medium text-slate-600">Wishlist</span>
+            <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Wishlist</span>
         </a>
-        <a href="/cara-pakai" class="group">
+        <a href="/cara-pakai" class="menu-ikon-item group">
             @include('partials.ikon-menu', ['nama' => 'cara-pakai', 'class' => 'mx-auto h-11 w-11'])
-            <span class="mt-1 block text-[11px] font-medium text-slate-600">Cara Pakai</span>
+            <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Cara Pakai</span>
         </a>
-        <a href="/toko/kupon" class="group">
+        <a href="/toko/kupon" class="menu-ikon-item group">
             @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'mx-auto h-11 w-11'])
-            <span class="mt-1 block text-[11px] font-medium text-slate-600">Kupon Promo</span>
+            <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Kuponku</span>
         </a>
-        <a href="/toko/nego-lanjutan" class="group">
+        <a href="/toko/nego-lanjutan" class="menu-ikon-item group">
             @include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'mx-auto h-11 w-11'])
-            <span class="mt-1 block text-[11px] font-medium text-slate-600">Nego Lanjutan</span>
+            <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Nego Lanjutan</span>
         </a>
-        <a href="/toko/bantuan" class="group">
+        <a href="/toko/bantuan" class="menu-ikon-item group">
             @include('partials.ikon-pengaturan', ['nama' => 'bantuan', 'class' => 'mx-auto h-11 w-11'])
-            <span class="mt-1 block text-[11px] font-medium text-slate-600">Bantuan</span>
+            <span class="menu-ikon-label mt-1 text-[11px] font-medium text-slate-600">Bantuan</span>
         </a>
     </div>
 </div>

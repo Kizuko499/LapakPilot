@@ -199,6 +199,10 @@ class PembeliLanjutanTest extends TestCase {
             ->assertSee('data-banner-gambar="nego-lanjutan"', false)
             ->assertSee('data-banner-gambar="ikuti-toko"', false)
             ->assertSee('data-banner-gambar="asisten-belanja"', false)
-            ->assertSee('data:image/webp;base64,', false);
+            ->assertSee('data:image/webp;base64,', false)
+            ->assertSee('banner-utama', false)->assertSee('banner-kartu', false)
+            ->assertSee('@media (max-width:767px)', false)
+            ->assertSee('@media (max-width:380px)', false)
+            ->assertSee('.banner-kartu{margin-top:auto}', false);
     }
 }

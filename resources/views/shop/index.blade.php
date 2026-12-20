@@ -299,26 +299,47 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
 </script>
 {{-- Banner hero carousel: geser sentuh dan mouse, titik indikator, otomatis berhenti saat disentuh --}}
 <style>
-.banner-carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;cursor:grab}
+.banner-carousel{display:flex;align-items:stretch;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;cursor:grab}
 .banner-carousel::-webkit-scrollbar{display:none}
 .banner-carousel.menyeret{scroll-behavior:auto;scroll-snap-type:none;cursor:grabbing;user-select:none}
-.banner-slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.banner-slide{display:flex;min-width:0;flex:0 0 100%;flex-direction:column;gap:1rem;scroll-snap-align:start;scroll-snap-stop:always}
+.banner-utama{min-width:0}
+.banner-kartu{margin-top:auto}
+@media (max-width:767px){
+.banner-slide{padding:1rem}
+.banner-utama>.font-display{margin-top:.65rem;font-size:1.375rem;line-height:1.22}
+.banner-utama>p:nth-of-type(3){margin-top:.5rem;font-size:.8125rem;line-height:1.5}
+.banner-utama .btn-press{max-width:100%;justify-content:center;padding:.65rem 1.1rem;text-align:center}
+.banner-utama>div:last-child{margin-top:1rem}
+.banner-kartu{margin-top:auto;padding:.85rem}
+.banner-kartu .font-display{font-size:.9375rem;line-height:1.3}
+.banner-slide:first-child .banner-kartu>div p{padding:.45rem .65rem;font-size:.78rem;line-height:1.35}
+.banner-slide:first-child .banner-kartu>div:last-child{margin-top:.55rem;padding-top:.55rem}
+}
+@media (max-width:380px){
+.banner-slide{padding:.9rem}
+.banner-utama>.font-display{font-size:1.25rem}
+.banner-utama>p:nth-of-type(3){font-size:.78rem}
+.banner-utama .btn-press{width:100%;padding-inline:.8rem}
+.banner-kartu{padding:.75rem}
+}
 .banner-gambar{object-position:36% center}
 .banner-gradien{background:linear-gradient(90deg,rgba(23,37,84,.97) 0%,rgba(23,37,84,.88) 48%,rgba(23,37,84,.38) 78%,rgba(23,37,84,.12) 100%)}
 .banner-slide .font-display,.banner-slide p{text-shadow:0 1px 12px rgba(2,6,23,.45)}
-@media (min-width:1024px){.banner-gambar{object-position:right center}.banner-gradien{background:linear-gradient(90deg,rgba(23,37,84,.94) 0%,rgba(23,37,84,.72) 42%,rgba(23,37,84,.18) 72%,rgba(23,37,84,.04) 100%)}}
-.titik-banner{width:8px;height:8px;border-radius:999px;background:#cbd5e1;transition:width .25s ease,background .25s ease}
+@media (min-width:1024px){.banner-slide{display:grid}.banner-kartu{margin-top:0}.banner-gambar{object-position:right center}.banner-gradien{background:linear-gradient(90deg,rgba(23,37,84,.94) 0%,rgba(23,37,84,.72) 42%,rgba(23,37,84,.18) 72%,rgba(23,37,84,.04) 100%)}}
+.titik-banner{position:relative;width:8px;height:8px;flex:none;border-radius:999px;background:#cbd5e1;transition:width .25s ease,background .25s ease}
+.titik-banner::after{position:absolute;inset:-10px -4px;content:""}
 .titik-banner.aktif{width:26px;background:#1d4ed8}
 html.gelap .titik-banner{background:#334155}
 html.gelap .titik-banner.aktif{background:#7dd3fc}
 @media (prefers-reduced-motion:reduce){.banner-carousel{scroll-behavior:auto}.titik-banner{transition:none}}
 </style>
-<div class="rise relative mt-3">
+<div class="rise relative mt-3" style="scroll-margin-top:6rem">
 <div id="banner-carousel" class="banner-carousel rounded-3xl" aria-label="Banner LapakPilot, geser untuk melihat banner lain">
 <div class="banner-slide relative overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
     <img src="{{ \App\Support\BannerGambar::ambil('nego-agen') }}" data-banner-gambar="nego-agen" alt="" aria-hidden="true" class="banner-gambar pointer-events-none absolute inset-0 h-full w-full object-cover">
     <span aria-hidden="true" class="banner-gradien pointer-events-none absolute inset-0"></span>
-    <div class="relative lg:col-span-6">
+    <div class="banner-utama relative lg:col-span-6">
     <p class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-lp-sky backdrop-blur"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>AGEN TOKO 24 JAM</p>
     <p class="font-display mt-3.5 text-2xl font-bold leading-tight text-white lg:text-4xl lg:leading-[1.15]">Tawar langsung, <span class="text-lp-sky">agen toko</span> yang menjawab.</p>
     <p class="mt-2.5 max-w-md text-sm leading-relaxed text-white/75">Setiap toko punya agen AI yang bernegosiasi di dalam pagar harga pemiliknya. Kamu menawar, agen membalas saat itu juga.</p>
@@ -335,7 +356,7 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
         @endif @endauth
     </div>
     </div>
-    <div class="relative mt-5 rounded-2xl bg-white p-3 text-slate-800 shadow-lg shadow-black/10 lg:col-span-6 lg:mt-0">
+    <div class="banner-kartu relative mt-5 rounded-2xl bg-white p-3 text-slate-800 shadow-lg shadow-black/10 lg:col-span-6 lg:mt-0">
         <div class="flex"><p id="hero-tawar" class="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-lp-sky/20 px-3 py-2 text-[13px] text-lp-deep transition-opacity duration-300">Kak, Runner X bisa <b class="tnum">Rp180.000</b>?</p></div>
         <div class="mt-1.5 flex"><p id="hero-agen" class="max-w-[85%] rounded-2xl rounded-bl-sm bg-lp-bg px-3 py-2 text-[13px] transition-opacity duration-300">Belum bisa segitu kak, saya kasih <b class="tnum">Rp215.000</b> ya.</p></div>
         <p id="hero-ketik" class="mt-1.5 hidden text-[11px] font-medium text-slate-400">Agen sedang mengetik…</p>
@@ -368,13 +389,13 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
 <div class="banner-slide relative overflow-hidden rounded-3xl bg-lp-sidebar p-5 text-white lg:grid lg:grid-cols-12 lg:items-center lg:gap-8 lg:p-8">
     <img src="{{ \App\Support\BannerGambar::ambil($gambarBanner) }}" data-banner-gambar="{{ $gambarBanner }}" alt="" aria-hidden="true" class="banner-gambar pointer-events-none absolute inset-0 h-full w-full object-cover">
     <span aria-hidden="true" class="banner-gradien pointer-events-none absolute inset-0"></span>
-    <div class="relative lg:col-span-6">
+    <div class="banner-utama relative lg:col-span-6">
         <p class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-lp-sky backdrop-blur"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>{{ $labelBanner }}</p>
         <p class="font-display mt-3.5 text-2xl font-bold leading-tight text-white lg:text-4xl lg:leading-[1.15]">{!! $judulBanner !!}</p>
         <p class="mt-2.5 max-w-md text-sm leading-relaxed text-white/75">{{ $isiBanner }}</p>
         <div class="mt-5"><a href="{{ $tautanBanner }}" class="btn-press inline-flex items-center gap-2 rounded-full bg-lp-sky px-6 py-3 text-sm font-bold text-lp-deep shadow-lg shadow-sky-400/25 transition hover:bg-white">{{ $tombolBanner }}</a></div>
     </div>
-    <div class="relative mt-5 rounded-2xl bg-white p-4 text-slate-800 shadow-lg shadow-black/10 lg:col-span-6 lg:mt-0">
+    <div class="banner-kartu relative mt-5 rounded-2xl bg-white p-4 text-slate-800 shadow-lg shadow-black/10 lg:col-span-6 lg:mt-0">
         <p class="font-display text-base font-bold text-lp-sidebar">{{ $kartuJudul }}</p>
         <p class="mt-1.5 text-[13px] leading-relaxed text-slate-600">{{ $kartuIsi }}</p>
         <p class="mt-3 border-t border-dashed border-slate-200 pt-3 text-[11px] font-semibold uppercase tracking-wide text-lp-deep">Geser untuk banner berikutnya</p>
@@ -382,7 +403,7 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
 </div>
 @endforeach
 </div>
-<div class="mt-2.5 flex items-center justify-center gap-1.5" role="tablist" aria-label="Pilih banner">
+<div class="mt-1 flex items-center justify-center gap-1.5" style="min-height:1.75rem" role="tablist" aria-label="Pilih banner">
     @for ($i = 0; $i < 5; $i++)
         <button type="button" class="titik-banner {{ $i === 0 ? 'aktif' : '' }}" data-banner-ke="{{ $i }}" aria-label="Banner {{ $i + 1 }}"></button>
     @endfor
