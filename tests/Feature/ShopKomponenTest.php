@@ -23,6 +23,21 @@ class ShopKomponenTest extends TestCase
             ->assertSee('Keranjang')->assertSee('Notifikasi')->assertSee('Akun')->assertSee('Pesanan');
     }
 
+    public function test_bar_bawah_beranimasi_pill_bergeser(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('id="bar-bawah"', false)
+            ->assertSee('id="pill-bar-bawah"', false)
+            ->assertSee('data-indeks-aktif="0"', false)
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('titik-bar-bawah', false)
+            ->assertSee('prefers-reduced-motion', false);
+        $this->actingAs(\App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail());
+        $this->get('/toko/pesanan')->assertOk()
+            ->assertSee('data-indeks-aktif="2"', false)
+            ->assertSee('translateX(200%)', false);
+    }
+
     public function test_toolbar_saringan_ringkas_hanya_saat_scroll(): void
     {
         $this->get('/')->assertOk()

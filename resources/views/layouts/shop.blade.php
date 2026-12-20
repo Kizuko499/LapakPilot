@@ -126,18 +126,71 @@
             <p class="text-[11px] leading-relaxed text-slate-400">Ditenagai LapakPilot. Agen AI tiap toko bisa membuat pesanan, keputusan sensitif selalu oleh pemilik.</p>
         </div>
     </footer>
-    <nav class="fixed bottom-0 left-1/2 z-10 flex w-full max-w-md -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        @foreach ($navBawah as [$url, $label, $aktif])
-            <a href="{{ $url }}" class="relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-xs {{ $aktif ? 'font-semibold text-lp-primary' : 'font-medium text-slate-400' }}">
-                @if ($aktif)<span class="absolute top-0 h-0.5 w-8 rounded-full bg-lp-primary"></span>@endif
-                @include('partials.ikon-menu', ['nama' => $namaIkonMenu[$label], 'class' => 'h-8 w-8' . ($aktif ? ' ring-2 ring-lp-primary' : ' opacity-70')])
-                {{ $bahasaEn ? $labelEn[$label] : $label }}
+    @php
+        $indeksAktifBawah = null;
+        foreach ($navBawah as $i => $n) {
+            if ($n[2]) { $indeksAktifBawah = $i; break; }
+        }
+    @endphp
+    <nav id="bar-bawah" data-indeks-aktif="{{ $indeksAktifBawah ?? '' }}" aria-label="Menu utama" class="bar-bawah fixed z-10 md:hidden">
+        <span id="pill-bar-bawah" class="pill-bar-bawah" aria-hidden="true" style="transform: translateX({{ ($indeksAktifBawah ?? 0) * 100 }}%);{{ $indeksAktifBawah === null ? ' opacity: 0;' : '' }}"></span>
+        @foreach ($navBawah as $i => [$url, $label, $aktif])
+            <a href="{{ $url }}" data-indeks-bar="{{ $i }}" @if ($aktif) aria-current="page" @endif class="item-bar-bawah {{ $aktif ? 'aktif' : '' }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikonToko[$label] !!}</svg>
+                <span>{{ $bahasaEn ? $labelEn[$label] : $label }}</span>
+                <span class="titik-bar-bawah" aria-hidden="true"></span>
                 @if ($label === 'Keranjang' && $isiKeranjang > 0)
-                    <span data-badge-keranjang class="tnum absolute top-1.5 right-1/2 translate-x-6 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
+                    <span data-badge-keranjang class="tnum badge-bar-bawah">{{ $isiKeranjang }}</span>
                 @endif
             </a>
         @endforeach
     </nav>
+    <script>
+    (function () {
+        var bar = document.getElementById('bar-bawah');
+        if (!bar) return;
+        var pill = document.getElementById('pill-bar-bawah');
+        var items = bar.querySelectorAll('[data-indeks-bar]');
+        var aktif = bar.dataset.indeksAktif === '' ? null : Number(bar.dataset.indeksAktif);
+        var kurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function geserKe(indeks) {
+            pill.style.opacity = '1';
+            pill.style.transform = 'translateX(' + (indeks * 100) + '%)';
+            items.forEach(function (item, i) {
+                item.classList.toggle('aktif', i === indeks);
+                if (i === indeks) item.setAttribute('aria-current', 'page');
+                else item.removeAttribute('aria-current');
+            });
+        }
+        try {
+            var sebelum = sessionStorage.getItem('lp-bar-indeks');
+            if (!kurangiGerak && aktif !== null && sebelum !== null && Number(sebelum) !== aktif) {
+                pill.style.transition = 'none';
+                pill.style.transform = 'translateX(' + (Number(sebelum) * 100) + '%)';
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () {
+                        pill.style.transition = '';
+                        bar.classList.add('meluncur');
+                        geserKe(aktif);
+                        setTimeout(function () { bar.classList.remove('meluncur'); }, 340);
+                    });
+                });
+            }
+            if (aktif !== null) sessionStorage.setItem('lp-bar-indeks', String(aktif));
+        } catch (e) {}
+        items.forEach(function (item) {
+            item.addEventListener('click', function (e) {
+                var tujuan = Number(item.dataset.indeksBar);
+                try { sessionStorage.setItem('lp-bar-indeks', String(tujuan)); } catch (err) {}
+                if (kurangiGerak || tujuan === aktif || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                bar.classList.add('meluncur');
+                geserKe(tujuan);
+                setTimeout(function () { window.location.href = item.href; }, 330);
+            });
+        });
+    })();
+    </script>
 </div>
     <div id="toast-keranjang" class="pointer-events-none fixed bottom-24 left-1/2 z-30 hidden -translate-x-1/2 rounded-full bg-lp-sidebar px-4 py-2.5 text-sm font-medium text-white shadow-lg md:bottom-8" role="status">Ditambahkan ke keranjang</div>
     <script>
