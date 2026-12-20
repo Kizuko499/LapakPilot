@@ -359,3 +359,65 @@ html.gelap .kotak-cari:focus-within {
     border-color: rgb(125 211 252 / 0.65) !important;
     box-shadow: 0 0 0 4px rgb(125 211 252 / 0.18), 0 10px 24px -14px rgb(37 99 235 / 0.8);
 }
+
+/* Sisa putih mode gelap: bar lengket saringan, garis pemisah, hover dan fokus
+   terang, lencana tint yang belum tertangani, ikon lingkaran menyilaukan.
+   Penyebab bar putih Notifikasi dan Pesanan adalah bg-lp-bg/95 yang belum
+   tertimpa aturan gelap. Penyebab garis putih Pengaturan adalah pemisah
+   divide Tailwind v4 menempel di anak bukan terakhir, sedangkan aturan lama
+   menarget saudara sesudah anak pertama, jadi garis bawah baris pertama tetap
+   slate-100 terang. */
+@layer base {
+    /* Warna garis bawaan gelap navy halus. Di layer base supaya kelas
+       utilitas border berwarna aksen tetap menang. */
+    html.gelap *, html.gelap ::before, html.gelap ::after {
+        border-color: rgb(125 211 252 / 0.14);
+    }
+}
+/* Pemisah divide semua warna jadi garis navy halus, termasuk baris pertama. */
+html.gelap [class*="divide-"] > :not(:last-child) {
+    border-color: var(--gelap-garis) !important;
+}
+/* Bar lengket saringan Notifikasi dan Pesanan: kaca gelap, bukan strip putih. */
+html.gelap .bg-lp-bg\/95 {
+    background: rgb(10 17 34 / 0.78) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+    border-bottom: 1px solid rgb(125 211 252 / 0.12);
+    box-shadow: 0 14px 30px -20px rgb(0 0 0 / 0.75);
+}
+html.gelap .bg-lp-bg\/60 { background: rgb(13 22 40 / 0.65) !important; }
+/* Hover dan fokus yang sebelumnya menyala terang. */
+html.gelap .hover\:bg-lp-bg:hover, html.gelap .focus\:bg-white:focus,
+html.gelap .hover\:bg-lp-sky\/10:hover, html.gelap .hover\:bg-lp-sky\/20:hover,
+html.gelap .hover\:bg-lp-sky\/30:hover, html.gelap .hover\:bg-lp-sky\/35:hover,
+html.gelap .hover\:bg-lp-sky\/40:hover, html.gelap .hover\:bg-lp-sky\/45:hover {
+    background: linear-gradient(165deg, #263c6b, #1d2f52) !important;
+}
+/* Lencana tint biru langit dan hijau yang belum tertangani jadi kaca gelap. */
+html.gelap .bg-lp-sky\/10, html.gelap .bg-lp-sky\/30,
+html.gelap .bg-lp-sky\/35, html.gelap .bg-lp-sky\/45 {
+    background-color: rgb(125 211 252 / 0.16) !important;
+    box-shadow: inset 0 0 0 1px rgb(125 211 252 / 0.28);
+}
+html.gelap .bg-lp-green\/10, html.gelap .bg-lp-green\/15, html.gelap .bg-lp-green\/25,
+html.gelap .bg-lp-green\/30, html.gelap .bg-lp-green\/40, html.gelap .bg-lp-positif\/10 {
+    background-color: rgb(74 222 128 / 0.16) !important;
+    box-shadow: inset 0 0 0 1px rgb(74 222 128 / 0.3);
+}
+/* Pill Bandingkan di pojok gambar produk: kaca gelap, bukan putih menyilaukan.
+   Gaya inline di partial ditimpa khusus mode gelap. */
+html.gelap .label-bandingkan {
+    background: rgb(13 22 40 / 0.85) !important;
+    color: var(--gelap-aksen) !important;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+html.gelap .ring-slate-200 { --tw-ring-color: rgb(125 211 252 / 0.25) !important; }
+/* Ikon lingkaran lebih diredupkan supaya tidak menyilaukan di latar navy,
+   knob saklar dilembutkan dari putih murni. */
+html.gelap .ikon-lingkaran {
+    filter: brightness(0.78) saturate(0.9) contrast(0.96);
+    box-shadow: 0 0 0 1px rgb(125 211 252 / 0.2), 0 6px 16px -8px rgb(0 0 0 / 0.8);
+}
+html.gelap [role="switch"] .bg-white { background-color: #dbeafe !important; }
