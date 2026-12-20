@@ -577,7 +577,7 @@ class ShopController extends Controller {
         ][$data['metode']];
         $sisa = array_diff_key(session('cart', []), array_flip(array_map(fn ($it) => $it['product']->id, $items)));
         session(['cart' => $sisa]);
-        session()->forget('cart_pilih');
+        session()->forget(['cart_pilih', 'kupon_pilihan']);
         session(['buyer_name' => $data['buyer_name']]);
         return redirect('/toko/pesanan?nama=' . urlencode($data['buyer_name']))
             ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Total ongkir Rp' . number_format($totalOngkir, 0, ',', '.') . ($user?->city ? ' terdeteksi otomatis dari kota profilmu' : '') . ', dibayar ' . $labelMetode . '. Petunjuk pembayaran dikirim sesudah pesanan dibuat.');
@@ -821,9 +821,17 @@ class ShopController extends Controller {
             }
             try { $aktivitas = \App\Models\AktivitasKeamanan::where('user_id', $user->id)->latest()->limit(8)->get(); } catch (\Throwable) {}
         }
+        $kontakPending = collect();
+        if ($user) {
+            try {
+                $kontakPending = \App\Models\PerubahanKontak::where('user_id', $user->id)
+                    ->whereNull('disetujui_at')->where('kedaluwarsa_at', '>', now())->latest()->get();
+            } catch (\Throwable) {}
+        }
         return view('shop.pengaturan-keamanan', ['store' => null, 'user' => $user,
             'sesi' => $sesi, 'aktivitas' => $aktivitas, 'sesiIni' => $request->session()->getId(),
             'sesiTersedia' => $sesiTersedia, 'driverSesi' => $driverSesi,
+            'kontakPending' => $kontakPending, 'mailerAktif' => $this->mailerAktif(),
             'secretPending' => ($user && $user->two_factor_secret && ! $user->two_factor_confirmed_at) ? $user->two_factor_secret : null]);
     }
     private function labelPerangkat(?string $ua): string {
@@ -926,6 +934,226 @@ class ShopController extends Controller {
         \App\Models\AktivitasKeamanan::catat($user, 'Verifikasi dua langkah dinonaktifkan', $request);
         return back()->with('sukses', 'Verifikasi dua langkah dinonaktifkan.');
     }
+    /** Pengirim email benar benar aktif hanya bila mailer bukan log atau array. */
+    private function mailerAktif(): bool {
+        return ! in_array((string) config('mail.default', 'log'), ['log', 'array', ''], true);
+    }
+
+    /**
+     * Fondasi persetujuan email untuk tambah atau ganti email dan nomor.
+     * Perubahan tidak langsung berlaku: tercatat menunggu persetujuan lewat
+     * tautan yang hanya dikirim ke email yang sah. Selama pengirim email
+     * belum aktif, statusnya jujur menunggu pengirim aktif dan tidak ada
+     * klaim email terkirim. Token tidak pernah ditampilkan di halaman.
+     */
+    public function mintaUbahKontak(Request $request) {
+        $data = $request->validate([
+            'jenis' => ['required', 'in:email,nomor,verifikasi_email'],
+            'nilai' => ['nullable', 'string', 'max:120'],
+            'sandi' => ['required', 'string'],
+        ]);
+        $user = auth()->user();
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi'], $user->password)) {
+            return back()->withErrors(['sandi' => 'Kata sandi tidak cocok, permintaan tidak dibuat.']);
+        }
+        $jenis = $data['jenis'];
+        if ($jenis === 'verifikasi_email') {
+            if (! $user->email) return back()->withErrors(['nilai' => 'Akun ini belum punya email. Tambahkan email dulu.']);
+            if ($user->email_verified_at) return back()->with('sukses', 'Emailmu sudah terverifikasi.');
+            $nilaiBaru = $user->email;
+            $emailTujuan = $user->email;
+        } elseif ($jenis === 'email') {
+            $nilaiBaru = strtolower(trim((string) $data['nilai']));
+            if (! filter_var($nilaiBaru, FILTER_VALIDATE_EMAIL)) {
+                return back()->withErrors(['nilai' => 'Format email baru tidak valid.']);
+            }
+            if ($nilaiBaru === strtolower((string) $user->email)) {
+                return back()->withErrors(['nilai' => 'Email baru sama dengan email sekarang.']);
+            }
+            if (\App\Models\User::where('email', $nilaiBaru)->whereKeyNot($user->id)->exists()) {
+                return back()->withErrors(['nilai' => 'Email itu sudah dipakai akun lain.']);
+            }
+            // Persetujuan diminta ke email lama yang sah, atau ke email baru
+            // bila akun belum punya email sama sekali.
+            $emailTujuan = $user->email ?: $nilaiBaru;
+        } else {
+            $nilaiBaru = \App\Support\NomorIndonesia::normalisasi($data['nilai'] ?? null);
+            if (! \App\Support\NomorIndonesia::valid($nilaiBaru)) {
+                return back()->withErrors(['nilai' => 'Nomor harus format Indonesia, misalnya 081234567890 atau +6281234567890.']);
+            }
+            if ($nilaiBaru === $user->phone) {
+                return back()->withErrors(['nilai' => 'Nomor baru sama dengan nomor sekarang.']);
+            }
+            if (\App\Models\User::where('phone', $nilaiBaru)->whereKeyNot($user->id)->exists()) {
+                return back()->withErrors(['nilai' => 'Nomor itu sudah dipakai akun lain.']);
+            }
+            if (! $user->email) {
+                return back()->withErrors(['nilai' => 'Tambahkan dan setujui email dulu, persetujuan nomor dikirim lewat email.']);
+            }
+            $emailTujuan = $user->email;
+        }
+        // Permintaan lama sejenis dibatalkan supaya hanya satu tautan berlaku.
+        \App\Models\PerubahanKontak::where('user_id', $user->id)->where('jenis', $jenis)
+            ->whereNull('disetujui_at')->delete();
+        $token = \Illuminate\Support\Str::random(64);
+        $permintaan = \App\Models\PerubahanKontak::create([
+            'user_id' => $user->id, 'jenis' => $jenis, 'nilai_baru' => $nilaiBaru,
+            'email_tujuan' => $emailTujuan, 'token_hash' => hash('sha256', $token),
+            'status_kirim' => 'menunggu', 'kedaluwarsa_at' => now()->addHour(),
+        ]);
+        $tautan = url('/toko/pengaturan/keamanan/kontak/setujui/' . $token);
+        $isi = "Halo {$user->name},\n\n"
+            . "Ada permintaan {$permintaan->labelJenis()} di akun LapakPilot kamu menjadi {$nilaiBaru}.\n"
+            . "Bila ini benar kamu, setujui lewat tautan berikut sebelum "
+            . $permintaan->kedaluwarsa_at->translatedFormat('d M Y H:i') . " WIB:\n{$tautan}\n\n"
+            . "Bila bukan kamu, abaikan email ini dan segera ganti kata sandimu. Tautan hanya berlaku sekali.";
+        if ($this->mailerAktif()) {
+            try {
+                \Illuminate\Support\Facades\Mail::raw($isi, function ($m) use ($emailTujuan, $permintaan) {
+                    $m->to($emailTujuan)->subject('Persetujuan ' . $permintaan->labelJenis() . ' LapakPilot');
+                });
+                $permintaan->update(['status_kirim' => 'terkirim']);
+            } catch (\Throwable) {
+                $permintaan->update(['status_kirim' => 'gagal']);
+            }
+        } else {
+            // Fondasi persiapan: pengirim email belum aktif, jadi tautan tidak
+            // diklaim terkirim dan tidak ditampilkan di halaman mana pun.
+            $permintaan->update(['status_kirim' => 'menunggu_smtp']);
+        }
+        \App\Models\AktivitasKeamanan::catat($user, 'Permintaan ' . $permintaan->labelJenis() . ' dibuat, menunggu persetujuan email', $request);
+        $pesan = match ($permintaan->status_kirim) {
+            'terkirim' => 'Permintaan tercatat. Email persetujuan dikirim ke ' . $emailTujuan . ', perubahan berlaku sesudah kamu menyetujui lewat tautan di email itu sebelum kedaluwarsa 1 jam.',
+            'gagal' => 'Permintaan tercatat menunggu persetujuan, tetapi email persetujuan gagal dikirim dari server. Coba lagi nanti, perubahan belum berlaku.',
+            default => 'Permintaan tercatat menunggu persetujuan. Pengirim email LapakPilot belum aktif, jadi email persetujuan belum terkirim dan perubahan belum berlaku sampai pengirim email aktif dan kamu menyetujui lewat tautannya.',
+        };
+        return back()->with('sukses', $pesan);
+    }
+
+    public function batalUbahKontak(Request $request, int $id) {
+        $permintaan = \App\Models\PerubahanKontak::where('user_id', auth()->id())->find($id);
+        if ($permintaan && ! $permintaan->disetujui_at) {
+            $permintaan->delete();
+            \App\Models\AktivitasKeamanan::catat(auth()->user(), 'Permintaan perubahan kontak dibatalkan', $request);
+            return back()->with('sukses', 'Permintaan perubahan kontak dibatalkan, tautan persetujuannya tidak berlaku lagi.');
+        }
+        return back()->withErrors(['nilai' => 'Permintaan itu tidak ditemukan atau sudah disetujui.']);
+    }
+
+    /** Halaman konfirmasi dari tautan email. GET tidak mengubah apa pun. */
+    public function setujuiKontakForm(Request $request, string $token) {
+        $permintaan = \App\Models\PerubahanKontak::where('token_hash', hash('sha256', $token))->first();
+        if (! auth()->check()) {
+            session(['url.intended' => $request->fullUrl()]);
+            return redirect('/toko/masuk')->with('sukses', 'Masuk dulu dengan akun yang sama, lalu tautan persetujuan ini dilanjutkan.');
+        }
+        if (! $permintaan || $permintaan->user_id !== auth()->id()) abort(403);
+        return view('shop.setujui-kontak', ['store' => null, 'permintaan' => $permintaan, 'token' => $token]);
+    }
+
+    public function setujuiKontak(Request $request, string $token) {
+        $permintaan = \App\Models\PerubahanKontak::where('token_hash', hash('sha256', $token))->first();
+        if (! $permintaan || $permintaan->user_id !== auth()->id()) abort(403);
+        if (! $permintaan->masihBerlaku()) {
+            return redirect('/toko/pengaturan/keamanan')
+                ->withErrors(['nilai' => 'Tautan persetujuan sudah kedaluwarsa atau sudah dipakai. Buat permintaan baru dari halaman Keamanan akun.']);
+        }
+        $user = auth()->user();
+        if ($permintaan->jenis === 'email') {
+            if (\App\Models\User::where('email', $permintaan->nilai_baru)->whereKeyNot($user->id)->exists()) {
+                return redirect('/toko/pengaturan/keamanan')->withErrors(['nilai' => 'Email baru sudah dipakai akun lain, perubahan tidak diterapkan.']);
+            }
+            // Disetujui dari email lama, email baru sendiri belum terverifikasi.
+            $user->forceFill(['email' => $permintaan->nilai_baru, 'email_verified_at' => null])->save();
+        } elseif ($permintaan->jenis === 'nomor') {
+            if (\App\Models\User::where('phone', $permintaan->nilai_baru)->whereKeyNot($user->id)->exists()) {
+                return redirect('/toko/pengaturan/keamanan')->withErrors(['nilai' => 'Nomor baru sudah dipakai akun lain, perubahan tidak diterapkan.']);
+            }
+            $user->forceFill(['phone' => $permintaan->nilai_baru])->save();
+        } else {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+        $permintaan->update(['disetujui_at' => now()]);
+        \App\Models\AktivitasKeamanan::catat($user, $permintaan->labelJenis() . ' disetujui lewat email', $request);
+        return redirect('/toko/pengaturan/keamanan')->with('sukses',
+            $permintaan->jenis === 'verifikasi_email'
+                ? 'Emailmu sekarang terverifikasi.'
+                : $permintaan->labelJenis() . ' berhasil diterapkan sesudah persetujuan email.');
+    }
+
+    /** Unduh data akun sendiri sebagai JSON, sesudah konfirmasi kata sandi. */
+    public function unduhDataAkun(Request $request) {
+        $data = $request->validate(['sandi' => ['required', 'string']]);
+        $user = auth()->user();
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi'], $user->password)) {
+            return back()->withErrors(['sandi' => 'Kata sandi tidak cocok, data tidak diunduh.']);
+        }
+        $isi = [
+            'diunduh_pada' => now()->toIso8601String(),
+            'profil' => ['nama' => $user->name, 'email' => $user->email,
+                'email_terverifikasi' => (bool) $user->email_verified_at, 'nomor' => $user->phone,
+                'kota' => $user->city, 'alamat' => $user->address, 'peran' => $user->role,
+                'bergabung' => $user->created_at?->toIso8601String()],
+            'pesanan' => Order::with(['product', 'store'])->where('user_id', $user->id)->latest()->get()
+                ->map(fn ($o) => ['id' => $o->id, 'produk' => $o->product->name ?? null,
+                    'toko' => $o->store->name ?? null, 'jumlah' => $o->qty, 'total' => $o->final_price,
+                    'status' => $o->status, 'tanggal' => $o->created_at?->toIso8601String()])->all(),
+            'ulasan' => \App\Models\Review::where('user_id', $user->id)->latest()->get()
+                ->map(fn ($r) => ['produk_id' => $r->product_id, 'rating' => $r->rating, 'isi' => $r->body,
+                    'tanggal' => $r->created_at?->toIso8601String()])->all(),
+            'wishlist' => \App\Models\Wishlist::with('product')->where('user_id', $user->id)->get()
+                ->map(fn ($w) => $w->product->name ?? null)->filter()->values()->all(),
+            'alamat_tersimpan' => \App\Models\Alamat::where('user_id', $user->id)->get()
+                ->map(fn ($a) => ['label' => $a->label ?? null, 'alamat' => $a->alamat, 'kota' => $a->kota])->all(),
+            'aktivitas_keamanan' => \App\Models\AktivitasKeamanan::where('user_id', $user->id)->latest()->limit(50)->get()
+                ->map(fn ($a) => ['jenis' => $a->jenis, 'ip' => $a->ip_address,
+                    'tanggal' => $a->created_at?->toIso8601String()])->all(),
+        ];
+        \App\Models\AktivitasKeamanan::catat($user, 'Data akun diunduh', $request);
+        return response()->streamDownload(function () use ($isi) {
+            echo json_encode($isi, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        }, 'lapakpilot-data-akun.json', ['Content-Type' => 'application/json']);
+    }
+
+    /**
+     * Hapus akun pembeli: data pribadi dianonimkan dan sesi diakhiri.
+     * Catatan pesanan toko tetap ada tanpa nama pembeli, supaya riwayat
+     * penjualan toko tidak rusak. Akun penjual tidak bisa dihapus dari sini.
+     */
+    public function hapusAkun(Request $request) {
+        $data = $request->validate(['sandi' => ['required', 'string'], 'konfirmasi' => ['required', 'string']]);
+        $user = auth()->user();
+        if ($user->penjual() || $user->store_id) {
+            return back()->withErrors(['konfirmasi' => 'Akun penjual yang punya toko tidak bisa dihapus dari sini, supaya data toko dan pesanan pembeli tidak rusak.']);
+        }
+        if (! \Illuminate\Support\Facades\Hash::check($data['sandi'], $user->password)
+            || strtoupper(trim($data['konfirmasi'])) !== 'HAPUS') {
+            return back()->withErrors(['konfirmasi' => 'Kata sandi tidak cocok atau kata konfirmasi bukan HAPUS. Akun tidak dihapus.']);
+        }
+        DB::transaction(function () use ($user) {
+            \App\Models\Wishlist::where('user_id', $user->id)->delete();
+            \App\Models\PeringatanProduk::where('user_id', $user->id)->delete();
+            \App\Models\Alamat::where('user_id', $user->id)->delete();
+            \App\Models\PerubahanKontak::where('user_id', $user->id)->delete();
+            Order::where('user_id', $user->id)->update(['buyer_name' => 'Akun dihapus']);
+            \App\Models\Review::where('user_id', $user->id)->update(['buyer_name' => 'Akun dihapus']);
+            try { DB::table('sessions')->where('user_id', $user->id)->delete(); } catch (\Throwable) {}
+            $user->forceFill([
+                'name' => 'Akun dihapus',
+                'email' => 'dihapus-' . $user->id . '@hapus.lapakpilot.invalid',
+                'email_verified_at' => null, 'phone' => null, 'city' => null, 'address' => null,
+                'avatar' => null, 'preferences' => null,
+                'password' => \Illuminate\Support\Str::random(40),
+                'two_factor_secret' => null, 'two_factor_recovery_codes' => null,
+                'two_factor_confirmed_at' => null,
+            ])->save();
+        });
+        \Illuminate\Support\Facades\Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        return redirect('/')->with('sukses', 'Akunmu sudah dihapus. Data pribadi dianonimkan dan kamu sudah keluar.');
+    }
+
     public function pengaturanBahasa() {
         return view('shop.pengaturan-bahasa', ['store' => null, 'pref' => $this->preferensi()]);
     }

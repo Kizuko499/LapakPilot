@@ -9,9 +9,17 @@
         'ai_keranjang' => 'M3 4h2l2.4 11.2a1.5 1.5 0 001.5 1.2h7.9a1.5 1.5 0 001.5-1.2L20 8H6M9.5 20h.01M17 20h.01',
         'ai_nego' => 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z',
         'ai_peringatan_harga' => 'M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0',
+        'ai_bandingkan_produk' => 'M8 3v18M8 3L5 6M8 3l3 3M16 21V3M16 21l3-3M16 21l-3-3',
+        'ai_paket_hemat' => 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
+        'ai_baca_ulasan' => 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z',
+        'ai_ingatkan_ulasan' => 'M12 20s-7-4.3-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.7-9 9-9 9zM9 12h6M12 9v6',
+        'ai_ringkasan_checkout' => 'M5 3h14v18l-2.3-1.6L14.4 21l-2.4-1.6L9.6 21l-2.3-1.6L5 21zM9 8h6M9 12h6',
+        'ai_wishlist' => 'M12 20s-7-4.3-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.7-9 9-9 9z',
+        'ai_kupon_promo' => 'M3 9V7a2 2 0 012-2h14a2 2 0 012 2v2a3 3 0 000 6v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a3 3 0 000-6zM13 5v2M13 11v2M13 17v2',
+        'ai_batal_pesanan' => 'M12 21a9 9 0 100-18 9 9 0 000 18zM9 9l6 6M15 9l-6 6',
     ];
     $mode = [
-        ['tertentu', 'Minta izin untuk aksi tertentu', 'Asisten meminta persetujuan di chat sebelum aksi yang mengubah data, seperti memasukkan ke keranjang, memulai nego, dan menyimpan peringatan harga.'],
+        ['tertentu', 'Minta izin untuk aksi tertentu', 'Asisten meminta persetujuan di chat sebelum aksi yang mengubah data, seperti memasukkan ke keranjang, mengelola wishlist, memakai kupon, memulai nego, menyimpan peringatan harga, dan membatalkan pesanan.'],
         ['selalu', 'Selalu minta izin', 'Asisten meminta persetujuan di chat sebelum setiap aksi, termasuk mencari produk dan membaca riwayat pesananmu.'],
     ];
 @endphp

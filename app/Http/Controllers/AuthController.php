@@ -50,15 +50,44 @@ class AuthController extends Controller
         return view('auth.penjual-masuk', ['store' => Store::firstOrFail()]);
     }
 
+    /** Kunci sementara sesudah 5 percobaan masuk gagal beruntun per identitas dan IP. */
+    private function kunciMasuk(string $identitas, Request $request): string
+    {
+        return 'masuk-gagal:' . hash('sha256', strtolower(trim($identitas)) . '|' . $request->ip());
+    }
+    private function terlaluBanyakGagal(string $identitas, Request $request): bool
+    {
+        return \Illuminate\Support\Facades\RateLimiter::tooManyAttempts($this->kunciMasuk($identitas, $request), 5);
+    }
+    private function catatGagalMasuk(string $identitas, Request $request): void
+    {
+        \Illuminate\Support\Facades\RateLimiter::hit($this->kunciMasuk($identitas, $request), 900);
+        $user = User::where('email', strtolower(trim($identitas)))
+            ->orWhere('phone', \App\Support\NomorIndonesia::normalisasi($identitas))->first();
+        if ($user) \App\Models\AktivitasKeamanan::catat($user, 'Percobaan masuk gagal', $request);
+    }
+    private function pesanTerkunci(string $identitas, Request $request): string
+    {
+        $detik = \Illuminate\Support\Facades\RateLimiter::availableIn($this->kunciMasuk($identitas, $request));
+        return 'Terlalu banyak percobaan masuk gagal. Akun dikunci sementara, coba lagi sekitar '
+            . max(1, (int) ceil($detik / 60)) . ' menit lagi.';
+    }
+
     public function sellerLogin(Request $request)
     {
         $data = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
+        $data['email'] = strtolower(trim($data['email']));
+        if ($this->terlaluBanyakGagal($data['email'], $request)) {
+            return back()->withErrors(['email' => $this->pesanTerkunci($data['email'], $request)])->onlyInput('email');
+        }
         if (! Auth::attempt($data, $request->boolean('remember'))) {
+            $this->catatGagalMasuk($data['email'], $request);
             return back()->withErrors(['email' => 'Email atau kata sandi salah.'])->onlyInput('email');
         }
+        \Illuminate\Support\Facades\RateLimiter::clear($this->kunciMasuk($data['email'], $request));
         $request->session()->regenerate();
         if (! auth()->user()->penjual()) {
             $nama = auth()->user()->name;
@@ -100,10 +129,16 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
         $identitas = trim($data['identitas']);
-        $user = User::where('email', $identitas)->orWhere('phone', $identitas)->first();
+        if ($this->terlaluBanyakGagal($identitas, $request)) {
+            return back()->withErrors(['identitas' => $this->pesanTerkunci($identitas, $request)])->onlyInput('identitas');
+        }
+        $user = User::where('email', strtolower($identitas))
+            ->orWhere('phone', \App\Support\NomorIndonesia::normalisasi($identitas))->first();
         if (! $user || ! Hash::check($data['password'], $user->password)) {
+            $this->catatGagalMasuk($identitas, $request);
             return back()->withErrors(['identitas' => 'Email, nomor WhatsApp, atau kata sandi salah.'])->onlyInput('identitas');
         }
+        \Illuminate\Support\Facades\RateLimiter::clear($this->kunciMasuk($identitas, $request));
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
         $tujuanAwal = $user->penjual() ? '/konsol' : '/';
@@ -141,11 +176,22 @@ class AuthController extends Controller
 
     public function buyerRegister(Request $request)
     {
+        // Email wajib valid dan unik. Nomor opsional, tetapi bila diisi harus
+        // format Indonesia dan belum dipakai akun lain karena bisa untuk masuk.
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+            'phone' => \App\Support\NomorIndonesia::normalisasi($request->input('phone')),
+        ]);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'email' => ['required', 'email', 'max:120', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'regex:/^08\d{8,12}$/', 'unique:users,phone'],
             'password' => ['required', 'string', 'confirmed', \Illuminate\Validation\Rules\Password::min(10)->numbers()],
+        ], [
+            'email.required' => 'Email wajib diisi saat pendaftaran.',
+            'email.unique' => 'Email itu sudah dipakai akun lain.',
+            'phone.regex' => 'Nomor harus format Indonesia, misalnya 081234567890 atau +6281234567890.',
+            'phone.unique' => 'Nomor itu sudah dipakai akun lain.',
         ]);
         $user = User::create([
             'name' => $data['name'],
@@ -230,6 +276,9 @@ class AuthController extends Controller
         $data = $request->validate(['kode' => ['required', 'string']]);
         $user = User::find(session('dua_faktor_user'));
         if (! $user) return redirect('/toko/masuk');
+        if ($this->terlaluBanyakGagal('2fa:' . $user->id, $request)) {
+            return back()->withErrors(['kode' => $this->pesanTerkunci('2fa:' . $user->id, $request)]);
+        }
         $kode = trim($data['kode']);
         $hash = hash('sha256', strtoupper($kode));
         $pemulihan = $user->two_factor_recovery_codes ?? [];
@@ -238,9 +287,11 @@ class AuthController extends Controller
         } elseif (in_array($hash, $pemulihan, true)) {
             $user->forceFill(['two_factor_recovery_codes' => array_values(array_diff($pemulihan, [$hash]))])->save();
         } else {
+            \Illuminate\Support\Facades\RateLimiter::hit($this->kunciMasuk('2fa:' . $user->id, $request), 900);
             \App\Models\AktivitasKeamanan::catat($user, 'Kode verifikasi dua langkah salah', $request);
             return back()->withErrors(['kode' => 'Kode tidak cocok. Coba kode authenticator terbaru atau kode pemulihan.']);
         }
+        \Illuminate\Support\Facades\RateLimiter::clear($this->kunciMasuk('2fa:' . $user->id, $request));
         $tujuan = session('dua_faktor_tujuan', '/'); $pesan = session('dua_faktor_pesan', 'Selamat datang kembali.');
         session()->forget(['dua_faktor_user', 'dua_faktor_tujuan', 'dua_faktor_pesan']);
         Auth::login($user);

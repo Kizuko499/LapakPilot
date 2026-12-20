@@ -38,7 +38,7 @@
     <div class="grid grid-cols-2 gap-3">
         <label class="block">
             <span class="text-sm font-medium text-lp-ink">Kata sandi</span>
-            <input type="password" name="password" required placeholder="Minimal 8 karakter" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+            <input type="password" name="password" required placeholder="Minimal 10 karakter dan ada angka" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
         </label>
         <label class="block">
             <span class="text-sm font-medium text-lp-ink">Ulangi kata sandi</span>

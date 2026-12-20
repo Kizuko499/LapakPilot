@@ -3,15 +3,20 @@
 @include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Keamanan akun</p>
 @auth
-<div class="mt-4 grid gap-3 sm:grid-cols-3">
+<div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
     <div class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="text-xs font-medium text-slate-500">Email masuk</p>
-        <p class="mt-1 truncate text-sm font-semibold text-lp-ink">{{ $user->email }}</p>
+        <p class="mt-1 truncate text-sm font-semibold text-lp-ink">{{ $user->email ?: 'Belum ada email' }}</p>
         @if ($user->email_verified_at)
             <p class="mt-1 text-xs font-medium text-emerald-600">Sudah terverifikasi</p>
         @else
-            <p class="mt-1 text-xs font-medium text-lp-deep">Belum terverifikasi. LapakPilot belum mengirim email verifikasi, status ditampilkan apa adanya.</p>
+            <p class="mt-1 text-xs font-medium text-lp-deep">Belum terverifikasi. Persetujuan lewat email disiapkan sebagai fondasi, pengirim email belum aktif.</p>
         @endif
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-white p-4">
+        <p class="text-xs font-medium text-slate-500">Nomor WhatsApp</p>
+        <p class="mt-1 truncate text-sm font-semibold text-lp-ink">{{ $user->phone ?: 'Belum ada nomor' }}</p>
+        <p class="mt-1 text-xs text-slate-500">{{ $user->phone ? 'Bisa dipakai untuk masuk. Ganti nomor menunggu persetujuan email.' : 'Opsional. Tambahkan nomor menunggu persetujuan email.' }}</p>
     </div>
     <div class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="text-xs font-medium text-slate-500">Verifikasi dua langkah</p>
@@ -47,6 +52,46 @@
 </div>
 @endif
 @if ($errors->any())<p class="mt-4 rounded-xl bg-lp-bg px-3 py-2.5 text-sm font-medium text-lp-deep">{{ $errors->first() }}</p>@endif
+<section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
+    <p class="font-display text-base font-semibold text-lp-ink">Email dan nomor</p>
+    <p class="mt-1 text-xs leading-relaxed text-slate-500">Tambah atau ganti email dan nomor tidak langsung berlaku. Permintaan tercatat menunggu persetujuan lewat tautan yang hanya dikirim ke email yang sah, tokennya tidak ditampilkan di halaman ini.
+    @unless ($mailerAktif ?? false)<span class="font-semibold text-lp-deep">Pengirim email LapakPilot belum aktif, jadi ini fondasi persiapan: email persetujuan belum terkirim dan perubahan tetap menunggu sampai pengirim aktif.</span>@endunless</p>
+    @foreach ($kontakPending ?? [] as $pending)
+    <div class="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-lp-sky/10 px-3.5 py-3 text-sm">
+        <span class="min-w-0 flex-1">
+            <span class="block font-semibold text-lp-ink">{{ $pending->labelJenis() }} ke {{ $pending->nilai_baru }}</span>
+            <span class="block text-xs text-slate-500">Status: menunggu persetujuan email ke {{ $pending->email_tujuan }}, kedaluwarsa {{ $pending->kedaluwarsa_at->translatedFormat('d M Y H:i') }} WIB.
+            {{ $pending->status_kirim === 'terkirim' ? 'Email persetujuan sudah dikirim.' : ($pending->status_kirim === 'gagal' ? 'Email persetujuan gagal dikirim dari server.' : 'Menunggu pengirim email aktif, email belum terkirim.') }}</span>
+        </span>
+        <form method="POST" action="/toko/pengaturan/keamanan/kontak/{{ $pending->id }}/batal">@csrf
+            <button class="btn-press shrink-0 rounded-xl border border-lp-primary px-3 py-2 text-xs font-semibold text-lp-deep hover:bg-lp-sky/15">Batalkan permintaan</button>
+        </form>
+    </div>
+    @endforeach
+    <div class="mt-4 grid gap-4 md:grid-cols-2">
+        <form method="POST" action="/toko/pengaturan/keamanan/kontak" class="space-y-2.5">@csrf
+            <input type="hidden" name="jenis" value="email">
+            <label class="block"><span class="text-xs font-medium text-slate-500">{{ $user->email ? 'Email baru' : 'Tambahkan email' }}</span>
+                <input type="email" name="nilai" required placeholder="nama@email.com" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary"></label>
+            <input type="password" name="sandi" required autocomplete="current-password" placeholder="Kata sandi akun" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary">
+            <button class="btn-press w-full rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-lp-deep">{{ $user->email ? 'Minta Persetujuan Ganti Email' : 'Minta Persetujuan Tambah Email' }}</button>
+        </form>
+        <form method="POST" action="/toko/pengaturan/keamanan/kontak" class="space-y-2.5">@csrf
+            <input type="hidden" name="jenis" value="nomor">
+            <label class="block"><span class="text-xs font-medium text-slate-500">{{ $user->phone ? 'Nomor WhatsApp baru' : 'Tambahkan nomor WhatsApp' }}</span>
+                <input name="nilai" required inputmode="tel" placeholder="081234567890" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary"></label>
+            <input type="password" name="sandi" required autocomplete="current-password" placeholder="Kata sandi akun" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary">
+            <button class="btn-press w-full rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-lp-deep">{{ $user->phone ? 'Minta Persetujuan Ganti Nomor' : 'Minta Persetujuan Tambah Nomor' }}</button>
+        </form>
+    </div>
+    @if ($user->email && ! $user->email_verified_at)
+    <form method="POST" action="/toko/pengaturan/keamanan/kontak" class="mt-4 flex flex-wrap gap-2">@csrf
+        <input type="hidden" name="jenis" value="verifikasi_email">
+        <input type="password" name="sandi" required autocomplete="current-password" placeholder="Kata sandi untuk verifikasi email" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary">
+        <button class="btn-press shrink-0 rounded-xl border border-lp-primary px-4 py-2.5 text-sm font-semibold text-lp-deep hover:bg-lp-sky/15">Minta Verifikasi Email</button>
+    </form>
+    @endif
+</section>
 <div class="mt-6 grid gap-6 lg:grid-cols-2">
 <section class="rounded-2xl border border-slate-200 bg-white p-5">
     <p class="font-display text-base font-semibold text-lp-ink">Ubah kata sandi</p>
@@ -136,7 +181,26 @@
     </div>
 </section>
 </div>
-<p class="mt-4 text-xs leading-relaxed text-slate-400">Keputusan sensitif toko seperti refund selalu menunggu persetujuan pemilik, bukan agen. Kode pemulihan disimpan sebagai hash, kunci authenticator tersimpan terenkripsi.</p>
+<div class="mt-6 grid gap-6 lg:grid-cols-2">
+<section class="rounded-2xl border border-slate-200 bg-white p-5">
+    <p class="font-display text-base font-semibold text-lp-ink">Unduh data akun</p>
+    <p class="mt-1 text-xs leading-relaxed text-slate-500">File JSON berisi profil, pesanan, ulasan, wishlist, alamat tersimpan, dan aktivitas keamanan akunmu sendiri.</p>
+    <form method="POST" action="/toko/pengaturan/keamanan/unduh-data" class="mt-4 flex gap-2">@csrf
+        <input type="password" name="sandi" required autocomplete="current-password" placeholder="Kata sandi akun" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary">
+        <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-lp-deep">Unduh Data</button>
+    </form>
+</section>
+<section class="rounded-2xl border border-slate-200 bg-white p-5">
+    <p class="font-display text-base font-semibold text-lp-ink">Hapus akun</p>
+    <p class="mt-1 text-xs leading-relaxed text-slate-500">Data pribadi dianonimkan, wishlist dan alamat dihapus, semua sesi diakhiri. Catatan pesanan toko tetap ada tanpa namamu. Akun penjual yang punya toko tidak bisa dihapus dari sini.</p>
+    <form method="POST" action="/toko/pengaturan/keamanan/hapus-akun" class="mt-4 space-y-2.5" onsubmit="return confirm('Hapus akun ini? Tindakan ini tidak bisa dibatalkan.')">@csrf
+        <input type="password" name="sandi" required autocomplete="current-password" placeholder="Kata sandi akun" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary">
+        <input name="konfirmasi" required placeholder="Ketik HAPUS untuk konfirmasi" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-lp-primary">
+        <button class="btn-press w-full rounded-xl border border-lp-primary px-4 py-2.5 text-sm font-semibold text-lp-deep hover:bg-lp-sky/15">Hapus Akun Saya</button>
+    </form>
+</section>
+</div>
+<p class="mt-4 text-xs leading-relaxed text-slate-400">Keputusan sensitif toko seperti refund selalu menunggu persetujuan pemilik, bukan agen. Kode pemulihan disimpan sebagai hash, kunci authenticator tersimpan terenkripsi. Percobaan masuk gagal 5 kali beruntun mengunci akun sementara 15 menit.</p>
 <script>
 document.querySelectorAll('[data-lihat]').forEach(function (t) { t.addEventListener('click', function () {
     var i = document.getElementById(t.dataset.lihat); i.type = i.type === 'password' ? 'text' : 'password';

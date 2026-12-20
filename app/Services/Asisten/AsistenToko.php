@@ -313,6 +313,116 @@ class AsistenToko {
             return null;
         };
 
+        // Batal pesanan belum dibayar: hanya pesanan akun sendiri status
+        // Menunggu pembayaran, stok dikembalikan seperti tombol Batalkan.
+        if (preg_match('/(batalkan|batalin|cancel).*(pesanan|order|checkout)|pesanan.*(batalkan|dibatalkan)/', $p)) {
+            if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa membatalkan pesanan belum dibayar dari akunmu.', 'produk' => collect()];
+            $pesananSaya = Order::with(['product', 'store'])->where('user_id', $user->id)->latest()->get();
+            $target = null;
+            if (preg_match('/#(\d+)/', $p, $m)) {
+                $target = $pesananSaya->firstWhere('id', (int) $m[1]);
+                if (! $target) return ['teks' => 'Pesanan #' . $m[1] . ' tidak ketemu di akunmu, jadi tidak ada yang saya batalkan.', 'produk' => collect()];
+            } else {
+                $produkDisebut = $cariProdukLonggar();
+                $target = $produkDisebut
+                    ? $pesananSaya->first(fn ($o) => $o->product_id === $produkDisebut->id && $o->status === 'created')
+                        ?? $pesananSaya->first(fn ($o) => $o->product_id === $produkDisebut->id)
+                    : $pesananSaya->firstWhere('status', 'created');
+            }
+            if (! $target) {
+                return ['teks' => 'Tidak ada pesanan Menunggu pembayaran di akunmu yang bisa dibatalkan. Pesanan yang sudah dibayar tidak bisa dibatalkan lewat saya, hubungi toko lewat chat komplain di Detail pesanan ya.', 'produk' => collect()];
+            }
+            if ($target->status !== 'created') {
+                return ['teks' => 'Pesanan #' . $target->id . ' (' . ($target->product->name ?? 'Produk') . ') statusnya '
+                    . \App\Support\StatusPesanan::labelPesanan($target)
+                    . ', jadi tidak bisa saya batalkan. Yang bisa dibatalkan hanya yang masih Menunggu pembayaran.', 'produk' => collect()];
+            }
+            \Illuminate\Support\Facades\DB::transaction(function () use ($target) {
+                $target->update(['status' => 'cancelled']);
+                if ($target->product) $target->product->increment('stock', $target->qty);
+            });
+            return ['teks' => 'Pesanan #' . $target->id . ' (' . ($target->product->name ?? 'Produk') . ' x' . $target->qty
+                . ' di ' . ($target->store->name ?? 'toko') . ', ' . $this->rp($target->final_price)
+                . ') sudah saya batalkan dan stoknya dikembalikan ke toko.', 'produk' => collect()];
+        }
+
+        // Wishlist lewat asisten: lihat, tambah, hapus, hanya akun sendiri.
+        if (preg_match('/wishlist|daftar keinginan|daftar favorit/', $p)) {
+            if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa mengelola wishlist akunmu.', 'produk' => collect()];
+            $mauHapus = preg_match('/hapus|keluarkan|buang/', $p);
+            $mauTambah = preg_match('/tambah|masukkan|simpan|taruh/', $p);
+            if ($mauHapus || $mauTambah) {
+                $produk = $cariProdukLonggar();
+                if (! $produk) return ['teks' => 'Sebut nama produknya yang persis seperti di katalog ya, misalnya: '
+                    . ($mauHapus ? 'hapus Sepatu Runner X dari wishlist.' : 'tambah Sepatu Runner X ke wishlist.'), 'produk' => collect()];
+                if ($mauHapus) {
+                    $terhapus = \App\Models\Wishlist::where('user_id', $user->id)->where('product_id', $produk->id)->delete();
+                    return ['teks' => $terhapus
+                        ? $produk->name . ' sudah saya hapus dari wishlistmu.'
+                        : $produk->name . ' memang belum ada di wishlistmu, jadi tidak ada yang dihapus.',
+                        'produk' => collect([$produk])];
+                }
+                \App\Models\Wishlist::firstOrCreate(['user_id' => $user->id, 'product_id' => $produk->id]);
+                return ['teks' => $produk->name . ' sudah masuk wishlistmu. Buka menu Wishlist untuk melihatnya, atau perintah saya: lihat wishlistku.',
+                    'produk' => collect([$produk])];
+            }
+            $isi = \App\Models\Wishlist::with('product.store')->where('user_id', $user->id)->latest()->get()
+                ->filter(fn ($w) => $w->product)->values();
+            if ($isi->isEmpty()) return ['teks' => 'Wishlistmu masih kosong. Perintah saya misalnya: tambah Sepatu Runner X ke wishlist.', 'produk' => collect()];
+            $baris = $isi->map(fn ($w) => $w->product->name . ' ' . $this->rp($w->product->price)
+                . ' di ' . ($w->product->store->name ?? 'toko'))->implode('. ');
+            return ['teks' => 'Wishlistmu ada ' . $isi->count() . ' produk: ' . $baris . '. Ketuk kartunya untuk detail atau nego.',
+                'produk' => $isi->map(fn ($w) => $w->product)->values()];
+        }
+
+        // Kupon promo: pilihkan kupon aktif terbaik untuk isi keranjang dari
+        // data server, simpan pilihannya supaya form checkout terisi sendiri.
+        // Pembayaran tetap ditekan manusia.
+        if (preg_match('/kupon|pakai promo|promo.*checkout|checkout.*promo/', $p)) {
+            $isiKeranjang = collect(session('cart', []))->map(function ($qty, $id) {
+                $x = Product::with('store')->find($id);
+                return $x ? ['produk' => $x, 'qty' => $qty, 'total' => $x->price * $qty] : null;
+            })->filter()->values();
+            if ($isiKeranjang->isEmpty()) {
+                $tokoPernah = $user ? Order::where('user_id', $user->id)->pluck('store_id')->unique() : collect();
+                $kuponPernah = $tokoPernah->isNotEmpty()
+                    ? \App\Models\Kupon::with('store')->where('aktif', true)->whereIn('store_id', $tokoPernah)->get()
+                    : collect();
+                if ($kuponPernah->isNotEmpty()) {
+                    $baris = $kuponPernah->map(fn ($k) => $k->kode . ' potongan ' . $k->persen . '% di ' . $k->store->name)->implode(', ');
+                    return ['teks' => 'Keranjangmu masih kosong, jadi belum ada kupon yang bisa saya pasangkan. Dari toko yang pernah kamu beli ada kupon aktif: '
+                        . $baris . '. Isi keranjang dulu, nanti saya pilihkan yang potongannya paling besar.', 'produk' => collect()];
+                }
+                return ['teks' => 'Keranjangmu masih kosong, jadi belum ada kupon yang bisa saya pasangkan. Isi keranjang dulu, nanti saya cek kupon aktif dari toko di keranjangmu.', 'produk' => collect()];
+            }
+            $subtotalPerToko = $isiKeranjang->groupBy(fn ($it) => $it['produk']->store_id)
+                ->map(fn ($grup) => (int) $grup->sum('total'));
+            $kuponAktif = \App\Models\Kupon::with('store')->where('aktif', true)
+                ->whereIn('store_id', $subtotalPerToko->keys())->get()
+                ->map(fn ($k) => ['kupon' => $k, 'diskon' => intdiv($subtotalPerToko[$k->store_id] * $k->persen, 100)])
+                ->filter(fn ($x) => $x['diskon'] > 0)->sortByDesc('diskon')->values();
+            if (preg_match('/kupon\s+([a-z0-9]{3,30})/', $p, $m) && ! in_array($m[1], ['promo', 'apa', 'yang', 'terbaik', 'untuk', 'checkout'], true)) {
+                $kodeMinta = strtoupper($m[1]);
+                $dipilih = $kuponAktif->first(fn ($x) => strtoupper($x['kupon']->kode) === $kodeMinta);
+                if (! $dipilih) {
+                    return ['teks' => 'Kupon ' . $kodeMinta . ' tidak berlaku untuk toko di keranjangmu atau sudah tidak aktif, jadi tidak saya pasangkan.'
+                        . ($kuponAktif->isNotEmpty() ? ' Yang berlaku saat ini: '
+                            . $kuponAktif->map(fn ($x) => $x['kupon']->kode . ' potongan ' . $this->rp($x['diskon']))->implode(', ') . '.' : ''),
+                        'produk' => collect()];
+                }
+            } else {
+                $dipilih = $kuponAktif->first();
+            }
+            if (! $dipilih) {
+                return ['teks' => 'Belum ada kupon promo aktif dari toko di keranjangmu saat ini, jadi tidak ada potongan yang bisa saya pasangkan. Harga barangmu tetap dari katalog, coba nego ke agen toko untuk hemat.', 'produk' => collect()];
+            }
+            session(['kupon_pilihan' => $dipilih['kupon']->kode]);
+            return ['teks' => 'Kupon ' . $dipilih['kupon']->kode . ' dari ' . $dipilih['kupon']->store->name
+                . ' sudah saya pasangkan, potongannya sekitar ' . $this->rp($dipilih['diskon'])
+                . ' dari barang toko itu di keranjangmu. Kode itu akan terisi sendiri di form checkout, angka finalnya dihitung server saat checkout dan pembayaran tetap kamu yang menekan.',
+                'produk' => $isiKeranjang->map(fn ($it) => $it['produk'])->values()];
+        }
+
         // 8. Paket hemat: susun kombinasi 2 sampai 4 produk aktif dalam anggaran.
         $mintaPaket = (preg_match('/\bpaket\b/', $p)
                 && preg_match('/hemat|buatkan|buat|susun|rakit|di bawah|dibawah|anggaran|budget|maksimal|juta|ribu|\d\s*(rb|jt)\b|rp\.?\s*\d|belanja|kombinasi/', $p))

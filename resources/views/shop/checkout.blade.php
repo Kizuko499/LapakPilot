@@ -68,8 +68,8 @@
     @endforeach
     <div class="rounded-2xl border border-slate-200 bg-white p-4">
         <p class="flex items-center gap-2 font-display text-sm font-semibold text-lp-ink">@include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-8 w-8'])Kupon promo toko</p>
-        <input name="kupon" value="{{ old('kupon') }}" maxlength="30" placeholder="Kode kupon, misalnya HEMAT10" class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase">
-        <p class="mt-1.5 text-[11px] text-slate-400">Kupon berlaku untuk barang dari toko pemilik kupon. Potongannya tampil di Detail pesanan.</p>
+        <input name="kupon" value="{{ old('kupon', session('kupon_pilihan')) }}" maxlength="30" placeholder="Kode kupon, misalnya HEMAT10" class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase">
+        <p class="mt-1.5 text-[11px] text-slate-400">Kupon berlaku untuk barang dari toko pemilik kupon. Potongannya tampil di Detail pesanan.@if (session('kupon_pilihan')) Kode di atas dipilihkan Asisten Belanja untukmu, boleh diganti atau dikosongkan.@endif</p>
     </div>
     {{-- Metode pembayaran berkelompok ala marketplace: COD, e-wallet, virtual account bank --}}
     @php

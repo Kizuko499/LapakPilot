@@ -151,6 +151,12 @@ Route::post('/toko/pengaturan/keamanan/sesi-lain', [ShopController::class, 'akhi
 Route::post('/toko/pengaturan/keamanan/2fa/aktifkan', [ShopController::class, 'aktifkanDuaFaktor'])->middleware(['auth', 'throttle:10,1']);
 Route::post('/toko/pengaturan/keamanan/2fa/konfirmasi', [ShopController::class, 'konfirmasiDuaFaktor'])->middleware(['auth', 'throttle:10,1']);
 Route::post('/toko/pengaturan/keamanan/2fa/nonaktifkan', [ShopController::class, 'nonaktifkanDuaFaktor'])->middleware(['auth', 'throttle:10,1']);
+Route::post('/toko/pengaturan/keamanan/kontak', [ShopController::class, 'mintaUbahKontak'])->middleware(['auth', 'throttle:10,1']);
+Route::post('/toko/pengaturan/keamanan/kontak/{id}/batal', [ShopController::class, 'batalUbahKontak'])->middleware(['auth', 'throttle:10,1']);
+Route::get('/toko/pengaturan/keamanan/kontak/setujui/{token}', [ShopController::class, 'setujuiKontakForm'])->middleware('throttle:20,1');
+Route::post('/toko/pengaturan/keamanan/kontak/setujui/{token}', [ShopController::class, 'setujuiKontak'])->middleware(['auth', 'throttle:10,1']);
+Route::post('/toko/pengaturan/keamanan/unduh-data', [ShopController::class, 'unduhDataAkun'])->middleware(['auth', 'throttle:10,1']);
+Route::post('/toko/pengaturan/keamanan/hapus-akun', [ShopController::class, 'hapusAkun'])->middleware(['auth', 'throttle:10,1']);
 Route::get('/toko/pengaturan/bahasa', [ShopController::class, 'pengaturanBahasa']);
 Route::post('/toko/pengaturan/bahasa', [ShopController::class, 'simpanBahasa']);
 Route::get('/toko/pengaturan/notifikasi', [ShopController::class, 'pengaturanNotifikasi']);

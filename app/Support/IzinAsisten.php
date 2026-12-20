@@ -10,13 +10,21 @@ namespace App\Support;
 class IzinAsisten {
     /** Kemampuan: kunci preferensi, label, keterangan, mengubah data atau tidak. */
     public const KEMAMPUAN = [
-        'ai_cari_produk' => ['Mencari produk', 'Mencari, membandingkan, dan menyusun paket dari katalog semua toko.', false],
+        'ai_cari_produk' => ['Mencari produk', 'Mencari produk dari katalog semua toko sesuai kata kunci dan anggaranmu.', false],
+        'ai_bandingkan_produk' => ['Membandingkan produk', 'Membandingkan harga, stok, nego, dan penjualan dua produk dari katalog.', false],
+        'ai_paket_hemat' => ['Menyusun paket hemat anggaran', 'Menyusun kombinasi beberapa barang yang totalnya tidak lewat anggaranmu.', false],
+        'ai_baca_ulasan' => ['Membaca ulasan produk', 'Membacakan rating dan kata pembeli soal produk dari ulasan asli.', false],
         'ai_riwayat_pesanan' => ['Melihat riwayat dan status pesanan', 'Membaca riwayat, status, lacak, dan total belanja akunmu sendiri.', false],
+        'ai_ingatkan_ulasan' => ['Mengingatkan ulasan yang belum ditulis', 'Mengecek pesanan Selesai akunmu yang belum kamu ulas.', false],
+        'ai_ringkasan_checkout' => ['Menyiapkan ringkasan checkout', 'Menyiapkan ringkasan isi keranjang dan totalnya, tanpa menekan bayar.', false],
         'ai_rekomendasi_personal' => ['Rekomendasi personal', 'Memakai riwayat belanjamu untuk menyarankan produk yang cocok.', false],
         'ai_alamat_ongkir' => ['Memakai alamat tersimpan untuk ongkir', 'Memakai kota alamat utama akunmu saat memperkirakan ongkir.', false],
         'ai_keranjang' => ['Memasukkan ke keranjang', 'Menambah produk ke keranjangmu, termasuk beli lagi barang terakhir.', true],
+        'ai_wishlist' => ['Mengelola wishlist', 'Melihat, menambah, dan menghapus produk dari wishlist akunmu.', true],
+        'ai_kupon_promo' => ['Memakai kupon promo saat checkout', 'Memilihkan kupon aktif terbaik untuk keranjangmu dan mengisikannya di checkout.', true],
         'ai_nego' => ['Memulai nego', 'Mengarahkanmu memulai tawar menawar dengan agen AI toko.', true],
         'ai_peringatan_harga' => ['Peringatan harga dan stok', 'Menyimpan pantauan turun harga atau stok kembali untuk akunmu.', true],
+        'ai_batal_pesanan' => ['Membatalkan pesanan belum dibayar', 'Membatalkan pesananmu yang masih Menunggu pembayaran dan mengembalikan stoknya.', true],
     ];
 
     public static function bawaan(): array {
@@ -67,15 +75,38 @@ class IzinAsisten {
      */
     public static function kemampuanUntuk(string $pesan): ?string {
         $p = strtolower($pesan);
+        // Urutan dari yang paling spesifik: batal, wishlist, kupon, dan
+        // ingatkan ulasan harus menang atas kata kunci umum di bawahnya.
+        if (preg_match('/(batalkan|batalin|cancel).*(pesanan|order|checkout)|pesanan.*(batalkan|dibatalkan)/', $p)) {
+            return 'ai_batal_pesanan';
+        }
+        if (preg_match('/belum diulas|ingatkan ulasan|ingetin ulasan|pesanan.*belum.*ulas|yang belum.*ulas/', $p)) {
+            return 'ai_ingatkan_ulasan';
+        }
         if (preg_match('/kabari|kabarin|beri tahu|beritahu|kasih tahu|ingatkan|pantau|awasi/', $p)
             && preg_match('/turun harga|harga turun|lebih murah|diskon|promo|stok|restock|tersedia lagi/', $p)) {
             return 'ai_peringatan_harga';
+        }
+        if (preg_match('/wishlist|daftar keinginan|daftar favorit/', $p)) {
+            return 'ai_wishlist';
+        }
+        if (preg_match('/kupon|pakai promo|promo.*checkout|checkout.*promo/', $p)) {
+            return 'ai_kupon_promo';
+        }
+        if (preg_match('/ringkasan checkout|siapkan checkout|checkoutkan|siapkan pembayaran/', $p)) {
+            return 'ai_ringkasan_checkout';
         }
         if (preg_match('/(masukkan|tambah|taruh).*(keranjang)|beli lagi|pesan lagi|masukkan itu|beli itu|ulang pesanan/', $p)) {
             return 'ai_keranjang';
         }
         if (preg_match('/ongkir|ongkos kirim|biaya kirim|biaya pengiriman/', $p)) {
             return 'ai_alamat_ongkir';
+        }
+        if (preg_match('/bandingkan|perbandingan/', $p)) {
+            return 'ai_bandingkan_produk';
+        }
+        if (preg_match('/paket hemat|buatkan paket|buat paket|susun paket|bundling|\bbundle\b|kombinasi.*(ribu|juta|anggaran)/', $p)) {
+            return 'ai_paket_hemat';
         }
         if (preg_match('/rekomendasi|sarankan|cocok untukku|cocok buat saya|kasih saran|bingung mau beli/', $p)) {
             return 'ai_rekomendasi_personal';
@@ -85,10 +116,14 @@ class IzinAsisten {
             && ! preg_match('/cara (nego|menawar|tawar)/', $p)) {
             return 'ai_nego';
         }
-        if (preg_match('/riwayat|transaksiku|transaksi saya|pesananku|pesanan saya|status pesanan|cek pesanan|total belanja|pengeluaran|hemat|ulasanku|akunku|profilku|keranjangku|isi keranjang|lacak|sampai mana|paketku|belum diulas|ingatkan ulasan|ringkasan checkout|siapkan checkout|checkoutkan/', $p)) {
+        if (! preg_match('/ulasanku|ulasan saya/', $p)
+            && preg_match('/kata pembeli|kata orang|ulasan soal|review soal|ulasan|review|rating|terbagus|bintang/', $p)) {
+            return 'ai_baca_ulasan';
+        }
+        if (preg_match('/riwayat|transaksiku|transaksi saya|pesananku|pesanan saya|status pesanan|cek pesanan|total belanja|pengeluaran|hemat|ulasanku|akunku|profilku|keranjangku|isi keranjang|lacak|sampai mana|paketku/', $p)) {
             return 'ai_riwayat_pesanan';
         }
-        if (preg_match('/cari|carikan|paket hemat|buatkan paket|bandingkan|rating|terbagus|kata pembeli|kata orang|murah|sepatu|elektronik|fashion|olahraga|rumah tangga|gadget|earbuds|baju|tas|jaket/', $p)) {
+        if (preg_match('/cari|carikan|murah|sepatu|elektronik|fashion|olahraga|rumah tangga|gadget|earbuds|baju|tas|jaket/', $p)) {
             return 'ai_cari_produk';
         }
         return null;
