@@ -18,7 +18,7 @@ class PoinHemat {
             ? max(0, $o->product->price * $o->qty - $o->final_price) : 0);
         $diperoleh = intdiv($hemat, 10000);
         $ditukar = (int) PoinPenukaran::where('user_id', $userId)->sum('poin');
-        $kuponPeserta = Kupon::with('store')->where('aktif', true)->orderByDesc('persen')->get();
+        $kuponPeserta = Kupon::with('store')->berlaku()->orderByDesc('persen')->get();
         return ['hemat' => $hemat, 'diperoleh' => $diperoleh, 'ditukar' => $ditukar,
             'saldo' => max(0, $diperoleh - $ditukar), 'kuponPeserta' => $kuponPeserta,
             'pesananKupon' => $selesai->count()];

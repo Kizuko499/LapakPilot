@@ -459,7 +459,7 @@ class AsistenToko {
             if ($isiKeranjang->isEmpty()) {
                 $tokoPernah = $user ? Order::where('user_id', $user->id)->pluck('store_id')->unique() : collect();
                 $kuponPernah = $tokoPernah->isNotEmpty()
-                    ? \App\Models\Kupon::with('store')->where('aktif', true)->whereIn('store_id', $tokoPernah)->get()
+                    ? \App\Models\Kupon::with('store')->berlaku()->whereIn('store_id', $tokoPernah)->get()
                     : collect();
                 if ($kuponPernah->isNotEmpty()) {
                     $baris = $kuponPernah->map(fn ($k) => $k->kode . ' potongan ' . $k->persen . '% di ' . $k->store->name)->implode(', ');
@@ -470,8 +470,9 @@ class AsistenToko {
             }
             $subtotalPerToko = $isiKeranjang->groupBy(fn ($it) => $it['produk']->store_id)
                 ->map(fn ($grup) => (int) $grup->sum('total'));
-            $kuponAktif = \App\Models\Kupon::with('store')->where('aktif', true)
+            $kuponAktif = \App\Models\Kupon::with('store')->berlaku()
                 ->whereIn('store_id', $subtotalPerToko->keys())->get()
+                ->filter(fn ($k) => $subtotalPerToko[$k->store_id] >= $k->min_belanja)
                 ->map(fn ($k) => ['kupon' => $k, 'diskon' => intdiv($subtotalPerToko[$k->store_id] * $k->persen, 100)])
                 ->filter(fn ($x) => $x['diskon'] > 0)->sortByDesc('diskon')->values();
             if (preg_match('/kupon\s+([a-z0-9]{3,30})/', $p, $m) && ! in_array($m[1], ['promo', 'apa', 'yang', 'terbaik', 'untuk', 'checkout'], true)) {
@@ -489,7 +490,7 @@ class AsistenToko {
             if (! $dipilih) {
                 return ['teks' => 'Belum ada kupon promo aktif dari toko di keranjangmu saat ini, jadi tidak ada potongan yang bisa saya pasangkan. Harga barangmu tetap dari katalog, coba nego ke agen toko untuk hemat.', 'produk' => collect()];
             }
-            session(['kupon_pilihan' => $dipilih['kupon']->kode]);
+            session(['kupon_pilihan' => $dipilih['kupon']->kode, 'kupon_pilihan_id' => $dipilih['kupon']->id]);
             return ['teks' => 'Kupon ' . $dipilih['kupon']->kode . ' dari ' . $dipilih['kupon']->store->name
                 . ' sudah saya pasangkan, potongannya sekitar ' . $this->rp($dipilih['diskon'])
                 . ' dari barang toko itu di keranjangmu. Kode itu akan terisi sendiri di form checkout, angka finalnya dihitung server saat checkout dan pembayaran tetap kamu yang menekan.',

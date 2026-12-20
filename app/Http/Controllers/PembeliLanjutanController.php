@@ -117,7 +117,7 @@ class PembeliLanjutanController extends Controller {
 
     public function tukarPoin(Request $request) {
         $data = $request->validate(['kupon_id' => ['required', 'integer']]);
-        $kupon = Kupon::with('store')->whereKey($data['kupon_id'])->where('aktif', true)->first();
+        $kupon = Kupon::with('store')->whereKey($data['kupon_id'])->berlaku()->first();
         if (! $kupon) return back()->with('gagal', 'Kupon toko peserta itu sudah tidak aktif.');
         $ringkas = PoinHemat::ringkasan(auth()->id());
         if ($ringkas['saldo'] < PoinHemat::POIN_TUKAR) {
@@ -125,7 +125,7 @@ class PembeliLanjutanController extends Controller {
         }
         PoinPenukaran::create(['user_id' => auth()->id(), 'store_id' => $kupon->store_id,
             'kupon_id' => $kupon->id, 'poin' => PoinHemat::POIN_TUKAR, 'kupon_kode' => $kupon->kode]);
-        session(['kupon_pilihan' => $kupon->kode]);
+        session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id]);
         return redirect('/toko/kupon')->with('sukses', PoinHemat::POIN_TUKAR . ' poin ditukar. Kupon aktif ' . $kupon->kode
             . ' dari ' . $kupon->store->name . ' dipilih untuk checkout berikutnya, potongannya tetap dari kupon toko itu.');
     }

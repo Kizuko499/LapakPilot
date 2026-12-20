@@ -3,6 +3,33 @@
 <div class="mx-auto max-w-2xl">
     <p class="flex items-center gap-2 font-display text-xl font-semibold text-lp-ink">@include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-9 w-9'])Kupon Promo</p>
     <p class="mt-1 text-sm text-slate-500">Kupon aktif dari toko di LapakPilot. Pilih kuponnya, potongan dihitung server saat checkout untuk barang dari toko pemilik kupon.</p>
+
+    {{-- Redeem kode kupon manual --}}
+    <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-4">
+        <p class="font-display font-bold text-lp-ink">Punya kode kupon?</p>
+        <p class="mt-1 text-xs leading-relaxed text-slate-500">Masukkan kodenya, server memeriksa toko, persen, masa berlaku, dan syarat belanjanya.</p>
+        @auth
+        <form method="POST" action="/toko/kupon/redeem" class="mt-3 flex gap-2">
+            @csrf
+            <input type="hidden" name="asal" value="kupon">
+            <label class="min-w-0 flex-1">
+                <span class="sr-only">Kode kupon</span>
+                <input name="kode" value="{{ old('kode') }}" required maxlength="30" autocomplete="off" placeholder="Kode kupon, misalnya HEMAT10" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase">
+            </label>
+            <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Redeem</button>
+        </form>
+        @else
+        <a href="/toko/masuk" class="btn-press mt-3 inline-flex rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Masuk untuk redeem kupon</a>
+        @endauth
+        @if (! empty($kuponTerpakai))
+        <div class="mt-3 flex items-center gap-3 rounded-xl border border-lp-green/50 bg-lp-green/10 px-3.5 py-3">
+            <p class="min-w-0 flex-1 text-sm text-lp-ink">Kupon <b>{{ $kuponTerpakai->kode }}</b> sedang dipakai · {{ $kuponTerpakai->store->name }} · potongan {{ $kuponTerpakai->persen }}%<span class="block text-xs text-slate-500">{{ $kuponTerpakai->syaratTeks() }}</span></p>
+            <form method="POST" action="/toko/kupon/lepas" class="shrink-0">@csrf
+                <button class="btn-press rounded-full border border-lp-deep/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Lepas</button>
+            </form>
+        </div>
+        @endif
+    </div>
     @auth
     <div class="mt-4 rounded-3xl border border-lp-sky bg-lp-sky/10 p-4">
         <p class="font-display font-bold text-lp-ink">Poin Hemat Nego: <span class="tnum">{{ $poin['saldo'] ?? 0 }} poin</span></p>
@@ -28,12 +55,12 @@
     @else
         <div class="mt-4 space-y-3">
             @foreach ($kupon as $k)
-                @php $dipakai = ($kuponDipakai ?? '') === $k->kode; @endphp
+                @php $dipakai = ! empty($kuponTerpakai) && $kuponTerpakai->id === $k->id; @endphp
                 <div class="flex items-center gap-3 rounded-2xl border border-dashed {{ $dipakai ? 'border-lp-green bg-lp-green/10 ring-1 ring-lp-green/50' : 'border-lp-sky bg-white' }} p-4">
                     @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-11 w-11 shrink-0'])
                     <div class="min-w-0 flex-1">
                         <p class="font-display font-bold tracking-wide text-lp-ink">{{ $k->kode }}</p>
-                        <p class="text-xs text-slate-500">{{ $k->store->name ?? 'Toko' }} · potongan {{ $k->persen }}% saat checkout</p>
+                        <p class="text-xs text-slate-500">{{ $k->store->name ?? 'Toko' }} · potongan {{ $k->persen }}% saat checkout · {{ $k->syaratTeks() }}</p>
                         @if ($dipakai)
                             <p class="mt-0.5 text-xs font-semibold text-lp-deep">Sedang dipakai untuk checkout berikutnya.</p>
                         @endif
@@ -48,7 +75,7 @@
                         @else
                             <form method="POST" action="/toko/kupon/pakai" class="shrink-0">
                                 @csrf
-                                <input type="hidden" name="kode" value="{{ $k->kode }}">
+                                <input type="hidden" name="kode" value="{{ $k->kode }}"><input type="hidden" name="kupon_id" value="{{ $k->id }}">
                                 <button class="btn-press rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold text-white">Pakai</button>
                             </form>
                         @endif

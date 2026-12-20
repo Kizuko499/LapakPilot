@@ -125,6 +125,7 @@ Route::post('/toko/produk/{product}/wishlist', [ShopController::class, 'wishlist
 Route::get('/toko/wishlist', [ShopController::class, 'wishlist'])->middleware('auth');
 Route::get('/toko/kupon', [ShopController::class, 'kuponPembeli']);
 Route::post('/toko/kupon/pakai', [ShopController::class, 'kuponPakai'])->middleware('auth');
+Route::post('/toko/kupon/redeem', [ShopController::class, 'kuponRedeem'])->middleware(['auth', 'throttle:20,1']);
 Route::post('/toko/kupon/lepas', [ShopController::class, 'kuponLepas'])->middleware('auth');
 Route::get('/toko/bantuan', [ShopController::class, 'bantuan']);
 Route::get('/toko/bandingkan', [ShopController::class, 'bandingkan']);

@@ -86,12 +86,12 @@
                 @foreach ($daftarKupon as $d)
                     @php $terpakai = $kuponTerpilih && $kuponTerpilih['kupon']->id === $d['kupon']->id; @endphp
                     <button type="button" @disabled(! $d['bisa'])
-                        data-kupon-pilih data-kode="{{ $d['kupon']->kode }}" data-diskon="{{ $d['diskon'] }}"
+                        data-kupon-pilih data-kode="{{ $d['kupon']->kode }}" data-kupon-id="{{ $d['kupon']->id }}" data-diskon="{{ $d['diskon'] }}"
                         aria-pressed="{{ $terpakai ? 'true' : 'false' }}"
                         class="flex w-full items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-left {{ $terpakai ? 'border-lp-green bg-lp-green/10 ring-1 ring-lp-green/50' : 'border-lp-sky' }} {{ $d['bisa'] ? 'btn-press cursor-pointer' : 'cursor-not-allowed opacity-60' }}">
                         @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-10 w-10 shrink-0'])
                         <span class="min-w-0 flex-1">
-                            <span class="block font-display text-sm font-bold tracking-wide text-lp-ink">{{ $d['kupon']->kode }} <span class="font-sans text-xs font-medium text-slate-500">· {{ $d['kupon']->store->name ?? 'Toko' }} · potongan {{ $d['kupon']->persen }}%</span></span>
+                            <span class="block font-display text-sm font-bold tracking-wide text-lp-ink">{{ $d['kupon']->kode }} <span class="font-sans text-xs font-medium text-slate-500">· {{ $d['kupon']->store->name ?? 'Toko' }} · potongan {{ $d['kupon']->persen }}% · {{ $d['kupon']->syaratTeks() }}</span></span>
                             @if ($d['bisa'])
                                 <span class="tnum block text-xs text-slate-500">Hemat Rp{{ number_format($d['diskon'], 0, ',', '.') }} untuk isi keranjangmu</span>
                             @else
@@ -111,11 +111,15 @@
         @else
             <p class="mt-3 rounded-xl bg-lp-bg px-3.5 py-3 text-sm text-slate-500">Belum ada kupon promo aktif dari toko mana pun.</p>
         @endif
-        <label class="mt-3 block">
-            <span class="text-xs font-medium text-slate-500">Atau masukkan kode kupon sendiri</span>
-            <input id="input-kupon" name="kupon" value="{{ old('kupon', $kuponTerpilih['kupon']->kode ?? session('kupon_pilihan')) }}" maxlength="30" placeholder="Kode kupon, misalnya HEMAT10" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase">
-        </label>
-        <p id="kupon-catatan" class="mt-1.5 text-[11px] text-slate-400">Kupon berlaku untuk barang dari toko pemilik kupon. Potongan dihitung server dan tampil di ringkasan serta Detail pesanan.@if (session('kupon_pilihan') && $kuponTerpilih) Kode ini dipilihkan Asisten Belanja untukmu, boleh diganti atau dilepas.@elseif (session('kupon_pilihan')) Kode tersimpanmu belum bisa dipakai untuk keranjang ini, alasannya ada di daftar kupon di atas.@endif</p>
+        <div class="mt-3">
+            <label for="input-kupon" class="text-xs font-medium text-slate-500">Atau redeem kode kupon sendiri</label>
+            <div class="mt-1 flex gap-2">
+                <input id="input-kupon" name="kupon" value="{{ old('kupon', $kuponTerpilih['kupon']->kode ?? session('kupon_pilihan')) }}" maxlength="30" autocomplete="off" placeholder="Kode kupon, misalnya HEMAT10" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase">
+                <button type="button" id="kupon-redeem" class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Redeem</button>
+            </div>
+            <p id="kupon-redeem-pesan" class="mt-1.5 hidden text-xs font-medium" role="status" aria-live="polite"></p>
+        </div>
+        <p id="kupon-catatan" class="mt-1.5 text-[11px] text-slate-400">Kupon berlaku untuk barang dari toko pemilik kupon. Potongan dihitung server dan tampil di ringkasan serta Detail pesanan.@if (session('kupon_pilihan') && $kuponTerpilih) Kode ini sedang terpasang untukmu, boleh diganti atau dilepas.@elseif (session('kupon_pilihan')) Kode tersimpanmu belum bisa dipakai untuk keranjang ini, alasannya ada di daftar kupon di atas.@endif</p>
     </div>
     {{-- Metode pembayaran berkelompok ala marketplace: COD, e-wallet, virtual account bank --}}
     @php
@@ -214,7 +218,7 @@
     function kirim(url, data) {
         var body = new URLSearchParams(data || {});
         body.append('_token', csrf);
-        fetch(url, { method: 'POST', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: body, keepalive: true }).catch(function () {});
+        return fetch(url, { method: 'POST', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: body, keepalive: true });
     }
     // Angka potongan selalu dari server (data-diskon), JS hanya menampilkannya.
     function terapkan(kode, diskon) {
@@ -248,29 +252,35 @@
         b.addEventListener('click', function () {
             if (b.disabled) return;
             terapkan(b.dataset.kode, parseInt(b.dataset.diskon, 10));
-            kirim('/toko/kupon/pakai', { kode: b.dataset.kode });
+            kirim('/toko/kupon/pakai', { kode: b.dataset.kode, kupon_id: b.dataset.kuponId });
         });
     });
     document.getElementById('kupon-lepas').addEventListener('click', function () {
         terapkan('', 0);
         kirim('/toko/kupon/lepas');
     });
-    input.addEventListener('input', function () {
+    var pesanRedeem = document.getElementById('kupon-redeem-pesan');
+    function tampilPesan(teks, ok) {
+        pesanRedeem.textContent = teks;
+        pesanRedeem.classList.remove('hidden');
+        pesanRedeem.classList.toggle('text-lp-deep', !!ok);
+        pesanRedeem.classList.toggle('text-slate-600', !ok);
+    }
+    document.getElementById('kupon-redeem').addEventListener('click', function () {
         var kode = input.value.trim().toUpperCase();
-        var cocok = tombolDaftar.filter(function (b) { return !b.disabled && b.dataset.kode === kode; })[0];
-        if (cocok) {
-            terapkan(cocok.dataset.kode, parseInt(cocok.dataset.diskon, 10));
-            kirim('/toko/kupon/pakai', { kode: cocok.dataset.kode });
-        } else if (!kode) {
-            terapkan('', 0);
-            kirim('/toko/kupon/lepas');
-        } else {
-            // Kode manual di luar daftar: potongan belum diketahui, server yang memeriksa saat pesanan dibuat.
-            terapkan(kode, 0);
-            banner.classList.add('hidden'); banner.classList.remove('flex');
-            baris.classList.add('hidden'); baris.classList.remove('flex');
-            input.value = kode;
-        }
+        if (!kode) { tampilPesan('Masukkan kode kuponnya dulu ya.', false); input.focus(); return; }
+        var tombol = this; tombol.disabled = true; tombol.textContent = 'Memeriksa…';
+        kirim('/toko/kupon/redeem', { kode: kode, asal: 'checkout' })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (h) {
+                if (h.ok && h.j.ok) { terapkan(h.j.kode, h.j.diskon); tampilPesan(h.j.pesan, true); }
+                else tampilPesan(h.j.pesan || 'Kode kupon belum bisa di-redeem.', false);
+            })
+            .catch(function () { tampilPesan('Redeem belum terkirim, periksa koneksimu lalu coba lagi.', false); })
+            .finally(function () { tombol.disabled = false; tombol.textContent = 'Redeem'; });
+    });
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('kupon-redeem').click(); }
     });
 })();
 </script>
