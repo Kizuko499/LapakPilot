@@ -47,7 +47,7 @@ document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target
     <p class="font-display mt-3.5 text-2xl font-bold leading-tight text-white lg:text-4xl lg:leading-[1.15]">Tawar langsung, <span class="text-lp-sky">agen toko</span> yang menjawab.</p>
     <p class="mt-2.5 max-w-md text-sm leading-relaxed text-white/75">Setiap toko punya agen AI yang bernegosiasi di dalam pagar harga pemiliknya. Kamu menawar, agen membalas saat itu juga.</p>
     <div class="mt-5 flex flex-wrap items-center gap-2.5">
-        <a href="/?kategori=nego#katalog" class="btn-press inline-flex items-center gap-2 rounded-full bg-lp-sky px-6 py-3 text-sm font-bold text-lp-deep shadow-lg shadow-sky-400/25 transition hover:bg-white">Lihat produk yang bisa ditawar<span aria-hidden="true">→</span></a>
+        <a href="/?kategori=nego#katalog" class="btn-press inline-flex items-center gap-2 rounded-full bg-lp-sky px-6 py-3 text-sm font-bold text-lp-deep shadow-lg shadow-sky-400/25 transition hover:bg-white">Lihat produk yang bisa ditawar</a>
         @auth @if (($hematSaya ?? 0) > 0)
         <p class="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 py-1.5 pl-1.5 pr-4 backdrop-blur">
             @include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'h-8 w-8 shrink-0'])

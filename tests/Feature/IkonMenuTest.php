@@ -1,6 +1,7 @@
 <?php
 namespace Tests\Feature;
 use App\Models\User;
+use App\Support\IkonGelapGambar;
 use App\Support\IkonMenuGambar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,6 +18,18 @@ class IkonMenuTest extends TestCase {
             $this->assertStringStartsWith('data:image/jpeg;base64,', $semua[$nama]);
         }
         $this->assertNull(IkonMenuGambar::ambil('tidak-ada'));
+    }
+
+    public function test_tiga_puluh_ikon_gelap_urutan_prompt_dan_aman(): void {
+        $semua = IkonGelapGambar::semua();
+        $this->assertCount(30, $semua);
+        $this->assertSame(['ubah-profil','level','alamat','keamanan','bahasa','notifikasi','izin-ai','privasi','safe-mode','mode-tampilan','bersihkan-cache','kenali','syarat','pemberitahuan-privasi','api','keluar','buka-toko','keranjang','wishlist','cara-pakai','beranda','pesanan','asisten','akun','kategori','cari','nego','pengaturan','kupon','bantuan'], array_keys($semua));
+        foreach ($semua as $svg) {
+            $this->assertStringStartsWith('<svg', $svg);
+            $this->assertStringNotContainsString('<script', $svg);
+            $this->assertStringNotContainsString('href=', $svg);
+        }
+        $this->get('/')->assertOk()->assertSee('Lihat produk yang bisa ditawar')->assertDontSee('Lihat produk yang bisa ditawar<span', false);
     }
 
     public function test_ikon_menu_tampil_di_akun_pengaturan_dan_beranda(): void {

@@ -136,9 +136,9 @@
             <p class="line-clamp-2 text-[13px] leading-snug text-slate-700">{{ $product->name }}</p>
         </div>
         <div class="mt-3.5 flex items-center gap-3">
-            <span class="flex items-center rounded-xl border border-slate-300">
+            <span class="kotak-cari pemilih-jumlah flex items-center overflow-hidden rounded-xl border border-slate-300">
                 <button type="button" data-qty="-1" class="px-3 py-1.5 text-lg leading-none text-lp-deep" aria-label="Kurangi jumlah">−</button>
-                <input id="qty-beli" type="number" value="1" min="1" max="{{ max($product->stock, 1) }}" class="tnum w-10 border-x border-slate-200 py-1.5 text-center text-sm outline-none" aria-label="Jumlah">
+                <input id="qty-beli" type="number" value="1" min="1" max="{{ max($product->stock, 1) }}" class="tnum w-10 border-x border-slate-200 py-1.5 text-center text-sm font-semibold text-lp-ink outline-none" aria-label="Jumlah">
                 <button type="button" data-qty="1" class="px-3 py-1.5 text-lg leading-none text-lp-deep" aria-label="Tambah jumlah">+</button>
             </span>
             <span class="tnum text-[13px] text-slate-500">Stok: <b class="text-lp-ink">{{ $product->stock }}</b></span>
@@ -204,61 +204,44 @@
     </span>
     <span class="shrink-0 rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Kunjungi toko</span>
 </a>
-{{-- Ulasan pembeli dengan filter rating --}}
+{{-- Ulasan pembeli ala marketplace: skor besar, kata pembeli, chip kata kunci --}}
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
-    <div class="flex flex-wrap items-baseline gap-2">
-        <p class="flex items-center gap-2 font-display text-base font-semibold text-lp-ink">@include('partials.ikon-pengaturan', ['nama' => 'ulasan', 'class' => 'h-8 w-8'])Ulasan Pembeli</p>
-        @if ($rataUlasan)
-            <span class="tnum text-sm font-semibold text-lp-deep">{{ number_format($rataUlasan, 1, ',', '.') }} dari 5</span>
-            <span class="tnum text-xs text-slate-400">{{ $ulasan->count() }} ulasan</span>
+    <div class="flex items-baseline justify-between gap-3">
+        <p class="font-display text-base font-semibold text-lp-ink">Ulasan pembeli ({{ $ulasan->count() }})</p>
+        @if ($ulasan->isNotEmpty())
+        <a href="/toko/produk/{{ $product->id }}/ulasan" class="btn-press shrink-0 text-sm font-semibold text-lp-deep">Lihat semua ›</a>
         @endif
     </div>
     @if ($ulasan->isEmpty())
         <p class="mt-2 text-sm text-slate-500">Belum ada ulasan untuk produk ini. Jadilah pembeli pertama yang bercerita.</p>
     @else
-        <div class="mt-3 flex flex-wrap gap-1.5" aria-label="Filter rating">
-            <button type="button" data-filter-rating="semua" class="btn-press rounded-full bg-lp-primary px-3 py-1.5 text-xs font-semibold text-white">Semua</button>
-            @foreach ([5, 4, 3, 2, 1] as $bintang)
-                <button type="button" data-filter-rating="{{ $bintang }}" class="btn-press tnum rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-lp-primary hover:text-lp-deep">{{ $bintang }} bintang</button>
-            @endforeach
+        <div class="mt-2 flex items-center gap-2.5">
+            <span class="tnum font-display text-3xl font-bold text-lp-ink">{{ number_format($rataUlasan, 1, ',', '.') }}</span>
+            <span class="tnum text-sm text-slate-400">/5</span>
+            @include('partials.bintang-ulasan', ['nilai' => $rataUlasan, 'ukuran' => 'text-xl'])
         </div>
-        <div class="mt-2 divide-y divide-slate-100">
+        @if ($ringkasanUlasan)
+        <div class="mt-3 rounded-2xl bg-lp-bg p-4">
+            <p class="flex items-center gap-1.5 text-sm font-bold text-lp-ink"><span class="text-lp-primary" aria-hidden="true">✦</span> Kata pembeli</p>
+            <p class="mt-1.5 text-sm leading-relaxed text-slate-700">{{ $ringkasanUlasan }}</p>
+            @if (! empty($chipUlasan))
+            <div class="mt-3 flex flex-wrap gap-1.5">
+                @foreach (array_slice($chipUlasan, 0, 6) as $chip)
+                <a href="/toko/produk/{{ $product->id }}/ulasan?kata={{ urlencode($chip['label']) }}" class="btn-press tnum rounded-lg bg-lp-sky/25 px-2.5 py-1.5 text-xs font-semibold text-lp-deep transition hover:bg-lp-sky/45">{{ $chip['label'] }} ({{ $chip['jumlah'] }})</a>
+                @endforeach
+            </div>
+            @endif
+            <p class="mt-3 text-[11px] text-slate-400">ⓘ Ringkasan otomatis dari ulasan pembeli</p>
+        </div>
+        @endif
+        <div class="mt-1 divide-y divide-slate-100">
             @foreach ($ulasan->take(5) as $u)
-                <article data-ulasan-rating="{{ $u->rating }}" class="py-3.5">
-                    <div class="flex items-center gap-2">
-                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-lp-sky/25 font-display text-xs font-bold text-lp-deep">{{ substr($u->buyer_name, 0, 1) }}</span>
-                        <span class="text-sm font-semibold text-lp-ink">{{ $u->buyer_name }}</span>
-                        <span class="tnum ml-auto text-xs text-slate-400">{{ $u->created_at->translatedFormat('d M Y') }}</span>
-                    </div>
-                    <p class="mt-1.5 text-sm tracking-wide text-amber-500" aria-label="{{ $u->rating }} dari 5 bintang">{{ str_repeat('★', $u->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $u->rating) }}</span></p>
-                    <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ $u->body }}</p>
-                    @if ($u->balasan_toko)
-                    <div class="mt-2.5 rounded-xl bg-lp-bg px-3.5 py-2.5">
-                        <p class="text-xs font-bold text-lp-deep">Balasan {{ $store->name }}</p>
-                        <p class="mt-0.5 text-sm text-slate-600">{{ $u->balasan_toko }}</p>
-                    </div>
-                    @endif
-                </article>
+                @include('partials.kartu-ulasan', ['u' => $u])
             @endforeach
         </div>
         @if ($ulasan->count() > 5)
         <a href="/toko/produk/{{ $product->id }}/ulasan" class="btn-press mt-2 flex w-full items-center justify-center rounded-xl border border-lp-primary py-2.5 text-sm font-semibold text-lp-deep transition hover:bg-lp-sky/15">Tampilkan semua {{ $ulasan->count() }} ulasan</a>
         @endif
-        <script>
-        document.querySelectorAll('[data-filter-rating]').forEach(function (tombol) {
-            tombol.addEventListener('click', function () {
-                document.querySelectorAll('[data-filter-rating]').forEach(function (x) {
-                    x.classList.remove('bg-lp-primary', 'text-white');
-                    x.classList.add('border', 'border-slate-300', 'text-slate-600');
-                });
-                tombol.classList.add('bg-lp-primary', 'text-white');
-                tombol.classList.remove('border', 'border-slate-300', 'text-slate-600');
-                document.querySelectorAll('[data-ulasan-rating]').forEach(function (item) {
-                    item.classList.toggle('hidden', tombol.dataset.filterRating !== 'semua' && item.dataset.ulasanRating !== tombol.dataset.filterRating);
-                });
-            });
-        });
-        </script>
     @endif
 </div>
 {{-- Lainnya di toko ini: geser di mobile, grid di desktop --}}

@@ -84,29 +84,29 @@
                     <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat>
                         @csrf
                         <input type="hidden" name="body" value="{{ number_format($tawaran, 0, ',', '.') }} bisa?">
-                        <button type="submit" class="btn-press tnum rounded-full border border-lp-sky/60 bg-lp-sky/20 px-3.5 py-1.5 text-xs font-semibold text-lp-deep transition hover:bg-lp-sky/40">Tawar Rp{{ number_format($tawaran, 0, ',', '.') }} <span class="font-medium text-lp-primary">hemat {{ $persen }}%</span></button>
+                        <button type="submit" class="btn-press tnum rounded-full whitespace-nowrap border border-lp-sky/60 bg-lp-sky/20 px-3.5 py-1.5 text-xs font-semibold text-lp-deep transition hover:bg-lp-sky/40">Tawar Rp{{ number_format($tawaran, 0, ',', '.') }} <span class="font-medium text-lp-primary">hemat {{ $persen }}%</span></button>
                     </form>
                 @endforeach
             @endif
             <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat>
                 @csrf
                 <input type="hidden" name="body" value="Ongkirnya berapa kak?">
-                <button type="submit" class="btn-press rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-lp-deep transition hover:bg-lp-bg">Tanya ongkir</button>
+                <button type="submit" class="btn-press rounded-full whitespace-nowrap border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-lp-deep transition hover:bg-lp-bg">Tanya ongkir</button>
             </form>
             @if ($tawaranTerakhir)
                 <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat>
                     @csrf
                     <input type="hidden" name="body" value="deal">
-                    <button type="submit" class="btn-press tnum rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Deal Rp{{ number_format((int) $tawaranTerakhir, 0, ',', '.') }}</button>
+                    <button type="submit" class="btn-press tnum rounded-full whitespace-nowrap bg-lp-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Deal Rp{{ number_format((int) $tawaranTerakhir, 0, ',', '.') }}</button>
                 </form>
             @endif
         </div>
     @endif
-    <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="flex items-center gap-2 rounded-full border border-slate-300 bg-white p-1.5 shadow-sm transition focus-within:border-lp-sky focus-within:ring-2 focus-within:ring-lp-sky/40" data-form-chat>
+    <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="kotak-cari flex w-full min-w-0 items-center gap-2 rounded-full border border-slate-300 bg-white p-1.5 shadow-sm transition" data-form-chat>
         @csrf
         <label for="pesan-chat" class="hidden">Tulis pesan atau nominal tawaran</label>
         <input id="pesan-chat" name="body" required autocomplete="off" enterkeyhint="send" placeholder="{{ $conversation->product && $conversation->product->negotiable ? 'Nominal tawaran, contoh 150.000' : 'Tulis pesan untuk toko ini' }}" class="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm text-slate-800 outline-none placeholder:text-slate-400">
-        <button type="submit" class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
+        <button type="submit" class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
     </form>
 </div>
 <script>

@@ -421,3 +421,19 @@ html.gelap .ikon-lingkaran {
     box-shadow: 0 0 0 1px rgb(125 211 252 / 0.2), 0 6px 16px -8px rgb(0 0 0 / 0.8);
 }
 html.gelap [role="switch"] .bg-white { background-color: #dbeafe !important; }
+
+/* Ikon khusus mode gelap: terang memakai ikon lama, gelap memakai lembar 30 ikon navy.
+   Keduanya dirender, yang tidak sesuai mode disembunyikan. */
+html:not(.gelap) .ikon-gelap { display: none !important; }
+html.gelap .ikon-terang { display: none !important; }
+html.gelap .ikon-gelap {
+    filter: none;
+    box-shadow: 0 0 0 1px rgb(125 211 252 / 0.22), 0 6px 16px -8px rgb(0 0 0 / 0.8);
+}
+
+/* Pemilih jumlah: angka menyatu transparan di tengah pill minus plus,
+   bukan kotak persegi gelap. Spinner bawaan disembunyikan. */
+.pemilih-jumlah input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.pemilih-jumlah input[type="number"]::-webkit-outer-spin-button,
+.pemilih-jumlah input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+html.gelap .pemilih-jumlah input[type="number"] { color: var(--gelap-teks) !important; }

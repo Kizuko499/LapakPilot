@@ -8,7 +8,7 @@
         ['/toko/pengaturan/keamanan', 'Keamanan akun', 'Kata sandi dan keamanan masuk akunmu', 'M7 11V8a5 5 0 0110 0v3M5 11h14v10H5zM12 16h.01', 'keamanan'],
         ['/toko/pengaturan/bahasa', 'Bahasa', 'Pilih bahasa yang digunakan dalam aplikasi', 'M5 5h9M9.5 3v2c0 4-2.5 7.5-5.5 9M6 8c1.5 3 4.5 5.5 8 6.5M13 21l4.5-10L22 21M14.8 17h5.4', 'pengaturan:bahasa'],
         ['/toko/pengaturan/notifikasi', 'Notifikasi', 'Atur segala jenis pesan notifikasi', 'M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0', 'notifikasi'],
-        ['/toko/pengaturan/izin-ai', 'Izin Asisten AI', 'Atur yang boleh dilakukan Asisten Belanja untuk akunmu', 'M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z', 'asisten'],
+        ['/toko/pengaturan/izin-ai', 'Izin Asisten AI', 'Atur yang boleh dilakukan Asisten Belanja untuk akunmu', 'M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z', 'pengaturan:izin-ai'],
         ['/toko/pengaturan/privasi', 'Privasi akun', 'Atur penggunaan data pribadimu di LapakPilot', 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z', 'pengaturan:privasi'],
     ];
     $seputar = [
