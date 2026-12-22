@@ -71,7 +71,7 @@
                     <input name="labels" value="{{ $catatan->labels->pluck('nama')->implode(', ') }}" placeholder="Stok, Promo" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-normal">
                 </label>
                 <label class="text-sm font-semibold">Pengingat
-                    <input type="datetime-local" name="pengingat_at" value="{{ $catatan->pengingat_at?->format('Y-m-d\TH:i') }}" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-normal">
+                    <input type="datetime-local" name="pengingat_at" data-status-tanggal="Pengingat" value="{{ $catatan->pengingat_at?->format('Y-m-d\TH:i') }}" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-normal">
                 </label>
                 <label class="flex items-end gap-2 pb-2 text-sm font-semibold"><input type="checkbox" name="pin" value="1" @checked($catatan->pin)> Pin catatan ini</label>
             </div>

@@ -141,8 +141,8 @@
             <span class="konsol-indikator" aria-hidden="true"></span>
             @foreach ($menu as $item)
                 @if (! empty($item['anak']))
-                    <details class="konsol-grup" @if ($item['aktif']) open @endif>
-                        <summary class="konsol-menu {{ $item['aktif'] ? 'aktif' : '' }}" data-label="{{ $item['label'] }}" aria-label="{{ $item['label'] }}">
+                    <details class="konsol-grup" data-accordion @if ($item['aktif']) open @endif>
+                        <summary class="konsol-menu {{ $item['aktif'] ? 'aktif' : '' }}" data-label="{{ $item['label'] }}" aria-label="{{ $item['label'] }}" aria-expanded="{{ $item['aktif'] ? 'true' : 'false' }}">
                             <svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikon[$item['ikon']] !!}</svg>
                             <span class="konsol-label flex-1">{{ $item['label'] }}</span>
                             @if (($item['badge'] ?? 0) > 0)<span class="konsol-lencana tnum">{{ $item['badge'] }}</span>@endif
@@ -302,17 +302,42 @@
 
     // Grup submenu: di rail mini klik membuka overlay sekaligus grupnya,
     // di sidebar penuh tinggi submenu dianimasikan, chevron berputar via CSS.
-    sidebar.querySelectorAll('.konsol-grup > summary').forEach(function (summary) {
+    var ringkasanGrup = Array.prototype.slice.call(sidebar.querySelectorAll('.konsol-grup > summary'));
+    function segarAriaGrup() {
+        ringkasanGrup.forEach(function (s) { s.setAttribute('aria-expanded', s.parentElement.open ? 'true' : 'false'); });
+    }
+    function tutupGrupLain(grup) {
+        sidebar.querySelectorAll('.konsol-grup[open]').forEach(function (lain) {
+            if (lain !== grup) lain.open = false;
+        });
+        segarAriaGrup();
+    }
+    segarAriaGrup();
+    ringkasanGrup.forEach(function (summary, idxGrup) {
+        summary.addEventListener('keydown', function (e) {
+            var tujuan = null;
+            if (e.key === 'ArrowDown') tujuan = ringkasanGrup[(idxGrup + 1) % ringkasanGrup.length];
+            if (e.key === 'ArrowUp') tujuan = ringkasanGrup[(idxGrup - 1 + ringkasanGrup.length) % ringkasanGrup.length];
+            if (e.key === 'Home') tujuan = ringkasanGrup[0];
+            if (e.key === 'End') tujuan = ringkasanGrup[ringkasanGrup.length - 1];
+            if (tujuan) { e.preventDefault(); tujuan.focus(); }
+        });
         summary.addEventListener('click', function (e) {
             var grup = summary.parentElement;
             var submenu = grup.querySelector('.konsol-submenu');
             if (miniDesktop()) {
                 e.preventDefault();
+                tutupGrupLain(grup);
                 grup.open = true;
+                segarAriaGrup();
                 atur(true);
                 return;
             }
-            if (!submenu || diam.matches || !submenu.animate) return;
+            if (!grup.open) tutupGrupLain(grup);
+            if (!submenu || diam.matches || !submenu.animate) {
+                window.setTimeout(segarAriaGrup, 0);
+                return;
+            }
             e.preventDefault();
             if (grup.open) {
                 var dari = submenu.scrollHeight;
@@ -320,9 +345,10 @@
                     [{ height: dari + 'px', opacity: 1 }, { height: '0px', opacity: 0 }],
                     { duration: 200, easing: 'ease-out' }
                 );
-                animasi.onfinish = function () { grup.open = false; posisiIndikator(); };
+                animasi.onfinish = function () { grup.open = false; segarAriaGrup(); posisiIndikator(); };
             } else {
                 grup.open = true;
+                segarAriaGrup();
                 var ke = submenu.scrollHeight;
                 submenu.animate(
                     [{ height: '0px', opacity: 0 }, { height: ke + 'px', opacity: 1 }],
@@ -367,6 +393,7 @@
 })();
 </script>
 @include('partials.agen-melayang')
+@include('partials.poles-animasi')
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function () {}); }</script>
 </body>
 </html>

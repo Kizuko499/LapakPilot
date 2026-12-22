@@ -62,6 +62,14 @@
         </div>
     @endif
 
+    <nav class="flex gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-sm" data-segmented aria-label="Status produk">
+        @foreach (['semua' => 'Semua', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif', 'arsip' => 'Arsip'] as $v => $labelSeg)
+            <a href="/katalog?{{ http_build_query(array_merge(array_filter($saring), ['status' => $v])) }}"
+               class="shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap {{ $saring['status'] === $v ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}"
+               @if ($saring['status'] === $v) aria-current="page" @endif>{{ $labelSeg }}</a>
+        @endforeach
+    </nav>
+
     <form method="GET" action="/katalog" class="rounded-2xl bg-white p-4 shadow-sm">
         <div class="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-8">
             <label class="col-span-2 block">
@@ -87,7 +95,7 @@
                 </select>
             </label>
             <label class="block">
-                <span class="text-xs font-semibold text-slate-500">Stok</span>
+                <span class="lp-label-harga">Stok</span>
                 <select name="stok" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
                     @foreach (['' => 'Semua stok', 'menipis' => 'Menipis (1 sampai 3)', 'habis' => 'Habis', 'aman' => 'Aman (di atas 3)'] as $v => $label)
                         <option value="{{ $v }}" @selected($saring['stok'] === $v)>{{ $label }}</option>
@@ -159,7 +167,7 @@
         <div class="space-y-3">
         @foreach ($products as $p)
             @php $stat = $statistik[$p->id]; $sehat = $p->kesehatan; @endphp
-            <article class="rounded-2xl bg-white p-4 shadow-sm sm:p-5 {{ $p->archived_at ? 'opacity-75' : '' }}">
+            <article class="lp-produk-kartu rounded-2xl bg-white p-4 shadow-sm sm:p-5 {{ $p->archived_at ? 'opacity-75' : '' }}">
                 <div class="flex gap-3.5">
                     <input type="checkbox" form="bulk-katalog" name="ids[]" value="{{ $p->id }}" data-pilih-produk
                            class="mt-1.5 h-4 w-4 shrink-0 rounded accent-lp-primary" aria-label="Pilih {{ $p->name }}">
@@ -172,7 +180,7 @@
                     </a>
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <a href="/katalog/{{ $p->id }}/pratinjau" class="font-display font-semibold text-lp-ink hover:text-lp-deep">{{ $p->name }}</a>
+                            <a href="/katalog/{{ $p->id }}/pratinjau" class="lp-produk-judul font-display font-semibold text-lp-ink hover:text-lp-deep">{{ $p->name }}</a>
                             <span class="lp-kat-chip">{{ $p->category ?: 'Belum berkategori' }}</span>
                             @if ($p->archived_at)
                                 <span class="lp-kat-chip lp-kat-chip-arsip">Arsip</span>
@@ -192,7 +200,7 @@
                                 <span class="text-slate-500">{{ implode(' · ', array_slice($sehat['kurang'], 0, 2)) }}</span>
                             @endif
                         </div>
-                        <dl class="tnum mt-3 grid grid-cols-3 gap-2 text-center sm:grid-cols-6">
+                        <dl class="lp-produk-stat tnum mt-3 text-center" aria-label="Statistik {{ $p->name }}">
                             <div class="lp-stat-mini"><dt>Dilihat</dt><dd>{{ $stat['ada_catatan'] ? $stat['dilihat'] : 'belum tercatat' }}</dd></div>
                             <div class="lp-stat-mini"><dt>Keranjang</dt><dd>{{ $stat['ada_catatan'] ? $stat['keranjang'] : 'belum tercatat' }}</dd></div>
                             <div class="lp-stat-mini"><dt>Chat</dt><dd>{{ $stat['ada_catatan'] ? $stat['chat'] : 'belum tercatat' }}</dd></div>
@@ -206,14 +214,14 @@
                     </div>
                 </div>
 
-                <div class="mt-4 grid grid-cols-3 gap-2.5 border-t border-slate-100 pt-4">
+                <div class="lp-produk-harga mt-4 border-t border-slate-100 pt-4">
                     <label class="block">
-                        <span class="text-xs font-semibold text-slate-500">Harga jual (Rp)</span>
+                        <span class="lp-label-harga">Harga jual (Rp)</span>
                         <input type="number" min="1000" step="500" value="{{ $p->price }}" data-inline="price" data-produk="{{ $p->id }}"
                                class="tnum mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm">
                     </label>
                     <label class="block">
-                        <span class="text-xs font-semibold text-slate-500">Harga lantai (Rp)</span>
+                        <span class="lp-label-harga">Harga lantai (Rp)</span>
                         <input type="number" min="0" step="500" value="{{ $p->floor_price }}" placeholder="Harga pas" data-inline="floor_price" data-produk="{{ $p->id }}"
                                class="tnum mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm">
                     </label>
@@ -225,7 +233,7 @@
                 </div>
                 <p class="mt-1 h-4 text-xs font-medium text-lp-deep" data-inline-status="{{ $p->id }}" aria-live="polite"></p>
 
-                <div class="mt-2 flex flex-wrap items-center gap-2">
+                <div class="lp-produk-aksi mt-2">
                     <form method="POST" action="/katalog/{{ $p->id }}/saklar">
                         @csrf
                         <input type="hidden" name="jenis" value="aktif">

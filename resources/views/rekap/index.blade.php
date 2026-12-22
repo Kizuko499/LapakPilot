@@ -14,10 +14,10 @@
     </div>
 </div>
 
-<nav id="bab-rekap" class="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Bab rekap">
+<nav id="bab-rekap" class="lp-segmented mt-4 flex gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-sm" data-segmented aria-label="Bab rekap">
     @foreach ($babList as $kunci => $label)
         <a href="/rekap?bab={{ $kunci }}&dari={{ $dari->toDateString() }}&sampai={{ $sampai->toDateString() }}&banding={{ $banding ? 1 : 0 }}"
-            class="shrink-0 rounded-full px-4 py-2 text-sm font-semibold {{ $kunci === $bab ? 'bg-lp-primary text-white' : 'bg-white text-lp-deep shadow-sm' }}"
+            class="shrink-0 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap {{ $kunci === $bab ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}"
             @if ($kunci === $bab) aria-current="page" @endif>{{ $label }}</a>
     @endforeach
 </nav>
@@ -33,11 +33,11 @@
         @endforeach
     </div>
     <label class="text-xs font-medium text-slate-500">Dari
-        <input type="date" name="dari" value="{{ $dari->toDateString() }}" max="{{ today()->toDateString() }}"
+        <input type="date" name="dari" data-status-tanggal="Dari" value="{{ $dari->toDateString() }}" max="{{ today()->toDateString() }}"
             class="mt-1 block rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800">
     </label>
     <label class="text-xs font-medium text-slate-500">Sampai
-        <input type="date" name="sampai" value="{{ $sampai->toDateString() }}" max="{{ today()->toDateString() }}"
+        <input type="date" name="sampai" data-status-tanggal="Sampai" value="{{ $sampai->toDateString() }}" max="{{ today()->toDateString() }}"
             class="mt-1 block rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800">
     </label>
     <label class="flex items-center gap-2 pb-2 text-sm font-medium text-slate-600">
@@ -48,34 +48,34 @@
 </form>
 
 @if ($bab === 'keseluruhan')
-    <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div class="rise rounded-xl bg-white p-5 shadow-sm">
+    <div class="lp-bento mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="rounded-xl bg-white p-5 shadow-sm" data-metrik>
             <p class="text-sm text-slate-500">Pesanan hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $totalHariIni }}</p>
+            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $totalHariIni }}" data-teks-akhir="{{ $totalHariIni }}">{{ $totalHariIni }}</p><span class="lp-bar-isi" style="--isi:{{ min(100, $totalHariIni) }}%" aria-hidden="true"><span></span></span>
         </div>
         <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:60ms">
             <p class="text-sm text-slate-500">Omzet hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p>
+            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $omzetHariIni }}" data-format="rp" data-teks-akhir="Rp{{ number_format($omzetHariIni, 0, ',', '.') }}">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p><span class="lp-bar-isi" style="--isi:100%" aria-hidden="true"><span></span></span>
         </div>
         <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:120ms">
             <p class="text-sm text-slate-500">Dibuat agen sendiri hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $persenAgenHariIni }}%</p>
+            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $persenAgenHariIni }}" data-format="persen" data-teks-akhir="{{ $persenAgenHariIni }}%">{{ $persenAgenHariIni }}%</p><span class="lp-bar-isi" style="--isi:{{ min(100, max(0, $persenAgenHariIni)) }}%" aria-hidden="true"><span></span></span>
         </div>
         <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:180ms">
             <p class="text-sm text-slate-500">Naik ke pemilik hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $eskalasiHariIni }}</p>
+            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $eskalasiHariIni }}" data-teks-akhir="{{ $eskalasiHariIni }}">{{ $eskalasiHariIni }}</p><span class="lp-bar-isi" style="--isi:{{ min(100, $eskalasiHariIni) }}%" aria-hidden="true"><span></span></span>
         </div>
     </div>
-    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-6 shadow-sm">
+    <div class="lp-hero-singkat mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-6 shadow-sm" data-metrik>
         <div>
             <p class="font-semibold text-lp-deep">Laba kotor {{ $jumlahHari }} hari</p>
             <p class="text-sm text-slate-500">Omzet dikurangi harga modal dan biaya platform. Angka kasar untuk membaca kesehatan toko, bukan laporan pajak.</p>
         </div>
-        <p class="tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">Rp{{ number_format($labaKotor, 0, ',', '.') }}</p>
+        <p class="tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $labaKotor }}" data-format="rp" data-teks-akhir="Rp{{ number_format($labaKotor, 0, ',', '.') }}">Rp{{ number_format($labaKotor, 0, ',', '.') }}</p>
     </div>
 @endif
 
-<div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+<div class="lp-bento mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
     @foreach ($kpi as $k)
         <div class="rise rounded-xl bg-white p-5 shadow-sm">
             <p class="text-sm text-slate-500">{{ $k['label'] }}</p>
@@ -94,7 +94,7 @@
     @endforeach
 </div>
 
-<div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+<div class="lp-stagger mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2" data-stagger>
     @foreach ($blok as $b)
         <div class="{{ $loop->first ? 'xl:col-span-2' : '' }}">
             @include('rekap.partials.blok', ['b' => $b])

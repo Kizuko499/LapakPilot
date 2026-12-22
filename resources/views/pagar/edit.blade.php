@@ -5,6 +5,12 @@
         {{ $errors->first() }}
     </div>
 @endif
+<nav class="lp-segmented mb-4 flex gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-sm" data-segmented aria-label="Pengaturan agen">
+    @foreach ([['/pagar', 'Pagar'], ['/asisten', 'Asisten Pemilik'], ['/statistik-agen', 'Statistik Agen'], ['/margin', 'Audit Margin'], ['/pemasok', 'Pemasok']] as [$urlSeg, $labelSeg])
+        <a href="{{ $urlSeg }}" class="shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap {{ request()->is(ltrim($urlSeg, '/')) ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}"
+           @if (request()->is(ltrim($urlSeg, '/'))) aria-current="page" @endif>{{ $labelSeg }}</a>
+    @endforeach
+</nav>
 <div class="mb-4 rounded-xl bg-white p-6 shadow-sm">
     <p class="font-semibold text-lp-deep">Profil toko</p>
     <p class="mt-1 text-sm text-slate-500">Nama, kota, dan ongkir flat toko. Ongkir ini yang dikutip agen ke pembeli dan yang tampil di checkout.</p>

@@ -1229,3 +1229,138 @@ html.gelap .tombol-agen { border-color: #2a3f66; }
     .pill-berpikir-matrik span { opacity: .85; }
     .panel-agen, .agen-latar, .tombol-agen { transition: none; }
 }
+
+/* ===== Paket poles HP Produk + animasi Pinterest (23 Des) =====
+   Palet terkunci tetap: putih, #7DD3FC, #1E40AF, sidebar #172554,
+   tombol #1D4ED8, hijau muda hanya status positif. Semua gerak mati
+   pada prefers-reduced-motion, angka akhir selalu teks server. */
+
+/* --- 1. Kartu Produk HP --- */
+.lp-produk-kartu{overflow:hidden}
+.lp-produk-kartu .lp-produk-judul{overflow-wrap:anywhere;line-height:1.35}
+.lp-produk-stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.lp-produk-stat .lp-stat-mini{min-width:0;padding:7px 2px;text-align:center}
+.lp-produk-stat dt{font-size:9px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.lp-produk-stat dd{font-size:12.5px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;min-height:1.3em}
+@media(max-width:359px){
+  .lp-produk-stat{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lp-produk-stat dt{font-size:10.5px}
+}
+@media(min-width:640px){.lp-produk-stat{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}}
+.lp-produk-harga{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lp-produk-harga label{min-width:0;display:flex;flex-direction:column;justify-content:flex-end}
+.lp-produk-harga .lp-label-harga{display:flex;align-items:flex-end;height:30px;font-size:11px;line-height:1.25;font-weight:600;color:#64748b}
+.lp-produk-harga input{width:100%;min-width:0;padding-left:8px;padding-right:8px}
+html.gelap .lp-produk-harga .lp-label-harga{color:#8fa3c4}
+.lp-produk-aksi{display:flex;flex-wrap:wrap;gap:8px}
+.lp-produk-aksi>*{flex:1 1 calc(50% - 4px);min-width:0}
+.lp-produk-aksi button,.lp-produk-aksi a{display:flex;width:100%;min-height:44px;align-items:center;justify-content:center;text-align:center;line-height:1.25;padding:8px 10px}
+@media(min-width:640px){
+  .lp-produk-aksi>*{flex:0 1 auto}
+  .lp-produk-aksi button,.lp-produk-aksi a{width:auto;min-height:38px}
+}
+
+/* --- 1b. Form Tambah/Ubah Produk --- */
+.lp-form-produk{overflow:hidden}
+.lp-form-produk input,.lp-form-produk textarea,.lp-form-produk select{min-width:0}
+.lp-form-harga{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lp-form-harga label{min-width:0}
+.lp-form-harga .lp-label-form{display:flex;align-items:flex-end;min-height:36px;font-size:13px;line-height:1.3;font-weight:500}
+.lp-form-harga input{width:100%}
+.lp-cek-produk{display:flex;min-height:52px;align-items:center;gap:10px;border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.35;cursor:pointer;background:#fbfdff}
+.lp-cek-produk input{width:20px;height:20px;flex-shrink:0;accent-color:#1d4ed8}
+html.gelap .lp-cek-produk{background:#101c31;border-color:#24365a}
+.lp-panduan-baris{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-height:48px}
+.lp-panduan-baris input[type=checkbox]{width:22px;height:22px;margin-top:2px;flex-shrink:0;accent-color:#1d4ed8}
+.lp-form-aksi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lp-form-aksi button,.lp-form-aksi a{display:flex;min-height:50px;align-items:center;justify-content:center;text-align:center;border-radius:14px;font-weight:600}
+@media(min-width:640px){.lp-form-aksi{display:flex}.lp-form-aksi button,.lp-form-aksi a{min-width:150px}}
+
+/* --- 2. Stagger fade slide dari kanan --- */
+@keyframes lp-geser-kanan{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.lp-stagger>*{animation:lp-geser-kanan .38s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i,0)*55ms)}
+.konsol-grup[open] .konsol-submenu a{animation:lp-geser-kanan .34s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i,0)*45ms)}
+.lp-sambungan-panel.lp-masuk,.lp-hasil-agen-masuk{animation:lp-geser-kanan .38s cubic-bezier(.22,1,.36,1) both}
+
+/* --- 3. Pemilih tanggal roda --- */
+.lp-tanggal-bungkus{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}
+.lp-tanggal-pill{display:inline-flex;min-height:44px;align-items:center;gap:6px;border:1px solid #bfdbfe;border-radius:999px;background:linear-gradient(180deg,#fff,#eef6ff);color:#172554;padding:8px 11px;font-size:13px;font-weight:700;box-shadow:0 4px 12px rgb(30 64 175/.08);cursor:pointer;max-width:100%}
+.lp-tanggal-pill .lp-tanggal-status{border-radius:999px;background:#1d4ed8;color:#fff;font-size:10.5px;font-weight:800;padding:2px 8px;white-space:nowrap}
+.lp-tanggal-pill .lp-tanggal-nilai{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-tanggal-fallback-tombol{border:0;background:transparent;color:#1d4ed8;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 2px;min-height:44px}
+.lp-tanggal-asli{width:100%}
+html.gelap .lp-tanggal-pill{background:linear-gradient(180deg,#16233c,#101c31);border-color:#2a4a7f;color:#e9effa}
+html.gelap .lp-tanggal-fallback-tombol{color:#7dd3fc}
+.lp-roda-latar{position:fixed;inset:0;z-index:90;background:rgb(15 23 42/.48);display:flex;align-items:flex-end;justify-content:center}
+.lp-roda-kotak{width:min(100%,460px);max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;background:#fff;color:#172554;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -18px 50px rgb(23 37 84/.28);animation:lp-roda-naik .28s cubic-bezier(.22,1,.36,1) both}
+@keyframes lp-roda-naik{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@media(min-width:640px){.lp-roda-latar{align-items:center;padding:20px}.lp-roda-kotak{border-radius:24px}}
+html.gelap .lp-roda-kotak{background:#101c31;color:#e9effa}
+.lp-roda-judul{font-weight:800;font-size:16px}
+.lp-roda-sub{font-size:12.5px;color:#64748b;margin-top:2px}
+html.gelap .lp-roda-sub{color:#8fa3c4}
+.lp-roda-kolom{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px;margin-top:14px;position:relative}
+.lp-roda-kolom::before{content:"";position:absolute;left:0;right:0;top:109px;height:44px;border-radius:14px;background:rgb(125 211 252/.22);border:1px solid rgb(29 78 216/.35);pointer-events:none;z-index:1}
+html.gelap .lp-roda-kolom::before{background:rgb(29 78 216/.28);border-color:#38bdf8}
+.lp-roda-label{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#64748b;text-align:center;margin-bottom:4px}
+html.gelap .lp-roda-label{color:#8fa3c4}
+.lp-roda{height:220px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:88px 0;mask-image:linear-gradient(180deg,transparent,#000 26%,#000 74%,transparent);-webkit-mask-image:linear-gradient(180deg,transparent,#000 26%,#000 74%,transparent);position:relative;z-index:2}
+.lp-roda::-webkit-scrollbar{display:none}
+.lp-roda:focus-visible{outline:2px solid #38bdf8;outline-offset:2px;border-radius:14px}
+.lp-roda-item{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:16px;font-weight:600;color:#94a3b8;cursor:pointer;border-radius:12px;user-select:none}
+.lp-roda-item.pilih{color:#172554;font-weight:800;font-size:17px}
+html.gelap .lp-roda-item{color:#64748b}
+html.gelap .lp-roda-item.pilih{color:#fff}
+.lp-roda-waktu{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;font-weight:600}
+.lp-roda-waktu input{min-height:44px;border:1px solid #cbd5e1;border-radius:12px;padding:8px 10px;background:transparent;color:inherit}
+.lp-roda-aksi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.lp-roda-aksi button{min-height:50px;border-radius:14px;font-weight:800;cursor:pointer}
+.lp-roda-simpan{background:#1d4ed8;color:#fff;border:0}
+.lp-roda-batal{background:transparent;border:1px solid #cbd5e1;color:inherit}
+.lp-roda-hapus{grid-column:1/-1;background:transparent;border:0;color:#1d4ed8;text-decoration:underline;text-underline-offset:3px;min-height:44px!important}
+html.gelap .lp-roda-hapus{color:#7dd3fc}
+
+/* --- 4. Kartu metrik count-up, bar, bento zoom-out, hero singkat --- */
+@keyframes lp-bento-zoom{from{opacity:0;transform:scale(1.035)}to{opacity:1;transform:scale(1)}}
+.lp-bento>*{animation:lp-bento-zoom .5s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i,0)*60ms);min-width:0;overflow:hidden}
+.lp-hero-singkat{animation:lp-bento-zoom .45s cubic-bezier(.22,1,.36,1) both;overflow:hidden}
+.lp-bar-isi{display:block;height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;margin-top:10px}
+.lp-bar-isi>span{display:block;height:100%;width:var(--isi,0%);border-radius:999px;background:linear-gradient(90deg,#1d4ed8,#38bdf8);transform-origin:left;transform:scaleX(0);transition:transform .9s cubic-bezier(.22,1,.36,1)}
+.lp-bar-isi.siap>span{transform:scaleX(1)}
+html.gelap .lp-bar-isi{background:#24365a}
+[data-count-up]{font-variant-numeric:tabular-nums}
+
+/* --- 5. Segmented tabs thumb bergeser + crossfade --- */
+.lp-segmented{position:relative;isolation:isolate;scrollbar-width:none}
+.lp-segmented::-webkit-scrollbar{display:none}
+.lp-segmented .lp-thumb{position:absolute;top:4px;bottom:4px;left:0;border-radius:999px;background:#1d4ed8;box-shadow:0 6px 16px rgb(29 78 216/.28);transition:transform 250ms cubic-bezier(.22,1,.36,1),width 250ms cubic-bezier(.22,1,.36,1);z-index:0;pointer-events:none}
+.lp-segmented>a,.lp-segmented>button{position:relative;z-index:1;transition:color 200ms ease,background-color 200ms ease}
+.lp-segmented.lp-thumb-siap>a.aktif-seg,.lp-segmented.lp-thumb-siap>a[aria-current="page"]{background:transparent!important;color:#fff!important;box-shadow:none!important}
+@keyframes lp-crossfade{from{opacity:.35}to{opacity:1}}
+.lp-crossfade-masuk{animation:lp-crossfade 250ms ease both}
+.lp-crossfade-keluar{opacity:.35;transition:opacity 140ms ease}
+
+/* --- 6. Accordion submenu --- */
+.konsol-grup>summary{cursor:pointer}
+.konsol-grup>summary .konsol-chevron{transition:transform 280ms cubic-bezier(.22,1,.36,1)}
+.konsol-grup[open]>summary .konsol-chevron{transform:rotate(180deg)}
+.konsol-grup[open]>summary{background:rgb(125 211 252/.2)}
+html:not(.gelap) .konsol-grup[open]>summary{background:rgb(125 211 252/.28)}
+details[data-accordion]>summary{cursor:pointer;list-style:none}
+details[data-accordion]>summary::-webkit-details-marker{display:none}
+details[data-accordion]>summary .lp-chevron{display:inline-block;transition:transform 280ms cubic-bezier(.22,1,.36,1)}
+details[data-accordion][open]>summary .lp-chevron{transform:rotate(180deg)}
+.lp-accordion-panel{overflow:hidden}
+
+/* Overflow nol di HP untuk halaman konsol yang dipoles */
+.konsol-isi{overflow-x:clip}
+.konsol-isi img,.konsol-isi video{max-width:100%}
+
+@media(prefers-reduced-motion:reduce){
+  .lp-stagger>*,.konsol-grup[open] .konsol-submenu a,.lp-sambungan-panel.lp-masuk,.lp-hasil-agen-masuk,
+  .lp-bento>*,.lp-hero-singkat,.lp-crossfade-masuk,.lp-roda-kotak{animation:none!important}
+  .lp-bar-isi>span{transition:none;transform:scaleX(1)}
+  .lp-segmented .lp-thumb,.lp-segmented>a,.konsol-grup>summary .konsol-chevron,
+  details[data-accordion]>summary .lp-chevron,.lp-crossfade-keluar{transition:none!important}
+  .lp-roda{scroll-behavior:auto}
+}

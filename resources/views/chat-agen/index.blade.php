@@ -22,7 +22,7 @@
         @endif
     </div>
 
-    <section class="space-y-3" aria-label="Riwayat Chat Agen">
+    <section id="isi-chat-agen" class="lp-stagger space-y-3" data-stagger aria-label="Riwayat Chat Agen">
         @forelse ($riwayat as $i => $pesan)
             @if ($pesan['peran'] === 'pemilik')
                 <div class="agen-masuk ml-auto max-w-2xl rounded-2xl bg-lp-primary p-4 text-sm text-white shadow-sm" style="--d:{{ min($i, 8) * 60 }}ms">

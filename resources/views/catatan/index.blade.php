@@ -98,7 +98,7 @@
             </div>
         </aside>
 
-        <section class="space-y-3">
+        <section class="lp-stagger space-y-3" data-stagger aria-label="Daftar catatan">
             <form method="GET" action="/catatan" class="flex flex-wrap gap-2 rounded-2xl bg-white p-4 shadow-sm">
                 @if ($sampah)<input type="hidden" name="sampah" value="1">@endif
                 <input name="q" value="{{ request('q') }}" placeholder="Cari judul atau isi catatan" class="min-w-44 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm">

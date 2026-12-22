@@ -31,9 +31,10 @@
             <p class="text-sm text-slate-500">{{ $toko->city ?? '' }} · Jam kerja agen {{ $toko->jamKerjaLabel() }} <span class="ml-1 inline-flex translate-y-0.5 items-center gap-1.5 rounded-full {{ $agenAktif ? 'bg-lp-green/25' : 'bg-lp-sky/25' }} px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-lp-deep"><span class="h-2 w-2 rounded-full {{ $agenAktif ? 'bg-lp-green' : 'bg-lp-sky' }}"></span>{{ $agenAktif ? 'Agen aktif' : 'Di luar jam kerja' }}</span></p>
         </div>
     </div>
-    <div class="mt-5 rounded-xl bg-lp-sky/15 p-5">
+    <div class="lp-hero-singkat mt-5 rounded-xl bg-lp-sky/15 p-5" data-metrik>
         <p class="text-sm text-slate-500">Omzet simulasi 30 hari</p>
-        <p class="tnum font-display mt-1 text-3xl font-bold text-slate-900 sm:text-4xl">Rp{{ number_format($omzet, 0, ',', '.') }}</p>
+        <p class="tnum font-display mt-1 text-3xl font-bold text-slate-900 sm:text-4xl" data-count-up="{{ $omzet }}" data-format="rp" data-teks-akhir="Rp{{ number_format($omzet, 0, ',', '.') }}">Rp{{ number_format($omzet, 0, ',', '.') }}</p>
+        <span class="lp-bar-isi" style="--isi:100%" aria-hidden="true"><span></span></span>
         <p class="tnum mt-1 text-sm text-slate-500">dari {{ $pesanan }} pesanan · {{ $produk }} produk aktif</p>
     </div>
     {{-- Baris statistik cepat dengan ikon, pola baris voucher marketplace --}}
@@ -79,11 +80,11 @@
         </div>
         <a href="/statistik-agen" class="shrink-0 text-sm font-medium text-lp-primary hover:underline">Lihat detail</a>
     </div>
-    <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div class="rounded-xl bg-lp-bg p-4"><p class="text-xs text-slate-500">Nego berhasil</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep">{{ number_format($statistikAgen['nego_berhasil'], 0, ',', '.') }}</p></div>
-        <div class="rounded-xl bg-lp-bg p-4"><p class="text-xs text-slate-500">Rata-rata diskon</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep">{{ number_format($statistikAgen['rata_rata_diskon_persen'], 1, ',', '.') }}%</p></div>
-        <div class="rounded-xl bg-lp-bg p-4"><p class="text-xs text-slate-500">Eskalasi</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep">{{ number_format($statistikAgen['eskalasi'], 0, ',', '.') }}</p><p class="text-xs text-slate-500">{{ number_format($statistikAgen['eskalasi_menunggu'], 0, ',', '.') }} menunggu</p></div>
-        <div class="rounded-xl bg-lp-green/15 p-4"><p class="text-xs text-slate-500">Hemat pembeli</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep">Rp{{ number_format($statistikAgen['hemat_pembeli'], 0, ',', '.') }}</p></div>
+    <div class="lp-bento mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-xl bg-lp-bg p-4" data-metrik><p class="text-xs text-slate-500">Nego berhasil</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep" data-count-up="{{ $statistikAgen['nego_berhasil'] }}" data-teks-akhir="{{ number_format($statistikAgen['nego_berhasil'], 0, ',', '.') }}">{{ number_format($statistikAgen['nego_berhasil'], 0, ',', '.') }}</p><span class="lp-bar-isi" style="--isi:{{ min(100, $statistikAgen['nego_berhasil']) }}%" aria-hidden="true"><span></span></span></div>
+        <div class="rounded-xl bg-lp-bg p-4" data-metrik><p class="text-xs text-slate-500">Rata-rata diskon</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep" data-count-up="{{ $statistikAgen['rata_rata_diskon_persen'] }}" data-format="persen" data-desimal="1" data-teks-akhir="{{ number_format($statistikAgen['rata_rata_diskon_persen'], 1, ',', '.') }}%">{{ number_format($statistikAgen['rata_rata_diskon_persen'], 1, ',', '.') }}%</p><span class="lp-bar-isi" style="--isi:{{ min(100, max(0, $statistikAgen['rata_rata_diskon_persen'])) }}%" aria-hidden="true"><span></span></span></div>
+        <div class="rounded-xl bg-lp-bg p-4" data-metrik><p class="text-xs text-slate-500">Eskalasi</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep" data-count-up="{{ $statistikAgen['eskalasi'] }}" data-teks-akhir="{{ number_format($statistikAgen['eskalasi'], 0, ',', '.') }}">{{ number_format($statistikAgen['eskalasi'], 0, ',', '.') }}</p><span class="lp-bar-isi" style="--isi:{{ min(100, $statistikAgen['eskalasi']) }}%" aria-hidden="true"><span></span></span><p class="text-xs text-slate-500">{{ number_format($statistikAgen['eskalasi_menunggu'], 0, ',', '.') }} menunggu</p></div>
+        <div class="rounded-xl bg-lp-green/15 p-4" data-metrik><p class="text-xs text-slate-500">Hemat pembeli</p><p class="tnum font-display mt-1 text-2xl font-bold text-lp-deep" data-count-up="{{ $statistikAgen['hemat_pembeli'] }}" data-format="rp" data-teks-akhir="Rp{{ number_format($statistikAgen['hemat_pembeli'], 0, ',', '.') }}">Rp{{ number_format($statistikAgen['hemat_pembeli'], 0, ',', '.') }}</p><span class="lp-bar-isi" style="--isi:100%" aria-hidden="true"><span></span></span></div>
     </div>
 </div>
 {{-- Mode Rencana, pola bilah pencarian marketplace --}}

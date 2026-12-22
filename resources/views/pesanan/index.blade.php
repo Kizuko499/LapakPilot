@@ -24,7 +24,7 @@
         </span>
     </div>
 
-    <section class="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Ringkasan pesanan">
+    <section class="lp-bento grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Ringkasan pesanan">
         <div class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100">
             <p class="text-xs font-medium text-slate-400">Omzet hari ini</p>
             <p class="tnum font-display mt-1 text-xl font-bold text-lp-ungu">Rp{{ number_format($ringkasan['omzet_hari_ini'], 0, ',', '.') }}</p>
@@ -93,10 +93,10 @@
                     </select>
                 </label>
                 <label class="text-xs font-medium text-slate-400">Dari tanggal
-                    <input type="date" name="dari" value="{{ $saring['dari'] }}" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
+                    <input type="date" name="dari" data-status-tanggal="Dari" value="{{ $saring['dari'] }}" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
                 </label>
                 <label class="text-xs font-medium text-slate-400">Sampai tanggal
-                    <input type="date" name="sampai" value="{{ $saring['sampai'] }}" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
+                    <input type="date" name="sampai" data-status-tanggal="Sampai" value="{{ $saring['sampai'] }}" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
                 </label>
                 <label class="text-xs font-medium text-slate-400">Nilai minimum (Rp)
                     <input type="number" name="min" min="0" step="1000" value="{{ $saring['min'] }}" placeholder="0" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
@@ -109,10 +109,10 @@
                 <input type="hidden" name="status" value="{{ $saring['status'] }}">
             @endif
         </form>
-        <nav class="mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Saringan status pesanan">
-            <a href="{{ $tautanStatus(null) }}" class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap {{ !$status ? 'bg-lp-primary text-white' : 'bg-lp-bg text-lp-deep' }}">Semua ({{ $hitung->sum() }})</a>
+        <nav class="lp-segmented mt-4 flex gap-1 overflow-x-auto rounded-full bg-lp-bg p-1" data-segmented aria-label="Saringan status pesanan">
+            <a href="{{ $tautanStatus(null) }}" class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap {{ !$status ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}" @if (!$status) aria-current="page" @endif>Semua ({{ $hitung->sum() }})</a>
             @foreach ($label as $k => $v)
-                <a href="{{ $tautanStatus($k) }}" class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap {{ $status === $k ? 'bg-lp-primary text-white' : 'bg-lp-bg text-lp-deep' }}">{{ $v }} ({{ $hitung[$k] ?? 0 }})</a>
+                <a href="{{ $tautanStatus($k) }}" class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap {{ $status === $k ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}" @if ($status === $k) aria-current="page" @endif>{{ $v }} ({{ $hitung[$k] ?? 0 }})</a>
             @endforeach
         </nav>
     </section>

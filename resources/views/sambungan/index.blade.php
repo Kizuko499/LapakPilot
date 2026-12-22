@@ -102,7 +102,7 @@
 </div>
 <p id="sambungan-petunjuk" class="mt-3 text-center text-sm text-slate-500">Klik ikon di atas untuk membuka panel layanan. Panel lain tetap bisa dibuka bersamaan.</p>
 
-<div class="lp-sambungan-masonry mt-4">
+<div class="lp-sambungan-masonry mt-4" data-accordion-grup>
 @foreach ($meta as $channel => [$judul, $keterangan, $panduan])
     @php $s = $sambungan[$channel]; @endphp
     <section id="panel-sambungan-{{ $channel }}" class="lp-sambungan-panel rounded-2xl bg-white p-5 shadow-sm" data-sambungan="{{ $channel }}" hidden>
@@ -115,8 +115,8 @@
             <span class="lp-sambungan-lencana shrink-0"><span class="lp-titik {{ $titikStatus[$s->status] ?? 'lp-titik-abu' }}"></span>{{ $s->labelStatus() }}</span>
             <button type="button" class="lp-sambungan-tutup" data-sambungan-tutup="{{ $channel }}" aria-label="Tutup panel {{ $judul }}">×</button>
         </div>
-        <details class="lp-sambungan-panduan mt-4">
-            <summary>Panduan hubungkan {{ $judul }}</summary>
+        <details class="lp-sambungan-panduan mt-4" data-accordion>
+            <summary>Panduan hubungkan {{ $judul }} <span class="lp-chevron" aria-hidden="true">⌄</span></summary>
             <ol>
                 @foreach ($panduan as $langkah)
                     <li>{{ $langkah }}</li>

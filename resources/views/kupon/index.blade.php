@@ -105,9 +105,9 @@
             <label class="block"><span class="text-xs font-medium text-slate-500">Kuota per pembeli (kosong = tanpa batas)</span>
                 <input name="kuota_per_pembeli" type="number" min="1" value="{{ $v('kuota_per_pembeli') }}" placeholder="1" class="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
             <label class="block"><span class="text-xs font-medium text-slate-500">Mulai berlaku (opsional)</span>
-                <input name="mulai_pada" type="datetime-local" value="{{ $fmtTanggal($v('mulai_pada')) }}" class="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
+                <input name="mulai_pada" type="datetime-local" data-status-tanggal="Mulai" value="{{ $fmtTanggal($v('mulai_pada')) }}" class="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
             <label class="block"><span class="text-xs font-medium text-slate-500">Berlaku sampai (opsional)</span>
-                <input name="berlaku_sampai" type="datetime-local" value="{{ $fmtTanggal($v('berlaku_sampai')) }}" class="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
+                <input name="berlaku_sampai" type="datetime-local" data-status-tanggal="Berlaku sampai" value="{{ $fmtTanggal($v('berlaku_sampai')) }}" class="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
             <label class="block"><span class="text-xs font-medium text-slate-500">Khusus produk (opsional)</span>
                 <select name="product_id" class="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                     <option value="">Semua produk toko ini</option>

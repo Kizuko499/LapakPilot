@@ -1,7 +1,8 @@
 @extends('layouts.console')
 @section('content')
-<div class="rounded-2xl bg-white p-5 shadow-sm sm:p-6">
-    <p class="font-semibold text-lp-deep">{{ $product->exists ? 'Ubah ' . $product->name : 'Produk baru' }}</p>
+<div class="lp-form-produk rounded-2xl bg-white p-4 shadow-sm sm:p-6">
+    <p class="font-display text-lg font-semibold text-lp-deep">{{ $product->exists ? 'Ubah ' . $product->name : 'Tambah produk' }}</p>
+    <p class="mt-1 text-sm text-slate-500">Harga modal dan harga lantai hanya tampil di konsol penjual. Panduan dan info penting tampil sebagai tab di halaman produk bila diaktifkan.</p>
     @if ($product->archived_at)
         <p class="mt-2 rounded-lg bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">Produk ini sedang di arsip. Pulihkan dari katalog saringan Arsip agar tampil lagi ke pembeli.</p>
     @endif
@@ -25,12 +26,12 @@
         </label>
         @include('katalog._media-form')
         <div class="space-y-3 rounded-xl border border-slate-200 p-4">
-            <label class="flex items-center justify-between gap-3">
+            <label class="lp-panduan-baris">
                 <span class="text-sm font-medium">Tambahkan Panduan <span class="block text-xs font-normal text-slate-400">Tab Panduan di halaman produk, misalnya cara pakai atau panduan ukuran. Mati berarti tab tidak tampil.</span></span>
                 <input type="checkbox" name="pakai_panduan" value="1" data-saklar="panduan" @checked(old('pakai_panduan', filled($product->panduan))) class="h-5 w-5 shrink-0 rounded accent-lp-primary">
             </label>
             <textarea name="panduan" data-isi="panduan" rows="4" placeholder="Tulis panduan produk ini..." class="w-full rounded-lg border border-slate-300 px-3 py-2">{{ old('panduan', $product->panduan) }}</textarea>
-            <label class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <label class="lp-panduan-baris border-t border-slate-100 pt-3">
                 <span class="text-sm font-medium">Tambahkan Info Penting <span class="block text-xs font-normal text-slate-400">Tab Info Penting, misalnya syarat garansi, ongkir, atau bonus. Mati berarti tab tidak tampil.</span></span>
                 <input type="checkbox" name="pakai_info" value="1" data-saklar="info" @checked(old('pakai_info', filled($product->info_penting))) class="h-5 w-5 shrink-0 rounded accent-lp-primary">
             </label>
@@ -43,30 +44,30 @@
             saklar.addEventListener('change', segar); segar();
         });
         </script>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="lp-form-harga">
             <label class="block">
-                <span class="text-sm font-medium">Harga jual (Rp)</span>
+                <span class="lp-label-form">Harga jual (Rp)</span>
                 <input type="number" name="price" required min="1000" step="500" value="{{ old('price', $product->price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
             </label>
             <label class="block">
-                <span class="text-sm font-medium">Harga modal (Rp, untuk Audit Margin)</span>
+                <span class="lp-label-form">Harga modal (Rp, untuk Audit Margin)</span>
                 <input type="number" name="cost_price" min="0" step="500" value="{{ old('cost_price', $product->cost_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
             </label>
             <label class="block">
-                <span class="text-sm font-medium">Stok</span>
+                <span class="lp-label-form">Stok</span>
                 <input type="number" name="stock" required min="0" value="{{ old('stock', $product->stock) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
             </label>
             <label class="block">
-                <span class="text-sm font-medium">Harga lantai (Rp, hanya konsol penjual)</span>
+                <span class="lp-label-form">Harga lantai (Rp, hanya konsol penjual)</span>
                 <input type="number" name="floor_price" min="0" step="500" value="{{ old('floor_price', $product->floor_price) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
             </label>
-            <label class="flex items-center gap-2 pt-7 text-sm">
-                <input type="checkbox" name="negotiable" value="1" @checked(old('negotiable', $product->negotiable)) class="h-4 w-4 rounded">
-                Bisa dinego sampai harga lantai
+            <label class="lp-cek-produk">
+                <input type="checkbox" name="negotiable" value="1" @checked(old('negotiable', $product->negotiable))>
+                <span>Bisa dinego sampai harga lantai</span>
             </label>
-            <label class="flex items-center gap-2 pt-7 text-sm">
-                <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->exists ? $product->is_active : true)) class="h-4 w-4 rounded">
-                Produk aktif di etalase
+            <label class="lp-cek-produk">
+                <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->exists ? $product->is_active : true))>
+                <span>Produk aktif di etalase</span>
             </label>
         </div>
         @if ($errors->any())
@@ -77,9 +78,9 @@
                 </ul>
             </div>
         @endif
-        <div class="flex gap-2">
-            <button class="btn-press rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan</button>
-            <a href="/katalog" class="rounded-lg border border-slate-300 px-5 py-2.5 font-medium">Batal</a>
+        <div class="lp-form-aksi">
+            <button class="btn-press bg-lp-primary px-5 text-white hover:bg-lp-deep">Simpan produk</button>
+            <a href="/katalog" class="border border-slate-300 px-5 text-lp-deep">Batal</a>
         </div>
     </form>
 </div>
