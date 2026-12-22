@@ -8,7 +8,7 @@ use App\Models\Product;
  */
 class HitungTawaran {
     /** @return array{decision:string, agent_price:int, effective_min:int, reason:string, proposal:?string} */
-    public function hitung(Product $p, Guardrail $g, int $offer, int $round, ?int $lastAgentPrice): array {
+    public function hitung(Product $p, Guardrail $g, int $offer, int $round, ?int $lastAgentPrice, int $maksRonde = 3): array {
         $asking = $lastAgentPrice ?? $p->price;
         if (!$p->negotiable) {
             return ['decision' => 'counter', 'agent_price' => $p->price, 'effective_min' => $p->price,
@@ -24,13 +24,13 @@ class HitungTawaran {
             return ['decision' => 'accept', 'agent_price' => $offer, 'effective_min' => $effMin,
                 'reason' => 'Tawaran masih di dalam pagar (di atas harga lantai efektif).', 'proposal' => null];
         }
-        if ($round <= 3) {
+        if ($round <= max(1, $maksRonde)) {
             $counter = max($effMin, (int) round($asking - ($asking - $effMin) * 0.45, -3));
             return ['decision' => 'counter', 'agent_price' => $counter, 'effective_min' => $effMin,
                 'reason' => 'Tawaran di bawah lantai, agen turun satu langkah tetapi tidak melewati lantai.', 'proposal' => null];
         }
         return ['decision' => 'escalate', 'agent_price' => $effMin, 'effective_min' => $effMin,
-            'reason' => 'Pembeli menekan di bawah harga lantai pada ronde ke-' . $round . '. Agen berhenti di lantai dan meminta keputusan pemilik.',
+            'reason' => 'Pembeli menekan di bawah harga lantai pada ronde ke-' . $round . ' melewati batas ' . max(1, $maksRonde) . ' ronde. Agen berhenti di lantai dan meminta keputusan pemilik.',
             'proposal' => 'Setujui harga lantai Rp' . number_format($effMin, 0, ',', '.') . ' + gratis ongkir untuk ' . $p->name . '.'];
     }
 }

@@ -37,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
                 'pesanan' => Order::where('store_id', $toko->id)->whereIn('status', ['created', 'waiting_approval'])->count(),
                 'antrean' => Approval::where('store_id', $toko->id)->where('status', 'pending')->count(),
                 'nego' => NegoLanjutan::where('store_id', $toko->id)->where('status', 'pending')->count(),
-                'ulasan' => Review::whereNull('balasan_toko')->whereHas('product', fn ($q) => $q->where('store_id', $toko->id))->count(),
+                'ulasan' => Review::whereNull('balasan_toko')->whereNull('disembunyikan_pada')->whereHas('product', fn ($q) => $q->where('store_id', $toko->id))->count(),
                 'stok' => $toko->products()->where('is_active', true)->where('stock', '<=', 3)->count(),
             ] : []);
         });

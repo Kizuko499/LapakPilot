@@ -49,8 +49,10 @@ class PembeliLanjutanController extends Controller {
 
     public function negoLanjutan() {
         $user = auth()->user();
-        $pengajuan = NegoLanjutan::with(['conversation', 'store', 'product'])
+        $pengajuan = NegoLanjutan::with(['conversation', 'store.guardrail', 'product', 'counterKupon'])
             ->where('user_id', $user->id)->latest()->get();
+        foreach ($pengajuan as $n) \App\Support\NegoLanjutanPenjual::segarkanKedaluwarsa($n);
+        $pengajuan = $pengajuan->map(fn ($n) => $n->fresh(['conversation', 'store.guardrail', 'product', 'counterKupon']));
         $convIds = $pengajuan->where('status', 'pending')->pluck('conversation_id');
         $kandidat = Conversation::with(['store', 'product', 'messages'])
             ->where('user_id', $user->id)->whereNotNull('product_id')
@@ -77,12 +79,50 @@ class PembeliLanjutanController extends Controller {
         if ($aktif) return back()->with('gagal', 'Masih ada pesanan aktif dari nego ini, selesaikan dulu sebelum mengajukan lanjut nego.');
         $pending = NegoLanjutan::where('conversation_id', $conversation->id)->where('status', 'pending')->exists();
         if ($pending) return back()->with('gagal', 'Pengajuan lanjut nego ini masih menunggu persetujuan penjual.');
-        NegoLanjutan::create(['conversation_id' => $conversation->id, 'user_id' => auth()->id(),
+        $conversation->loadMissing(['store.guardrail', 'product']);
+        $guardrail = $conversation->store?->guardrail;
+        $stub = new \App\Services\Agent\IntentStub();
+        $tawaran = null;
+        foreach ($conversation->messages()->where('sender', 'buyer')->orderByDesc('id')->limit(30)->get() as $m) {
+            $det = $stub->detect($m->body);
+            if ($det['type'] === 'negotiate' && $det['offer']) { $tawaran = (int) $det['offer']; break; }
+        }
+        $ronde = $conversation->messages()->where('sender', 'agent')->get()
+            ->filter(fn ($m) => in_array($m->meta['decision'] ?? null, ['counter', 'accept'], true)
+                && isset($m->meta['agent_price']))->count();
+        $orderBatal = Order::where('conversation_id', $conversation->id)->latest('id')->first();
+        $nego = NegoLanjutan::create(['conversation_id' => $conversation->id, 'user_id' => auth()->id(),
             'store_id' => $conversation->store_id, 'product_id' => $conversation->product_id,
-            'harga_terakhir' => self::hargaTerakhirNego($conversation), 'status' => 'pending']);
+            'harga_terakhir' => self::hargaTerakhirNego($conversation), 'status' => 'pending',
+            'tawaran_pembeli' => $tawaran, 'qty' => max(1, (int) ($orderBatal?->qty ?? 1)),
+            'ronde_saat_pengajuan' => $ronde,
+            'maks_ronde' => max(1, (int) ($guardrail?->nego_maks_ronde ?? 3)),
+            'batas_keputusan_at' => now()->addHours(max(1, (int) ($guardrail?->nego_batas_keputusan_jam ?? 24)))]);
+        $nego->load(['product', 'store.guardrail', 'conversation', 'user']);
+        $rekomendasi = \App\Support\NegoLanjutanPenjual::rekomendasi($nego);
+        $nego->update(['rekomendasi' => $rekomendasi['aksi'],
+            'rekomendasi_alasan' => implode(' ', $rekomendasi['alasan'])]);
         Message::create(['conversation_id' => $conversation->id, 'sender' => 'system',
             'body' => 'Pembeli mengajukan lanjut nego dari harga terakhir. Menunggu persetujuan penjual, agen belum membuka nego lagi.']);
-        return redirect('/toko/nego-lanjutan')->with('sukses', 'Pengajuan lanjut nego terkirim. Penjual harus menyetujui dulu sebelum nego dibuka lagi.');
+        // Aturan otomatis pemilik hanya jalan bila lolos pagar server.
+        // Sensitif, bawah lantai, dan nilai besar tetap menunggu manusia.
+        $dibukaOtomatis = false;
+        foreach (\App\Models\NegoLanjutanAutoRule::where('store_id', $conversation->store_id)->where('active', true)->get() as $rule) {
+            if (\App\Support\NegoLanjutanPenjual::alasanOtomatisDitolak($nego, $rule) !== null) continue;
+            $hasil = app(NegoLanjutanController::class)->jalankanKeputusan($nego,
+                $rule->action === 'counter_tengah' ? 'counter_tengah' : 'setuju',
+                ['via' => 'otomatis', 'auto_rule_id' => $rule->id,
+                    'alasan' => 'Dibuka aturan otomatis pemilik: ' . $rule->name . '.']);
+            if ($hasil['ok']) {
+                $dibukaOtomatis = true;
+                $rule->increment('run_count');
+                $rule->update(['last_run_at' => now()]);
+            }
+            break;
+        }
+        return redirect('/toko/nego-lanjutan')->with('sukses', $dibukaOtomatis
+            ? 'Pengajuan lanjut nego disetujui aturan otomatis pemilik di dalam pagar toko. Chat nego dibuka lagi.'
+            : 'Pengajuan lanjut nego terkirim. Penjual harus menyetujui dulu sebelum nego dibuka lagi.');
     }
 
     /** Menu penjual khusus nego lanjutan. */

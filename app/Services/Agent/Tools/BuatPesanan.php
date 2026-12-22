@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\DB;
  */
 class BuatPesanan {
     /** @return array{ok:bool, needs_approval:bool, order:?Order, total:int, reason:string} */
-    public function buat(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source): array {
+    public function buat(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source, ?array $kuponData = null): array {
         $g = $store->guardrail;
-        $total = $qty * $unitPrice;
+        $diskonKupon = max(0, min($qty * $unitPrice, (int) ($kuponData['diskon'] ?? 0)));
+        $total = $qty * $unitPrice - $diskonKupon;
         if (! $g) {
             return ['ok' => false, 'needs_approval' => true, 'order' => null, 'total' => $total,
                 'reason' => 'Pagar toko belum diatur, pesanan menunggu persetujuan pemilik.'];
@@ -28,26 +29,39 @@ class BuatPesanan {
             return ['ok' => false, 'needs_approval' => true, 'order' => null, 'total' => $total,
                 'reason' => 'Nilai pesanan Rp' . number_format($total, 0, ',', '.') . ' melewati batas mandiri Rp' . number_format($g->auto_order_limit, 0, ',', '.') . '.'];
         }
-        return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $total, (! empty($g->deal_approval) || ! empty($g->reply_approval)));
+        return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $total, (! empty($g->deal_approval) || ! empty($g->reply_approval)), $kuponData);
     }
     /** Jalur sesudah pemilik menyetujui di Antrean Persetujuan: batas mandiri tidak lagi menghalangi, stok tetap diperiksa. */
     public function buatDisetujui(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source): array {
         return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $qty * $unitPrice);
     }
-    private function tulis(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source, int $total, bool $menungguPersetujuan = false): array {
-        return DB::transaction(function () use ($store, $conv, $p, $qty, $unitPrice, $source, $total, $menungguPersetujuan) {
+    private function tulis(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source, int $total, bool $menungguPersetujuan = false, ?array $kuponData = null): array {
+        return DB::transaction(function () use ($store, $conv, $p, $qty, $unitPrice, $source, $total, $menungguPersetujuan, $kuponData) {
             $produk = Product::whereKey($p->id)->where('store_id', $store->id)->lockForUpdate()->first();
             if (! $produk || $produk->stock < $qty) {
                 $sisa = $produk->stock ?? 0;
                 return ['ok' => false, 'needs_approval' => false, 'order' => null, 'total' => $total,
                     'reason' => 'Stok ' . $p->name . ' tidak cukup (sisa ' . $sisa . ').'];
             }
+            $kupon = $kuponData['kupon'] ?? null;
+            $diskonKupon = $kupon ? max(0, min($qty * $unitPrice, (int) ($kuponData['diskon'] ?? 0))) : 0;
+            if ($kupon && $diskonKupon > 0) {
+                // Kuota kupon counter dikonsumsi sekali saat deal terbentuk.
+                $naik = \App\Models\Kupon::whereKey($kupon->id)->where('store_id', $store->id)
+                    ->when($kupon->kuota_total !== null, fn ($q) => $q->where('terpakai_count', '<', $kupon->kuota_total))
+                    ->increment('terpakai_count');
+                if ($naik !== 1) { $kupon = null; $diskonKupon = 0; $total = $qty * $unitPrice; }
+            }
             $order = Order::create([
                 'store_id' => $store->id, 'user_id' => $conv->user_id, 'conversation_id' => $conv->id, 'product_id' => $produk->id,
                 'buyer_name' => $conv->buyer_name, 'qty' => $qty, 'final_price' => $total,
                 'source' => $source, 'status' => $menungguPersetujuan ? 'waiting_approval' : 'created',
                 'deal_expires_at' => now()->addHours(24),
+                'kupon_id' => $kupon?->id, 'kupon_kode' => $kupon?->kode, 'diskon_kupon' => $diskonKupon,
             ]);
+            if ($kupon && $diskonKupon > 0) {
+                \App\Models\KuponEvent::catat($kupon, 'pakai', $conv->user_id, $diskonKupon, $total, $order->id);
+            }
             $produk->decrement('stock', $qty);
             $produk->increment('sold_count', $qty);
             return ['ok' => true, 'needs_approval' => $menungguPersetujuan, 'waiting_approval' => $menungguPersetujuan,

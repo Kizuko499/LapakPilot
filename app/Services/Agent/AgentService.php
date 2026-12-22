@@ -267,11 +267,34 @@ class AgentService {
             'max_discount_percent' => 20, 'auto_order_limit' => 500000,
             'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false, 'reply_approval' => false,
         ]);
+        // Nego lanjutan: pending dan kedaluwarsa tidak boleh ditembus agen.
+        // Yang sudah dibuka penjual dibatasi ronde dan masa berlakunya.
+        $negoLanjutan = \App\Models\NegoLanjutan::with(['product', 'store.guardrail', 'counterKupon'])
+            ->where('conversation_id', $conv->id)->latest('id')->first();
+        if ($negoLanjutan) {
+            \App\Support\NegoLanjutanPenjual::segarkanKedaluwarsa($negoLanjutan);
+            $negoLanjutan->refresh();
+            if ($negoLanjutan->status === 'pending') {
+                return ['Pengajuan lanjut nego masih menunggu persetujuan penjual, Kak. Agen belum membuka nego lagi sampai penjual menyetujui di menu Nego Lanjutan.', [], []];
+            }
+            if ($negoLanjutan->status === 'expired' && ! $negoLanjutan->pesanan_diselamatkan_id) {
+                return ['Pengajuan lanjut nego sudah kedaluwarsa sebelum deal terbentuk, Kak. Ajukan lagi dari menu Nego Lanjutan bila masih ingin melanjutkan.', [], []];
+            }
+            if ($negoLanjutan->status === 'rejected') {
+                return ['Penjual belum menyetujui lanjut nego untuk saat ini, Kak. Kamu tetap bisa membeli di harga katalog atau mengajukan lagi nanti dari menu Nego Lanjutan.', [], []];
+            }
+        }
+        $negoAktif = $negoLanjutan && in_array($negoLanjutan->status, ['approved', 'counter'], true)
+            ? $negoLanjutan : null;
         $negoMsgs = $conv->messages()->where('sender', 'agent')->get()
             ->filter(fn ($m) => in_array($m->meta['decision'] ?? null, ['counter', 'accept'], true) && isset($m->meta['agent_price']));
-        $round = $negoMsgs->count() + 1;
-        $lastPrice = $negoMsgs->last()?->meta['agent_price'] ?? null;
-        $r = $this->hitungTawaran->hitung($product, $guardrail, $offer, $round, $lastPrice);
+        $round = $negoAktif && $negoAktif->keputusan_message_id
+            ? $negoMsgs->filter(fn ($m) => $m->id > $negoAktif->keputusan_message_id)->count() + 1
+            : $negoMsgs->count() + 1;
+        $maksRonde = $negoAktif ? max(1, (int) ($negoAktif->maks_ronde ?? 3)) : 3;
+        $lastPrice = $negoMsgs->last()?->meta['agent_price']
+            ?? ($negoAktif?->counter_harga ?: $negoAktif?->harga_terakhir);
+        $r = $this->hitungTawaran->hitung($product, $guardrail, $offer, $round, $lastPrice ? (int) $lastPrice : null, $maksRonde);
         $logId = $this->log($conv, 'tool:hitung_tawaran',
             ['produk' => $product->name, 'tawaran_pembeli' => $offer, 'ronde' => $round],
             $r['reason'], $r['decision'] . ' @ Rp' . number_format($r['agent_price'], 0, ',', '.'));
@@ -279,7 +302,21 @@ class AgentService {
         $orderId = null;
         $approvalId = null;
         if ($r['decision'] === 'accept') {
-            $hasil = $this->buatPesanan->buat($store, $conv, $product, $qty, $r['agent_price'], 'agent');
+            // Counter kupon penjual diterapkan server saat deal terbentuk,
+            // dievaluasi ulang dan tidak boleh menembus lantai efektif.
+            $kuponData = null;
+            if ($negoAktif && $negoAktif->counter_kupon_id && $negoAktif->counterKupon) {
+                $cekKupon = \App\Support\KuponPromo::evaluasi($negoAktif->counterKupon,
+                    [['product' => $product, 'qty' => $qty, 'total' => $r['agent_price'] * $qty]],
+                    $conv->user_id, (int) $store->shipping_local_fee);
+                if ($cekKupon['ok'] && $r['agent_price'] * $qty - $cekKupon['diskon'] >= $r['effective_min'] * $qty) {
+                    $kuponData = ['kupon' => $negoAktif->counterKupon, 'diskon' => (int) $cekKupon['diskon']];
+                }
+            }
+            $hasil = $this->buatPesanan->buat($store, $conv, $product, $qty, $r['agent_price'], 'agent', $kuponData);
+            if ($hasil['ok'] && $negoAktif) {
+                \App\Support\NegoLanjutanPenjual::sinkronOmzet($negoAktif->fresh());
+            }
             $logOrder = $this->log($conv, 'tool:buat_pesanan',
                 ['produk' => $product->name, 'harga_final' => $r['agent_price']], $hasil['reason'],
                 $hasil['ok'] ? 'pesanan #' . $hasil['order']->id : ($hasil['needs_approval'] ? 'perlu persetujuan pemilik' : 'gagal'));
@@ -314,6 +351,12 @@ class AgentService {
             }
         } elseif ($r['decision'] === 'counter') {
             $reply = "Belum bisa di harga itu, Kak. Dari saya {$fmt} untuk {$product->name}. Itu sudah potongan khusus dari harga normal.";
+            if ($negoAktif) {
+                $sisaRonde = max(0, $maksRonde - $round);
+                $reply .= $sisaRonde > 0
+                    ? ' Sisa ' . $sisaRonde . ' ronde lagi pada kesempatan lanjut nego ini.'
+                    : ' Ini ronde terakhir kesempatan lanjut nego ini, balas deal bila setuju ya.';
+            }
         } else {
             $approvalLantai = Approval::create([
                 'store_id' => $store->id, 'conversation_id' => $conv->id, 'type' => 'below_floor',
@@ -323,7 +366,9 @@ class AgentService {
             $approvalId = $approvalLantai->id;
             $conv->update(['status' => 'waiting_human']);
             $this->log($conv, 'tool:eskalasi', ['tawaran' => $offer], $r['reason'], 'menunggu persetujuan pemilik');
-            $reply = "Harga segitu sudah di bawah batas yang dikasih pemilik, Kak. Saya tanyakan dulu ke pemiliknya, mohon ditunggu sebentar ya.";
+            $reply = $negoAktif && $round > $maksRonde
+                ? "Batas " . $maksRonde . " ronde lanjut nego sudah tercapai, Kak. Harga segitu saya tanyakan dulu ke pemiliknya, mohon ditunggu sebentar ya."
+                : "Harga segitu sudah di bawah batas yang dikasih pemilik, Kak. Saya tanyakan dulu ke pemiliknya, mohon ditunggu sebentar ya.";
         }
         $msg = ['tools' => isset($logOrder) ? [$logId, $logOrder] : [$logId], 'decision' => $r['decision']];
         if ($r['decision'] !== 'escalate') $msg['agent_price'] = $r['agent_price'];

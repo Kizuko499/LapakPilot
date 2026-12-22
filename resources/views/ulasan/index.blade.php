@@ -1,29 +1,211 @@
 @extends('layouts.console')
 @section('content')
-<p class=" text-sm text-slate-500">Balas ulasan pembeli untuk produk tokomu. Balasan tampil di bawah ulasan di halaman produk.</p>
+<p class="text-sm text-slate-500">Kelola ulasan pembeli produk tokomu sendiri. Balasan tampil di bawah ulasan di halaman produk. Usulan agen tidak pernah terkirim sebelum kamu setujui atau edit.</p>
+
+@if ($bintangRendah->count() > 0)
+<div class="mt-4 rounded-2xl border border-lp-deep/40 bg-white p-4" role="alert">
+    <p class="text-sm font-bold text-lp-ink">Peringatan bintang rendah: {{ $bintangRendah->count() }} ulasan 1 sampai 2 bintang belum dibalas.</p>
+    <p class="mt-1 text-sm text-slate-600">Prioritaskan membalas dan membuka konteks pesanannya supaya pembeli merasa ditangani.</p>
+    <a href="/ulasan?status=rendah" class="mt-2 inline-block rounded-xl bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">Lihat ulasan bintang rendah</a>
+</div>
+@endif
+
+@if ($lewatTarget->count() > 0)
+<div class="mt-3 rounded-2xl border border-slate-200 bg-white p-4" role="alert">
+    <p class="text-sm font-bold text-lp-ink">Pengingat target respons: {{ $lewatTarget->count() }} ulasan belum dibalas melewati target {{ $targetJam }} jam.</p>
+    <a href="/ulasan?status=lewat" class="mt-2 inline-block rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Lihat yang lewat target</a>
+</div>
+@endif
+
+<div class="mt-4 grid gap-3 lg:grid-cols-3">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 class="text-sm font-bold text-lp-ink">Ringkasan rating</h2>
+        <div class="mt-2 flex items-end gap-2">
+            <span class="tnum text-4xl font-extrabold text-lp-ink">{{ $rata !== null ? number_format($rata, 1, ',', '.') : '—' }}</span>
+            <span class="pb-1 text-sm text-amber-500">★★★★★</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">Dari {{ $total }} ulasan tampil. {{ $belumDibalas }} belum dibalas, {{ $jumlahTersembunyi }} tersembunyi, {{ $jumlahDilaporkan }} menunggu tinjau, {{ $jumlahUsulan }} usulan agen menunggu.</p>
+        <div class="mt-3 space-y-1.5">
+            @foreach ($distribusi as $bintang => $jumlah)
+            <div class="flex items-center gap-2 text-xs">
+                <span class="tnum w-8 shrink-0 text-slate-500">{{ $bintang }} ★</span>
+                <span class="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <span class="block h-full rounded-full bg-lp-primary" style="width: {{ $total > 0 ? round($jumlah / $total * 100) : 0 }}%"></span>
+                </span>
+                <span class="tnum w-16 shrink-0 whitespace-nowrap text-right text-slate-500">{{ $jumlah }} ({{ $total > 0 ? round($jumlah / $total * 100) : 0 }}%)</span>
+            </div>
+            @endforeach
+        </div>
+        <div class="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold">
+            <span class="rounded-full bg-lp-green/25 px-2.5 py-1 text-lp-positif">Positif {{ $sentimen['positif'] }}</span>
+            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">Netral {{ $sentimen['netral'] }}</span>
+            <span class="rounded-full bg-lp-deep px-2.5 py-1 text-white">Negatif {{ $sentimen['negatif'] }}</span>
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 class="text-sm font-bold text-lp-ink">Tren 6 bulan</h2>
+        <div class="mt-3 flex items-end gap-2">
+            @foreach ($tren as $t)
+            <div class="flex flex-1 flex-col items-center gap-1">
+                <span class="tnum text-[11px] font-semibold text-slate-500">{{ $t['rata'] !== null ? number_format($t['rata'], 1, ',', '.') : '—' }}</span>
+                <span class="flex h-20 w-full items-end rounded-lg bg-slate-50">
+                    <span class="block w-full rounded-lg bg-lp-primary" style="height: {{ $t['jumlah'] > 0 ? max(12, min(100, $t['jumlah'] * 18)) : 4 }}%"></span>
+                </span>
+                <span class="tnum text-[11px] text-slate-500">{{ $t['jumlah'] }} ulasan</span>
+                <span class="text-center text-[10px] leading-tight text-slate-400">{{ $t['label'] }}</span>
+            </div>
+            @endforeach
+        </div>
+        <form method="POST" action="/ulasan/target" class="mt-4 flex flex-wrap items-center gap-2">
+            @csrf
+            <label class="text-xs font-semibold text-slate-600" for="target-jam">Target respons (jam)</label>
+            <input id="target-jam" name="target_jam" type="number" min="1" max="720" value="{{ $targetJam }}" class="tnum w-20 rounded-xl border border-slate-300 px-2.5 py-2 text-sm">
+            <button class="btn-press rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Simpan target</button>
+        </form>
+        <a href="/ulasan/ekspor.csv" class="mt-3 inline-block rounded-xl bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">Ekspor CSV</a>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 class="text-sm font-bold text-lp-ink">Analisis tema dan sentimen</h2>
+        <p class="mt-1 text-xs text-slate-500">Dihitung hanya dari teks ulasan asli tokomu, tema yang tidak disebut tidak ditampilkan.</p>
+        @forelse ($analisisTema as $a)
+        <div class="mt-2.5">
+            <div class="flex items-baseline justify-between gap-2 text-xs">
+                <span class="font-semibold text-slate-700">{{ $a['tema'] }}</span>
+                <span class="tnum text-slate-500">{{ $a['total'] }} sebutan · positif {{ $a['positif'] }} · negatif {{ $a['negatif'] }} · netral {{ $a['netral'] }}</span>
+            </div>
+            <div class="mt-1 flex h-2.5 overflow-hidden rounded-full bg-slate-100">
+                <span class="block h-full bg-lp-green" style="width: {{ $a['total'] > 0 ? round($a['positif'] / $a['total'] * 100) : 0 }}%"></span>
+                <span class="block h-full bg-lp-deep" style="width: {{ $a['total'] > 0 ? round($a['negatif'] / $a['total'] * 100) : 0 }}%"></span>
+            </div>
+        </div>
+        @empty
+        <p class="mt-3 text-sm text-slate-500">Belum ada tema yang terdeteksi dari ulasan tampil.</p>
+        @endforelse
+    </section>
+</div>
+
+@if ($fotoTerbaik->count() > 0)
+<section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <h2 class="text-sm font-bold text-lp-ink">Foto ulasan terbaik</h2>
+    <p class="mt-1 text-xs text-slate-500">Diurutkan dari tanda membantu pembeli. Ketuk foto untuk melihat besar.</p>
+    <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        @foreach ($fotoTerbaik as $f)
+        <button type="button" class="group text-left" data-foto-besar="{{ $f->fotoUrl() }}" data-foto-judul="{{ $f->buyer_name }} · {{ $f->product?->name }} · {{ $f->rating }} bintang">
+            <img src="{{ $f->fotoUrl() }}" alt="Foto ulasan dari {{ $f->buyer_name }} untuk {{ $f->product?->name }}" class="aspect-square w-full rounded-2xl border border-slate-200 object-cover" loading="lazy">
+            <span class="mt-1 block truncate text-xs font-semibold text-slate-700">{{ $f->buyer_name }} · {{ $f->rating }} ★</span>
+            <span class="block truncate text-[11px] text-slate-400">{{ $f->product?->name }} · membantu {{ $f->helpfuls_count }}</span>
+        </button>
+        @endforeach
+    </div>
+</section>
+@endif
+
+<section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    <h2 class="text-sm font-bold text-lp-ink">Template balasan</h2>
+    <div class="mt-2 flex flex-wrap gap-2">
+        @forelse ($template as $tpl)
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-300 py-1 pl-3 pr-1.5 text-xs font-semibold text-slate-600">
+            {{ $tpl->judul }}
+            <form method="POST" action="/ulasan/template/{{ $tpl->id }}" class="inline">
+                @csrf
+                @method('DELETE')
+                <button class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:text-lp-deep" aria-label="Hapus template {{ $tpl->judul }}">Hapus</button>
+            </form>
+        </span>
+        @empty
+        <span class="text-sm text-slate-500">Belum ada template. Simpan balasan yang sering dipakai.</span>
+        @endforelse
+    </div>
+    <form method="POST" action="/ulasan/template" class="mt-3 grid gap-2 sm:grid-cols-[180px_1fr_auto]">
+        @csrf
+        <input name="judul" required maxlength="80" placeholder="Judul template" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        <input name="isi" required maxlength="500" placeholder="Isi balasan template" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        <button class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Simpan template</button>
+    </form>
+</section>
+
+<form method="GET" action="/ulasan" class="mt-4 grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
+    <input name="q" value="{{ $q }}" placeholder="Cari pembeli, isi, produk" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm lg:col-span-2">
+    <select name="status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        @foreach (['semua' => 'Semua tampil', 'belum' => 'Belum dibalas', 'sudah' => 'Sudah dibalas', 'rendah' => 'Bintang rendah', 'foto' => 'Dengan foto', 'usulan' => 'Usulan agen menunggu', 'lewat' => 'Lewat target', 'dilaporkan' => 'Dilaporkan', 'tersembunyi' => 'Tersembunyi'] as $nilai => $label)
+        <option value="{{ $nilai }}" @selected($status === $nilai)>{{ $label }}</option>
+        @endforeach
+    </select>
+    <select name="rating" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        <option value="">Semua bintang</option>
+        @for ($b = 5; $b >= 1; $b--)
+        <option value="{{ $b }}" @selected($rating === $b)>{{ $b }} bintang</option>
+        @endfor
+    </select>
+    <select name="produk" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        <option value="">Semua produk</option>
+        @foreach ($daftarProduk as $p)
+        <option value="{{ $p->id }}" @selected($produkId === $p->id)>{{ $p->name }}</option>
+        @endforeach
+    </select>
+    <select name="urut" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        @foreach (['terbaru' => 'Terbaru', 'terlama' => 'Terlama', 'rating-tinggi' => 'Rating tertinggi', 'rating-rendah' => 'Rating terendah', 'membantu' => 'Paling membantu'] as $nilai => $label)
+        <option value="{{ $nilai }}" @selected($urut === $nilai)>{{ $label }}</option>
+        @endforeach
+    </select>
+    <div class="flex gap-2 sm:col-span-2 lg:col-span-6">
+        <button class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Saring</button>
+        <a href="/ulasan" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Atur ulang</a>
+        <span class="tnum ml-auto self-center text-xs text-slate-500">{{ $ulasan->count() }} ulasan pada saringan ini</span>
+    </div>
+</form>
+
+<form id="bulk-form" method="POST" action="/ulasan/bulk" class="mt-3 grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[1fr_auto_auto]">
+    @csrf
+    <div class="grid gap-2 sm:grid-cols-2">
+        <input name="balasan" maxlength="500" placeholder="Isi balasan untuk ulasan tercentang" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+        <select name="template_id" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+            <option value="">Atau pakai template</option>
+            @foreach ($template as $tpl)
+            <option value="{{ $tpl->id }}">{{ $tpl->judul }}</option>
+            @endforeach
+        </select>
+    </div>
+    <button name="aksi" value="balas" class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Balas tercentang</button>
+    <button name="aksi" value="usulan" class="btn-press rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Buat usulan agen</button>
+    <p class="text-xs text-slate-500 sm:col-span-3">Centang ulasan di bawah dulu. Balas tercentang langsung terkirim sebagai balasanmu, usulan agen tetap menunggu persetujuanmu satu per satu.</p>
+</form>
+
 <div class="mt-4 space-y-3">
 @forelse ($ulasan as $u)
-    <div class="rounded-2xl border border-slate-200 bg-white p-4">
-        <div class="flex flex-wrap items-center gap-2">
-            <img src="{{ \App\Support\AvatarPreset::bawaanAnonim($u->buyer_name)['gambar'] }}" alt="Avatar anonim {{ $u->buyer_name }}" class="h-8 w-8 shrink-0 rounded-full object-cover" data-avatar-anonim>
-            <span class="text-sm font-semibold text-lp-ink">{{ $u->buyer_name }}</span>
-            <span class="text-xs text-slate-400">{{ $u->product->name }} · {{ $u->created_at->translatedFormat('d M Y') }}</span>
-            <span class="tnum ml-auto text-sm text-amber-500">{{ str_repeat('★', $u->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $u->rating) }}</span></span>
-        </div>
-        <p class="mt-2 text-sm leading-relaxed text-slate-600">{{ $u->body }}</p>
-        @if ($u->balasan_toko)
-        <div class="mt-3 rounded-xl bg-lp-bg px-3.5 py-2.5">
-            <p class="text-xs font-bold text-lp-deep">Balasan toko</p>
-            <p class="mt-0.5 text-sm text-slate-600">{{ $u->balasan_toko }}</p>
-        </div>
-        @endif
-        <form method="POST" action="/ulasan/{{ $u->id }}/balas" class="mt-3 flex gap-2">@csrf
-            <input name="balasan" required maxlength="500" placeholder="{{ $u->balasan_toko ? 'Ubah balasan toko' : 'Tulis balasan toko' }}" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-            <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Balas</button>
-        </form>
-    </div>
+    @include('ulasan._kartu', ['u' => $u, 'template' => $template, 'targetJam' => $targetJam])
 @empty
-    <p class="rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">Belum ada ulasan untuk produk tokomu.</p>
+    <p class="rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">Tidak ada ulasan pada saringan ini. Coba atur ulang saringan atau tunggu ulasan pembeli berikutnya.</p>
 @endforelse
 </div>
+
+<dialog id="dialog-foto" class="w-[min(92vw,720px)] rounded-3xl border border-slate-200 bg-white p-3">
+    <img id="dialog-foto-img" src="" alt="Foto ulasan ukuran besar" class="max-h-[75vh] w-full rounded-2xl object-contain">
+    <div class="flex items-center gap-2 px-1 pb-1 pt-3">
+        <p id="dialog-foto-judul" class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700"></p>
+        <button type="button" id="dialog-foto-tutup" class="btn-press shrink-0 rounded-xl bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">Tutup</button>
+    </div>
+</dialog>
+
+<script>
+document.querySelectorAll('[data-foto-besar]').forEach(function (el) {
+    el.addEventListener('click', function () {
+        var d = document.getElementById('dialog-foto');
+        document.getElementById('dialog-foto-img').src = el.getAttribute('data-foto-besar');
+        document.getElementById('dialog-foto-judul').textContent = el.getAttribute('data-foto-judul') || '';
+        if (d.showModal) d.showModal();
+    });
+});
+document.getElementById('dialog-foto-tutup').addEventListener('click', function () {
+    document.getElementById('dialog-foto').close();
+});
+document.querySelectorAll('[data-pakai-template]').forEach(function (el) {
+    el.addEventListener('click', function () {
+        var target = document.getElementById(el.getAttribute('data-pakai-template'));
+        if (target) { target.value = el.getAttribute('data-isi-template'); target.focus(); }
+    });
+});
+</script>
 @endsection

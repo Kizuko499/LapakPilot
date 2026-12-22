@@ -6,7 +6,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Product extends Model {
     protected $fillable = ['store_id','name','description','image','price','cost_price','floor_price','stock','negotiable','sold_count','is_active','panduan','info_penting','category','archived_at','statistik_mulai_at'];
     protected $casts = ['negotiable' => 'boolean', 'is_active' => 'boolean', 'archived_at' => 'datetime', 'statistik_mulai_at' => 'datetime'];
-    public function reviews() { return $this->hasMany(Review::class); }
+    /** Relasi publik: ulasan yang disembunyikan penjual tidak tampil dan tidak ikut rating pembeli. */
+    public function reviews() { return $this->hasMany(Review::class)->whereNull('disembunyikan_pada'); }
     public function store(): BelongsTo { return $this->belongsTo(Store::class); }
     public function orders(): HasMany { return $this->hasMany(Order::class); }
     public function media(): HasMany { return $this->hasMany(ProductMedia::class)->orderBy('sort_order')->orderBy('id'); }

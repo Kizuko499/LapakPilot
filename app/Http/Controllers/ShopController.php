@@ -814,8 +814,8 @@ class ShopController extends Controller {
             }
         }
         if ($user && $pref['notif_chat']) {
-            $keputusanNego = \App\Models\NegoLanjutan::with(['store', 'product'])->where('user_id', $user->id)
-                ->whereIn('status', ['approved', 'rejected'])->whereNotNull('decided_at')->latest('decided_at')->limit(5)->get();
+            $keputusanNego = \App\Models\NegoLanjutan::with(['store', 'product', 'counterKupon'])->where('user_id', $user->id)
+                ->whereIn('status', ['approved', 'counter', 'rejected', 'expired'])->whereNotNull('decided_at')->latest('decided_at')->limit(5)->get();
         }
                 $terakhirDibaca = session('notif_terakhir_dibaca');
         $diarsip = session('notif_diarsip', []);
@@ -836,8 +836,17 @@ class ShopController extends Controller {
             'isi' => 'Rp' . number_format($pr->price, 0, ',', '.') . ($pr->negotiable ? ', bisa nego ke agen.' : ', harga pas.'),
             'waktu' => $pr->created_at, 'url' => '/toko/produk/' . $pr->id, 'aksi' => 'Lihat produk', 'gambar' => $pr->image]);
         foreach ($keputusanNego as $n) $item->push(['kunci' => 'nego-lanjutan-' . $n->id . '-' . $n->status, 'jenis' => 'chat',
-            'judul' => $n->status === 'approved' ? 'Lanjut nego disetujui penjual' : 'Lanjut nego ditolak penjual',
-            'isi' => ($n->product->name ?? 'Produk') . ' di ' . ($n->store->name ?? 'toko') . ', harga terakhir Rp' . number_format($n->harga_terakhir, 0, ',', '.') . '.',
+            'judul' => match ($n->status) {
+                'approved' => 'Lanjut nego disetujui penjual',
+                'counter' => 'Counter lanjut nego dari penjual',
+                'expired' => 'Lanjut nego kedaluwarsa',
+                default => 'Lanjut nego ditolak penjual',
+            },
+            'isi' => ($n->product->name ?? 'Produk') . ' di ' . ($n->store->name ?? 'toko')
+                . ($n->status === 'counter' && $n->counter_harga
+                    ? ', tawaran spesial Rp' . number_format($n->counter_harga, 0, ',', '.')
+                        . ($n->counterKupon ? ' dengan kupon ' . $n->counterKupon->kode : '') . '.'
+                    : ', harga terakhir Rp' . number_format($n->harga_terakhir, 0, ',', '.') . '.'),
             'waktu' => $n->decided_at, 'url' => '/toko/chat/' . $n->conversation_id, 'aksi' => 'Buka chat', 'gambar' => $n->product->image ?? null]);
         foreach ($beliUlang as $o) $item->push(['kunci' => 'beli-ulang-' . $o->product_id . '-' . $o->id, 'jenis' => 'promo',
             'judul' => 'Waktunya beli ulang: ' . $o->product->name,

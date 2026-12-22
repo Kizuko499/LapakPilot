@@ -16,10 +16,24 @@
                     <p class="font-semibold text-slate-800">{{ $n->product->name ?? 'Produk' }}</p>
                     <p class="mt-0.5 text-xs text-slate-500">{{ $n->store->name ?? 'Toko' }} · harga terakhir <b class="tnum text-lp-deep">Rp{{ number_format($n->harga_terakhir, 0, ',', '.') }}</b></p>
                 </div>
-                <span class="rounded-full px-3 py-1 text-xs font-bold {{ $n->status === 'approved' ? 'bg-lp-green/20 text-lp-deep' : ($n->status === 'rejected' ? 'bg-slate-100 text-slate-500' : 'bg-lp-sky/25 text-lp-deep') }}">
-                    {{ $n->status === 'approved' ? 'Disetujui penjual' : ($n->status === 'rejected' ? 'Ditolak penjual' : 'Menunggu persetujuan penjual') }}
+                <span class="rounded-full px-3 py-1 text-xs font-bold {{ in_array($n->status, ['approved', 'counter'], true) ? 'bg-lp-green/20 text-lp-deep' : (in_array($n->status, ['rejected', 'expired'], true) ? 'bg-slate-100 text-slate-500' : 'bg-lp-sky/25 text-lp-deep') }}">
+                    {{ $n->status === 'approved' ? 'Disetujui penjual' : ($n->status === 'counter' ? 'Counter dari penjual' : ($n->status === 'rejected' ? 'Ditolak penjual' : ($n->status === 'expired' ? 'Kedaluwarsa' : 'Menunggu persetujuan penjual'))) }}
                 </span>
             </div>
+            @if ($n->status === 'counter' && $n->counter_harga)
+                <p class="mt-2 text-sm font-semibold text-lp-deep">
+                    Tawaran spesial penjual Rp{{ number_format($n->counter_harga, 0, ',', '.') }}
+                    @if ($n->counterKupon)
+                        dengan kupon {{ $n->counterKupon->kode }} hemat Rp{{ number_format($n->counter_diskon_kupon, 0, ',', '.') }} saat deal terbentuk
+                    @endif
+                </p>
+            @endif
+            @if (in_array($n->status, ['approved', 'counter'], true) && $n->berlaku_sampai_at)
+                <p class="mt-1 text-xs text-slate-500">Berlaku sampai {{ $n->berlaku_sampai_at->copy()->setTimezone('Asia/Jakarta')->translatedFormat('d M Y H.i') }} WIB, maks {{ $n->maks_ronde }} ronde.</p>
+            @endif
+            @if ($n->status === 'pending' && $n->batas_keputusan_at)
+                <p class="mt-1 text-xs text-slate-500">Penjual memutuskan paling lambat {{ $n->batas_keputusan_at->copy()->setTimezone('Asia/Jakarta')->translatedFormat('d M Y H.i') }} WIB.</p>
+            @endif
             <a href="/toko/chat/{{ $n->conversation_id }}" class="btn-press mt-3 inline-flex rounded-full border border-lp-primary px-4 py-2 text-xs font-semibold text-lp-deep">Buka chat nego</a>
         </div>
     @empty
