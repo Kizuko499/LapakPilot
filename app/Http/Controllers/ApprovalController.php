@@ -2,147 +2,250 @@
 namespace App\Http\Controllers;
 use App\Models\AgentLog;
 use App\Models\Approval;
-use App\Models\Message;
-use App\Models\Product;
-use App\Services\Agent\Tools\BuatPesanan;
+use App\Models\ApprovalAutoRule;
+use App\Models\ApprovalRejectPattern;
+use App\Models\JurnalSambungan;
+use App\Services\Persetujuan\KeputusanPersetujuan;
+use App\Support\AntreanPersetujuan;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
 class ApprovalController extends Controller {
-    public function index() {
-        $sid = $this->tokoAktif()->id;
-        return view('persetujuan.index', [
-            'title' => 'Persetujuan',
-            'pending' => Approval::with('conversation.product')->where('store_id', $sid)->where('status', 'pending')->latest()->get(),
-            'riwayat' => Approval::with('conversation')->where('store_id', $sid)->where('status', '!=', 'pending')->latest()->limit(10)->get(),
+    public function __construct(private KeputusanPersetujuan $keputusan) {}
+
+    public function index(Request $request) {
+        $store = $this->tokoAktif();
+        $this->cekPengingat($store);
+        $jenis = $request->query('jenis');
+        $prioritas = $request->query('prioritas');
+        $umur = $request->query('umur');
+        $cari = trim((string) $request->query('cari', ''));
+        $urut = $request->query('urut', 'prioritas');
+
+        $semua = Approval::with('conversation.product')->where('store_id', $store->id)
+            ->where('status', 'pending')->get();
+        $pending = $semua->filter(function (Approval $a) use ($jenis, $prioritas, $umur, $cari) {
+            if ($jenis && $a->type !== $jenis) return false;
+            if ($prioritas && AntreanPersetujuan::prioritas($a) !== $prioritas) return false;
+            if ($umur === 'baru' && AntreanPersetujuan::umurJam($a) >= 1) return false;
+            if ($umur === 'hari' && AntreanPersetujuan::umurJam($a) < 24) return false;
+            if ($umur === 'lewat' && now()->gte(AntreanPersetujuan::batasWaktu($a)) === false) return false;
+            if ($cari !== '' && ! str_contains(mb_strtolower($a->proposal . ' ' . $a->reason . ' ' . ($a->conversation?->buyer_name ?? '')), mb_strtolower($cari))) return false;
+            return true;
+        });
+        $pending = match ($urut) {
+            'terbaru' => $pending->sortByDesc('created_at'),
+            'terlama' => $pending->sortBy('created_at'),
+            'batas' => $pending->sortBy(fn (Approval $a) => AntreanPersetujuan::batasWaktu($a)->timestamp),
+            'nilai' => $pending->sortByDesc(fn (Approval $a) => AntreanPersetujuan::nilai($a)),
+            default => $pending->sortByDesc(fn (Approval $a) => AntreanPersetujuan::skor($a)),
+        };
+        $pending = $pending->values();
+
+        $hasilFilter = $request->query('hasil');
+        $riwayat = Approval::with('conversation')->where('store_id', $store->id)
+            ->where('status', '!=', 'pending')
+            ->when($hasilFilter, fn ($q) => $q->where('status', $hasilFilter))
+            ->latest('decided_at')->limit(30)->get();
+
+        $data = [
+            'title' => 'Persetujuan', 'store' => $store,
+            'pending' => $pending, 'semuaPending' => $semua, 'riwayat' => $riwayat,
+            'jenis' => $jenis, 'prioritas' => $prioritas, 'umur' => $umur,
+            'cari' => $cari, 'urut' => $urut, 'hasilFilter' => $hasilFilter,
+            'aturan' => ApprovalAutoRule::where('store_id', $store->id)->latest()->get(),
+            'pola' => ApprovalRejectPattern::where('store_id', $store->id)->where('active', true)->orderByDesc('use_count')->get(),
+            'alasanCepat' => AntreanPersetujuan::ALASAN_CEPAT,
+            'guardrail' => $store->guardrail,
+            'statistik' => [
+                'menunggu' => $semua->count(),
+                'mendesak' => $semua->filter(fn ($a) => AntreanPersetujuan::prioritas($a) === 'Mendesak')->count(),
+                'lewat_batas' => $semua->filter(fn ($a) => now()->gte(AntreanPersetujuan::batasWaktu($a)))->count(),
+                'sensitif' => $semua->filter(fn ($a) => AntreanPersetujuan::sensitif($a))->count(),
+                'nilai' => $semua->sum(fn ($a) => AntreanPersetujuan::nilai($a)),
+            ],
+        ];
+        if ($request->query('mode') === 'fokus') {
+            $data['fokus'] = $pending->first();
+            $data['sisaFokus'] = $pending->count();
+            return view('persetujuan.fokus', $data);
+        }
+        return view('persetujuan.index', $data);
+    }
+
+    public function show(Approval $approval) {
+        $this->pastikanMilikToko($approval);
+        $approval->load('conversation.product');
+        return view('persetujuan.show', [
+            'title' => 'Detail Persetujuan', 'a' => $approval,
+            'pola' => ApprovalRejectPattern::where('store_id', $approval->store_id)->where('active', true)->orderByDesc('use_count')->get(),
+            'alasanCepat' => AntreanPersetujuan::ALASAN_CEPAT,
         ]);
     }
-    public function approve(Approval $approval, BuatPesanan $buatPesanan) {
+
+    public function approve(Request $request, Approval $approval) {
         $this->pastikanMilikToko($approval);
-        if (! $this->klaimKeputusan($approval, 'approved')) return back();
-        $approval->refresh();
-        $conv = $approval->conversation;
-        if ($approval->type === 'restock') {
-            $payload = $approval->payload ?? [];
-            $po = null;
-            $produkRestock = $this->produkMilikApproval($approval, $payload['product_id'] ?? null);
-            $supplier = !empty($payload['supplier_id'])
-                ? \App\Models\Supplier::where('store_id', $approval->store_id)->find($payload['supplier_id']) : null;
-            if ($supplier && $produkRestock) {
-                $po = \App\Models\PurchaseOrder::create([
-                    'store_id' => $approval->store_id, 'supplier_id' => $supplier->id,
-                    'product_id' => $produkRestock->id, 'qty' => (int) ($payload['order_qty'] ?? $payload['suggested_qty'] ?? 0),
-                    'unit_price' => (int) ($payload['unit_price'] ?? 0), 'total' => (int) ($payload['total_cost'] ?? 0),
-                    'status' => 'dibuat',
-                ]);
+        $data = $request->validate([
+            'edit_harga' => ['nullable', 'integer', 'min:1000'],
+            'edit_qty' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'edit_body' => ['nullable', 'string', 'max:2000'],
+            'edit_deskripsi' => ['nullable', 'string', 'max:3000'],
+            'syarat' => ['nullable', 'string', 'max:300'],
+            'counter_harga' => ['nullable', 'integer', 'min:1000'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+        // Harga lantai tidak boleh bocor lewat edit balasan, syarat, counter.
+        foreach (['edit_body', 'syarat'] as $kunci) {
+            if (! empty($data[$kunci]) && AntreanPersetujuan::memuatHargaLantai($approval, $data[$kunci])) {
+                return back()->withErrors([$kunci => 'Teks ini memuat harga lantai toko. Harga lantai hanya untuk penjual, ubah dulu sebelum dikirim.'])->withInput();
             }
-            \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
-                'context' => json_encode(['approval_id' => $approval->id, 'type' => 'restock', 'po_id' => $po?->id]),
-                'reason' => 'Pemilik menyetujui usul pesanan ulang.', 'result' => $approval->proposal]);
-            return back()->with('sukses', $po
-                ? 'Disetujui. Purchase Order #' . $po->id . ' dibuat ke pemasok terpilih senilai Rp' . number_format($po->total, 0, ',', '.') . '.'
-                : 'Usul pesanan ulang disetujui dan tercatat. Tinggal pesan ke pemasok sesuai jumlah usul.');
         }
-        if ($approval->type === 'margin') {
-            $payload = $approval->payload ?? [];
-            $product = $this->produkMilikApproval($approval, $payload['product_id'] ?? null);
-            if ($product) {
-                $product->update(['price' => (int) $payload['new_price']]);
-                \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
-                    'context' => json_encode(['approval_id' => $approval->id, 'type' => 'margin']),
-                    'reason' => 'Pemilik menyetujui usul audit margin.', 'result' => 'Harga ' . $product->name . ' menjadi Rp' . number_format((int) $payload['new_price'], 0, ',', '.')]);
-                return back()->with('sukses', 'Harga ' . $product->name . ' diperbarui ke Rp' . number_format((int) $payload['new_price'], 0, ',', '.') . ' sesuai usul audit margin.');
+        if ($approval->type === 'margin' && ! empty($data['edit_harga'])) {
+            $produk = AntreanPersetujuan::produk($approval);
+            if ($produk && (int) $data['edit_harga'] < (int) $produk->floor_price) {
+                return back()->withErrors(['edit_harga' => 'Harga edit di bawah harga lantai toko sendiri.'])->withInput();
             }
-            return back();
         }
-        if ($approval->type === 'catalog') {
-            $payload = $approval->payload ?? [];
-            $product = $this->produkMilikApproval($approval, $payload['product_id'] ?? null);
-            if ($product) {
-                $product->update(['description' => $payload['after'] ?? $product->description]);
-                \App\Models\AgentLog::create(['store_id' => $approval->store_id, 'action' => 'approval:disetujui',
-                    'context' => json_encode(['approval_id' => $approval->id, 'type' => 'catalog']),
-                    'reason' => 'Pemilik menyetujui deskripsi terstruktur.', 'result' => 'Deskripsi ' . $product->name . ' diperbarui.']);
-                return back()->with('sukses', 'Deskripsi ' . $product->name . ' sudah memakai format terstruktur di etalase.');
-            }
-            return back();
-        }
-        if ($approval->type === 'agent_reply' && $conv) {
-            $payload = $approval->payload ?? [];
-            $order = $this->transisiOrderPayload($approval, $payload['order_id'] ?? null, 'waiting_approval', 'created');
-            $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
-            Message::create([
-                'conversation_id' => $conv->id, 'sender' => 'agent',
-                'body' => (string) ($payload['body'] ?? ''),
-                'meta' => array_merge($meta, ['dari_persetujuan' => $approval->id]),
-            ]);
-            AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
-                'action' => 'approval:approved', 'context' => json_encode(['approval_id' => $approval->id, 'type' => 'agent_reply', 'order_id' => $order?->id]),
-                'reason' => 'Pemilik menyetujui draf balasan agen.', 'result' => 'balasan agen terkirim ke pembeli']);
-            if (!in_array($conv->status, ['human', 'owner'], true)) $conv->update(['status' => 'agent']);
-            return back()->with('sukses', 'Balasan agen disetujui dan sudah terkirim ke pembeli.');
-        }
-        if ($conv) {
-            $payload = $approval->payload ?? [];
-            $product = $this->produkMilikApproval($approval, $payload['product_id'] ?? null);
-            if ($approval->type === 'below_floor' && $product) {
-                $hasil = $buatPesanan->buatDisetujui($approval->store, $conv, $product, 1, (int) $payload['floor_price'], 'human');
-                $pesan = $hasil['ok']
-                    ? 'Kabar baik, Kak. Pemilik menyetujui harga spesial Rp' . number_format((int) $payload['floor_price'], 0, ',', '.') . ' + gratis ongkir untuk ' . $product->name . '. Pesanan #' . $hasil['order']->id . ' sudah saya buat ya.'
-                    : 'Kabar baik, Kak. Pemilik menyetujui harganya, tetapi stoknya baru saja habis. Mohon maaf ya.';
-                $this->pesanAgen($conv, $pesan, $approval, 'disetujui, pesanan dibuat lewat tool buat_pesanan');
-            } elseif ($approval->type === 'over_limit' && $product) {
-                $hasil = $buatPesanan->buatDisetujui($approval->store, $conv, $product, (int) ($payload['qty'] ?? 1), (int) $payload['price'], 'human');
-                $pesan = $hasil['ok']
-                    ? 'Pemilik sudah menyetujui, Kak. Pesanan #' . $hasil['order']->id . ' untuk ' . $product->name . ' sudah saya buat sekarang.'
-                    : 'Pemilik sudah menyetujui, Kak, tetapi stoknya baru saja habis. Mohon maaf ya.';
-                $this->pesanAgen($conv, $pesan, $approval, 'disetujui, pesanan dibuat lewat tool buat_pesanan');
-            } elseif ($approval->type === 'deal_approval') {
-                $order = $this->transisiOrderPayload($approval, $payload['order_id'] ?? null, 'waiting_approval', 'created');
-                $this->pesanAgen($conv, 'Kabar baik, Kak. Toko menyetujui deal kita, pesanan #' . ($order->id ?? '-') . ' lanjut. Tekan bar Beli Sekarang di bawah untuk checkout sebelum harga dealnya kedaluwarsa 24 jam dari deal dibuat.', $approval, 'deal disetujui toko, pesanan lanjut');
-            } elseif ($approval->type === 'refund') {
-                $this->pesanAgen($conv, 'Pemilik sudah menyetujui pengembalian dana untuk pesananmu, Kak. Dana dikembalikan lewat metode pembayaran awal dalam 1 sampai 3 hari kerja. Mohon maaf atas ketidaknyamanannya.', $approval, 'refund disetujui pemilik secara manual');
-            } elseif ($approval->type === 'complaint') {
-                $this->pesanAgen($conv, 'Pemilik sudah membaca komplainmu dan menyetujui pengiriman barang pengganti, Kak. Penggantinya kami kirim hari ini juga. Mohon maaf atas ketidaknyamanannya.', $approval, 'komplain disetujui pemilik, barang pengganti dikirim');
-            } else {
-                $this->pesanAgen($conv, 'Usulan kamu sudah disetujui pemilik, Kak. Saya lanjutkan prosesnya ya.', $approval, 'disetujui pemilik');
-            }
-            $conv->update(['status' => 'agent']);
-        }
-        return back()->with('sukses', 'Persetujuan diberikan. Agen sudah melanjutkan chat dan menjalankan keputusannya.');
+        $hasil = $this->keputusan->setujui($approval, $data + ['via' => 'manual']);
+        return redirect($request->input('kembali') === 'fokus' ? '/persetujuan?mode=fokus' : '/persetujuan')
+            ->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
     }
-    public function reject(Approval $approval) {
+
+    public function reject(Request $request, Approval $approval) {
         $this->pastikanMilikToko($approval);
-        if (! $this->klaimKeputusan($approval, 'rejected')) return back();
-        $approval->refresh();
-        $conv = $approval->conversation;
-        if ($conv) {
-            $payload = $approval->payload ?? [];
-            if ($approval->type === 'deal_approval') {
-                $this->transisiOrderPayload($approval, $payload['order_id'] ?? null, 'waiting_approval', 'cancelled', true);
-            }
-            if ($approval->type === 'agent_reply') {
-                $order = $this->transisiOrderPayload($approval, $payload['order_id'] ?? null, 'waiting_approval', 'cancelled', true);
-                Message::create(['conversation_id' => $conv->id, 'sender' => 'system',
-                    'body' => 'Maaf Kak, pemilik belum menyetujui balasan agen untuk pesan terakhir, jadi balasan itu tidak dikirim. Kakak bisa mengirim pesan lagi atau menunggu pemilik membalas langsung.',
-                    'meta' => ['jenis' => 'balasan_agen_ditolak', 'approval_id' => $approval->id]]);
-                AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
-                    'action' => 'approval:rejected', 'context' => json_encode(['approval_id' => $approval->id, 'type' => 'agent_reply', 'order_id' => $order?->id]),
-                    'reason' => 'Pemilik menolak draf balasan agen.', 'result' => 'draf tidak terkirim']);
-                if (!in_array($conv->status, ['human', 'owner'], true)) $conv->update(['status' => 'agent']);
-                return back()->with('sukses', 'Draf balasan agen ditolak dan tidak dikirim ke pembeli.');
-            }
-            $pesan = $approval->type === 'deal_approval'
-                ? 'Maaf Kak, toko belum bisa menyetujui deal ini, jadi pesanannya dibatalkan dan stoknya dikembalikan. Kalau mau, kita bisa nego lagi dari awal.'
-                : ($approval->type === 'below_floor'
-                ? 'Maaf Kak, pemilik belum bisa menyetujui harga itu. Penawaran terbaik dari saya tetap Rp' . number_format((int) ($payload['last_agent_price'] ?? 0), 0, ',', '.') . ' ya.'
-                : ($approval->type === 'refund'
-                    ? 'Maaf Kak, pemilik belum bisa menyetujui pengembalian dana untuk pesanan ini.'
-                    : 'Maaf Kak, pemilik belum bisa menyetujui usulan itu untuk saat ini.'));
-            $this->pesanAgen($conv, $pesan, $approval, 'ditolak pemilik, agen menahan harga terakhir');
-            $conv->update(['status' => 'agent']);
+        $data = $request->validate([
+            'alasan' => ['nullable', 'string', 'max:300'],
+            'pola_id' => ['nullable', 'integer'],
+            'simpan_pola' => ['nullable', 'boolean'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+        $alasan = trim((string) ($data['alasan'] ?? ''));
+        if (! empty($data['pola_id'])) {
+            $pola = ApprovalRejectPattern::where('store_id', $approval->store_id)->find($data['pola_id']);
+            if ($pola) { $alasan = $pola->template; $pola->increment('use_count'); }
         }
-        return back()->with('sukses', 'Usulan ditolak. Agen sudah memberi tahu pembeli dengan sopan.');
+        if ($alasan !== '' && AntreanPersetujuan::memuatHargaLantai($approval, $alasan)) {
+            return back()->withErrors(['alasan' => 'Alasan ini memuat harga lantai toko. Harga lantai hanya untuk penjual.'])->withInput();
+        }
+        if (! empty($data['simpan_pola']) && $alasan !== '') {
+            ApprovalRejectPattern::firstOrCreate(
+                ['store_id' => $approval->store_id, 'template' => $alasan],
+                ['label' => mb_substr($alasan, 0, 60), 'active' => true]);
+        }
+        $hasil = $this->keputusan->tolak($approval, ['alasan' => $alasan, 'catatan' => $data['catatan'] ?? null, 'via' => 'manual']);
+        return redirect($request->input('kembali') === 'fokus' ? '/persetujuan?mode=fokus' : '/persetujuan')
+            ->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
     }
+
+    /** Bulk dengan konfirmasi eksplisit. Bulk setujui melewati yang sensitif. */
+    public function bulk(Request $request) {
+        $store = $this->tokoAktif();
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:50'],
+            'ids.*' => ['integer'],
+            'aksi' => ['required', Rule::in(['setujui', 'tolak'])],
+            'konfirmasi' => ['required', 'accepted'],
+            'alasan' => ['nullable', 'string', 'max:300'],
+        ]);
+        $items = Approval::where('store_id', $store->id)->where('status', 'pending')
+            ->whereIn('id', $data['ids'])->get();
+        $berhasil = 0; $dilewati = 0; $alasanLewat = [];
+        foreach ($items as $a) {
+            if ($data['aksi'] === 'setujui' && AntreanPersetujuan::sensitif($a)) {
+                $dilewati++; $alasanLewat[] = '#' . $a->id . ' sensitif wajib manusia';
+                continue;
+            }
+            $hasil = $data['aksi'] === 'setujui'
+                ? $this->keputusan->setujui($a, ['via' => 'bulk'])
+                : $this->keputusan->tolak($a, ['via' => 'bulk', 'alasan' => trim((string) ($data['alasan'] ?? ''))]);
+            $hasil['ok'] ? $berhasil++ : $dilewati++;
+        }
+        $pesan = $berhasil . ' keputusan bulk dijalankan' . ($dilewati ? ', ' . $dilewati . ' dilewati (' . implode('; ', array_slice($alasanLewat, 0, 3)) . ').' : '.');
+        return back()->with('sukses', $pesan);
+    }
+
+    public function simpanAturan(Request $request) {
+        $store = $this->tokoAktif();
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'type' => ['required', Rule::in(AntreanPersetujuan::BOLEH_OTOMATIS)],
+            'action' => ['required', Rule::in(['approve', 'reject'])],
+            'max_amount' => ['required', 'integer', 'min:0', 'max:' . AntreanPersetujuan::BATAS_MANUSIA],
+            'min_margin_percent' => ['nullable', 'integer', 'min:0', 'max:90'],
+        ]);
+        ApprovalAutoRule::create($data + ['store_id' => $store->id, 'active' => true,
+            'min_margin_percent' => (int) ($data['min_margin_percent'] ?? 0)]);
+        return back()->with('sukses', 'Aturan otomatis disimpan. Jenis sensitif, bawah lantai, dan nilai di atas Rp500.000 tetap wajib manusia.');
+    }
+
+    public function saklarAturan(ApprovalAutoRule $aturan) {
+        abort_if($aturan->store_id !== $this->tokoAktif()->id, 404);
+        $aturan->update(['active' => ! $aturan->active]);
+        return back()->with('sukses', 'Aturan ' . $aturan->name . ' sekarang ' . ($aturan->active ? 'aktif.' : 'nonaktif.'));
+    }
+
+    public function hapusAturan(ApprovalAutoRule $aturan) {
+        abort_if($aturan->store_id !== $this->tokoAktif()->id, 404);
+        $aturan->delete();
+        return back()->with('sukses', 'Aturan otomatis dihapus.');
+    }
+
+    /** Jalankan aturan aktif sekarang, tetap di dalam pagar server. */
+    public function jalankanAturan() {
+        $store = $this->tokoAktif();
+        $aturan = ApprovalAutoRule::where('store_id', $store->id)->where('active', true)->get();
+        $pending = Approval::where('store_id', $store->id)->where('status', 'pending')->get();
+        $dijalankan = 0; $ditahan = 0;
+        foreach ($pending as $a) {
+            foreach ($aturan as $rule) {
+                if (AntreanPersetujuan::alasanOtomatisDitolak($a, $rule) !== null) continue;
+                $hasil = $rule->action === 'approve'
+                    ? $this->keputusan->setujui($a, ['via' => 'otomatis', 'diputuskan_oleh' => 'Aturan: ' . $rule->name])
+                    : $this->keputusan->tolak($a, ['via' => 'otomatis', 'diputuskan_oleh' => 'Aturan: ' . $rule->name,
+                        'alasan' => 'Ditolak aturan otomatis toko.']);
+                if ($hasil['ok']) {
+                    $dijalankan++;
+                    $rule->increment('run_count');
+                    $rule->update(['last_run_at' => now()]);
+                }
+                break;
+            }
+            if ($a->fresh()->status === 'pending') $ditahan++;
+        }
+        return back()->with('sukses', $dijalankan . ' keputusan dijalankan aturan otomatis di dalam pagar, ' . $ditahan . ' tetap menunggu manusia.');
+    }
+
+    public function simpanPola(Request $request) {
+        $store = $this->tokoAktif();
+        $data = $request->validate([
+            'label' => ['required', 'string', 'max:80'],
+            'template' => ['required', 'string', 'max:300'],
+        ]);
+        ApprovalRejectPattern::create($data + ['store_id' => $store->id, 'active' => true]);
+        return back()->with('sukses', 'Pola alasan tolak disimpan.');
+    }
+
+    public function hapusPola(ApprovalRejectPattern $pola) {
+        abort_if($pola->store_id !== $this->tokoAktif()->id, 404);
+        $pola->update(['active' => false]);
+        return back()->with('sukses', 'Pola alasan tolak dinonaktifkan.');
+    }
+
+    /** Pengaturan pengingat dan eskalasi umur antrean. */
+    public function simpanPengingat(Request $request) {
+        $store = $this->tokoAktif();
+        $data = $request->validate([
+            'approval_reminder_hours' => ['required', 'integer', 'min:1', 'max:72'],
+            'approval_escalation_hours' => ['required', 'integer', 'min:2', 'max:168'],
+            'approval_reminders_active' => ['nullable', 'boolean'],
+        ]);
+        if ((int) $data['approval_escalation_hours'] <= (int) $data['approval_reminder_hours']) {
+            return back()->withErrors(['approval_escalation_hours' => 'Eskalasi harus lebih lama dari pengingat.'])->withInput();
+        }
+        $store->guardrail?->update($data + ['approval_reminders_active' => $request->boolean('approval_reminders_active')]);
+        return back()->with('sukses', 'Pengingat antrean disimpan. Pemberitahuan sambungan mengikuti Pusat Sambungan, fondasi yang belum aktif tidak diklaim terkirim.');
+    }
+
     public function takeover(Approval $approval) {
         $this->pastikanMilikToko($approval);
         $conv = $approval->conversation;
@@ -152,58 +255,36 @@ class ApprovalController extends Controller {
         }
         return back();
     }
-    /** Produk payload hanya sah bila milik toko approval ini. */
-    private function produkMilikApproval(Approval $approval, $productId): ?Product
-    {
-        if (! $productId) return null;
-        return Product::where('store_id', $approval->store_id)->find($productId);
-    }
-
-    /** Pesanan payload hanya sah bila milik toko approval ini. */
-    private function orderMilikApproval(Approval $approval, $orderId): ?\App\Models\Order
-    {
-        if (! $orderId) return null;
-        return \App\Models\Order::with('product')->where('store_id', $approval->store_id)->find($orderId);
-    }
 
     /**
-     * Klaim keputusan secara atomik. Klik ganda Setujui/Tolak bersamaan
-     * hanya satu yang menang, sisanya berhenti sebelum menjalankan aksi.
+     * Pengingat dan eskalasi dicek saat antrean dibuka. Dicatat di jurnal
+     * agen dan jurnal sambungan apa adanya. Kanal sambungan yang masih
+     * fondasi tidak diklaim terkirim ke luar.
      */
-    private function klaimKeputusan(Approval $approval, string $status): bool
-    {
-        return DB::transaction(function () use ($approval, $status) {
-            $locked = Approval::whereKey($approval->id)->lockForUpdate()->first();
-            if (! $locked || $locked->status !== 'pending') return false;
-            $locked->update(['status' => $status, 'decided_by' => 'Pemilik', 'decided_at' => now()]);
-            return true;
-        });
-    }
-
-    /** Transisi pesanan payload dengan kunci baris dan cek ulang status. */
-    private function transisiOrderPayload(Approval $approval, $orderId, string $dari, string $ke, bool $restock = false): ?\App\Models\Order
-    {
-        if (! $orderId) return null;
-        return DB::transaction(function () use ($approval, $orderId, $dari, $ke, $restock) {
-            $order = \App\Models\Order::whereKey($orderId)->where('store_id', $approval->store_id)->lockForUpdate()->first();
-            if (! $order || $order->status !== $dari) return $order;
-            if ($restock && ! $order->deal_checkout_at && $order->product_id) {
-                $produk = Product::whereKey($order->product_id)->lockForUpdate()->first();
-                if ($produk) {
-                    $produk->increment('stock', $order->qty);
-                    $produk->decrement('sold_count', min($order->qty, max(0, $produk->sold_count)));
-                }
+    private function cekPengingat($store): void {
+        $g = $store->guardrail;
+        if (! $g || empty($g->approval_reminders_active)) return;
+        $ingatJam = max(1, (int) ($g->approval_reminder_hours ?? 4));
+        $eskalasiJam = max($ingatJam + 1, (int) ($g->approval_escalation_hours ?? 12));
+        $pending = Approval::where('store_id', $store->id)->where('status', 'pending')->get();
+        foreach ($pending as $a) {
+            $umur = AntreanPersetujuan::umurJam($a);
+            if ($umur >= $eskalasiJam && ! $a->escalated_at) {
+                $a->update(['escalated_at' => now(), 'reminded_at' => now(), 'reminder_count' => $a->reminder_count + 1]);
+                $this->catatPengingat($store, $a, 'eskalasi', 'Antrean #' . $a->id . ' (' . AntreanPersetujuan::label($a->type) . ') menunggu ' . AntreanPersetujuan::umurLabel($a) . ', dieskalasi ke pemilik.');
+            } elseif ($umur >= $ingatJam && (! $a->reminded_at || $a->reminded_at->diffInHours(now()) >= $ingatJam)) {
+                $a->update(['reminded_at' => now(), 'reminder_count' => $a->reminder_count + 1]);
+                $this->catatPengingat($store, $a, 'pengingat', 'Pengingat antrean #' . $a->id . ' (' . AntreanPersetujuan::label($a->type) . ') menunggu ' . AntreanPersetujuan::umurLabel($a) . '.');
             }
-            $order->update(['status' => $ke]);
-            return $order;
-        });
+        }
     }
-
-    private function pesanAgen($conv, string $body, Approval $approval, string $hasil): void {
-        Message::create(['conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $body,
-            'meta' => ['dari_persetujuan' => $approval->id]]);
-        AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
-            'action' => 'approval:' . $approval->status, 'context' => json_encode(['approval_id' => $approval->id, 'type' => $approval->type]),
-            'reason' => 'Keputusan pemilik pada Antrean Persetujuan.', 'result' => $hasil]);
+    private function catatPengingat($store, Approval $a, string $jenis, string $pesan): void {
+        AgentLog::create(['store_id' => $store->id, 'conversation_id' => $a->conversation_id,
+            'action' => 'approval:' . $jenis, 'context' => json_encode(['approval_id' => $a->id, 'type' => $a->type]),
+            'reason' => 'Umur antrean melewati ambang pengingat toko.', 'result' => $pesan]);
+        JurnalSambungan::create(['store_id' => $store->id, 'channel' => 'antrean',
+            'aksi' => $jenis . '_persetujuan', 'status' => 'tercatat',
+            'pesan' => $pesan . ' Kanal luar mengikuti Pusat Sambungan, yang belum aktif tidak diklaim terkirim.',
+            'context' => ['approval_id' => $a->id]]);
     }
 }

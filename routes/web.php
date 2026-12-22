@@ -60,6 +60,15 @@ Route::middleware('penjual')->group(function () {
     Route::put('/katalog/{product}', [ProductController::class, 'update']);
     Route::delete('/katalog/{product}', [ProductController::class, 'destroy']);
     Route::get('/persetujuan', [ApprovalController::class, 'index']);
+    Route::post('/persetujuan/bulk', [ApprovalController::class, 'bulk']);
+    Route::post('/persetujuan/aturan', [ApprovalController::class, 'simpanAturan']);
+    Route::post('/persetujuan/aturan/jalankan', [ApprovalController::class, 'jalankanAturan']);
+    Route::post('/persetujuan/aturan/{aturan}/saklar', [ApprovalController::class, 'saklarAturan']);
+    Route::delete('/persetujuan/aturan/{aturan}', [ApprovalController::class, 'hapusAturan']);
+    Route::post('/persetujuan/pola', [ApprovalController::class, 'simpanPola']);
+    Route::delete('/persetujuan/pola/{pola}', [ApprovalController::class, 'hapusPola']);
+    Route::post('/persetujuan/pengingat', [ApprovalController::class, 'simpanPengingat']);
+    Route::get('/persetujuan/{approval}', [ApprovalController::class, 'show']);
     Route::get('/nego-lanjutan', [PembeliLanjutanController::class, 'negoLanjutanPenjual']);
     Route::post('/nego-lanjutan/{nego}/putuskan', [PembeliLanjutanController::class, 'putuskanNegoLanjutan']);
     Route::post('/persetujuan/{approval}/setujui', [ApprovalController::class, 'approve']);

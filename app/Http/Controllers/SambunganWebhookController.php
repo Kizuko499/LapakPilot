@@ -3,12 +3,12 @@ namespace App\Http\Controllers;
 use App\Models\Approval;
 use App\Models\SambunganToko;
 use App\Models\User;
-use App\Services\Agent\Tools\BuatPesanan;
+use App\Services\Persetujuan\KeputusanPersetujuan;
 use App\Services\Sambungan\SambunganService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 class SambunganWebhookController extends Controller {
-    public function telegram(Request $request, SambunganService $svc, ApprovalController $approvalController, BuatPesanan $buatPesanan) {
+    public function telegram(Request $request, SambunganService $svc, KeputusanPersetujuan $keputusan) {
         $secret = config('services.telegram.webhook_secret');
         if ($secret && ! hash_equals((string) $secret, (string) $request->header('X-Telegram-Bot-Api-Secret-Token'))) {
             return response()->json(['ok' => false], 403);
@@ -30,8 +30,8 @@ class SambunganWebhookController extends Controller {
             // tetap manusia, agen tidak memutuskan sendiri.
             Auth::login($pemilik);
             try {
-                if ($m[1] === 'setuju') $approvalController->approve($approval, $buatPesanan);
-                else $approvalController->reject($approval);
+                if ($m[1] === 'setuju') $keputusan->setujui($approval, ['via' => 'telegram']);
+                else $keputusan->tolak($approval, ['via' => 'telegram']);
             } finally { Auth::logout(); }
             $svc->jurnal($s, 'keputusan_telegram', 'ok', 'Pemilik menekan ' . $m[1] . ' untuk antrean #' . $approval->id . ' dari Telegram.');
             $svc->kirim($s, 'Keputusan tercatat: antrean #' . $approval->id . ' ' . ($m[1] === 'setuju' ? 'disetujui' : 'ditolak') . ' oleh pemilik.');
