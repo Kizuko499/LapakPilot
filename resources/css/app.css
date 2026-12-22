@@ -187,6 +187,7 @@ html.gelap .bg-slate-100 { background-color: var(--gelap-angkat) !important; }
 html.gelap .bg-slate-200 { background-color: #2a3f66 !important; }
 html.gelap .bg-slate-300 { background-color: #33497a !important; }
 html.gelap .bg-lp-sidebar { background-color: #1a2c5c !important; }
+html.gelap .logo-lapakpilot .logo-utama { fill: #60a5fa; }
 html.gelap .bg-emerald-50 { background-color: rgb(74 222 128 / 0.14) !important; }
 html.gelap .text-lp-ink, html.gelap .text-slate-900, html.gelap .text-slate-800, html.gelap .text-slate-700, html.gelap .text-lp-sidebar { color: var(--gelap-teks) !important; }
 html.gelap .text-slate-600, html.gelap .text-slate-500 { color: var(--gelap-teks-2) !important; }

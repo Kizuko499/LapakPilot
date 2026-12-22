@@ -41,7 +41,12 @@
                 </div>
             @endif
             <div class="mt-3 flex items-center gap-2" role="img" aria-label="Progres pesanan {{ $persenKartu }} persen, status {{ \App\Support\StatusPesanan::labelPesanan($o) }}">
-                <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                @include('partials.ikon-status-pesanan', [
+                    'kode' => $o->status,
+                    'keadaan' => $o->status === 'cancelled' ? 'batal' : ($o->status === 'done' ? 'selesai' : ($o->status === 'waiting_approval' ? 'mendatang' : 'aktif')),
+                    'class' => 'h-7 w-7',
+                ])
+                <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-lp-sky/30">
                     <span class="block h-full rounded-full {{ $o->status === 'done' ? 'bg-lp-green' : ($o->status === 'cancelled' ? 'bg-slate-300' : 'bg-lp-primary') }}" style="width: {{ $persenKartu }}%"></span>
                 </span>
                 <span class="tnum text-[11px] font-bold text-slate-400">{{ $persenKartu }}%</span>

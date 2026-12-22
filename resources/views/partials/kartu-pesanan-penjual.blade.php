@@ -18,7 +18,9 @@
 @endphp
 <article class="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm shadow-slate-100">
     <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
-        @include('partials.logo')
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-lp-sky/15">
+            @include('partials.logo', ['class' => 'h-7 w-7'])
+        </span>
         <span class="min-w-0 flex-1 leading-tight">
             <span class="font-display block text-sm font-semibold whitespace-nowrap text-lp-ink">Status Pesanan</span>
             <span class="tnum block text-xs text-slate-400">Order ID #{{ $o->id }} · {{ $o->created_at->translatedFormat('d M Y H:i') }}</span>
@@ -45,14 +47,16 @@
 
         <div class="mt-5" role="img" aria-label="Linimasa status pesanan, progres pesanan {{ $persen }} persen, status {{ \App\Support\StatusPesanan::labelPesanan($o) }}">
             <div class="relative mx-2">
-                <span class="absolute top-3.5 right-0 left-0 h-1 rounded-full bg-slate-100"></span>
-                <span class="absolute top-3.5 left-0 h-1 rounded-full {{ $o->status === 'cancelled' ? 'bg-slate-300' : 'bg-lp-primary' }}" style="width: {{ $persen }}%"></span>
+                <span class="absolute top-[17px] right-[10%] left-[10%] h-1 rounded-full bg-lp-sky/40"></span>
+                <span class="absolute top-[17px] left-[10%] h-1 rounded-full {{ $o->status === 'cancelled' ? 'bg-slate-300' : 'bg-lp-primary' }}" style="width: {{ $persen * 0.8 }}%"></span>
                 <ol class="relative flex justify-between">
                     @foreach ($alur as $i => $langkah)
                         <li class="flex flex-1 flex-col items-center text-center">
-                            <span class="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ring-4 ring-white {{ $o->status !== 'cancelled' && $indeks >= $i ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-400' }}">
-                                @if ($o->status !== 'cancelled' && $indeks > $i) ✓ @else {{ $i + 1 }} @endif
-                            </span>
+                            @include('partials.ikon-status-pesanan', [
+                                'kode' => $langkah,
+                                'keadaan' => $o->status === 'cancelled' ? 'batal' : ($o->status === 'done' && $i === 4 ? 'selesai' : ($indeks > $i || $o->status === 'done' ? 'lewat' : ($indeks === $i ? 'aktif' : 'mendatang'))),
+                                'class' => 'h-9 w-9 rounded-full ring-4 ' . ($indeks === $i && $o->status !== 'done' ? 'ring-lp-sky/50' : 'ring-white'),
+                            ])
                             <span class="mt-1.5 text-[10px] leading-tight {{ $indeks === $i ? 'font-bold text-lp-deep' : 'font-medium text-slate-400' }}">{{ $labelLangkah[$langkah] }}</span>
                         </li>
                     @endforeach

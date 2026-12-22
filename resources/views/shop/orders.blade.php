@@ -86,9 +86,16 @@ el.addEventListener('dragstart',function(e){e.preventDefault()});
                 </div>
             </div>
             @if ($o->status !== 'cancelled')
-                <div class="mt-3">
-                    <div class="h-1 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-lp-primary" style="width: {{ $o->status === 'done' ? 100 : max(8, ($idx + 1) * 20) }}%"></div></div>
-                    <p class="mt-1.5 text-[11px] text-slate-400">{{ $o->status === 'done' ? 'Pesanan selesai' : 'Berikutnya: ' . ($berikut ? \App\Support\StatusPesanan::label($berikut) : 'Selesai') }}</p>
+                <div class="mt-3 flex items-center gap-2.5">
+                    @include('partials.ikon-status-pesanan', [
+                        'kode' => $o->status,
+                        'keadaan' => $o->status === 'done' ? 'selesai' : ($o->status === 'waiting_approval' ? 'mendatang' : 'aktif'),
+                        'class' => 'h-8 w-8',
+                    ])
+                    <div class="min-w-0 flex-1">
+                        <div class="h-1 overflow-hidden rounded-full bg-lp-sky/30"><div class="h-full rounded-full {{ $o->status === 'done' ? 'bg-lp-green' : 'bg-lp-primary' }}" style="width: {{ $o->status === 'done' ? 100 : max(8, ($idx + 1) * 20) }}%"></div></div>
+                        <p class="mt-1.5 text-[11px] text-slate-400">{{ $o->status === 'done' ? 'Pesanan selesai' : 'Berikutnya: ' . ($berikut ? \App\Support\StatusPesanan::label($berikut) : 'Selesai') }}</p>
+                    </div>
                 </div>
             @endif
             <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">

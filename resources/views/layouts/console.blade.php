@@ -105,7 +105,9 @@
     <div id="latar-drawer-konsol" class="konsol-latar" aria-hidden="true"></div>
     <aside id="sidebar-konsol" class="konsol-sidebar" aria-label="Menu penjual">
         <div class="konsol-kepala flex items-center gap-3 px-5 pt-6 pb-4">
-            @include('partials.logo')
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white">
+                @include('partials.logo', ['class' => 'h-8 w-8'])
+            </span>
             <div class="konsol-merek-teks min-w-0 flex-1">
                 <p class="font-display leading-tight font-bold text-white">Lapak<span class="text-lp-sky">Pilot</span></p>
                 <p class="text-xs text-sky-200/70">Konsol Penjual</p>
