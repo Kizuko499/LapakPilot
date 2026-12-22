@@ -20,6 +20,7 @@ class PembeliLanjutanController extends Controller {
         $conv = Conversation::firstOrCreate(
             ['store_id' => $product->store_id, 'user_id' => auth()->id(), 'channel' => 'penjual', 'product_id' => $product->id],
             ['buyer_name' => auth()->user()->name, 'status' => 'owner']);
+        if ($conv->wasRecentlyCreated) \App\Models\ProductEvent::catat($product, 'chat');
         if ($conv->status === 'agent') $conv->update(['status' => 'owner']);
         if ($conv->messages()->count() === 0) {
             Message::create(['conversation_id' => $conv->id, 'sender' => 'system',
@@ -125,7 +126,7 @@ class PembeliLanjutanController extends Controller {
         }
         PoinPenukaran::create(['user_id' => auth()->id(), 'store_id' => $kupon->store_id,
             'kupon_id' => $kupon->id, 'poin' => PoinHemat::POIN_TUKAR, 'kupon_kode' => $kupon->kode]);
-        session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id]);
+        session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id, 'kupon_sumber' => 'poin']);
         return redirect('/toko/kupon')->with('sukses', PoinHemat::POIN_TUKAR . ' poin ditukar. Kupon aktif ' . $kupon->kode
             . ' dari ' . $kupon->store->name . ' dipilih untuk checkout berikutnya, potongannya tetap dari kupon toko itu.');
     }

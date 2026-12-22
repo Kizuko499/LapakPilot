@@ -22,7 +22,7 @@
                 <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                     @foreach ($r['produk'] as $x)
                         <a href="/toko/produk/{{ $x['id'] }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md">
-                            @if ($x['image'] && file_exists(public_path(ltrim($x['image'], '/'))))
+                            @if ($x['image'] && \App\Support\MediaProduk::tampil($x['image']))
                                 <img src="{{ $x['image'] }}" alt="{{ $x['name'] }}" class="aspect-square w-full object-cover" loading="lazy">
                             @endif
                             <div class="p-2.5">

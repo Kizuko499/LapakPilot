@@ -46,7 +46,7 @@
         <div class="mt-2.5 space-y-2.5">
         @foreach ($daftar as $x)
             <div data-geser-hapus class="flex gap-3 rounded-3xl border p-4 shadow-sm shadow-slate-100 {{ $x['belum'] ? 'border-lp-sky/70 bg-lp-sky/10' : 'border-slate-200/80 bg-white' }}">
-                @if ($x['gambar'] && file_exists(public_path(ltrim($x['gambar'], '/'))))
+                @if ($x['gambar'] && \App\Support\MediaProduk::tampil($x['gambar']))
                     <img src="{{ $x['gambar'] }}" alt="" class="h-12 w-12 shrink-0 rounded-2xl object-cover">
                 @else
                     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lp-sky/20 text-lp-deep">

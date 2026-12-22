@@ -9,7 +9,7 @@
     <div class="flex items-start gap-3">
         <input type="checkbox" name="ids[]" value="{{ $o->id }}" form="form-bulk-pesanan"
             class="pilih-pesanan mt-1.5 h-4 w-4 shrink-0 accent-blue-700" aria-label="Pilih pesanan #{{ $o->id }} untuk aksi massal">
-        @if ($o->product?->image && file_exists(public_path(ltrim($o->product->image, '/'))))
+        @if ($o->product?->image && \App\Support\MediaProduk::tampil($o->product->image))
             <img src="{{ $o->product->image }}" alt="{{ $o->product->name }}" class="h-12 w-12 shrink-0 rounded-2xl object-cover" loading="lazy">
         @else
             <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-lp-sky/20 font-display text-base font-bold text-lp-deep">{{ substr($o->product->name ?? 'P', 0, 1) }}</span>

@@ -3,37 +3,395 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\Store;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 class ProductController extends Controller {
     public function index(\Illuminate\Http\Request $request) {
-        $q = trim((string) $request->query('q', ''));
-        $products = Product::where('store_id', $this->tokoAktif()->id)
-            ->when($q !== '', fn ($query) => $query->where('name', 'like', '%' . $q . '%'))
-            ->when($request->query('stok') === 'menipis', fn ($query) => $query->where('is_active', true)->where('stock', '<=', 3))
-            ->orderBy('name')->paginate(12)->withQueryString();
-        return view('katalog.index', ['title' => 'Produk', 'products' => $products, 'q' => $q]);
+        $toko = $this->tokoAktif();
+        $saring = [
+            'q' => trim((string) $request->query('q', '')),
+            'status' => (string) $request->query('status', 'semua'),
+            'kategori' => trim((string) $request->query('kategori', '')),
+            'stok' => (string) $request->query('stok', ''),
+            'nego' => (string) $request->query('nego', ''),
+            'kesehatan' => (string) $request->query('kesehatan', ''),
+            'urut' => (string) $request->query('urut', 'nama'),
+        ];
+        // Tautan lama Stok menipis dari sidebar tetap bekerja.
+        if ($saring['stok'] === 'menipis' && $saring['status'] === 'semua') $saring['status'] = 'aktif';
+
+        $semua = $this->kueriKatalog($toko->id, $saring)->get()
+            ->each(fn ($p) => $p->kesehatan = \App\Support\KatalogPenjual::kesehatan($p));
+        if ($saring['kesehatan'] === 'sehat') $semua = $semua->filter(fn ($p) => $p->kesehatan['skor'] >= 85);
+        if ($saring['kesehatan'] === 'perlu') $semua = $semua->filter(fn ($p) => $p->kesehatan['skor'] < 85);
+        $semua = match ($saring['urut']) {
+            'terbaru' => $semua->sortByDesc('id'),
+            'harga-rendah' => $semua->sortBy('price'),
+            'harga-tinggi' => $semua->sortByDesc('price'),
+            'stok-sedikit' => $semua->sortBy('stock'),
+            'stok-banyak' => $semua->sortByDesc('stock'),
+            'terjual' => $semua->sortByDesc('sold_count'),
+            'kesehatan' => $semua->sortBy(fn ($p) => $p->kesehatan['skor']),
+            default => $semua->sortBy(fn ($p) => mb_strtolower($p->name)),
+        };
+        $semua = $semua->values();
+        $perHalaman = 12;
+        $halaman = max(1, (int) $request->query('page', 1));
+        $products = new \Illuminate\Pagination\LengthAwarePaginator(
+            $semua->forPage($halaman, $perHalaman)->values(), $semua->count(), $perHalaman, $halaman,
+            ['path' => $request->url(), 'query' => $request->query()]);
+
+        $basis = Product::where('store_id', $toko->id);
+        $ringkasan = [
+            'total' => (clone $basis)->whereNull('archived_at')->count(),
+            'aktif' => (clone $basis)->where('is_active', true)->whereNull('archived_at')->count(),
+            'arsip' => (clone $basis)->whereNotNull('archived_at')->count(),
+            'kritis' => (clone $basis)->where('is_active', true)->whereNull('archived_at')->where('stock', '<=', 3)->count(),
+        ];
+        $restock = Product::where('store_id', $toko->id)->where('is_active', true)
+            ->whereNull('archived_at')->where('stock', '<=', 3)->orderBy('stock')->get()
+            ->map(fn ($p) => ['produk' => $p, 'usul' => \App\Support\KatalogPenjual::usulRestock($p)])
+            ->filter(fn ($r) => $r['usul'] !== null)->values();
+        $kategoriAda = Product::where('store_id', $toko->id)->whereNotNull('category')
+            ->distinct()->orderBy('category')->pluck('category')->all();
+
+        return view('katalog.index', [
+            'title' => 'Produk', 'products' => $products, 'q' => $saring['q'], 'saring' => $saring,
+            'statistik' => \App\Support\KatalogPenjual::statistik($products->items()),
+            'ringkasan' => $ringkasan, 'restock' => $restock,
+            'daftarKategori' => array_values(array_unique(array_merge($kategoriAda, \App\Support\KatalogPenjual::KATEGORI_USULAN))),
+            'kategoriAda' => $kategoriAda,
+        ]);
+    }
+    /** Kueri katalog toko sendiri dengan saringan yang sama untuk daftar dan ekspor. */
+    private function kueriKatalog(int $storeId, array $saring) {
+        return Product::where('store_id', $storeId)
+            ->withCount(['media', 'foto', 'reviews'])
+            ->withAvg('reviews', 'rating')
+            ->when($saring['q'] !== '', fn ($query) => $query->where(fn ($w) => $w
+                ->where('name', 'like', '%' . $saring['q'] . '%')
+                ->orWhere('description', 'like', '%' . $saring['q'] . '%')
+                ->orWhere('category', 'like', '%' . $saring['q'] . '%')))
+            ->when($saring['status'] === 'aktif', fn ($query) => $query->where('is_active', true)->whereNull('archived_at'))
+            ->when($saring['status'] === 'nonaktif', fn ($query) => $query->where('is_active', false)->whereNull('archived_at'))
+            ->when($saring['status'] === 'arsip', fn ($query) => $query->whereNotNull('archived_at'))
+            ->when($saring['status'] === 'semua', fn ($query) => $query->whereNull('archived_at'))
+            ->when($saring['kategori'] === '__tanpa__', fn ($query) => $query->whereNull('category'))
+            ->when($saring['kategori'] !== '' && $saring['kategori'] !== '__tanpa__',
+                fn ($query) => $query->where('category', $saring['kategori']))
+            ->when($saring['stok'] === 'menipis', fn ($query) => $query->where('stock', '<=', 3)->where('stock', '>', 0))
+            ->when($saring['stok'] === 'habis', fn ($query) => $query->where('stock', '<=', 0))
+            ->when($saring['stok'] === 'aman', fn ($query) => $query->where('stock', '>', 3))
+            ->when($saring['nego'] === 'bisa', fn ($query) => $query->where('negotiable', true))
+            ->when($saring['nego'] === 'pas', fn ($query) => $query->where('negotiable', false));
     }
     public function create() {
-        return view('katalog.form', ['title' => 'Tambah Produk', 'product' => new Product()]);
+        return view('katalog.form', ['title' => 'Tambah Produk', 'product' => new Product(), 'media' => collect(),
+            'daftarKategori' => $this->daftarKategori()]);
     }
     public function store(Request $request) {
         $data = $this->validasi($request);
+        $media = $this->validasiMedia($request, null);
         $data['store_id'] = $this->tokoAktif()->id;
-        Product::create($data);
+        $data['statistik_mulai_at'] = now();
+        $product = Product::create($data);
+        $this->terapkanMedia($product, $media);
         return redirect('/katalog')->with('sukses', 'Produk baru tersimpan di katalog.');
     }
     public function edit(Product $product) {
         $this->pastikanMilikToko($product);
-        return view('katalog.form', ['title' => 'Ubah Produk', 'product' => $product]);
+        return view('katalog.form', ['title' => 'Ubah Produk', 'product' => $product,
+            'media' => \App\Support\MediaProduk::daftar($product), 'daftarKategori' => $this->daftarKategori()]);
     }
     public function update(Request $request, Product $product) {
         $this->pastikanMilikToko($product);
-        $product->update($this->validasi($request, $product));
+        $data = $this->validasi($request, $product);
+        $media = $this->validasiMedia($request, $product);
+        $sebelum = \App\Support\KatalogPenjual::potret($product);
+        $product->update($data);
+        \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'form');
+        $this->terapkanMedia($product, $media);
         return redirect('/katalog')->with('sukses', 'Produk ' . $product->name . ' diperbarui.');
     }
+    private function daftarKategori(): array {
+        $ada = Product::where('store_id', $this->tokoAktif()->id)->whereNotNull('category')
+            ->distinct()->orderBy('category')->pluck('category')->all();
+        return array_values(array_unique(array_merge($ada, \App\Support\KatalogPenjual::KATEGORI_USULAN)));
+    }
+    /** Validasi media di server: tipe, ukuran, dan batas 9 foto 1 video. */
+    private function validasiMedia(Request $request, ?Product $product): array {
+        $request->validate([
+            'foto' => ['nullable', 'array', 'max:' . \App\Support\MediaProduk::MAKS_FOTO],
+            'foto.*' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . \App\Support\MediaProduk::MAKS_FOTO_KB],
+            'video' => ['nullable', 'file', 'mimes:mp4,webm', 'max:' . \App\Support\MediaProduk::MAKS_VIDEO_KB],
+            'urutan_media' => ['nullable', 'string', 'max:600'],
+            'hapus_media' => ['nullable', 'array'],
+            'hapus_media.*' => ['integer'],
+            'hapus_video' => ['nullable', 'boolean'],
+            'utama_media' => ['nullable', 'string', 'max:30'],
+        ], [
+            'foto.max' => 'Sekali unggah maksimal 9 foto.',
+            'foto.*.image' => 'Berkas foto harus berupa gambar JPG, PNG, atau WebP.',
+            'foto.*.mimes' => 'Foto hanya boleh JPG, PNG, atau WebP.',
+            'foto.*.max' => 'Satu foto maksimal 5 MB.',
+            'video.mimes' => 'Video hanya boleh MP4 atau WebM supaya bisa diputar di halaman produk.',
+            'video.max' => 'Video maksimal 30 MB.',
+        ]);
+        $fotoBaru = array_values(array_filter((array) $request->file('foto', [])));
+        $hapus = array_map('intval', (array) $request->input('hapus_media', []));
+        $fotoLama = $product ? $product->media()->where('type', 'foto')->pluck('id')->all() : [];
+        $sisaLama = count(array_diff($fotoLama, $hapus));
+        if ($sisaLama + count($fotoBaru) > \App\Support\MediaProduk::MAKS_FOTO) {
+            throw ValidationException::withMessages(['foto' =>
+                'Produk ini sudah punya ' . $sisaLama . ' foto. Batasnya 9 foto, jadi hapus dulu foto lama atau kurangi unggahan baru.']);
+        }
+        return [
+            'foto' => $fotoBaru,
+            'video' => $request->file('video'),
+            'urutan' => array_values(array_filter(array_map('trim', explode(',', (string) $request->input('urutan_media', ''))))),
+            'hapus' => $hapus,
+            'hapus_video' => $request->boolean('hapus_video'),
+            'utama' => $request->input('utama_media'),
+        ];
+    }
+    private function terapkanMedia(Product $product, array $media): void {
+        \App\Support\MediaProduk::terapkan($product, $media['foto'], $media['video'],
+            $media['urutan'], $media['hapus'], $media['hapus_video'], $media['utama']);
+    }
+    /** Arsip, bukan hapus permanen: pesanan, ulasan, dan media tetap utuh. */
     public function destroy(Product $product) {
         $this->pastikanMilikToko($product);
-        $product->update(['is_active' => false]);
-        return back()->with('sukses', 'Produk ' . $product->name . ' dinonaktifkan. Agen tidak akan menawarkannya lagi.');
+        $sebelum = \App\Support\KatalogPenjual::potret($product);
+        $product->update(['is_active' => false, 'archived_at' => now()]);
+        \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'form');
+        return back()->with('sukses', 'Produk ' . $product->name . ' diarsipkan. Pembeli dan agen tidak melihatnya, data pesanan dan ulasan tetap utuh dan bisa dipulihkan dari saringan Arsip.');
+    }
+    public function pulihkan(Product $product) {
+        $this->pastikanMilikToko($product);
+        $sebelum = \App\Support\KatalogPenjual::potret($product);
+        $product->update(['is_active' => true, 'archived_at' => null]);
+        \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'form');
+        return back()->with('sukses', 'Produk ' . $product->name . ' dipulihkan dari arsip dan aktif lagi.');
+    }
+    /** Edit inline harga, harga lantai, dan stok dari daftar katalog. */
+    public function inline(Request $request, Product $product) {
+        $this->pastikanMilikToko($product);
+        $data = $request->validate([
+            'field' => ['required', 'in:price,floor_price,stock'],
+            'value' => ['nullable', 'integer'],
+        ]);
+        $field = $data['field'];
+        $nilai = $data['value'] ?? null;
+        $pesan = null;
+        if ($field === 'price' && ($nilai === null || $nilai < 1000)) $pesan = 'Harga jual minimal Rp1.000.';
+        if ($field === 'price' && $product->floor_price && $nilai !== null && $nilai < $product->floor_price) {
+            $pesan = 'Harga jual tidak boleh di bawah harga lantai Rp' . number_format($product->floor_price, 0, ',', '.') . '. Turunkan harga lantai dulu.';
+        }
+        if ($field === 'floor_price' && $nilai !== null && ($nilai < 0 || $nilai > $product->price)) {
+            $pesan = 'Harga lantai harus antara Rp0 dan harga jual Rp' . number_format($product->price, 0, ',', '.') . '.';
+        }
+        if ($field === 'stock' && ($nilai === null || $nilai < 0)) $pesan = 'Stok tidak boleh negatif.';
+        if ($pesan) return response()->json(['ok' => false, 'pesan' => $pesan], 422);
+        $sebelum = \App\Support\KatalogPenjual::potret($product);
+        $ubah = [$field => $nilai];
+        if ($field === 'floor_price' && empty($nilai)) $ubah['negotiable'] = false;
+        $product->update($ubah);
+        \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'inline');
+        return response()->json(['ok' => true, 'field' => $field, 'value' => $nilai,
+            'pesan' => 'Tersimpan.']);
+    }
+    /** Saklar aktif dan bisa nego dari daftar katalog. */
+    public function saklar(Request $request, Product $product) {
+        $this->pastikanMilikToko($product);
+        $data = $request->validate([
+            'jenis' => ['required', 'in:aktif,nego'],
+            'nilai' => ['required', 'boolean'],
+        ]);
+        $sebelum = \App\Support\KatalogPenjual::potret($product);
+        if ($data['jenis'] === 'aktif') {
+            if ($data['nilai'] && $product->archived_at) {
+                return back()->with('gagal', $product->name . ' masih di arsip. Pulihkan dulu dari saringan Arsip.');
+            }
+            $product->update(['is_active' => (bool) $data['nilai']]);
+            $pesan = $product->name . ($data['nilai'] ? ' diaktifkan.' : ' dinonaktifkan. Agen tidak akan menawarkannya lagi.');
+        } else {
+            if ($data['nilai'] && empty($product->floor_price)) {
+                return back()->with('gagal', 'Isi harga lantai dulu sebelum mengaktifkan nego untuk ' . $product->name . '.');
+            }
+            $product->update(['negotiable' => (bool) $data['nilai']]);
+            $pesan = $data['nilai']
+                ? $product->name . ' bisa dinego sampai harga lantai.'
+                : $product->name . ' menjadi harga pas. Harga lantai tersimpan untuk nanti, tidak dibuka ke pembeli.';
+        }
+        \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'saklar');
+        return back()->with('sukses', $pesan);
+    }
+    /** Duplikat produk beserta medianya. Salinan mulai nonaktif agar agen tidak bingung. */
+    public function duplikat(Product $product) {
+        $this->pastikanMilikToko($product);
+        $nama = $product->name . ' (salinan)';
+        $n = 2;
+        while (Product::where('store_id', $product->store_id)->whereRaw('LOWER(name) = ?', [strtolower($nama)])->exists()) {
+            $nama = $product->name . ' (salinan ' . $n . ')';
+            $n++;
+        }
+        $salinan = $product->replicate(['sold_count', 'archived_at']);
+        $salinan->name = $nama;
+        $salinan->sold_count = 0;
+        $salinan->is_active = false;
+        $salinan->statistik_mulai_at = now();
+        $salinan->save();
+        foreach ($product->media()->get() as $m) {
+            $path = $m->path;
+            if (! $m->is_legacy && \Illuminate\Support\Facades\Storage::disk('public')->exists($m->path)) {
+                $path = 'produk/' . $product->store_id . '/' . \Illuminate\Support\Str::random(24)
+                    . '.' . pathinfo($m->path, PATHINFO_EXTENSION);
+                \Illuminate\Support\Facades\Storage::disk('public')->copy($m->path, $path);
+            }
+            \App\Models\ProductMedia::create([
+                'product_id' => $salinan->id, 'store_id' => $salinan->store_id, 'type' => $m->type,
+                'path' => $path, 'is_legacy' => $m->is_legacy, 'mime' => $m->mime, 'size' => $m->size,
+                'sort_order' => $m->sort_order, 'is_primary' => $m->is_primary,
+            ]);
+        }
+        \App\Support\MediaProduk::sinkronFotoUtama($salinan);
+        return redirect('/katalog/' . $salinan->id . '/ubah')
+            ->with('sukses', 'Salinan dibuat sebagai ' . $nama . ' dan masih nonaktif. Periksa harga dan stok, lalu aktifkan dari katalog.');
+    }
+    /** Aksi massal: aktif, nonaktif, arsip, pulihkan, kategori, ekspor terpilih. */
+    public function bulk(Request $request) {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+            'aksi' => ['required', 'in:aktif,nonaktif,arsip,pulihkan,kategori,ekspor'],
+            'kategori' => ['nullable', 'string', 'max:60'],
+        ], ['ids.required' => 'Centang minimal satu produk dulu.']);
+        $toko = $this->tokoAktif();
+        $produk = Product::where('store_id', $toko->id)->whereIn('id', $data['ids'])->get();
+        if ($produk->isEmpty()) return back()->with('gagal', 'Produk terpilih tidak ditemukan di tokomu.');
+        if ($data['aksi'] === 'ekspor') return $this->csvProduk($produk, 'katalog-terpilih.csv');
+        if ($data['aksi'] === 'kategori' && trim((string) ($data['kategori'] ?? '')) === '') {
+            return back()->with('gagal', 'Isi nama kategori dulu untuk aksi massal kategori.');
+        }
+        foreach ($produk as $p) {
+            $sebelum = \App\Support\KatalogPenjual::potret($p);
+            match ($data['aksi']) {
+                'aktif' => $p->archived_at ? null : $p->update(['is_active' => true]),
+                'nonaktif' => $p->update(['is_active' => false]),
+                'arsip' => $p->update(['is_active' => false, 'archived_at' => now()]),
+                'pulihkan' => $p->update(['is_active' => true, 'archived_at' => null]),
+                'kategori' => $p->update(['category' => trim($data['kategori'])]),
+            };
+            \App\Support\KatalogPenjual::catatRiwayat($p->fresh(), $sebelum, 'bulk');
+        }
+        $label = ['aktif' => 'diaktifkan', 'nonaktif' => 'dinonaktifkan', 'arsip' => 'diarsipkan',
+            'pulihkan' => 'dipulihkan dari arsip', 'kategori' => 'dipindah ke kategori ' . trim((string) ($data['kategori'] ?? ''))][$data['aksi']];
+        return back()->with('sukses', $produk->count() . ' produk ' . $label . '.');
+    }
+    /** Ekspor CSV katalog sesuai saringan, hanya untuk penjual pemilik toko. */
+    public function ekspor(Request $request) {
+        $saring = [
+            'q' => trim((string) $request->query('q', '')), 'status' => (string) $request->query('status', 'semua'),
+            'kategori' => trim((string) $request->query('kategori', '')), 'stok' => (string) $request->query('stok', ''),
+            'nego' => (string) $request->query('nego', ''), 'kesehatan' => '', 'urut' => 'nama',
+        ];
+        $produk = $this->kueriKatalog($this->tokoAktif()->id, $saring)->orderBy('name')->get();
+        return $this->csvProduk($produk, 'katalog-lapakpilot.csv');
+    }
+    public function templateCsv() {
+        $isi = "nama,kategori,deskripsi,harga_jual,harga_lantai,harga_modal,stok,bisa_nego,aktif\n"
+            . "Sepatu Contoh,Olahraga,Deskripsi bahan ukuran dan warna produk contoh,150000,120000,90000,10,ya,ya\n"
+            . "Produk Harga Pas,Fashion,Contoh produk tanpa nego harga lantai dikosongkan,75000,,45000,20,tidak,ya\n";
+        return response($isi, 200, ['Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="template-impor-katalog.csv"']);
+    }
+    private function csvProduk($produk, string $namaBerkas) {
+        $baris = [['nama', 'kategori', 'deskripsi', 'harga_jual', 'harga_lantai', 'harga_modal', 'stok', 'bisa_nego', 'aktif']];
+        foreach ($produk as $p) {
+            $baris[] = [$p->name, $p->category, $p->description, $p->price, $p->floor_price,
+                $p->cost_price, $p->stock, $p->negotiable ? 'ya' : 'tidak', $p->is_active ? 'ya' : 'tidak'];
+        }
+        $isi = '';
+        foreach ($baris as $b) {
+            $isi .= implode(',', array_map(fn ($v) => '"' . str_replace('"', '""', (string) ($v ?? '')) . '"', $b)) . "\n";
+        }
+        return response($isi, 200, ['Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $namaBerkas . '"']);
+    }
+    /** Impor CSV dengan validasi per baris. Baris salah dilewati dan dilaporkan. */
+    public function impor(Request $request) {
+        $request->validate([
+            'berkas' => ['required', 'file', 'mimes:csv,txt', 'max:1024'],
+        ], [
+            'berkas.required' => 'Pilih berkas CSV dulu. Unduh templatenya bila belum punya.',
+            'berkas.mimes' => 'Berkas impor harus CSV.',
+            'berkas.max' => 'Berkas impor maksimal 1 MB.',
+        ]);
+        $toko = $this->tokoAktif();
+        $teks = file_get_contents($request->file('berkas')->getRealPath());
+        $teks = preg_replace('/^\xEF\xBB\xBF/', '', (string) $teks);
+        $baris = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $teks)), fn ($b) => $b !== ''));
+        if (count($baris) < 2) return back()->with('gagal', 'CSV kosong atau hanya berisi kepala kolom. Pakai template impor katalog.');
+        $pemisah = substr_count($baris[0], ';') > substr_count($baris[0], ',') ? ';' : ',';
+        $kepala = array_map(fn ($h) => strtolower(trim($h)), str_getcsv($baris[0], $pemisah));
+        $wajib = ['nama', 'harga_jual', 'stok'];
+        foreach ($wajib as $kolom) {
+            if (! in_array($kolom, $kepala, true)) {
+                return back()->with('gagal', 'Kolom ' . $kolom . ' tidak ada di CSV. Unduh template impor katalog dan ikuti kepala kolomnya.');
+            }
+        }
+        if (count($baris) - 1 > 200) return back()->with('gagal', 'Sekali impor maksimal 200 produk. Bagi berkasnya jadi beberapa bagian.');
+        $berhasil = 0;
+        $gagal = [];
+        $namaAda = Product::where('store_id', $toko->id)->pluck('name')
+            ->map(fn ($n) => strtolower(trim($n)))->all();
+        foreach (array_slice($baris, 1) as $i => $isiBaris) {
+            $no = $i + 2;
+            $sel = str_getcsv($isiBaris, $pemisah);
+            $r = [];
+            foreach ($kepala as $j => $kolom) $r[$kolom] = trim((string) ($sel[$j] ?? ''));
+            $nama = $r['nama'] ?? '';
+            $harga = filter_var(str_replace(['.', ' '], '', $r['harga_jual'] ?? ''), FILTER_VALIDATE_INT);
+            $lantaiMentah = str_replace(['.', ' '], '', $r['harga_lantai'] ?? '');
+            $lantai = $lantaiMentah === '' ? null : filter_var($lantaiMentah, FILTER_VALIDATE_INT);
+            $modalMentah = str_replace(['.', ' '], '', $r['harga_modal'] ?? '');
+            $modal = $modalMentah === '' ? null : filter_var($modalMentah, FILTER_VALIDATE_INT);
+            $stok = filter_var($r['stok'] ?? '', FILTER_VALIDATE_INT);
+            $nego = in_array(strtolower($r['bisa_nego'] ?? ''), ['ya', '1', 'true'], true);
+            $aktif = ! in_array(strtolower($r['aktif'] ?? 'ya'), ['tidak', '0', 'false'], true);
+            if ($nama === '' || mb_strlen($nama) > 120) { $gagal[] = "Baris $no: nama kosong atau lebih dari 120 karakter."; continue; }
+            if (in_array(strtolower($nama), $namaAda, true)) { $gagal[] = "Baris $no: nama $nama sudah ada di katalog tokomu."; continue; }
+            if ($harga === false || $harga < 1000) { $gagal[] = "Baris $no: harga_jual harus angka bulat minimal 1000."; continue; }
+            if ($lantai === false || ($lantai !== null && ($lantai < 0 || $lantai > $harga))) { $gagal[] = "Baris $no: harga_lantai harus antara 0 dan harga_jual."; continue; }
+            if ($modal === false || ($modal !== null && $modal < 0)) { $gagal[] = "Baris $no: harga_modal tidak boleh negatif."; continue; }
+            if ($stok === false || $stok < 0) { $gagal[] = "Baris $no: stok harus angka bulat tidak negatif."; continue; }
+            if ($nego && empty($lantai)) { $gagal[] = "Baris $no: bisa_nego ya wajib mengisi harga_lantai."; continue; }
+            Product::create([
+                'store_id' => $toko->id, 'name' => $nama,
+                'category' => ($r['kategori'] ?? '') !== '' ? mb_substr($r['kategori'], 0, 60) : null,
+                'description' => ($r['deskripsi'] ?? '') !== '' ? mb_substr($r['deskripsi'], 0, 1200) : null,
+                'price' => $harga, 'floor_price' => $lantai, 'cost_price' => $modal,
+                'stock' => $stok, 'negotiable' => $nego, 'is_active' => $aktif,
+                'statistik_mulai_at' => now(),
+            ]);
+            $namaAda[] = strtolower($nama);
+            $berhasil++;
+        }
+        $pesan = "Impor selesai: $berhasil produk masuk katalog.";
+        if ($gagal) $pesan .= ' ' . count($gagal) . ' baris dilewati.';
+        return back()->with('sukses', $pesan)->with('impor_gagal', array_slice($gagal, 0, 20));
+    }
+    /** Pratinjau persis yang dilihat pembeli, plus statistik dan riwayat untuk penjual. */
+    public function pratinjau(Product $product) {
+        $this->pastikanMilikToko($product);
+        $product->load(['media', 'store']);
+        $product->loadCount(['media', 'foto', 'reviews'])->loadAvg('reviews', 'rating');
+        return view('katalog.pratinjau', [
+            'title' => 'Pratinjau ' . $product->name, 'product' => $product,
+            'kesehatan' => \App\Support\KatalogPenjual::kesehatan($product),
+            'statistik' => \App\Support\KatalogPenjual::statistik([$product])[$product->id],
+            'riwayat' => $product->history()->limit(30)->get(),
+            'restock' => \App\Support\KatalogPenjual::usulRestock($product),
+        ]);
     }
     public function rapikan(Product $product, \App\Services\Agent\Tools\RapikanKatalog $rapikan) {
         $this->pastikanMilikToko($product);
@@ -55,6 +413,7 @@ class ProductController extends Controller {
                 }
             }],
             'description' => ['nullable', 'string', 'max:1200'],
+            'category' => ['nullable', 'string', 'max:60'],
             'panduan' => ['nullable', 'string', 'max:3000'],
             'info_penting' => ['nullable', 'string', 'max:3000'],
             'price' => ['required', 'integer', 'min:1000'],
@@ -80,8 +439,10 @@ class ProductController extends Controller {
         // Saklar pemilik: panduan dan info penting hanya tersimpan bila diaktifkan.
         if (! $request->boolean('pakai_panduan')) $data['panduan'] = null;
         if (! $request->boolean('pakai_info')) $data['info_penting'] = null;
+        $data['category'] = filled($data['category'] ?? null) ? trim($data['category']) : null;
+        // Harga lantai tetap tersimpan walau nego dimatikan, agen hanya menawar
+        // bila negotiable aktif dan lantai tidak pernah dibuka ke pembeli.
         $data['negotiable'] = $request->boolean('negotiable') && !empty($data['floor_price']);
-        if (!$data['negotiable']) $data['floor_price'] = null;
         $data['is_active'] = $request->boolean('is_active', true);
         return $data;
     }

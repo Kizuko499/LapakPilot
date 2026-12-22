@@ -19,7 +19,7 @@
         @if ($o->store)<a href="/toko/{{ $o->store->slug }}" class="text-sm font-semibold text-lp-deep">{{ $o->store->name }}</a>@endif
     </div>
     <div class="mt-3 flex items-center gap-4">
-        @if ($o->product && $o->product->image && file_exists(public_path(ltrim($o->product->image, '/'))))
+        @if ($o->product && $o->product->image && \App\Support\MediaProduk::tampil($o->product->image))
             <img src="{{ $o->product->image }}" alt="{{ $o->product->name }}" style="width:88px;height:88px" class="shrink-0 rounded-2xl object-cover">
         @else
             <div style="width:88px;height:88px" class="flex shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-2xl font-bold text-lp-deep">{{ substr($o->product->name ?? 'P', 0, 1) }}</div>
@@ -152,7 +152,7 @@
     <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         @foreach ($rekomendasi as $r)
             <a href="/toko/produk/{{ $r->id }}" class="overflow-hidden rounded-3xl border border-slate-200 bg-white">
-                @if ($r->image && file_exists(public_path(ltrim($r->image, '/'))))
+                @if ($r->image && \App\Support\MediaProduk::tampil($r->image))
                     <img src="{{ $r->image }}" alt="{{ $r->name }}" class="aspect-square w-full object-cover">
                 @else
                     <div class="flex aspect-square w-full items-center justify-center bg-lp-bg text-3xl font-bold text-lp-deep">{{ substr($r->name, 0, 1) }}</div>

@@ -35,11 +35,17 @@ class DatabaseSeeder extends Seeder {
         ];
         $products = [];
         foreach ($rows as $r) {
-            $products[] = Product::create([
+            $produkSeed = Product::create([
                 'store_id' => $store->id, 'name' => $r[0], 'price' => $r[1], 'floor_price' => $r[2],
                 'stock' => $r[3], 'negotiable' => $r[4], 'description' => $r[5], 'cost_price' => $r[6],
-                'image' => $r[7],
+                'image' => $r[7], 'category' => 'Olahraga', 'statistik_mulai_at' => now(),
             ]);
+            // Foto lama menjadi foto utama di tabel media, sama seperti hasil migrasi data lama.
+            \App\Models\ProductMedia::create([
+                'product_id' => $produkSeed->id, 'store_id' => $store->id, 'type' => 'foto',
+                'path' => $r[7], 'is_legacy' => true, 'sort_order' => 0, 'is_primary' => true,
+            ]);
+            $products[] = $produkSeed;
         }
         // Pemasok contoh untuk usul pesan ulang (agen membandingkan total biaya + MOQ).
         $tas = collect($products)->firstWhere('name', 'Sepatu Kanvas Kyo');
@@ -163,6 +169,7 @@ class DatabaseSeeder extends Seeder {
                 $ps[] = Product::create([
                     'store_id' => $s->id, 'name' => $r[0], 'price' => $r[1], 'floor_price' => $r[2],
                     'stock' => $r[3], 'negotiable' => $r[4], 'description' => $r[6], 'cost_price' => $r[5],
+                    'category' => $kategoriToko[$slug][0] ?? null, 'statistik_mulai_at' => now(),
                 ]);
             }
             foreach ($orders as [$buyer, $idx, $qty, $unit, $hariLalu]) {

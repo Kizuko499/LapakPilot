@@ -73,7 +73,7 @@ el.addEventListener('dragstart',function(e){e.preventDefault()});
                 <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold {{ \App\Support\StatusPesanan::warna($o->status) }}">{{ \App\Support\StatusPesanan::labelPesanan($o) }}</span>
             </div>
             <div class="mt-3 flex items-center gap-3">
-                @if ($o->product && $o->product->image && file_exists(public_path(ltrim($o->product->image, '/'))))
+                @if ($o->product && $o->product->image && \App\Support\MediaProduk::tampil($o->product->image))
                     <img src="{{ $o->product->image }}" alt="{{ $o->product->name }}" class="h-14 w-14 shrink-0 rounded-2xl object-cover">
                 @else
                     <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-lg font-bold text-lp-deep">{{ substr($o->product->name ?? 'P', 0, 1) }}</div>

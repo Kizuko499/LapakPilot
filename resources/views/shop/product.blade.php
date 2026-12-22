@@ -14,12 +14,8 @@
 </a>
 <div class="md:mt-3 md:grid md:grid-cols-2 md:items-start md:gap-6 lg:grid-cols-12">
 <div class="lg:col-span-4">
-{{-- Galeri produk --}}
-@if ($product->image && file_exists(public_path(ltrim($product->image, '/'))))
-    <img src="{{ $product->image }}" alt="{{ $product->name }}" class="mt-3 aspect-square w-full rounded-2xl object-cover">
-@else
-    <div class="mt-3 flex aspect-square items-center justify-center rounded-2xl bg-lp-bg text-6xl font-bold text-lp-deep">{{ substr($product->name, 0, 1) }}</div>
-@endif
+{{-- Galeri produk: carousel foto dan video --}}
+@include('partials.carousel-produk', ['product' => $product])
 </div>
 <div class="lg:col-span-5">
 {{-- Blok harga pola detail marketplace --}}
@@ -145,7 +141,7 @@
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <p class="font-display text-sm font-semibold text-lp-ink">Atur jumlah dan catatan</p>
         <div class="mt-3 flex items-center gap-2.5">
-            @if ($product->image && file_exists(public_path(ltrim($product->image, '/'))))
+            @if ($product->image && \App\Support\MediaProduk::tampil($product->image))
                 <img src="{{ $product->image }}" alt="" class="h-11 w-11 rounded-lg object-cover">
             @endif
             <p class="line-clamp-2 text-[13px] leading-snug text-slate-700">{{ $product->name }}</p>
@@ -300,7 +296,7 @@
 <div class="mt-3 flex snap-x gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-6 lg:overflow-visible">
     @foreach ($lainnya as $p)
         <a href="/toko/produk/{{ $p->id }}" class="w-36 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md lg:w-auto">
-            @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
+            @if ($p->image && \App\Support\MediaProduk::tampil($p->image))
                 <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
             @else
                 <div class="flex aspect-square items-center justify-center bg-lp-bg text-3xl font-bold text-lp-deep">{{ substr($p->name, 0, 1) }}</div>
@@ -320,7 +316,7 @@
 <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
     @foreach ($luarToko as $p)
         <a href="/toko/produk/{{ $p->id }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:shadow-md">
-            @if ($p->image && file_exists(public_path(ltrim($p->image, '/'))))
+            @if ($p->image && \App\Support\MediaProduk::tampil($p->image))
                 <img src="{{ $p->image }}" alt="{{ $p->name }}" class="aspect-square w-full object-cover" loading="lazy">
             @else
                 <div class="flex aspect-square items-center justify-center bg-lp-bg text-3xl font-bold text-lp-deep">{{ substr($p->name, 0, 1) }}</div>
@@ -370,7 +366,7 @@
             <div class="mx-auto h-1.5 w-12 rounded-full bg-slate-300"></div>
         </div>
         <div class="flex items-start gap-3">
-            @if ($product->image && file_exists(public_path(ltrim($product->image, '/'))))
+            @if ($product->image && \App\Support\MediaProduk::tampil($product->image))
                 <img src="{{ $product->image }}" alt="{{ $product->name }}" class="h-20 w-20 shrink-0 rounded-2xl object-cover">
             @else
                 <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-2xl font-bold text-lp-deep">{{ substr($product->name, 0, 1) }}</div>

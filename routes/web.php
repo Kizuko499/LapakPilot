@@ -47,7 +47,16 @@ Route::middleware('penjual')->group(function () {
     Route::get('/katalog', [ProductController::class, 'index']);
     Route::get('/katalog/baru', [ProductController::class, 'create']);
     Route::post('/katalog', [ProductController::class, 'store']);
+    Route::get('/katalog/ekspor.csv', [ProductController::class, 'ekspor']);
+    Route::get('/katalog/template-impor.csv', [ProductController::class, 'templateCsv']);
+    Route::post('/katalog/impor', [ProductController::class, 'impor']);
+    Route::post('/katalog/bulk', [ProductController::class, 'bulk']);
     Route::get('/katalog/{product}/ubah', [ProductController::class, 'edit']);
+    Route::get('/katalog/{product}/pratinjau', [ProductController::class, 'pratinjau']);
+    Route::post('/katalog/{product}/inline', [ProductController::class, 'inline']);
+    Route::post('/katalog/{product}/saklar', [ProductController::class, 'saklar']);
+    Route::post('/katalog/{product}/duplikat', [ProductController::class, 'duplikat']);
+    Route::post('/katalog/{product}/pulihkan', [ProductController::class, 'pulihkan']);
     Route::put('/katalog/{product}', [ProductController::class, 'update']);
     Route::delete('/katalog/{product}', [ProductController::class, 'destroy']);
     Route::get('/persetujuan', [ApprovalController::class, 'index']);
@@ -119,6 +128,7 @@ Route::post('/toko/masuk/verifikasi', [AuthController::class, 'verifikasiDuaFakt
 Route::get('/toko/daftar', [AuthController::class, 'showBuyerRegister']);
 Route::post('/toko/daftar', [AuthController::class, 'buyerRegister']);
 Route::get('/toko/produk/{product}', [ShopController::class, 'product']);
+Route::get('/media-produk/{media}', [\App\Http\Controllers\MediaProdukController::class, 'show']);
 Route::get('/toko/produk/{product}/ulasan', [ShopController::class, 'ulasanProduk']);
 // Beli dan chat wajib masuk atau daftar dulu; tamu diarahkan ke /toko/masuk lalu kembali ke tujuan.
 Route::post('/toko/chat', [ShopController::class, 'startChat'])->middleware('auth');

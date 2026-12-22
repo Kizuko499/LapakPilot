@@ -28,7 +28,7 @@
                 @foreach ($grupToko as $it)
                     <div class="flex items-center gap-4 py-4 first:pt-1 last:pb-1">
                         <input type="checkbox" form="form-pilih" name="pilih[]" value="{{ $it['product']->id }}" data-pilih data-total="{{ $it['total'] }}" class="h-5 w-5 shrink-0 cursor-pointer accent-lp-primary" {{ $it['dipilih'] ? 'checked' : '' }} aria-label="Pilih {{ $it['product']->name }} untuk dibeli">
-                        @if ($it['product']->image && file_exists(public_path(ltrim($it['product']->image, '/'))))
+                        @if ($it['product']->image && \App\Support\MediaProduk::tampil($it['product']->image))
                             <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" style="width:72px;height:72px" class="shrink-0 rounded-2xl object-cover">
                         @else
                             <div style="width:72px;height:72px" class="flex shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-xl font-bold text-lp-deep">{{ substr($it['product']->name, 0, 1) }}</div>

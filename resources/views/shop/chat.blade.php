@@ -17,7 +17,7 @@
 </div>
 @if ($conversation->product)
     <a href="/toko/produk/{{ $conversation->product->id }}" class="mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-100">
-        @if ($conversation->product->image && file_exists(public_path(ltrim($conversation->product->image, '/'))))
+        @if ($conversation->product->image && \App\Support\MediaProduk::tampil($conversation->product->image))
             <img src="{{ $conversation->product->image }}" alt="{{ $conversation->product->name }}" class="h-12 w-12 shrink-0 rounded-xl object-cover">
         @else
             <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lp-bg font-display font-bold text-lp-deep">{{ substr($conversation->product->name, 0, 1) }}</div>

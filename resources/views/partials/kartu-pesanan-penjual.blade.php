@@ -27,7 +27,7 @@
     </div>
     <div class="px-4 py-4 sm:px-5">
         <div class="flex items-center gap-3">
-            @if ($o->product?->image && file_exists(public_path(ltrim($o->product->image, '/'))))
+            @if ($o->product?->image && \App\Support\MediaProduk::tampil($o->product->image))
                 <img src="{{ $o->product->image }}" alt="{{ $o->product->name }}" class="h-14 w-14 shrink-0 rounded-2xl object-cover" loading="lazy">
             @else
                 <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-sky/20 font-display text-lg font-bold text-lp-deep">{{ substr($o->product->name ?? 'P', 0, 1) }}</span>

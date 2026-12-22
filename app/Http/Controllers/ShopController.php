@@ -132,7 +132,8 @@ class ShopController extends Controller {
     }
 
     public function product(Product $product) {
-        abort_unless($product->is_active && $product->store?->is_active, 404);
+        abort_unless($product->is_active && ! $product->archived_at && $product->store?->is_active, 404);
+        \App\Models\ProductEvent::catat($product, 'view');
         $lainnya = $product->store->products()->where('is_active', true)
             ->whereKeyNot($product->id)->orderByDesc('sold_count')->limit(6)->get();
         $ulasan = $product->reviews()->withCount('helpfuls')->latest()->get();
@@ -155,7 +156,7 @@ class ShopController extends Controller {
                 ->orWhereHas('store', fn ($x) => $x->where('category', $product->store->category)))
             ->orderByRaw('ABS(CAST(price AS SIGNED) - ?)', [$product->price])->orderByDesc('sold_count')->limit(3)->get()
             ->each(fn ($x) => $x->rating_rata = $x->reviews->count() ? round($x->reviews->avg('rating'), 1) : null);
-        $product->load('reviews');
+        $product->load(['reviews', 'media']);
         $product->rating_rata = $product->reviews->count() ? round($product->reviews->avg('rating'), 1) : null;
         return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya, 'luarToko' => $luarToko,
             'bandingDetail' => $bandingDetail,
@@ -285,6 +286,7 @@ class ShopController extends Controller {
         if (!empty($data['product_id'])) {
             abort_unless($produkChat && $produkChat->is_active && $produkChat->store?->is_active, 404);
         }
+        if ($produkChat) \App\Models\ProductEvent::catat($produkChat, 'chat');
         $conv = Conversation::create(['store_id' => $produkChat->store_id ?? Store::firstOrFail()->id,
             'user_id' => auth()->id(),
             'buyer_name' => $data['buyer_name'], 'product_id' => $data['product_id'] ?? null, 'status' => 'agent']);
@@ -499,6 +501,7 @@ class ShopController extends Controller {
         $qty = $this->qtyValid($request, $product);
         $cart[$product->id] = min(($cart[$product->id] ?? 0) + $qty, max($product->stock, 1));
         session(['cart' => $cart]);
+        \App\Models\ProductEvent::catat($product, 'cart', $qty);
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'total' => array_sum($cart), 'pesan' => $product->name . ' ditambahkan ke keranjang']);
         }
@@ -517,6 +520,7 @@ class ShopController extends Controller {
         $qty = $this->qtyValid($request, $product);
         $cart[$product->id] = min(($cart[$product->id] ?? 0) + $qty, max($product->stock, 1));
         session(['cart' => $cart]);
+        \App\Models\ProductEvent::catat($product, 'cart', $qty);
         return redirect('/toko/checkout');
     }
 

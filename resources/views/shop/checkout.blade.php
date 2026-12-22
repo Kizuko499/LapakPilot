@@ -54,7 +54,7 @@
             <div class="mt-3 divide-y divide-slate-100">
             @foreach ($grupToko as $it)
                 <div class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                    @if ($it['product']->image && file_exists(public_path(ltrim($it['product']->image, '/'))))
+                    @if ($it['product']->image && \App\Support\MediaProduk::tampil($it['product']->image))
                         <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" class="h-12 w-12 shrink-0 rounded-lg object-cover">
                     @else
                         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-lp-bg font-bold text-lp-deep">{{ substr($it['product']->name, 0, 1) }}</div>

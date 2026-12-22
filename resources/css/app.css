@@ -678,3 +678,85 @@ nav[aria-label="Saringan status pesanan"]{scrollbar-width:none;-webkit-overflow-
 nav[aria-label="Saringan status pesanan"]::-webkit-scrollbar{display:none}
 .pilih-pesanan{cursor:pointer}
 @media(prefers-reduced-motion:reduce){#laci-detail-pesanan{transition:none}}
+
+/* Carousel media produk: geser sentuh dan drag, indikator titik, thumbnail.
+   Warna mengikuti palet terkunci, mode gelap memakai token gelap yang sama. */
+.lp-carousel-viewport{position:relative}
+.lp-carousel-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:1rem;scrollbar-width:none;-webkit-overflow-scrolling:touch;cursor:grab}
+.lp-carousel-track::-webkit-scrollbar{display:none}
+.lp-carousel-track.dragging{scroll-snap-type:none;cursor:grabbing}
+.lp-carousel-track:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+.lp-carousel-slide{position:relative;flex:0 0 100%;scroll-snap-align:start;aspect-ratio:1/1;background:#eef4fb}
+.lp-carousel-media{width:100%;height:100%;object-fit:cover;display:block;user-select:none;-webkit-user-drag:none}
+.lp-carousel-play{position:absolute;inset:0;margin:auto;width:64px;height:64px;border-radius:999px;background:rgb(23 37 84/.72);color:#fff;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);transition:transform .15s ease,background .15s ease}
+.lp-carousel-play:hover{background:#1d4ed8;transform:scale(1.06)}
+.lp-carousel-play svg{width:30px;height:30px;margin-left:3px}
+.lp-carousel-badge-video{position:absolute;left:12px;top:12px;border-radius:999px;background:rgb(23 37 84/.78);color:#fff;font-size:11px;font-weight:700;padding:3px 10px}
+.lp-carousel-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:999px;background:rgb(255 255 255/.92);color:#1e40af;display:none;align-items:center;justify-content:center;box-shadow:0 6px 18px rgb(23 37 84/.22)}
+.lp-carousel-nav svg{width:18px;height:18px}
+.lp-carousel-nav:hover{background:#fff}
+.lp-carousel-prev{left:10px}
+.lp-carousel-next{right:10px}
+@media(min-width:768px){.lp-carousel-nav{display:flex}}
+.lp-carousel-counter{position:absolute;right:12px;bottom:12px;border-radius:999px;background:rgb(23 37 84/.72);color:#fff;font-size:11px;font-weight:700;padding:3px 10px}
+.lp-carousel-dots{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.lp-carousel-dot{width:7px;height:7px;border-radius:999px;background:#cbd5e1;transition:all .2s ease}
+.lp-carousel-dot.aktif{width:20px;background:#1d4ed8}
+.lp-carousel-thumbs{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.lp-carousel-thumbs::-webkit-scrollbar{display:none}
+.lp-carousel-thumb{position:relative;flex:0 0 56px;width:56px;height:56px;border-radius:12px;overflow:hidden;border:2px solid transparent;padding:0;background:#eef4fb;opacity:.72;transition:all .15s ease}
+.lp-carousel-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.lp-carousel-thumb.aktif{border-color:#1d4ed8;opacity:1}
+.lp-carousel-thumb-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgb(23 37 84/.45);color:#fff}
+.lp-carousel-thumb-play svg{width:20px;height:20px}
+html.gelap .lp-carousel-slide,html.gelap .lp-carousel-thumb{background:#101c31}
+html.gelap .lp-carousel-dot{background:#33497a}
+html.gelap .lp-carousel-dot.aktif{background:#7dd3fc}
+html.gelap .lp-carousel-thumb.aktif{border-color:#7dd3fc}
+html.gelap .lp-carousel-nav{background:rgb(22 35 63/.92);color:#7dd3fc}
+@media(prefers-reduced-motion:reduce){.lp-carousel-play,.lp-carousel-dot,.lp-carousel-thumb{transition:none}}
+
+/* Form media katalog: petak foto bisa digeser urutannya, foto utama berlabel. */
+.lp-media-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(min-width:640px){.lp-media-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.lp-media-tile{position:relative;border-radius:14px;overflow:hidden;border:2px solid #e2e8f0;background:#f6f8fa;aspect-ratio:1/1}
+.lp-media-tile.utama{border-color:#1d4ed8}
+.lp-media-tile.dihapus{opacity:.35;filter:grayscale(1)}
+.lp-media-tile img,.lp-media-tile video{width:100%;height:100%;object-fit:cover;display:block}
+.lp-media-label{position:absolute;left:6px;top:6px;border-radius:999px;background:#1d4ed8;color:#fff;font-size:10px;font-weight:800;padding:2px 8px}
+.lp-media-aksi{position:absolute;left:0;right:0;bottom:0;display:flex;gap:4px;padding:6px;background:linear-gradient(180deg,transparent,rgb(23 37 84/.72))}
+.lp-media-aksi button{flex:1;border-radius:8px;background:rgb(255 255 255/.94);color:#172554;font-size:10px;font-weight:800;padding:5px 2px;line-height:1.15}
+.lp-media-aksi button:hover{background:#fff}
+.lp-media-tambah{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px dashed #bfdbfe;border-radius:14px;aspect-ratio:1/1;color:#1e40af;font-size:11px;font-weight:800;text-align:center;padding:8px;cursor:pointer;background:#f6f8fa}
+.lp-media-tambah:hover{border-color:#1d4ed8;background:#eff6ff}
+html.gelap .lp-media-tile{border-color:#24365a;background:#101c31}
+html.gelap .lp-media-tile.utama{border-color:#7dd3fc}
+html.gelap .lp-media-tambah{border-color:#2a4a7f;background:#101c31;color:#7dd3fc}
+html.gelap .lp-media-tambah:hover{background:#16233f}
+.lp-media-aksi button{min-width:0;white-space:nowrap;overflow:hidden}
+.lp-media-aksi button[data-media-geser]{flex:.55}
+@media(max-width:639px){.lp-media-aksi{gap:3px;padding:5px}.lp-media-aksi button{font-size:9px;padding:5px 0}}
+
+/* Katalog penjual: chip status, bar kesehatan, statistik mini. */
+.lp-kat-chip{display:inline-flex;align-items:center;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:700;padding:2.5px 9px;white-space:nowrap}
+.lp-kat-chip-aktif{background:rgb(74 222 128/.22);color:#15803d}
+.lp-kat-chip-arsip{background:#dbeafe;color:#1e40af}
+.lp-sehat-bar{display:inline-block;width:110px;max-width:100%;height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden;vertical-align:middle}
+.lp-sehat-bar>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#1d4ed8,#38bdf8)}
+.lp-stat-mini{border-radius:12px;background:#f6f8fa;padding:8px 4px}
+.lp-stat-mini dt{font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.02em}
+.lp-stat-mini dd{font-size:13.5px;font-weight:800;color:#172554;margin-top:1px;overflow-wrap:anywhere}
+html.gelap .lp-kat-chip{background:#1d2e4e;color:#b9c8e2}
+html.gelap .lp-kat-chip-aktif{background:rgb(74 222 128/.16);color:#4ade80}
+html.gelap .lp-kat-chip-arsip{background:#1e3a6e;color:#7dd3fc}
+html.gelap .lp-sehat-bar{background:#24365a}
+html.gelap .lp-sehat-bar>span{background:linear-gradient(90deg,#2563eb,#7dd3fc)}
+html.gelap .lp-stat-mini{background:#101c31}
+html.gelap .lp-stat-mini dt{color:#8fa3c4}
+html.gelap .lp-stat-mini dd{color:#f2f6ff}
+.lp-stat-mini dd{overflow-wrap:normal;word-break:normal;line-height:1.3}
+@media(max-width:639px){
+  .lp-stat-mini dd{font-size:12px}
+  .lp-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lp-media-aksi button{font-size:10.5px;padding:6px 2px}
+}
