@@ -150,6 +150,8 @@ Route::middleware('penjual')->group(function () {
     Route::post('/sambungan/drive/pilihan', [SambunganController::class, 'pilihanDrive']);
     Route::get('/sambungan/drive/oauth', [SambunganController::class, 'oauthDrive']);
     Route::get('/sambungan/drive/callback', [SambunganController::class, 'callbackDrive']);
+    Route::post('/sambungan/uji-semua', [SambunganController::class, 'ujiSemua']);
+    Route::post('/sambungan/jam-tenang-bersama', [SambunganController::class, 'jamTenangBersama']);
     Route::post('/sambungan/{channel}/kode', [SambunganController::class, 'kode']);
     Route::post('/sambungan/{channel}/putuskan', [SambunganController::class, 'putuskan']);
     Route::post('/sambungan/{channel}/pengaturan', [SambunganController::class, 'pengaturan']);

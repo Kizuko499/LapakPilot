@@ -892,3 +892,70 @@ html.gelap .lp-kotak-simulasi-pesan{border-color:#24365a}
 }
 
 html.gelap .lp-kotak-kepala{background:transparent}
+
+/* Pusat Sambungan penjual: ikon layanan, panel popup masonry, lencana status. */
+.lp-sambungan-sehat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lp-sambungan-sehat>div{background:#f6f8fa;border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;min-width:0}
+.lp-sambungan-sehat dt{font-size:11px;font-weight:700;color:#64748b}
+.lp-sambungan-sehat dd{font-size:15px;font-weight:800;color:#172554;margin-top:2px;overflow-wrap:anywhere}
+.lp-sambungan-ikon{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.lp-sambungan-tombol{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:2px solid transparent;border-radius:18px;padding:16px 8px 13px;box-shadow:0 1px 3px rgb(15 23 42/.07);cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;min-width:0}
+.lp-sambungan-tombol:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgb(30 64 175/.13)}
+.lp-sambungan-tombol:active{transform:scale(.97)}
+.lp-sambungan-tombol:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
+.lp-sambungan-tombol.aktif{border-color:#1d4ed8;box-shadow:0 8px 22px rgb(29 78 216/.18)}
+.lp-sambungan-tombol.aktif .lp-sambungan-logo{transform:scale(1.08)}
+.lp-sambungan-logo{transition:transform .18s ease;flex-shrink:0}
+.lp-sambungan-nama{font-weight:800;color:#172554;font-size:14px;text-align:center;overflow-wrap:anywhere}
+.lp-sambungan-lencana{display:inline-flex;align-items:center;gap:6px;background:#e0f2fe;color:#1e40af;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;text-align:center;line-height:1.25}
+.lp-titik{width:8px;height:8px;border-radius:999px;flex-shrink:0}
+.lp-titik-hijau{background:#22c55e;box-shadow:0 0 0 3px rgb(74 222 128/.35)}
+.lp-titik-biru{background:#38bdf8;box-shadow:0 0 0 3px rgb(125 211 252/.35)}
+.lp-titik-abu{background:#94a3b8}
+.lp-sambungan-masonry{columns:2;column-gap:16px}
+.lp-sambungan-panel{break-inside:avoid;margin-bottom:16px;min-width:0;overflow-wrap:anywhere}
+.lp-sambungan-panel[hidden]{display:none}
+@keyframes lp-panel-masuk{from{opacity:0;transform:translateY(14px) scale(.975)}to{opacity:1;transform:none}}
+@keyframes lp-panel-keluar{from{opacity:1;transform:none}to{opacity:0;transform:translateY(8px) scale(.98)}}
+.lp-panel-masuk{animation:lp-panel-masuk .28s cubic-bezier(.22,.61,.36,1) both}
+.lp-panel-keluar{animation:lp-panel-keluar .17s ease both}
+.lp-sambungan-tutup{flex-shrink:0;width:30px;height:30px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font-size:18px;line-height:1;cursor:pointer}
+.lp-sambungan-tutup:hover{background:#e0f2fe;color:#1e40af}
+.lp-sambungan-panduan{background:#f6f8fa;border:1px solid #e2e8f0;border-radius:14px;padding:10px 14px}
+.lp-sambungan-panduan summary{cursor:pointer;font-size:13px;font-weight:800;color:#1e40af}
+.lp-sambungan-panduan ol{list-style:decimal;margin:8px 0 2px 18px;font-size:13px;line-height:1.6;color:#475569}
+.lp-sambungan-status-jurnal{border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800;background:#e0f2fe;color:#1e40af}
+.lp-jurnal-ok{background:rgb(74 222 128/.28);color:#166534}
+.lp-jurnal-gagal{background:#dbeafe;color:#1e3a8a}
+@media(min-width:1500px){.lp-sambungan-masonry{columns:3}}
+@media(max-width:760px){
+  .lp-sambungan-sehat{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lp-sambungan-ikon{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .lp-sambungan-tombol{padding:13px 5px 11px;border-radius:16px}
+  .lp-sambungan-nama{font-size:13px}
+  .lp-sambungan-lencana{font-size:10px;padding:3px 7px}
+  .lp-sambungan-masonry{columns:1}
+}
+@media(prefers-reduced-motion:reduce){
+  .lp-panel-masuk,.lp-panel-keluar{animation:none}
+  .lp-sambungan-tombol,.lp-sambungan-logo{transition:none}
+}
+html.gelap .lp-sambungan-sehat>div{background:#101c31;border-color:#24365a}
+html.gelap .lp-sambungan-sehat dt{color:#8ba0bf}
+html.gelap .lp-sambungan-sehat dd{color:#e9effa}
+html.gelap .lp-sambungan-tombol{background:#16233c;box-shadow:0 1px 3px rgb(0 0 0/.35)}
+html.gelap .lp-sambungan-tombol.aktif{border-color:#7dd3fc}
+html.gelap .lp-sambungan-nama{color:#e9effa}
+html.gelap .lp-sambungan-lencana{background:#1d2e4e;color:#7dd3fc}
+html.gelap .lp-sambungan-tutup{background:#101c31;border-color:#24365a;color:#b3c2da}
+html.gelap .lp-sambungan-panduan{background:#101c31;border-color:#24365a}
+html.gelap .lp-sambungan-panduan summary{color:#7dd3fc}
+html.gelap .lp-sambungan-panduan ol{color:#b3c2da}
+html.gelap .lp-sambungan-status-jurnal{background:#1d2e4e;color:#7dd3fc}
+html.gelap .lp-jurnal-ok{background:rgb(74 222 128/.18);color:#4ade80}
+html.gelap .lp-jurnal-gagal{background:#24365a;color:#bfdbfe}
+@media(max-width:760px){
+  .lp-sambungan-panel>div:first-child{flex-wrap:wrap}
+  .lp-sambungan-panel>div:first-child>div{min-width:58%}
+  .lp-sambungan-panel>div:first-child>.lp-sambungan-lencana{margin-left:52px}
+}

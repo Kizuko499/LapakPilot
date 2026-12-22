@@ -12,8 +12,10 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 class SambunganService {
     public const CHANNEL = ['telegram', 'discord', 'whatsapp', 'email', 'drive'];
-    public const JENIS_EMAIL = ['pesanan' => 'Pesanan baru', 'deal' => 'Deal menunggu persetujuan',
+    public const JENIS_NOTIFIKASI = ['pesanan' => 'Pesanan baru', 'deal' => 'Deal menunggu persetujuan',
         'nego' => 'Nego lanjutan', 'stok' => 'Stok menipis', 'rekap' => 'Rekap harian dan mingguan', 'ulasan' => 'Ulasan baru'];
+    public const JENIS_EMAIL = self::JENIS_NOTIFIKASI;
+    public const CHANNEL_NOTIFIKASI = ['telegram', 'discord', 'whatsapp', 'email'];
     public const SAKLAR_DRIVE = ['baca_katalog' => 'AI membaca katalog dari folder pilihan',
         'ekspor_rekap' => 'Ekspor rekap ke folder pilihan', 'ekspor_invoice' => 'Ekspor invoice ke folder pilihan'];
     public function semua(Store $store) {
@@ -173,6 +175,65 @@ class SambunganService {
         if ($terkirim !== '') $bagian[] = 'Kabar terkirim ke ' . $terkirim . '.';
         if ($belum !== '') $bagian[] = $belum;
         return implode(' ', $bagian);
+    }
+
+
+    /**
+     * Ringkasan kesehatan jujur dari status server dan jurnal terakhir.
+     * Layanan fondasi (WhatsApp, Email, Drive belum aktif) dihitung terpisah,
+     * tidak pernah dihitung sebagai terhubung.
+     */
+    public function kesehatan(Store $store): array {
+        $semua = $this->semua($store);
+        $terhubung = $semua->where('status', 'terhubung')->count();
+        $persiapan = $semua->whereIn('status', ['persiapan', 'demo', 'menunggu_verifikasi', 'menunggu_oauth'])->count();
+        $belum = $semua->whereIn('status', ['belum', 'terputus'])->count();
+        $peringatan = [];
+        foreach ($semua as $channel => $s) {
+            $terakhir = JurnalSambungan::where('store_id', $store->id)->where('channel', $channel)
+                ->whereIn('aksi', ['uji_kirim', 'uji_akses', 'notifikasi', 'terhubung', 'oauth', 'verifikasi_email'])
+                ->latest('id')->first();
+            if ($terakhir && $terakhir->status === 'gagal') {
+                $peringatan[] = ['channel' => $channel, 'pesan' => $terakhir->pesan ?: 'Percobaan terakhir gagal.',
+                    'pada' => $terakhir->created_at];
+            }
+        }
+        $ujiTerakhir = $semua->pluck('terakhir_uji_pada')->filter()->max();
+        return ['total' => $semua->count(), 'terhubung' => $terhubung, 'persiapan' => $persiapan,
+            'belum' => $belum, 'gagal' => count($peringatan), 'peringatan' => $peringatan,
+            'uji_terakhir' => $ujiTerakhir,
+            'notifikasi_aktif' => $semua->where('notifikasi_aktif', true)->count()];
+    }
+
+    /** Uji semua layanan satu per satu, hasil jujur per layanan. */
+    public function ujiSemua(Store $store): array {
+        $hasil = [];
+        foreach ($this->semua($store) as $channel => $s) {
+            $r = $this->uji($s);
+            $hasil[] = ['channel' => $channel, 'ok' => (bool) $r['ok'], 'pesan' => $r['pesan']];
+        }
+        return $hasil;
+    }
+
+    public static function ringkasanUjiSemua(array $hasil): string {
+        $nama = ['telegram' => 'Telegram', 'discord' => 'Discord', 'whatsapp' => 'WhatsApp',
+            'email' => 'Email', 'drive' => 'Google Drive'];
+        $bagian = [];
+        foreach ($hasil as $h) {
+            $bagian[] = ($nama[$h['channel']] ?? ucfirst($h['channel'])) . ': '
+                . ($h['ok'] ? 'berhasil' : 'belum berhasil') . ' (' . rtrim($h['pesan'], '.') . ')';
+        }
+        return 'Uji semua selesai. ' . implode('. ', $bagian) . '.';
+    }
+
+    /** Jam tenang bersama diterapkan ke semua layanan sekaligus. */
+    public function jamTenangBersama(Store $store, ?string $mulai, ?string $selesai): void {
+        foreach ($this->semua($store) as $s) {
+            $s->update(['jam_tenang_mulai' => $mulai, 'jam_tenang_selesai' => $selesai]);
+            $this->jurnal($s, 'pengaturan', 'ok', $mulai && $selesai
+                ? "Jam tenang bersama {$mulai} sampai {$selesai} diterapkan pemilik."
+                : 'Jam tenang bersama dimatikan pemilik.');
+        }
     }
 
     public function pengirimEmailAktif(): bool {

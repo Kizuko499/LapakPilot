@@ -4,11 +4,20 @@ use App\Models\JurnalSambungan;
 use App\Services\Sambungan\SambunganService;
 use Illuminate\Http\Request;
 class SambunganController extends Controller {
-    public function index(SambunganService $svc) {
+    public function index(\Illuminate\Http\Request $request, SambunganService $svc) {
         $toko = $this->tokoAktif();
+        $saringChannel = in_array($request->query('jurnal_channel'), SambunganService::CHANNEL, true)
+            ? $request->query('jurnal_channel') : null;
+        $saringStatus = in_array($request->query('jurnal_status'), ['ok', 'gagal', 'persiapan', 'demo', 'ditahan'], true)
+            ? $request->query('jurnal_status') : null;
         return view('sambungan.index', ['title' => 'Sambungan', 'toko' => $toko,
             'sambungan' => $svc->semua($toko),
-            'jurnal' => JurnalSambungan::where('store_id', $toko->id)->latest()->take(20)->get(),
+            'kesehatan' => $svc->kesehatan($toko),
+            'saringChannel' => $saringChannel, 'saringStatus' => $saringStatus,
+            'jurnal' => JurnalSambungan::where('store_id', $toko->id)
+                ->when($saringChannel, fn ($q) => $q->where('channel', $saringChannel))
+                ->when($saringStatus, fn ($q) => $q->where('status', $saringStatus))
+                ->latest()->take(30)->get(),
             'telegramSiap' => (bool) config('services.telegram.bot_token'),
             'whatsappSiap' => (bool) (config('services.whatsapp.access_token') && config('services.whatsapp.phone_number_id')),
             'emailSiap' => $svc->pengirimEmailAktif(), 'driveSiap' => $svc->driveOauthSiap()]);
@@ -35,8 +44,8 @@ class SambunganController extends Controller {
         $data = $request->validate(['jam_tenang_mulai' => ['nullable', 'date_format:H:i'], 'jam_tenang_selesai' => ['nullable', 'date_format:H:i']]);
         $s = $svc->satu($this->tokoAktif(), $channel);
         $pengaturan = $s->pengaturan ?? [];
-        if ($channel === 'email') {
-            foreach (array_keys(\App\Services\Sambungan\SambunganService::JENIS_EMAIL) as $jenis) {
+        if (in_array($channel, SambunganService::CHANNEL_NOTIFIKASI, true)) {
+            foreach (array_keys(SambunganService::JENIS_NOTIFIKASI) as $jenis) {
                 $pengaturan['jenis_' . $jenis] = $request->boolean('jenis.' . $jenis);
             }
         }
@@ -52,6 +61,24 @@ class SambunganController extends Controller {
             'jam_tenang_selesai' => $data['jam_tenang_selesai'] ?? null]);
         $svc->jurnal($s, 'pengaturan', 'ok', 'Saklar notifikasi dan jam tenang diperbarui pemilik.');
         return back()->with('sukses', 'Pengaturan notifikasi ' . ucfirst($channel) . ' tersimpan.');
+    }
+    public function ujiSemua(SambunganService $svc) {
+        $hasil = $svc->ujiSemua($this->tokoAktif());
+        $adaGagal = collect($hasil)->contains(fn ($h) => ! $h['ok']);
+        return back()->with($adaGagal ? 'gagal' : 'sukses', SambunganService::ringkasanUjiSemua($hasil));
+    }
+    public function jamTenangBersama(Request $request, SambunganService $svc) {
+        $data = $request->validate(['jam_tenang_mulai' => ['nullable', 'date_format:H:i'],
+            'jam_tenang_selesai' => ['nullable', 'date_format:H:i']]);
+        $mulai = $data['jam_tenang_mulai'] ?? null;
+        $selesai = $data['jam_tenang_selesai'] ?? null;
+        if ((bool) $mulai !== (bool) $selesai) {
+            return back()->with('gagal', 'Jam tenang bersama butuh jam mulai dan jam selesai, atau kosongkan keduanya untuk mematikan.');
+        }
+        $svc->jamTenangBersama($this->tokoAktif(), $mulai, $selesai);
+        return back()->with('sukses', $mulai
+            ? "Jam tenang bersama {$mulai} sampai {$selesai} diterapkan ke semua layanan."
+            : 'Jam tenang bersama dimatikan untuk semua layanan.');
     }
     public function uji(string $channel, SambunganService $svc) {
         $hasil = $svc->uji($svc->satu($this->tokoAktif(), $channel));

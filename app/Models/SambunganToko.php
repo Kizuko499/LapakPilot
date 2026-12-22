@@ -24,6 +24,23 @@ class SambunganToko extends Model {
         try { $data = json_decode(Crypt::decryptString($this->token_encrypted), true); return is_array($data) ? $data : null; }
         catch (\Throwable) { return null; }
     }
+    /** Token hanya tampil tersamar, nilai asli tidak pernah keluar ke tampilan. */
+    public function tokenTersamar(): ?string {
+        if ($this->channel === 'discord') return $this->webhookTersamar();
+        if ($this->channel === 'drive') {
+            return $this->token_encrypted ? 'Token OAuth •••••••• tersimpan terenkripsi' : null;
+        }
+        return null;
+    }
+    /** Identitas eksternal tersamar untuk chat dan nomor, email toko tampil utuh untuk pemilik. */
+    public function identitasTersamar(): ?string {
+        $id = $this->external_label ?: $this->external_id;
+        if (! $id) return null;
+        if ($this->channel === 'email' || $this->channel === 'drive') return $id;
+        $bersih = preg_replace('/\D+/', '', (string) $id);
+        if (strlen($bersih) >= 6) return '••••' . substr($bersih, -4);
+        return $id;
+    }
     public function saklar(string $kunci, bool $bawaan = true): bool {
         $nilai = ($this->pengaturan ?? [])[$kunci] ?? null;
         return $nilai === null ? $bawaan : (bool) $nilai;
