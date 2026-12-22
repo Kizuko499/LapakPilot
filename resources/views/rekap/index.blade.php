@@ -55,7 +55,7 @@
         </div>
         <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:60ms">
             <p class="text-sm text-slate-500">Omzet hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $omzetHariIni }}" data-format="rp" data-teks-akhir="Rp{{ number_format($omzetHariIni, 0, ',', '.') }}">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p><span class="lp-bar-isi" style="--isi:100%" aria-hidden="true"><span></span></span>
+            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $omzetHariIni }}" data-format="rp" data-teks-akhir="Rp{{ number_format($omzetHariIni, 0, ',', '.') }}">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p><span class="lp-bar-isi" style="--isi:{{ $omzetHariIni > 0 ? 100 : 0 }}%" aria-hidden="true"><span></span></span>
         </div>
         <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:120ms">
             <p class="text-sm text-slate-500">Dibuat agen sendiri hari ini</p>
