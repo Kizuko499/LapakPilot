@@ -83,13 +83,14 @@ class RekapPenjualTest extends TestCase
     {
         $csv = $this->actingAs($this->pemilik)
             ->get('/rekap/ekspor.csv?bab=produk&rentang=30')->assertOk();
-        $isi = $csv->streamedContent();
-        $this->assertStringContainsString('Produk;Kategori', $isi);
+        $isi = $csv->getContent();
+        $this->assertStringContainsString('Produk,Kategori', $isi);
+        $this->assertStringNotContainsString('sep=', $isi);
         $this->assertStringContainsString('Sepatu', $isi);
         $pdf = $this->get('/rekap/ekspor.pdf?bab=pelanggan&rentang=30')->assertOk();
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
         // Ekspor bawaan tetap tabel pesanan lama.
-        $bawaan = $this->get('/rekap/ekspor.csv')->assertOk()->streamedContent();
+        $bawaan = $this->get('/rekap/ekspor.csv')->assertOk()->getContent();
         $this->assertStringContainsString('Harga Final (Rp)', $bawaan);
     }
 

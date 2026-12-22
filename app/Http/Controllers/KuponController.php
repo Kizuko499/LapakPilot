@@ -224,4 +224,56 @@ class KuponController extends Controller {
         return back()->with('sukses', 'Pagar kupon otomatis disetujui dan tercatat. Agen membuat kupon '
             . $kupon->kode . ' diskon ' . $persen . ' persen dalam pagar itu.');
     }
+
+    /** Data ekspor kupon toko sendiri beserta statistik event tercatat. */
+    private function dataEkspor(): array {
+        $kupons = Kupon::with('product')->where('store_id', $this->tokoAktif()->id)->latest()->get();
+        $kolom = [
+            ['label' => 'Kode', 'jenis' => 'teks'],
+            ['label' => 'Jenis Potongan', 'jenis' => 'teks'],
+            ['label' => 'Diskon (%)', 'jenis' => 'persen'],
+            ['label' => 'Nominal (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Maks. Potongan (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Min. Belanja (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Maks. Belanja (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Produk', 'jenis' => 'teks'],
+            ['label' => 'Kategori', 'jenis' => 'teks'],
+            ['label' => 'Status', 'jenis' => 'teks'],
+            ['label' => 'Mulai', 'jenis' => 'tanggal_jam'],
+            ['label' => 'Berlaku Sampai', 'jenis' => 'tanggal_jam'],
+            ['label' => 'Kuota Total', 'jenis' => 'angka'],
+            ['label' => 'Kuota per Pembeli', 'jenis' => 'angka'],
+            ['label' => 'Terpakai', 'jenis' => 'angka'],
+            ['label' => 'Dilihat', 'jenis' => 'angka'],
+            ['label' => 'Diklaim', 'jenis' => 'angka'],
+            ['label' => 'Dipakai', 'jenis' => 'angka'],
+            ['label' => 'Total Potongan (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Omzet (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Konversi Klaim (%)', 'jenis' => 'persen'],
+        ];
+        $baris = $kupons->map(function ($k) {
+            $st = KuponPromo::statistik($k);
+            return [$k->kode, $k->jenisLabel(), (int) $k->persen, (int) $k->nominal > 0 ? (int) $k->nominal : null,
+                $k->maks_potongan !== null ? (int) $k->maks_potongan : null,
+                (int) $k->min_belanja,
+                $k->maks_belanja !== null ? (int) $k->maks_belanja : null,
+                $k->product?->name ?? '', $k->kategori ?? '', $k->statusLabel(),
+                $k->mulai_pada, $k->berlaku_sampai,
+                $k->kuota_total !== null ? (int) $k->kuota_total : null,
+                $k->kuota_per_pembeli !== null ? (int) $k->kuota_per_pembeli : null,
+                (int) $k->terpakai_count, $st['dilihat'], $st['klaim'], $st['pakai'],
+                $st['potongan'], $st['omzet'], $st['konversi']];
+        })->all();
+        return [$kolom, $baris];
+    }
+
+    public function eksporXlsx(Request $request) {
+        [$kolom, $baris] = $this->dataEkspor();
+        return \App\Support\EksporSpreadsheet::xlsx('kupon-promo.xlsx', 'Kupon Promo', $kolom, $baris);
+    }
+
+    public function eksporCsv(Request $request) {
+        [$kolom, $baris] = $this->dataEkspor();
+        return \App\Support\EksporSpreadsheet::csv('kupon-promo.csv', $kolom, $baris);
+    }
 }

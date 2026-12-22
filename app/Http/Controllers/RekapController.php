@@ -83,25 +83,50 @@ class RekapController extends Controller
         ]);
     }
 
-    public function eksporCsv(Request $request)
+    /** Data ekspor bab aktif: kolom berjenis agar XLSX/CSV bertipe benar. */
+    private function dataEkspor(Request $request): array
     {
         $store = $this->tokoAktif();
         [$bab, $dari, $sampai, $banding, $mesin] = $this->mesin($request);
         $tabel = $mesin->bab($bab)['tabel'];
-        $nama = 'rekap-' . $bab . '-' . $store->slug . '-' . $dari->format('Ymd') . '-' . $sampai->format('Ymd') . '.csv';
-        return response()->streamDownload(function () use ($tabel) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8 dengan benar
-            fwrite($out, "sep=;\r\n"); // Excel langsung memisah kolom tanpa wizard impor
-            fputcsv($out, $tabel['kolom'], ';');
-            foreach ($tabel['baris'] as $baris) {
-                fputcsv($out, $baris, ';');
+        $kolom = [];
+        foreach ($tabel['kolom'] as $i => $label) {
+            $jenis = match (true) {
+                str_contains($label, '(Rp)') => 'rp',
+                str_contains($label, 'Konversi') => 'persen',
+                $label === 'Tanggal' || str_contains($label, 'Terakhir') => 'tanggal',
+                $label === 'Jam' => 'jam',
+                in_array($label, ['Masuk', 'Waktu'], true) => 'tanggal_jam',
+                default => 'teks',
+            };
+            if ($jenis === 'teks') {
+                $nilai = collect($tabel['baris'])->map(fn ($b) => $b[$i] ?? null)
+                    ->filter(fn ($v) => $v !== null && $v !== '');
+                if ($nilai->isNotEmpty() && $nilai->every(fn ($v) => is_int($v) || (is_string($v) && preg_match('/^-?\d+$/', $v)))) {
+                    $jenis = 'angka';
+                } elseif ($nilai->isNotEmpty() && $nilai->every(fn ($v) => is_numeric($v))) {
+                    $jenis = 'desimal';
+                }
             }
-            if (! empty($tabel['total'])) {
-                fputcsv($out, $tabel['total'], ';');
-            }
-            fclose($out);
-        }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
+            $kolom[] = ['label' => $jenis === 'persen' && ! str_contains($label, '(%)') ? $label . ' (%)' : $label,
+                'jenis' => $jenis];
+        }
+        $dasar = 'rekap-' . $bab . '-' . $store->slug . '-' . $dari->format('Ymd') . '-' . $sampai->format('Ymd');
+        return [$dasar, 'Rekap ' . RekapPenjual::BAB[$bab], $kolom,
+            array_map('array_values', $tabel['baris']),
+            ! empty($tabel['total']) ? array_values($tabel['total']) : null];
+    }
+
+    public function eksporXlsx(Request $request)
+    {
+        [$dasar, $judul, $kolom, $baris, $total] = $this->dataEkspor($request);
+        return \App\Support\EksporSpreadsheet::xlsx($dasar . '.xlsx', $judul, $kolom, $baris, $total);
+    }
+
+    public function eksporCsv(Request $request)
+    {
+        [$dasar, $judul, $kolom, $baris, $total] = $this->dataEkspor($request);
+        return \App\Support\EksporSpreadsheet::csv($dasar . '.csv', $kolom, $baris, $total);
     }
 
     public function eksporPdf(Request $request)

@@ -125,8 +125,13 @@ class KatalogPenjualTest extends TestCase
         $ekspor = $this->actingAs($this->pemilik())->post('/katalog/bulk',
             ['ids' => $ids, 'aksi' => 'ekspor']);
         $ekspor->assertOk();
-        $this->assertStringContainsString($produk[0]->name, $ekspor->getContent());
-        $this->assertStringContainsString('harga_lantai', $ekspor->getContent());
+        $this->assertStringContainsString('katalog-terpilih.xlsx', $ekspor->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith("PK\x03\x04", $ekspor->getContent());
+        $csv = $this->actingAs($this->pemilik())->post('/katalog/bulk',
+            ['ids' => $ids, 'aksi' => 'ekspor-csv']);
+        $csv->assertOk();
+        $this->assertStringContainsString($produk[0]->name, $csv->getContent());
+        $this->assertStringContainsString('harga_lantai', $csv->getContent());
 
         $this->actingAs($this->pemilik())->post('/katalog/bulk',
             ['ids' => $ids, 'aksi' => 'arsip'])->assertRedirect();

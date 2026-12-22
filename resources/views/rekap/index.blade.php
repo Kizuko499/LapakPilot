@@ -7,8 +7,9 @@
             <p class="text-xs text-slate-400">Dibandingkan dengan periode sebelumnya, {{ $periodeLaluLabel }}. Angka server dari data toko sendiri.</p>
         @endif
     </div>
-    <div class="flex gap-2">
-        <a href="/rekap/ekspor.csv?{{ $queryEkspor }}" class="btn-press rounded-lg border border-lp-deep px-3.5 py-2 text-sm font-semibold text-lp-deep">Ekspor CSV</a>
+    <div class="flex flex-wrap gap-2">
+        <a href="/rekap/ekspor.xlsx?{{ $queryEkspor }}" class="btn-press rounded-lg bg-lp-deep px-3.5 py-2 text-sm font-semibold text-white">Ekspor Excel (XLSX)</a>
+        <a href="/rekap/ekspor.csv?{{ $queryEkspor }}" class="btn-press rounded-lg border border-lp-deep px-3.5 py-2 text-sm font-semibold text-lp-deep">CSV cadangan</a>
         <a href="/rekap/ekspor.pdf?{{ $queryEkspor }}" class="btn-press rounded-lg bg-lp-primary px-3.5 py-2 text-sm font-semibold text-white">Ekspor PDF</a>
     </div>
 </div>

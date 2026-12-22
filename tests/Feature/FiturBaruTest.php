@@ -90,7 +90,7 @@ class FiturBaruTest extends TestCase
         $this->sebagaiPenjualDemo();
         $csv = $this->get('/rekap/ekspor.csv')->assertOk();
         $csv->assertHeader('content-type', 'text/csv; charset=UTF-8');
-        $isi = $csv->streamedContent();
+        $isi = $csv->getContent();
         $this->assertStringContainsString('Sepatu', $isi);
         $this->assertStringContainsString('Harga Final (Rp)', $isi);
         $pdf = $this->get('/rekap/ekspor.pdf')->assertOk();

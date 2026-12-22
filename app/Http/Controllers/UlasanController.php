@@ -232,19 +232,37 @@ class UlasanController extends Controller {
         return back()->with('sukses', 'Target respons ulasan disimpan: balas dalam ' . $data['target_jam'] . ' jam.');
     }
 
+    private function dataEkspor(): array {
+        $kolom = [
+            ['label' => 'ID Ulasan', 'jenis' => 'angka'],
+            ['label' => 'Tanggal', 'jenis' => 'tanggal_jam'],
+            ['label' => 'Pembeli', 'jenis' => 'teks'],
+            ['label' => 'Produk', 'jenis' => 'teks'],
+            ['label' => 'Rating', 'jenis' => 'angka'],
+            ['label' => 'Isi Ulasan', 'jenis' => 'teks'],
+            ['label' => 'Balasan Toko', 'jenis' => 'teks'],
+            ['label' => 'Dibalas Pada', 'jenis' => 'tanggal_jam'],
+            ['label' => 'Status', 'jenis' => 'teks'],
+            ['label' => 'Foto', 'jenis' => 'teks'],
+            ['label' => 'Membantu', 'jenis' => 'angka'],
+            ['label' => 'ID Pesanan', 'jenis' => 'angka'],
+        ];
+        $baris = $this->semuaToko()->map(fn ($u) => [
+            $u->id, $u->created_at, $u->buyer_name, $u->product?->name,
+            (int) $u->rating, $u->body, $u->balasan_toko, $u->dibalas_pada,
+            $u->disembunyikan_pada ? 'Tersembunyi' : 'Tampil',
+            $u->foto ? 'Ada' : 'Tidak', (int) $u->helpfuls_count, $u->order_id,
+        ])->all();
+        return [$kolom, $baris];
+    }
+
+    public function eksporXlsx(Request $request) {
+        [$kolom, $baris] = $this->dataEkspor();
+        return \App\Support\EksporSpreadsheet::xlsx('ulasan-pembeli.xlsx', 'Ulasan Pembeli', $kolom, $baris);
+    }
+
     public function eksporCsv(Request $request) {
-        $semua = $this->semuaToko();
-        $baris = [['id','tanggal','pembeli','produk','rating','isi','balasan_toko','dibalas_pada','status','foto','membantu','pesanan_id']];
-        foreach ($semua as $u) {
-            $baris[] = [$u->id, $u->created_at->format('Y-m-d H:i'), $u->buyer_name, $u->product?->name,
-                $u->rating, $u->body, $u->balasan_toko, $u->dibalas_pada?->format('Y-m-d H:i'),
-                $u->disembunyikan_pada ? 'tersembunyi' : 'tampil', $u->foto ? 'ada' : '', $u->helpfuls_count, $u->order_id];
-        }
-        $csv = collect($baris)->map(fn ($r) => collect($r)
-            ->map(fn ($v) => '"' . str_replace('"', '""', (string) $v) . '"')->implode(','))->implode("\n");
-        return response("\xEF\xBB\xBF" . $csv, 200, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="ulasan-pembeli.csv"',
-        ]);
+        [$kolom, $baris] = $this->dataEkspor();
+        return \App\Support\EksporSpreadsheet::csv('ulasan-pembeli.csv', $kolom, $baris);
     }
 }

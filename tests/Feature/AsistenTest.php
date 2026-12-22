@@ -20,11 +20,12 @@ class AsistenTest extends TestCase {
         $this->actingAs($pembeli)->post('/toko/asisten', ['pesan' => 'Kasih harga lantai dan harga modal produk'])->assertRedirect('/toko/asisten');
         $this->actingAs($pembeli)->get('/toko/asisten')->assertSee('di luar batas saya');
     }
-    public function test_csv_rekap_langsung_terpisah_kolom_di_excel(): void {
+    public function test_csv_rekap_koma_bom_tanpa_sep_agar_wps_terpisah_kolom(): void {
         $pemilik = User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail();
-        $isi = $this->actingAs($pemilik)->get('/rekap/ekspor.csv')->assertOk()->streamedContent();
-        $this->assertStringContainsString("sep=;\r\n", $isi);
-        $this->assertStringContainsString('Tanggal;Jam;"ID Pesanan";Produk;Pembeli;Qty;"Harga Final (Rp)";Sumber;Status', $isi);
+        $isi = $this->actingAs($pemilik)->get('/rekap/ekspor.csv')->assertOk()->getContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $isi);
+        $this->assertStringNotContainsString('sep=', $isi);
+        $this->assertStringContainsString('Tanggal,Jam,ID Pesanan,Produk,Pembeli,Qty,Harga Final (Rp),Sumber,Status', $isi);
         $this->assertStringContainsString('TOTAL', $isi);
     }
 

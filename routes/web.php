@@ -17,6 +17,7 @@ use App\Http\Controllers\StatistikAgenController;
 use App\Http\Controllers\SambunganController;
 use App\Http\Controllers\DemoController;
 use App\Http\Controllers\MarginController;
+use App\Http\Controllers\ChatAgenController;
 use Illuminate\Support\Facades\Route;
 Route::get('/', [ShopController::class, 'index']);
 // Pintu lama diarahkan ke pintu baru.
@@ -55,6 +56,7 @@ Route::middleware('penjual')->group(function () {
     Route::get('/katalog', [ProductController::class, 'index']);
     Route::get('/katalog/baru', [ProductController::class, 'create']);
     Route::post('/katalog', [ProductController::class, 'store']);
+    Route::get('/katalog/ekspor.xlsx', [ProductController::class, 'eksporXlsx']);
     Route::get('/katalog/ekspor.csv', [ProductController::class, 'ekspor']);
     Route::get('/katalog/template-impor.csv', [ProductController::class, 'templateCsv']);
     Route::post('/katalog/impor', [ProductController::class, 'impor']);
@@ -91,6 +93,7 @@ Route::middleware('penjual')->group(function () {
     Route::post('/margin/audit', [MarginController::class, 'audit']);
     Route::post('/katalog/{product}/rapikan', [ProductController::class, 'rapikan']);
     Route::get('/pesanan', [OrderAdminController::class, 'index']);
+    Route::get('/pesanan/ekspor.xlsx', [OrderAdminController::class, 'eksporXlsx']);
     Route::get('/pesanan/ekspor.csv', [OrderAdminController::class, 'eksporCsv']);
     Route::post('/pesanan/bulk-status', [OrderAdminController::class, 'bulkStatus']);
     Route::post('/pesanan/cetak', [OrderAdminController::class, 'cetakPdf']);
@@ -111,6 +114,7 @@ Route::middleware('penjual')->group(function () {
     Route::post('/asisten/ubah/{id}', [\App\Http\Controllers\AsistenController::class, 'ubahPenjual']);
     Route::post('/asisten/hapus/{id}', [\App\Http\Controllers\AsistenController::class, 'hapusPenjual']);
     Route::get('/rekap', [RekapController::class, 'index']);
+    Route::get('/rekap/ekspor.xlsx', [RekapController::class, 'eksporXlsx']);
     Route::get('/rekap/ekspor.csv', [RekapController::class, 'eksporCsv']);
     Route::get('/rekap/ekspor.pdf', [RekapController::class, 'eksporPdf']);
     Route::get('/digest', [\App\Http\Controllers\DigestController::class, 'index']);
@@ -120,6 +124,8 @@ Route::middleware('penjual')->group(function () {
     Route::post('/demo/reset', [DemoController::class, 'reset']);
     Route::get('/pagar', [GuardrailController::class, 'edit']);
     Route::get('/kupon', [\App\Http\Controllers\KuponController::class, 'index']);
+    Route::get('/kupon/ekspor.xlsx', [\App\Http\Controllers\KuponController::class, 'eksporXlsx']);
+    Route::get('/kupon/ekspor.csv', [\App\Http\Controllers\KuponController::class, 'eksporCsv']);
     Route::post('/kupon', [\App\Http\Controllers\KuponController::class, 'store']);
     Route::get('/kupon/acak', [\App\Http\Controllers\KuponController::class, 'acak']);
     Route::post('/kupon/pagar-agen', [\App\Http\Controllers\KuponController::class, 'pagarAgen']);
@@ -129,6 +135,7 @@ Route::middleware('penjual')->group(function () {
     Route::post('/kupon/{kupon}/duplikat', [\App\Http\Controllers\KuponController::class, 'duplikat']);
     Route::post('/kupon/{kupon}/hapus', [\App\Http\Controllers\KuponController::class, 'hapus']);
     Route::get('/ulasan', [\App\Http\Controllers\UlasanController::class, 'index']);
+    Route::get('/ulasan/ekspor.xlsx', [\App\Http\Controllers\UlasanController::class, 'eksporXlsx']);
     Route::get('/ulasan/ekspor.csv', [\App\Http\Controllers\UlasanController::class, 'eksporCsv']);
     Route::post('/ulasan/bulk', [\App\Http\Controllers\UlasanController::class, 'bulk']);
     Route::post('/ulasan/template', [\App\Http\Controllers\UlasanController::class, 'simpanTemplate']);
@@ -143,6 +150,11 @@ Route::middleware('penjual')->group(function () {
     Route::post('/ulasan/{review}/lapor', [\App\Http\Controllers\UlasanController::class, 'lapor']);
     Route::post('/ulasan/{review}/tinjau', [\App\Http\Controllers\UlasanController::class, 'tinjau']);
     Route::post('/pagar', [GuardrailController::class, 'update']);
+
+    Route::get('/chat-agen', [ChatAgenController::class, 'index']);
+    Route::post('/chat-agen', [ChatAgenController::class, 'tanya']);
+    Route::post('/chat-agen/sisip', [ChatAgenController::class, 'sisip']);
+    Route::post('/chat-agen/baru', [ChatAgenController::class, 'baru']);
     Route::get('/sambungan', [SambunganController::class, 'index']);
     Route::post('/sambungan/discord', [SambunganController::class, 'discord']);
     Route::post('/sambungan/email', [SambunganController::class, 'email']);
@@ -157,6 +169,7 @@ Route::middleware('penjual')->group(function () {
     Route::post('/sambungan/{channel}/pengaturan', [SambunganController::class, 'pengaturan']);
     Route::post('/sambungan/{channel}/uji', [SambunganController::class, 'uji']);
 });
+
 Route::get('/cara-pakai', [DemoController::class, 'index']);
 Route::get('/developers', fn () => view('developers', ['title' => 'API Publik']));
 Route::get('/offline', fn () => view('offline'));

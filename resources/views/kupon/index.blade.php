@@ -24,6 +24,10 @@
         </div>
         <p class="mt-2 text-[11px] text-slate-400">Statistik dicatat sebagai event mulai fitur ini hidup. Pemakaian sebelum pencatatan tidak dikarang, jadi angka lama yang belum tercatat memang belum masuk.</p>
         <div class="mt-4 flex flex-wrap gap-2">
+            <a href="/kupon/ekspor.xlsx" class="btn-press rounded-lg bg-lp-primary px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-lp-deep">Ekspor Excel (XLSX)</a>
+            <a href="/kupon/ekspor.csv" class="btn-press rounded-lg border border-slate-300 px-3.5 py-2 text-[13px] font-semibold text-lp-deep">CSV cadangan</a>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-2">
             <span class="text-xs font-bold tracking-wide text-slate-500 uppercase self-center">Template cepat</span>
             @foreach ($templates as $i => $t)
                 <a href="/kupon?template={{ $i }}" class="btn-press rounded-full border border-lp-sky bg-lp-sky/10 px-3 py-1.5 text-xs font-semibold text-lp-deep">{{ $t['nama'] }}</a>

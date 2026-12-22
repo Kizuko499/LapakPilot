@@ -16,8 +16,12 @@
             <h1 class="font-display text-2xl font-bold text-lp-ink">Pesanan</h1>
             <p class="mt-1 max-w-xl text-sm leading-relaxed text-slate-500">Semua pesanan toko dari agen, persetujuan, dan checkout langsung. Satu aksi utama per kartu, detail lengkap geser dari kanan.</p>
         </div>
-        <a href="/pesanan/ekspor.csv{{ $querySaring ? '?' . http_build_query($querySaring) : '' }}"
-            class="btn-press rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-lp-deep shadow-sm transition hover:bg-lp-sky/15">Ekspor CSV saringan ini</a>
+        <span class="flex flex-wrap gap-2">
+            <a href="/pesanan/ekspor.xlsx{{ $querySaring ? '?' . http_build_query($querySaring) : '' }}"
+                class="btn-press rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-lp-deep">Ekspor Excel (XLSX) saringan ini</a>
+            <a href="/pesanan/ekspor.csv{{ $querySaring ? '?' . http_build_query($querySaring) : '' }}"
+                class="btn-press rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-lp-deep shadow-sm transition hover:bg-lp-sky/15">CSV cadangan</a>
+        </span>
     </div>
 
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Ringkasan pesanan">

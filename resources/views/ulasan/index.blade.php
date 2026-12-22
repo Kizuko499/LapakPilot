@@ -63,7 +63,10 @@
             <input id="target-jam" name="target_jam" type="number" min="1" max="720" value="{{ $targetJam }}" class="tnum w-20 rounded-xl border border-slate-300 px-2.5 py-2 text-sm">
             <button class="btn-press rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Simpan target</button>
         </form>
-        <a href="/ulasan/ekspor.csv" class="mt-3 inline-block rounded-xl bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">Ekspor CSV</a>
+        <span class="mt-3 flex flex-wrap gap-2">
+            <a href="/ulasan/ekspor.xlsx" class="inline-block rounded-xl bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">Ekspor Excel (XLSX)</a>
+            <a href="/ulasan/ekspor.csv" class="inline-block rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-lp-deep hover:bg-lp-sky/15">CSV cadangan</a>
+        </span>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4">

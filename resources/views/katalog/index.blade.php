@@ -16,7 +16,8 @@
             <span class="lp-kat-chip">{{ $ringkasan['arsip'] }} di arsip</span>
         </div>
         <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-            <a href="/katalog/ekspor.csv?{{ http_build_query(array_filter($saring)) }}" class="btn-press rounded-lg border border-slate-300 px-3.5 py-2 text-[13px] font-semibold text-lp-deep">Ekspor CSV saringan ini</a>
+            <a href="/katalog/ekspor.xlsx?{{ http_build_query(array_filter($saring)) }}" class="btn-press rounded-lg bg-lp-primary px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-lp-deep">Ekspor Excel (XLSX) saringan ini</a>
+            <a href="/katalog/ekspor.csv?{{ http_build_query(array_filter($saring)) }}" class="btn-press rounded-lg border border-slate-300 px-3.5 py-2 text-[13px] font-semibold text-lp-deep">CSV cadangan</a>
             <a href="/katalog/template-impor.csv" class="btn-press rounded-lg border border-slate-300 px-3.5 py-2 text-[13px] font-semibold text-lp-deep">Template impor CSV</a>
             <form method="POST" action="/katalog/impor" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
                 @csrf
@@ -138,7 +139,8 @@
                 <option value="arsip">Arsipkan</option>
                 <option value="pulihkan">Pulihkan dari arsip</option>
                 <option value="kategori">Pindah kategori</option>
-                <option value="ekspor">Ekspor terpilih</option>
+                <option value="ekspor">Ekspor terpilih Excel (XLSX)</option>
+                <option value="ekspor-csv">Ekspor terpilih CSV cadangan</option>
             </select>
             <input name="kategori" list="daftar-kategori-katalog" placeholder="Nama kategori tujuan"
                    class="hidden rounded-lg border border-slate-300 px-3 py-2 text-sm" data-bulk-kategori>

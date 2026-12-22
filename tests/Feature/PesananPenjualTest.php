@@ -75,7 +75,7 @@ class PesananPenjualTest extends TestCase
         $this->actingAs($this->pemilik())->get('/pesanan')->assertOk()
             ->assertSee('Tandai Dibayar')->assertSee('Mulai Kemas')
             ->assertSee('Tandai Dikirim')->assertSee('Tandai Selesai')
-            ->assertSee('Ekspor CSV saringan ini')->assertSee('Omzet 7 hari');
+            ->assertSee('Ekspor Excel (XLSX) saringan ini')->assertSee('CSV cadangan')->assertSee('Omzet 7 hari');
 
         $order = $this->buatOrder(['status' => 'created']);
         $this->actingAs($this->pemilik())->post('/pesanan/' . $order->id . '/status', ['status' => 'shipped'])
@@ -131,7 +131,7 @@ class PesananPenjualTest extends TestCase
 
         $csv = $this->actingAs($this->pemilik())->get('/pesanan/ekspor.csv?q=Cetak%20Satu');
         $csv->assertOk();
-        $isi = $csv->streamedContent();
+        $isi = $csv->getContent();
         $this->assertStringContainsString('Cetak Satu', $isi);
         $this->assertStringNotContainsString('Cetak Dua', $isi);
         $this->assertStringContainsString('Catatan Internal', $isi);

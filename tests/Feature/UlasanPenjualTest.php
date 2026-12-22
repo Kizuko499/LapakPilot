@@ -26,7 +26,7 @@ class UlasanPenjualTest extends TestCase {
         $this->actingAs($this->pemilik())->get('/ulasan')->assertOk()
             ->assertSee('Ringkasan rating')->assertSee('Tren 6 bulan')
             ->assertSee('Analisis tema dan sentimen')->assertSee('Pengiriman')
-            ->assertSee('Peringatan bintang rendah')->assertSee('Ekspor CSV')
+            ->assertSee('Peringatan bintang rendah')->assertSee('Ekspor Excel (XLSX)')->assertSee('CSV cadangan')
             ->assertSee('Template balasan')->assertSee('Target respons');
     }
 
@@ -152,7 +152,7 @@ class UlasanPenjualTest extends TestCase {
         $respons = $this->actingAs($this->pemilik())->get('/ulasan/ekspor.csv');
         $respons->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $this->assertStringContainsString('Lama Sekali', $respons->getContent());
-        $this->assertStringContainsString('"rating"', $respons->getContent());
+        $this->assertStringContainsString('Rating', $respons->getContent());
     }
 
     public function test_idor_ulasan_toko_lain_ditolak_semua_aksi(): void {

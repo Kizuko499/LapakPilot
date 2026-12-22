@@ -262,13 +262,14 @@ class ProductController extends Controller {
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
-            'aksi' => ['required', 'in:aktif,nonaktif,arsip,pulihkan,kategori,ekspor'],
+            'aksi' => ['required', 'in:aktif,nonaktif,arsip,pulihkan,kategori,ekspor,ekspor-csv'],
             'kategori' => ['nullable', 'string', 'max:60'],
         ], ['ids.required' => 'Centang minimal satu produk dulu.']);
         $toko = $this->tokoAktif();
         $produk = Product::where('store_id', $toko->id)->whereIn('id', $data['ids'])->get();
         if ($produk->isEmpty()) return back()->with('gagal', 'Produk terpilih tidak ditemukan di tokomu.');
-        if ($data['aksi'] === 'ekspor') return $this->csvProduk($produk, 'katalog-terpilih.csv');
+        if ($data['aksi'] === 'ekspor') return $this->xlsxProduk($produk, 'katalog-terpilih.xlsx');
+        if ($data['aksi'] === 'ekspor-csv') return $this->csvProduk($produk, 'katalog-terpilih.csv');
         if ($data['aksi'] === 'kategori' && trim((string) ($data['kategori'] ?? '')) === '') {
             return back()->with('gagal', 'Isi nama kategori dulu untuk aksi massal kategori.');
         }
@@ -287,35 +288,55 @@ class ProductController extends Controller {
             'pulihkan' => 'dipulihkan dari arsip', 'kategori' => 'dipindah ke kategori ' . trim((string) ($data['kategori'] ?? ''))][$data['aksi']];
         return back()->with('sukses', $produk->count() . ' produk ' . $label . '.');
     }
-    /** Ekspor CSV katalog sesuai saringan, hanya untuk penjual pemilik toko. */
-    public function ekspor(Request $request) {
+    private function produkSaringan(Request $request) {
         $saring = [
             'q' => trim((string) $request->query('q', '')), 'status' => (string) $request->query('status', 'semua'),
             'kategori' => trim((string) $request->query('kategori', '')), 'stok' => (string) $request->query('stok', ''),
             'nego' => (string) $request->query('nego', ''), 'kesehatan' => '', 'urut' => 'nama',
         ];
-        $produk = $this->kueriKatalog($this->tokoAktif()->id, $saring)->orderBy('name')->get();
-        return $this->csvProduk($produk, 'katalog-lapakpilot.csv');
+        return $this->kueriKatalog($this->tokoAktif()->id, $saring)->orderBy('name')->get();
+    }
+    /** Ekspor Excel katalog sesuai saringan, hanya untuk penjual pemilik toko. */
+    public function eksporXlsx(Request $request) {
+        return $this->xlsxProduk($this->produkSaringan($request), 'katalog-lapakpilot.xlsx');
+    }
+    /** Ekspor CSV cadangan katalog, kepala kolom sama dengan format impor. */
+    public function ekspor(Request $request) {
+        return $this->csvProduk($this->produkSaringan($request), 'katalog-lapakpilot.csv');
     }
     public function templateCsv() {
-        $isi = "nama,kategori,deskripsi,harga_jual,harga_lantai,harga_modal,stok,bisa_nego,aktif\n"
-            . "Sepatu Contoh,Olahraga,Deskripsi bahan ukuran dan warna produk contoh,150000,120000,90000,10,ya,ya\n"
-            . "Produk Harga Pas,Fashion,Contoh produk tanpa nego harga lantai dikosongkan,75000,,45000,20,tidak,ya\n";
-        return response($isi, 200, ['Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="template-impor-katalog.csv"']);
+        return \App\Support\EksporSpreadsheet::csv('template-impor-katalog.csv', self::kolomCsvProduk(), [
+            ['Sepatu Contoh', 'Olahraga', 'Deskripsi bahan ukuran dan warna produk contoh', 150000, 120000, 90000, 10, 'ya', 'ya'],
+            ['Produk Harga Pas', 'Fashion', 'Contoh produk tanpa nego harga lantai dikosongkan', 75000, null, 45000, 20, 'tidak', 'ya'],
+        ]);
+    }
+    private static function kolomCsvProduk(): array {
+        return [
+            ['label' => 'nama', 'jenis' => 'teks'], ['label' => 'kategori', 'jenis' => 'teks'],
+            ['label' => 'deskripsi', 'jenis' => 'teks'], ['label' => 'harga_jual', 'jenis' => 'angka'],
+            ['label' => 'harga_lantai', 'jenis' => 'angka'], ['label' => 'harga_modal', 'jenis' => 'angka'],
+            ['label' => 'stok', 'jenis' => 'angka'], ['label' => 'bisa_nego', 'jenis' => 'teks'],
+            ['label' => 'aktif', 'jenis' => 'teks'],
+        ];
+    }
+    private function barisProduk($produk): array {
+        return collect($produk)->map(fn ($p) => [$p->name, $p->category, $p->description, (int) $p->price,
+            ! empty($p->floor_price) ? (int) $p->floor_price : null,
+            ! empty($p->cost_price) ? (int) $p->cost_price : null,
+            (int) $p->stock, $p->negotiable ? 'ya' : 'tidak', $p->is_active ? 'ya' : 'tidak'])->all();
+    }
+    private function xlsxProduk($produk, string $namaBerkas) {
+        $kolom = [
+            ['label' => 'Nama Produk', 'jenis' => 'teks'], ['label' => 'Kategori', 'jenis' => 'teks'],
+            ['label' => 'Deskripsi', 'jenis' => 'teks'], ['label' => 'Harga Jual (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Harga Lantai (Rp)', 'jenis' => 'rp'], ['label' => 'Harga Modal (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Stok', 'jenis' => 'angka'], ['label' => 'Bisa Nego', 'jenis' => 'teks'],
+            ['label' => 'Aktif', 'jenis' => 'teks'],
+        ];
+        return \App\Support\EksporSpreadsheet::xlsx($namaBerkas, 'Katalog Produk', $kolom, $this->barisProduk($produk));
     }
     private function csvProduk($produk, string $namaBerkas) {
-        $baris = [['nama', 'kategori', 'deskripsi', 'harga_jual', 'harga_lantai', 'harga_modal', 'stok', 'bisa_nego', 'aktif']];
-        foreach ($produk as $p) {
-            $baris[] = [$p->name, $p->category, $p->description, $p->price, $p->floor_price,
-                $p->cost_price, $p->stock, $p->negotiable ? 'ya' : 'tidak', $p->is_active ? 'ya' : 'tidak'];
-        }
-        $isi = '';
-        foreach ($baris as $b) {
-            $isi .= implode(',', array_map(fn ($v) => '"' . str_replace('"', '""', (string) ($v ?? '')) . '"', $b)) . "\n";
-        }
-        return response($isi, 200, ['Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $namaBerkas . '"']);
+        return \App\Support\EksporSpreadsheet::csv($namaBerkas, self::kolomCsvProduk(), $this->barisProduk($produk));
     }
     /** Impor CSV dengan validasi per baris. Baris salah dilewati dan dilaporkan. */
     public function impor(Request $request) {

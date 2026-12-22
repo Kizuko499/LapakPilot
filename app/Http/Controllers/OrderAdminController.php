@@ -140,31 +140,51 @@ class OrderAdminController extends Controller
         return back()->with('sukses', 'Catatan internal pesanan #' . $order->id . ' tersimpan. Catatan ini hanya terlihat penjual.');
     }
 
-    /** Ekspor CSV mengikuti saringan aktif, hanya pesanan toko sendiri. */
-    public function eksporCsv(Request $request)
+    /** Data ekspor pesanan mengikuti saringan aktif, hanya toko sendiri. */
+    private function dataEkspor(Request $request): array
     {
         $store = $this->tokoAktif();
         $orders = $this->kueriSaring($store, $this->saringDariRequest($request))
             ->with(['product', 'user'])->latest()->limit(1000)->get();
-        $nama = 'pesanan-' . $store->slug . '-' . now()->format('Ymd-Hi') . '.csv';
-        return response()->streamDownload(function () use ($orders) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            fwrite($out, "sep=;\r\n");
-            fputcsv($out, ['ID Pesanan', 'Tanggal', 'Jam', 'Pembeli', 'Produk', 'Qty', 'Total (Rp)', 'Hemat Pembeli (Rp)', 'Sumber', 'Status', 'Metode Bayar', 'Kupon', 'Umur', 'Catatan Internal'], ';');
-            foreach ($orders as $o) {
-                fputcsv($out, [
-                    $o->id, $o->created_at->format('d/m/Y'), $o->created_at->format('H:i'),
-                    $o->buyer_name, $o->product->name ?? 'Produk', $o->qty, $o->final_price,
-                    PesananPenjual::hemat($o), PesananPenjual::labelSumber($o),
-                    StatusPesanan::labelPesanan($o), PesananPenjual::labelMetode($o->payment_method),
-                    $o->kupon_kode ?? '', PesananPenjual::umur($o), $o->seller_note ?? '',
-                ], ';');
-            }
-            fputcsv($out, ['', '', '', '', 'TOTAL ' . $orders->count() . ' pesanan', (int) $orders->sum('qty'),
-                (int) $orders->sum('final_price'), (int) $orders->sum(fn ($o) => PesananPenjual::hemat($o)), '', '', '', '', '', ''], ';');
-            fclose($out);
-        }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $kolom = [
+            ['label' => 'ID Pesanan', 'jenis' => 'angka'],
+            ['label' => 'Tanggal', 'jenis' => 'tanggal'],
+            ['label' => 'Jam', 'jenis' => 'jam'],
+            ['label' => 'Pembeli', 'jenis' => 'teks'],
+            ['label' => 'Produk', 'jenis' => 'teks'],
+            ['label' => 'Qty', 'jenis' => 'angka'],
+            ['label' => 'Total (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Hemat Pembeli (Rp)', 'jenis' => 'rp'],
+            ['label' => 'Sumber', 'jenis' => 'teks'],
+            ['label' => 'Status', 'jenis' => 'teks'],
+            ['label' => 'Metode Bayar', 'jenis' => 'teks'],
+            ['label' => 'Kupon', 'jenis' => 'teks'],
+            ['label' => 'Umur', 'jenis' => 'teks'],
+            ['label' => 'Catatan Internal', 'jenis' => 'teks'],
+        ];
+        $baris = $orders->map(fn ($o) => [
+            $o->id, $o->created_at, $o->created_at, $o->buyer_name,
+            $o->product->name ?? 'Produk', $o->qty, (int) $o->final_price,
+            PesananPenjual::hemat($o), PesananPenjual::labelSumber($o),
+            StatusPesanan::labelPesanan($o), PesananPenjual::labelMetode($o->payment_method),
+            $o->kupon_kode ?? '', PesananPenjual::umur($o), $o->seller_note ?? '',
+        ])->all();
+        $total = ['', '', '', '', 'TOTAL ' . $orders->count() . ' pesanan', (int) $orders->sum('qty'),
+            (int) $orders->sum('final_price'), (int) $orders->sum(fn ($o) => PesananPenjual::hemat($o)),
+            '', '', '', '', '', ''];
+        return ['pesanan-' . $store->slug . '-' . now()->format('Ymd-Hi'), $kolom, $baris, $total];
+    }
+
+    public function eksporXlsx(Request $request)
+    {
+        [$dasar, $kolom, $baris, $total] = $this->dataEkspor($request);
+        return \App\Support\EksporSpreadsheet::xlsx($dasar . '.xlsx', 'Pesanan', $kolom, $baris, $total);
+    }
+
+    public function eksporCsv(Request $request)
+    {
+        [$dasar, $kolom, $baris, $total] = $this->dataEkspor($request);
+        return \App\Support\EksporSpreadsheet::csv($dasar . '.csv', $kolom, $baris, $total);
     }
 
     /** Cetak massal label kirim atau invoice PDF untuk pesanan terpilih milik toko. */
