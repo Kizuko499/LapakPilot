@@ -41,6 +41,15 @@
         'Statistik Agen' => '<path d="M4 20h16"/><path d="M7 20v-6M12 20V7M17 20v-9"/>',
         'Audit Margin' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 13.5v-3M10.5 13.5V8M13 13.5v-2"/>',
         'Pemasok' => '<path d="M3 21V9l9-5 9 5v12"/><path d="M3 21h18M8 21v-6h8v6M8 12h.01M12 12h.01M16 12h.01"/>',
+        'Keseluruhan' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+        'Penjualan' => '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+        'Produk rekap' => '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+        'Pesanan rekap' => '<path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8"/>',
+        'Pembayaran' => '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+        'Nego rekap' => '<path d="M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/>',
+        'Kupon rekap' => '<path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2.5a2.5 2.5 0 000 5V18a2 2 0 01-2 2H6a2 2 0 01-2-2v-2.5a2.5 2.5 0 000-5z"/><path d="M9.5 9.5l5 5"/>',
+        'Pelanggan' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 010 5.6M18.5 15.4c1.6.7 2.7 2.2 3 4.6"/>',
+        'Agen rekap' => '<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M9 4h6"/><circle cx="9.5" cy="13" r=".6"/><circle cx="14.5" cy="13" r=".6"/><path d="M9.5 16.5h5"/>',
     ];
     $lencana = $lpLencana ?? [];
     $menu = [
@@ -57,7 +66,13 @@
         ['label' => 'Antrean Persetujuan', 'url' => '/persetujuan', 'ikon' => 'antrean', 'badge' => $lencana['antrean'] ?? ($lpPending ?? 0), 'aktif' => request()->is('persetujuan')],
         ['label' => 'Nego Lanjutan', 'url' => '/nego-lanjutan', 'ikon' => 'nego', 'badge' => $lencana['nego'] ?? 0, 'aktif' => request()->is('nego-lanjutan')],
         ['label' => 'Ulasan Pembeli', 'url' => '/ulasan', 'ikon' => 'ulasan', 'badge' => $lencana['ulasan'] ?? 0, 'aktif' => request()->is('ulasan')],
-        ['label' => 'Rekap', 'url' => '/rekap', 'ikon' => 'rekap', 'aktif' => request()->is('rekap*') || request()->is('digest')],
+        ['label' => 'Rekap', 'ikon' => 'rekap', 'aktif' => request()->is('rekap*') || request()->is('digest'), 'anak' => [
+            ['Keseluruhan', '/rekap?bab=keseluruhan'], ['Penjualan', '/rekap?bab=penjualan'],
+            ['Produk rekap', '/rekap?bab=produk', 'Produk'], ['Pesanan rekap', '/rekap?bab=pesanan', 'Pesanan'],
+            ['Pembayaran', '/rekap?bab=pembayaran'], ['Nego rekap', '/rekap?bab=nego', 'Nego'],
+            ['Kupon rekap', '/rekap?bab=kupon', 'Kupon'], ['Pelanggan', '/rekap?bab=pelanggan'],
+            ['Agen rekap', '/rekap?bab=agen', 'Agen'],
+        ]],
         ['label' => 'Pengaturan Agen', 'ikon' => 'agen', 'aktif' => request()->is('pagar') || request()->is('asisten*') || request()->is('statistik-agen') || request()->is('margin') || request()->is('pemasok*'), 'anak' => [
             ['Pagar harga dan jam kerja', '/pagar'], ['Asisten Pemilik', '/asisten'],
             ['Statistik Agen', '/statistik-agen'], ['Audit Margin', '/margin'], ['Pemasok', '/pemasok'],
@@ -104,8 +119,14 @@
                             <span class="konsol-chevron" aria-hidden="true">⌄</span>
                         </summary>
                         <div class="konsol-submenu">
-                            @foreach ($item['anak'] as [$labelAnak, $urlAnak])
-                                <a href="{{ $urlAnak }}" class="{{ request()->fullUrlIs(url($urlAnak)) ? 'aktif' : '' }}"><svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikonAnak[$labelAnak] ?? '<circle cx="12" cy="12" r="4"/>' !!}</svg>{{ $labelAnak }}</a>
+                            @foreach ($item['anak'] as $anak)
+                                @php
+                                    $labelAnak = $anak[0]; $urlAnak = $anak[1]; $tampilAnak = $anak[2] ?? $anak[0];
+                                    $anakAktif = str_contains($urlAnak, 'bab=')
+                                        ? (request()->is('rekap') && request()->query('bab', 'keseluruhan') === substr($urlAnak, strpos($urlAnak, 'bab=') + 4))
+                                        : request()->fullUrlIs(url($urlAnak));
+                                @endphp
+                                <a href="{{ $urlAnak }}" class="{{ $anakAktif ? 'aktif' : '' }}" @if ($anakAktif) aria-current="page" @endif><svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikonAnak[$labelAnak] ?? '<circle cx="12" cy="12" r="4"/>' !!}</svg>{{ $tampilAnak }}</a>
                             @endforeach
                         </div>
                     </details>
