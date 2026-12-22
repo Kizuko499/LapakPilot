@@ -99,7 +99,13 @@ Route::middleware('penjual')->group(function () {
     Route::get('/pagar', [GuardrailController::class, 'edit']);
     Route::get('/kupon', [\App\Http\Controllers\KuponController::class, 'index']);
     Route::post('/kupon', [\App\Http\Controllers\KuponController::class, 'store']);
+    Route::get('/kupon/acak', [\App\Http\Controllers\KuponController::class, 'acak']);
+    Route::post('/kupon/pagar-agen', [\App\Http\Controllers\KuponController::class, 'pagarAgen']);
+    Route::get('/kupon/{kupon}/pratinjau', [\App\Http\Controllers\KuponController::class, 'pratinjau']);
+    Route::post('/kupon/{kupon}/ubah', [\App\Http\Controllers\KuponController::class, 'update']);
     Route::post('/kupon/{kupon}/saklar', [\App\Http\Controllers\KuponController::class, 'toggle']);
+    Route::post('/kupon/{kupon}/duplikat', [\App\Http\Controllers\KuponController::class, 'duplikat']);
+    Route::post('/kupon/{kupon}/hapus', [\App\Http\Controllers\KuponController::class, 'hapus']);
     Route::get('/ulasan', [\App\Http\Controllers\UlasanController::class, 'index']);
     Route::post('/ulasan/{review}/balas', [\App\Http\Controllers\UlasanController::class, 'balas']);
     Route::post('/pagar', [GuardrailController::class, 'update']);

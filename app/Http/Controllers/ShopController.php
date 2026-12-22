@@ -564,76 +564,76 @@ class ShopController extends Controller {
     }
 
 
+    /** Ongkir per toko untuk evaluasi kupon, selalu dari server. */
+    private function ongkirUntukKupon(array $items, ?string $tujuan = null): array {
+        $user = auth()->user();
+        return $this->ongkirPerToko($items, $user?->city, $tujuan);
+    }
+
+    /** Catat kupon dilihat sekali per sesi per kupon, statistik jujur. */
+    private function catatKuponDilihat($kupons): void {
+        $sudah = session('kupon_dilihat_ids', []);
+        foreach ($kupons as $k) {
+            if (in_array($k->id, $sudah, true)) continue;
+            \App\Models\KuponEvent::catat($k, 'dilihat', auth()->id());
+            $sudah[] = $k->id;
+        }
+        session(['kupon_dilihat_ids' => $sudah]);
+    }
+
     /** Evaluasi redeem satu kode terhadap keranjang terpilih, semua angka dari server. */
-    private function evaluasiRedeemKupon(string $kode, array $items): array {
+    private function evaluasiRedeemKupon(string $kode, array $items, ?int $kuponIdPilihan = null, ?string $tujuan = null): array {
         $kode = strtoupper(trim($kode));
-        $semua = \App\Models\Kupon::with('store')->where('kode', $kode)->get();
+        $semua = \App\Models\Kupon::with(['store', 'product'])->where('kode', $kode)->get();
         if ($semua->isEmpty()) return ['ok' => false, 'pesan' => 'Kode kupon ' . $kode . ' tidak ditemukan. Periksa lagi tulisannya ya.'];
-        $berlaku = $semua->filter(fn ($k) => $k->berlaku())->values();
-        if ($berlaku->isEmpty()) {
-            $kedaluwarsa = $semua->first(fn ($k) => $k->aktif && $k->kedaluwarsa());
-            if ($kedaluwarsa) return ['ok' => false, 'pesan' => 'Kupon ' . $kode . ' sudah kedaluwarsa sejak ' . $kedaluwarsa->berlaku_sampai->translatedFormat('d M Y H.i') . ' WIB.'];
-            return ['ok' => false, 'pesan' => 'Kupon ' . $kode . ' sudah tidak aktif.'];
+        if ($kuponIdPilihan) {
+            $khusus = $semua->firstWhere('id', $kuponIdPilihan);
+            if ($khusus) $semua = collect([$khusus]);
         }
-        $totalPerToko = []; $itemPerToko = [];
-        foreach ($items as $it) {
-            $totalPerToko[$it['product']->store_id] = ($totalPerToko[$it['product']->store_id] ?? 0) + $it['total'];
-            $itemPerToko[$it['product']->store_id][] = $it['total'];
-        }
+        $ongkir = $this->ongkirUntukKupon($items, $tujuan);
         if ($items === []) {
+            $berlaku = $semua->filter(fn ($k) => $k->berlaku())->values();
+            if ($berlaku->isEmpty()) {
+                $k = $semua->first();
+                $cek = \App\Support\KuponPromo::evaluasi($k, [['product' => (object) ['id' => 0, 'store_id' => $k->store_id, 'category' => $k->kategori, 'price' => 0, 'store' => $k->store], 'qty' => 0, 'total' => 0]], auth()->id(), 0);
+                return ['ok' => false, 'pesan' => $cek['alasan'] ?? ('Kupon ' . $kode . ' sudah tidak aktif.')];
+            }
             if ($berlaku->count() > 1) return ['ok' => false, 'pesan' => 'Kode ' . $kode . ' dipakai lebih dari satu toko. Pilih kuponnya dari daftar di bawah supaya tokonya jelas.'];
             $k = $berlaku->first();
-            return ['ok' => true, 'kupon' => $k, 'diskon' => 0,
-                'pesan' => 'Kupon ' . $k->kode . ' dari ' . $k->store->name . ' potongan ' . $k->persen . '% berhasil di-redeem dan sedang dipakai. Syarat: ' . $k->syaratTeks() . '.'];
+            [$cocok, $alasan] = \App\Support\KuponPromo::targetCocok($k, auth()->id());
+            if (! $cocok) return ['ok' => false, 'pesan' => $alasan];
+            if ($k->kuota_per_pembeli !== null && \App\Support\KuponPromo::pakaiOleh($k, auth()->id()) >= $k->kuota_per_pembeli) {
+                return ['ok' => false, 'pesan' => 'Kupon ' . $kode . ' sudah kamu pakai ' . $k->kuota_per_pembeli . ' kali, batas per pembeli tercapai.'];
+            }
+            return ['ok' => true, 'kupon' => $k, 'diskon' => 0, 'alokasi' => [],
+                'pesan' => 'Kupon ' . $k->kode . ' dari ' . $k->store->name . ' (' . $k->jenisLabel() . ') berhasil di-redeem dan sedang dipakai. Syarat: ' . $k->syaratTeks() . '.'];
         }
-        $layak = $berlaku->map(function ($k) use ($totalPerToko, $itemPerToko) {
-            if (! isset($totalPerToko[$k->store_id]) || $totalPerToko[$k->store_id] < $k->min_belanja) return null;
-            $diskon = array_sum(array_map(fn ($t) => intdiv($t * $k->persen, 100), $itemPerToko[$k->store_id]));
-            return $diskon > 0 ? ['kupon' => $k, 'diskon' => $diskon] : null;
-        })->filter()->sortByDesc('diskon')->values();
+        $hasil = $semua->map(function ($k) use ($items, $ongkir) {
+            $cek = \App\Support\KuponPromo::evaluasi($k, $items, auth()->id(), (int) ($ongkir[$k->store_id]['fee'] ?? 0));
+            return ['kupon' => $k] + $cek;
+        });
+        $layak = $hasil->filter(fn ($h) => $h['ok'])->sortByDesc('diskon')->values();
         if ($layak->isNotEmpty()) {
             $pilih = $layak->first();
-            return ['ok' => true, 'kupon' => $pilih['kupon'], 'diskon' => $pilih['diskon'],
-                'pesan' => 'Kupon ' . $pilih['kupon']->kode . ' dari ' . $pilih['kupon']->store->name . ' potongan ' . $pilih['kupon']->persen . '% berhasil di-redeem. Hemat Rp' . number_format($pilih['diskon'], 0, ',', '.') . ' untuk keranjang ini.'];
+            return ['ok' => true, 'kupon' => $pilih['kupon'], 'diskon' => $pilih['diskon'], 'alokasi' => $pilih['alokasi'],
+                'pesan' => 'Kupon ' . $pilih['kupon']->kode . ' dari ' . $pilih['kupon']->store->name . ' (' . $pilih['kupon']->jenisLabel() . ') berhasil di-redeem. Hemat Rp' . number_format($pilih['diskon'], 0, ',', '.') . ' untuk keranjang ini.'];
         }
-        $diKeranjang = $berlaku->first(fn ($k) => isset($totalPerToko[$k->store_id]));
-        if ($diKeranjang && $totalPerToko[$diKeranjang->store_id] < $diKeranjang->min_belanja) {
-            $kurang = $diKeranjang->min_belanja - $totalPerToko[$diKeranjang->store_id];
-            return ['ok' => false, 'pesan' => 'Kupon ' . $kode . ' belum memenuhi syarat: min. belanja Rp' . number_format($diKeranjang->min_belanja, 0, ',', '.') . ' di ' . $diKeranjang->store->name . ', keranjangmu dari toko itu Rp' . number_format($totalPerToko[$diKeranjang->store_id], 0, ',', '.') . ', kurang Rp' . number_format($kurang, 0, ',', '.') . '.'];
-        }
-        if ($diKeranjang) return ['ok' => false, 'pesan' => 'Kupon ' . $kode . ' belum bisa dipakai: potongannya Rp0 untuk isi keranjangmu.'];
-        $toko = $berlaku->map(fn ($k) => $k->store->name)->unique()->implode(', ');
-        return ['ok' => false, 'pesan' => 'Kupon ' . $kode . ' hanya berlaku untuk barang dari ' . $toko . ', dan belum ada barang dari toko itu di keranjangmu.'];
+        // Alasan paling relevan: kupon yang tokonya ada di keranjang dulu.
+        $diKeranjang = $hasil->first(fn ($h) => collect($items)->contains(fn ($it) => (int) $it['product']->store_id === (int) $h['kupon']->store_id));
+        return ['ok' => false, 'pesan' => ($diKeranjang ?? $hasil->first())['alasan']];
     }
 
     /** Daftar kupon aktif untuk checkout: kelayakan dan potongan dihitung server dari isi keranjang. */
     private function daftarKuponCheckout(array $items): array {
-        $totalPerToko = [];
-        foreach ($items as $it) {
-            $totalPerToko[$it['product']->store_id][] = $it['total'];
-        }
-        $daftar = \App\Models\Kupon::with('store')->berlaku()->get()
-            ->map(function ($k) use ($totalPerToko) {
-                $adaBarang = isset($totalPerToko[$k->store_id]);
-                // Sama persis dengan hitungan checkout: potongan per barang, dibulatkan ke bawah.
-                $diskon = $adaBarang
-                    ? array_sum(array_map(fn ($t) => intdiv($t * $k->persen, 100), $totalPerToko[$k->store_id]))
-                    : 0;
-                $totalToko = $adaBarang ? array_sum($totalPerToko[$k->store_id]) : 0;
-                $bisa = $adaBarang && $totalToko >= $k->min_belanja && $diskon > 0;
-                $alasan = null;
-                if (! $bisa) {
-                    $alasan = ! $adaBarang
-                        ? 'Belum bisa dipakai: tidak ada barang dari ' . ($k->store->name ?? 'toko ini') . ' di keranjangmu.'
-                        : ($totalToko < $k->min_belanja
-                            ? 'Belum memenuhi syarat: min. belanja Rp' . number_format($k->min_belanja, 0, ',', '.') . ' di toko ini, kurang Rp' . number_format($k->min_belanja - $totalToko, 0, ',', '.') . '.'
-                            : 'Belum bisa dipakai: potongannya Rp0 untuk isi keranjangmu.');
-                }
-                return ['kupon' => $k, 'bisa' => $bisa, 'diskon' => $diskon, 'alasan' => $alasan];
+        $ongkir = $this->ongkirUntukKupon($items);
+        $kupons = \App\Models\Kupon::with(['store', 'product'])->berlaku()->get();
+        $this->catatKuponDilihat($kupons);
+        return $kupons->map(function ($k) use ($items, $ongkir) {
+                $cek = \App\Support\KuponPromo::evaluasi($k, $items, auth()->id(), (int) ($ongkir[$k->store_id]['fee'] ?? 0));
+                return ['kupon' => $k, 'bisa' => $cek['ok'], 'diskon' => $cek['diskon'], 'alasan' => $cek['alasan']];
             })
-            ->sortByDesc(fn ($d) => [$d['bisa'] ? 1 : 0, $d['diskon'], $d['kupon']->persen])
+            ->sortByDesc(fn ($d) => [$d['bisa'] ? 1 : 0, $d['diskon']])
             ->values()->all();
-        return $daftar;
     }
 
     public function checkoutForm() {
@@ -669,7 +669,8 @@ class ShopController extends Controller {
         if ($alamatPilih) $data['alamat'] = $alamatPilih->alamat . ', ' . $alamatPilih->kota;
         $kupon = null;
         if (! empty($data['kupon'])) {
-            $evaluasi = $this->evaluasiRedeemKupon($data['kupon'], $items);
+            $idPilihan = (int) session('kupon_pilihan_id', 0);
+            $evaluasi = $this->evaluasiRedeemKupon($data['kupon'], $items, $idPilihan ?: null, $data['tujuan'] ?? null);
             if (! $evaluasi['ok']) return back()->withInput()->with('gagal', $evaluasi['pesan']);
             $kupon = $evaluasi['kupon'];
         }
@@ -677,23 +678,40 @@ class ShopController extends Controller {
         $totalOngkir = array_sum(array_column($ongkir, 'fee'));
         // Transaksi + kunci baris produk: stok dicek ulang di dalam kunci,
         // jadi dua checkout bersamaan tidak bisa membuat stok minus.
-        $hasil = DB::transaction(function () use ($items, $data, $user, $kupon) {
+        $hasil = DB::transaction(function () use ($items, $data, $user, $kupon, $ongkir) {
             $dibuat = [];
-            // Kupon dibaca ulang di dalam transaksi agar persen dan status
-            // aktifnya yang terbaru yang dipakai, bukan snapshot sebelum kunci.
-            $kuponSegar = $kupon ? \App\Models\Kupon::whereKey($kupon->id)->lockForUpdate()->first() : null;
-            if ($kupon && (! $kuponSegar || ! $kuponSegar->berlaku())) {
-                return ['gagal' => 'Kode kupon sudah tidak berlaku, periksa keranjangmu dulu ya.'];
-            }
+            // Kunci baris kupon dan produk: kuota, syarat, dan potongan
+            // dihitung ulang dari data terkunci, jadi checkout bersamaan
+            // tidak bisa melewati kuota atau memakai potongan basi.
+            $kuponSegar = $kupon ? \App\Models\Kupon::with(['store', 'product'])->whereKey($kupon->id)->lockForUpdate()->first() : null;
+            $produkTerkunci = [];
             foreach ($items as $it) {
-                $produk = Product::whereKey($it['product']->id)->lockForUpdate()->first();
+                $produk = Product::with('store')->whereKey($it['product']->id)->lockForUpdate()->first();
                 if (! $produk || ! $produk->is_active || $it['qty'] > $produk->stock) {
                     return ['gagal' => 'Stok ' . $it['product']->name . ' tinggal ' . ($produk->stock ?? 0) . ' pcs atau produk tidak tersedia, periksa keranjangmu dulu ya.'];
                 }
-                // Harga dihitung dari baris terkunci, bukan snapshot keranjang.
-                $subtotalItem = (int) $produk->price * (int) $it['qty'];
-                $diskon = ($kuponSegar && $kuponSegar->store_id === $produk->store_id)
-                    ? intdiv($subtotalItem * $kuponSegar->persen, 100) : 0;
+                $produkTerkunci[] = ['product' => $produk, 'qty' => (int) $it['qty'],
+                    'total' => (int) $produk->price * (int) $it['qty']];
+            }
+            $alokasi = []; $diskonTotal = 0;
+            if ($kupon) {
+                if (! $kuponSegar) return ['gagal' => 'Kode kupon sudah tidak berlaku, periksa keranjangmu dulu ya.'];
+                $cek = \App\Support\KuponPromo::evaluasi($kuponSegar, $produkTerkunci, $user?->id,
+                    (int) ($ongkir[$kuponSegar->store_id]['fee'] ?? 0));
+                if (! $cek['ok']) return ['gagal' => $cek['alasan']];
+                $alokasi = $cek['alokasi']; $diskonTotal = $cek['diskon'];
+                // Kuota total atomik: hanya naik bila masih di bawah kuota.
+                $naik = \App\Models\Kupon::whereKey($kuponSegar->id)
+                    ->when($kuponSegar->kuota_total !== null,
+                        fn ($q) => $q->where('terpakai_count', '<', $kuponSegar->kuota_total))
+                    ->increment('terpakai_count');
+                if ($naik !== 1) return ['gagal' => 'Kuota kupon ' . $kuponSegar->kode . ' baru saja habis dipakai pembeli lain.'];
+            }
+            $omzetTokoKupon = 0;
+            foreach ($produkTerkunci as $it) {
+                $produk = $it['product'];
+                $subtotalItem = $it['total'];
+                $diskon = min((int) ($alokasi[$produk->id] ?? 0), $subtotalItem);
                 $order = Order::create([
                     'store_id' => $produk->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
                     'product_id' => $produk->id, 'buyer_name' => $data['buyer_name'],
@@ -701,10 +719,17 @@ class ShopController extends Controller {
                     'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'deal_checkout_at' => now(), 'payment_method' => $data['metode'],
                     'shipping_address' => $data['alamat'],
                     'kupon_kode' => $diskon > 0 ? $kuponSegar->kode : null, 'diskon_kupon' => $diskon,
+                    'kupon_id' => $diskon > 0 ? $kuponSegar->id : null,
                 ]);
+                if ($kuponSegar && (int) $produk->store_id === (int) $kuponSegar->store_id) {
+                    $omzetTokoKupon += $subtotalItem - $diskon;
+                }
                 $produk->decrement('stock', $it['qty']);
                 $produk->increment('sold_count', $it['qty']);
                 $dibuat[] = $order->id;
+            }
+            if ($kuponSegar && $diskonTotal > 0) {
+                \App\Models\KuponEvent::catat($kuponSegar, 'pakai', $user?->id, $diskonTotal, $omzetTokoKupon, $dibuat[0] ?? null);
             }
             return ['dibuat' => $dibuat];
         });
@@ -804,7 +829,7 @@ class ShopController extends Controller {
             'waktu' => $x->updated_at, 'url' => '/toko/produk/' . $x->product_id, 'aksi' => 'Lihat produk', 'gambar' => $x->product->image]);
         foreach ($promo as $k) $item->push(['kunci' => 'promo-' . $k->id, 'jenis' => 'promo',
             'judul' => 'Promo ' . $k->store->name . ': kupon ' . $k->kode,
-            'isi' => 'Diskon ' . $k->persen . ' persen untuk barang dari toko ini. Pakai kodenya saat checkout.',
+            'isi' => $k->jenisLabel() . ' untuk barang dari toko ini. Pakai kodenya saat checkout.',
             'waktu' => $k->created_at, 'url' => '/toko/' . $k->store->slug, 'aksi' => 'Lihat toko', 'gambar' => null]);
         foreach ($produkBaruToko as $pr) $item->push(['kunci' => 'toko-baru-' . $pr->id, 'jenis' => 'promo',
             'judul' => 'Produk baru di ' . $pr->store->name . ': ' . $pr->name,
@@ -889,12 +914,14 @@ class ShopController extends Controller {
         return back()->with('sukses', 'Chat nego dihapus dari daftarmu. Pesanan yang sudah jadi tidak ikut terhapus.');
     }
 
-    public function kuponPembeli() {
-        $kupon = \App\Models\Kupon::with('store')->berlaku()->orderByDesc('persen')->get();
+    public function kuponPembeli(\Illuminate\Http\Request $request) {
+        $kupon = \App\Models\Kupon::with(['store', 'product'])->berlaku()->latest()->get();
+        $this->catatKuponDilihat($kupon);
         $idDipakai = (int) session('kupon_pilihan_id', 0);
         $kodeDipakai = strtoupper(trim((string) session('kupon_pilihan', '')));
         $terpakai = $kupon->first(fn ($k) => $idDipakai ? $k->id === $idDipakai : $k->kode === $kodeDipakai);
         return view('shop.kupon', ['store' => null, 'kupon' => $kupon,
+            'kodeDariTautan' => strtoupper(trim((string) $request->query('kode', ''))),
             'kuponDipakai' => $terpakai?->kode ?? $kodeDipakai, 'kuponTerpakai' => $terpakai,
             'poin' => auth()->check() ? \App\Support\PoinHemat::ringkasan(auth()->id()) : null]);
     }
@@ -910,6 +937,7 @@ class ShopController extends Controller {
             return back()->withInput()->with('gagal', $hasil['pesan']);
         }
         $kupon = $hasil['kupon'];
+        \App\Models\KuponEvent::catat($kupon, 'klaim', auth()->id(), (int) ($hasil['diskon'] ?? 0));
         session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id, 'kupon_sumber' => 'redeem']);
         if ($request->expectsJson()) return response()->json(['ok' => true, 'kode' => $kupon->kode,
             'kupon_id' => $kupon->id, 'toko' => $kupon->store->name, 'persen' => $kupon->persen,
@@ -931,8 +959,8 @@ class ShopController extends Controller {
                 return back()->with('gagal', $pesan);
             }
             [$items] = $this->isiKeranjang(true);
-            if ($items !== []) {
-                $hasil = $this->evaluasiRedeemKupon($kupon->kode, $items);
+            {
+                $hasil = $this->evaluasiRedeemKupon($kupon->kode, $items, $kupon->id);
                 // Kode sama di toko lain tidak boleh menggantikan kupon yang diklik.
                 if (! $hasil['ok'] || $hasil['kupon']->id !== $kupon->id) {
                     $pesan = $hasil['ok'] ? 'Kupon itu belum memenuhi syarat untuk keranjangmu.' : $hasil['pesan'];
@@ -940,6 +968,7 @@ class ShopController extends Controller {
                     return back()->with('gagal', $pesan);
                 }
             }
+            \App\Models\KuponEvent::catat($kupon, 'klaim', auth()->id());
             session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id, 'kupon_sumber' => 'daftar']);
             if ($request->expectsJson()) return response()->json(['ok' => true, 'kode' => $kupon->kode, 'kupon_id' => $kupon->id]);
             [$items] = $this->isiKeranjang(true);

@@ -400,7 +400,7 @@ class AsistenToko {
             $pesananBulan = Order::with('product')->where('user_id', $user->id)->where('status', 'done')
                 ->where('created_at', '>=', now()->startOfMonth())->get();
             $hematBulan = (int) $pesananBulan->sum(fn ($o) => max(0, (($o->product->price ?? 0) * $o->qty) - $o->final_price));
-            $kuponTerbaik = \App\Models\Kupon::with('store')->berlaku()->orderByDesc('persen')->first();
+            $kuponTerbaik = \App\Models\Kupon::with(['store','product'])->berlaku()->get()->filter(fn ($k) => \App\Support\KuponPromo::targetCocok($k, $user->id)[0])->sortByDesc('persen')->first();
             $negoTerbaik = Order::with('product')->where('user_id', $user->id)->where('status', 'done')->get()
                 ->groupBy('product_id')
                 ->map(fn ($grup) => ['produk' => $grup->first()->product,
@@ -414,9 +414,8 @@ class AsistenToko {
                 : 'Mode hemat belum punya target bulan ini. Sebut targetnya ya, misalnya: mode hemat target 100 ribu bulan ini. Hematmu dari pesanan Selesai bulan ini sejauh ini ' . $this->rp($hematBulan) . '.';
             if ($kuponTerbaik) {
                 $acuan = max($kuponTerbaik->min_belanja, 100000);
-                $baris[] = 'Kupon paling hemat saat ini ' . $kuponTerbaik->kode . ' potongan ' . $kuponTerbaik->persen . '% di '
-                    . $kuponTerbaik->store->name . ' (' . $kuponTerbaik->syaratTeks() . '), pada belanja ' . $this->rp($acuan)
-                    . ' potongannya sekitar ' . $this->rp(intdiv($acuan * $kuponTerbaik->persen, 100)) . '.';
+                $baris[] = 'Kupon aktif untukmu saat ini ' . $kuponTerbaik->kode . ' (' . $kuponTerbaik->jenisLabel() . ') di '
+                    . $kuponTerbaik->store->name . ' (' . $kuponTerbaik->syaratTeks() . '). Potongan finalnya dihitung server dari isi keranjangmu saat checkout.';
             }
             if ($negoTerbaik) {
                 $baris[] = 'Peluang nego paling terbukti dari riwayatmu: ' . $negoTerbaik['produk']->name
@@ -772,19 +771,24 @@ class AsistenToko {
                     ? \App\Models\Kupon::with('store')->berlaku()->whereIn('store_id', $tokoPernah)->get()
                     : collect();
                 if ($kuponPernah->isNotEmpty()) {
-                    $baris = $kuponPernah->map(fn ($k) => $k->kode . ' potongan ' . $k->persen . '% di ' . $k->store->name)->implode(', ');
+                    $baris = $kuponPernah->filter(fn ($k) => \App\Support\KuponPromo::targetCocok($k, $user?->id)[0])->map(fn ($k) => $k->kode . ' (' . $k->jenisLabel() . ') di ' . $k->store->name)->implode(', ');
                     return ['teks' => 'Keranjangmu masih kosong, jadi belum ada kupon yang bisa saya pasangkan. Dari toko yang pernah kamu beli ada kupon aktif: '
                         . $baris . '. Isi keranjang dulu, nanti saya pilihkan yang potongannya paling besar.', 'produk' => collect()];
                 }
                 return ['teks' => 'Keranjangmu masih kosong, jadi belum ada kupon yang bisa saya pasangkan. Isi keranjang dulu, nanti saya cek kupon aktif dari toko di keranjangmu.', 'produk' => collect()];
             }
-            $subtotalPerToko = $isiKeranjang->groupBy(fn ($it) => $it['produk']->store_id)
-                ->map(fn ($grup) => (int) $grup->sum('total'));
-            $kuponAktif = \App\Models\Kupon::with('store')->berlaku()
-                ->whereIn('store_id', $subtotalPerToko->keys())->get()
-                ->filter(fn ($k) => $subtotalPerToko[$k->store_id] >= $k->min_belanja)
-                ->map(fn ($k) => ['kupon' => $k, 'diskon' => intdiv($subtotalPerToko[$k->store_id] * $k->persen, 100)])
-                ->filter(fn ($x) => $x['diskon'] > 0)->sortByDesc('diskon')->values();
+            $itemsKupon = $isiKeranjang->map(fn ($it) => ['product' => $it['produk'], 'qty' => (int) $it['qty'], 'total' => (int) $it['total']])->all();
+            $tokoDiKeranjang = $isiKeranjang->map(fn ($it) => $it['produk']->store_id)->unique();
+            $kuponAktif = \App\Models\Kupon::with(['store', 'product'])->berlaku()
+                ->whereIn('store_id', $tokoDiKeranjang)->get()
+                ->map(function ($k) use ($itemsKupon, $user) {
+                    $toko = $k->store;
+                    $ongkir = $user?->city && strtolower(trim($user->city)) !== strtolower(trim($toko->city))
+                        ? (int) $toko->shipping_outside_fee : (int) $toko->shipping_local_fee;
+                    $cek = \App\Support\KuponPromo::evaluasi($k, $itemsKupon, $user?->id, $ongkir);
+                    return ['kupon' => $k, 'diskon' => $cek['diskon'], 'ok' => $cek['ok']];
+                })
+                ->filter(fn ($x) => $x['ok'] && $x['diskon'] > 0)->sortByDesc('diskon')->values();
             if (preg_match('/kupon\s+([a-z0-9]{3,30})/', $p, $m) && ! in_array($m[1], ['promo', 'apa', 'yang', 'terbaik', 'untuk', 'checkout'], true)) {
                 $kodeMinta = strtoupper($m[1]);
                 $dipilih = $kuponAktif->first(fn ($x) => strtoupper($x['kupon']->kode) === $kodeMinta);
@@ -800,6 +804,7 @@ class AsistenToko {
             if (! $dipilih) {
                 return ['teks' => 'Belum ada kupon promo aktif dari toko di keranjangmu saat ini, jadi tidak ada potongan yang bisa saya pasangkan. Harga barangmu tetap dari katalog, coba nego ke agen toko untuk hemat.', 'produk' => collect()];
             }
+            \App\Models\KuponEvent::catat($dipilih['kupon'], 'klaim', $user?->id, (int) $dipilih['diskon']);
             session(['kupon_pilihan' => $dipilih['kupon']->kode, 'kupon_pilihan_id' => $dipilih['kupon']->id, 'kupon_sumber' => 'asisten']);
             return ['teks' => 'Kupon ' . $dipilih['kupon']->kode . ' dari ' . $dipilih['kupon']->store->name
                 . ' sudah saya pasangkan, potongannya sekitar ' . $this->rp($dipilih['diskon'])

@@ -3,7 +3,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Order extends Model {
-    protected $fillable = ['store_id','user_id','conversation_id','product_id','buyer_name','qty','final_price','source','status','kupon_kode','diskon_kupon','deal_expires_at','deal_checkout_at','payment_method','seller_note','shipping_address','status_diubah_pada'];
+    protected $fillable = ['store_id','user_id','conversation_id','product_id','buyer_name','qty','final_price','source','status','kupon_kode','diskon_kupon','kupon_id','deal_expires_at','deal_checkout_at','payment_method','seller_note','shipping_address','status_diubah_pada'];
     protected $casts = ['deal_expires_at' => 'datetime', 'deal_checkout_at' => 'datetime', 'status_diubah_pada' => 'datetime'];
     protected static function booted(): void {
         static::creating(function (Order $order) {

@@ -7,14 +7,14 @@
     {{-- Redeem kode kupon manual --}}
     <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-4">
         <p class="font-display font-bold text-lp-ink">Punya kode kupon?</p>
-        <p class="mt-1 text-xs leading-relaxed text-slate-500">Masukkan kodenya, server memeriksa toko, persen, masa berlaku, dan syarat belanjanya.</p>
+        <p class="mt-1 text-xs leading-relaxed text-slate-500">Masukkan kodenya, server memeriksa toko, jenis potongan, masa berlaku, target, kuota, dan syarat belanjanya.</p>
         @auth
         <form method="POST" action="/toko/kupon/redeem" class="mt-3 flex gap-2">
             @csrf
             <input type="hidden" name="asal" value="kupon">
             <label class="min-w-0 flex-1">
                 <span class="sr-only">Kode kupon</span>
-                <input name="kode" value="{{ old('kode') }}" required maxlength="30" autocomplete="off" placeholder="Kode kupon, misalnya HEMAT10" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase">
+                <input name="kode" value="{{ old('kode', $kodeDariTautan ?? '') }}" required maxlength="30" autocomplete="off" placeholder="Kode kupon, misalnya HEMAT10" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm uppercase">
             </label>
             <button class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Redeem</button>
         </form>
@@ -23,7 +23,7 @@
         @endauth
         @if (! empty($kuponTerpakai))
         <div class="mt-3 flex items-center gap-3 rounded-xl border border-lp-green/50 bg-lp-green/10 px-3.5 py-3">
-            <p class="min-w-0 flex-1 text-sm text-lp-ink">Kupon <b>{{ $kuponTerpakai->kode }}</b> sedang dipakai · {{ $kuponTerpakai->store->name }} · potongan {{ $kuponTerpakai->persen }}%<span class="block text-xs text-slate-500">{{ $kuponTerpakai->syaratTeks() }}</span></p>
+            <p class="min-w-0 flex-1 text-sm text-lp-ink">Kupon <b>{{ $kuponTerpakai->kode }}</b> sedang dipakai · {{ $kuponTerpakai->store->name }} · {{ $kuponTerpakai->jenisLabel() }}<span class="block text-xs text-slate-500">{{ $kuponTerpakai->syaratTeks() }}</span></p>
             <form method="POST" action="/toko/kupon/lepas" class="shrink-0">@csrf
                 <button class="btn-press rounded-full border border-lp-deep/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Lepas</button>
             </form>
@@ -40,7 +40,7 @@
             @foreach ($poin['kuponPeserta'] as $kp)
             <form method="POST" action="/toko/poin/tukar" class="flex items-center gap-3 rounded-2xl bg-white p-3">@csrf
                 <input type="hidden" name="kupon_id" value="{{ $kp->id }}">
-                <span class="min-w-0 flex-1 text-sm"><b>{{ $kp->kode }}</b> <span class="text-slate-500">· {{ $kp->store->name }} · {{ $kp->persen }}%</span></span>
+                <span class="min-w-0 flex-1 text-sm"><b>{{ $kp->kode }}</b> <span class="text-slate-500">· {{ $kp->store->name }} · {{ $kp->jenisLabel() }}</span></span>
                 <button @disabled(($poin['saldo'] ?? 0) < \App\Support\PoinHemat::POIN_TUKAR) class="btn-press shrink-0 rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Tukar {{ \App\Support\PoinHemat::POIN_TUKAR }} poin</button>
             </form>
             @endforeach
@@ -60,7 +60,7 @@
                     @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-11 w-11 shrink-0'])
                     <div class="min-w-0 flex-1">
                         <p class="font-display font-bold tracking-wide text-lp-ink">{{ $k->kode }}</p>
-                        <p class="text-xs text-slate-500">{{ $k->store->name ?? 'Toko' }} · potongan {{ $k->persen }}% saat checkout · {{ $k->syaratTeks() }}</p>
+                        <p class="text-xs text-slate-500">{{ $k->store->name ?? 'Toko' }} · {{ $k->jenisLabel() }} saat checkout · {{ $k->syaratTeks() }}</p>
                         @if ($dipakai)
                             <p class="mt-0.5 text-xs font-semibold text-lp-deep">Sedang dipakai untuk checkout berikutnya.</p>
                         @endif

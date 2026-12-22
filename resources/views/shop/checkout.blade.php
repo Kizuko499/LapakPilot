@@ -91,7 +91,7 @@
                         class="flex w-full items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-left {{ $terpakai ? 'border-lp-green bg-lp-green/10 ring-1 ring-lp-green/50' : 'border-lp-sky' }} {{ $d['bisa'] ? 'btn-press cursor-pointer' : 'cursor-not-allowed opacity-60' }}">
                         @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-10 w-10 shrink-0'])
                         <span class="min-w-0 flex-1">
-                            <span class="block font-display text-sm font-bold tracking-wide text-lp-ink">{{ $d['kupon']->kode }} <span class="font-sans text-xs font-medium text-slate-500">· {{ $d['kupon']->store->name ?? 'Toko' }} · potongan {{ $d['kupon']->persen }}% · {{ $d['kupon']->syaratTeks() }}</span></span>
+                            <span class="block font-display text-sm font-bold tracking-wide text-lp-ink">{{ $d['kupon']->kode }} <span class="font-sans text-xs font-medium text-slate-500">· {{ $d['kupon']->store->name ?? 'Toko' }} · {{ $d['kupon']->jenisLabel() }} · {{ $d['kupon']->syaratTeks() }}</span></span>
                             @if ($d['bisa'])
                                 <span class="tnum block text-xs text-slate-500">Hemat Rp{{ number_format($d['diskon'], 0, ',', '.') }} untuk isi keranjangmu</span>
                             @else
