@@ -25,14 +25,15 @@
     <section class="space-y-3" aria-label="Riwayat Chat Agen">
         @forelse ($riwayat as $i => $pesan)
             @if ($pesan['peran'] === 'pemilik')
-                <div class="ml-auto max-w-2xl rounded-2xl bg-lp-primary p-4 text-sm text-white shadow-sm">
+                <div class="agen-masuk ml-auto max-w-2xl rounded-2xl bg-lp-primary p-4 text-sm text-white shadow-sm" style="--d:{{ min($i, 8) * 60 }}ms">
                     <p class="whitespace-pre-wrap">{{ $pesan['teks'] }}</p>
                     @if (! empty($pesan['konteks']))<p class="mt-1 text-xs opacity-80">Konteks: {{ $pesan['konteks'] }}</p>@endif
                 </div>
             @else
-                <div class="max-w-2xl rounded-2xl bg-white p-4 text-sm shadow-sm">
-                    <p class="text-xs font-bold tracking-wide text-slate-400 uppercase">Chat Agen · {{ $pesan['mesin'] ?? 'Mesin lokal' }}</p>
+                <div class="agen-masuk max-w-2xl rounded-2xl bg-white p-4 text-sm shadow-sm" style="--d:{{ min($i, 8) * 60 }}ms">
+                    <p class="flex items-center gap-2 text-xs font-bold tracking-wide text-slate-400 uppercase"><span class="maskot-agen" style="width:28px;height:28px" aria-hidden="true"></span>Chat Agen · {{ $pesan['mesin'] ?? 'Mesin lokal' }}</p>
                     <p class="mt-1 whitespace-pre-wrap">{{ $pesan['teks'] }}</p>
+                    @include('partials.kartu-berkas', ['berkas' => $pesan['berkas'] ?? null])
                     @if (! empty($pesan['catatan_id']))
                         <form method="POST" action="/chat-agen/sisip" class="mt-3">@csrf
                             <input type="hidden" name="indeks" value="{{ $i }}">
@@ -50,7 +51,8 @@
         @endforelse
     </section>
 
-    <form method="POST" action="/chat-agen" class="rounded-2xl bg-white p-4 shadow-sm">@csrf
+    <div id="berpikir-chat-agen" class="hidden">@include('partials.pill-berpikir')</div>
+    <form method="POST" action="/chat-agen" data-berpikir class="rounded-2xl bg-white p-4 shadow-sm">@csrf
         <label class="text-sm font-semibold">Konteks catatan, opsional
             <select name="catatan_id" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-normal">
                 <option value="">Tanpa konteks, cari di semua catatan toko</option>
@@ -60,7 +62,7 @@
             </select>
         </label>
         <div class="mt-3 flex flex-wrap gap-1.5">
-            @foreach (['Ringkas catatan ini', 'Berapa omzet 30 hari?', 'Pesanan hari ini berapa?', 'Stok apa yang kritis?'] as $contoh)
+            @foreach (['Ringkas catatan ini', 'Berapa omzet 30 hari?', 'Pesanan hari ini berapa?', 'Stok apa yang kritis?', 'Buatin pdfnya ringkasan laba omzet modal', 'Buatkan Word ringkasan laba'] as $contoh)
                 <button type="button" class="tombol-alat" data-contoh="{{ $contoh }}">{{ $contoh }}</button>
             @endforeach
         </div>
@@ -71,6 +73,14 @@
     </form>
 </div>
 <script>
+document.querySelectorAll('form[data-berpikir]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+        var pill = document.getElementById('berpikir-chat-agen');
+        if (pill) { pill.classList.remove('hidden'); pill.scrollIntoView({behavior: 'smooth', block: 'center'}); }
+        var tombol = form.querySelector('button[type="submit"], button:not([type])');
+        form.querySelectorAll('button').forEach(function (b) { if (b.textContent.trim() === 'Kirim') { b.disabled = true; b.textContent = 'Mikir...'; } });
+    });
+});
 document.querySelectorAll('[data-contoh]').forEach(function (b) {
     b.addEventListener('click', function () { document.getElementById('pesan-agen').value = b.dataset.contoh; document.getElementById('pesan-agen').focus(); });
 });

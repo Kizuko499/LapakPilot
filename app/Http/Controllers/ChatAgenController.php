@@ -35,12 +35,24 @@ class ChatAgenController extends Controller {
         if (array_key_exists('catatan_id', $data)) session(['chat_agen_konteks' => $konteks?->id]);
         $lain = Catatan::where('store_id', $toko->id)->where('is_template', false)
             ->orderByDesc('updated_at')->limit(30)->get()->all();
-        $ai = new CatatanAi();
-        $jawaban = $ai->jawabChat($data['pesan'], $konteks, $toko, $lain);
         $riwayat = session('chat_agen_riwayat', []);
         $riwayat[] = ['peran' => 'pemilik', 'teks' => $data['pesan'], 'konteks' => $konteks?->judul];
-        $riwayat[] = ['peran' => 'agen', 'teks' => $jawaban, 'konteks' => $konteks?->judul,
-            'catatan_id' => $konteks?->id, 'mesin' => $ai->pakaiGemini ? 'Gemini' : 'Mesin lokal'];
+        $formatBerkas = \App\Support\BerkasAgen::deteksi($data['pesan']);
+        if ($formatBerkas !== null) {
+            $berkas = \App\Support\BerkasAgen::buat($toko, $data['pesan'], $formatBerkas, 'chat-agen');
+            $jawaban = 'Sudah saya buatkan berkas ' . $berkas['format_label'] . ': ' . $berkas['judul']
+                . '. Ringkasannya, ' . $berkas['ringkasan']
+                . '. Angka dihitung server dari data tokomu sendiri. Tautan unduh berlaku sampai '
+                . $berkas['berlaku_sampai'] . ' dan hanya bisa dibuka akun toko ini.';
+            unset($berkas['ringkasan']);
+            $riwayat[] = ['peran' => 'agen', 'teks' => $jawaban, 'konteks' => $konteks?->judul,
+                'catatan_id' => null, 'mesin' => 'Server', 'berkas' => $berkas];
+        } else {
+            $ai = new CatatanAi();
+            $jawaban = $ai->jawabChat($data['pesan'], $konteks, $toko, $lain);
+            $riwayat[] = ['peran' => 'agen', 'teks' => $jawaban, 'konteks' => $konteks?->judul,
+                'catatan_id' => $konteks?->id, 'mesin' => $ai->pakaiGemini ? 'Gemini' : 'Mesin lokal'];
+        }
         session(['chat_agen_riwayat' => array_slice($riwayat, -60)]);
         return redirect('/chat-agen');
     }

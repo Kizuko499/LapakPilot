@@ -95,9 +95,21 @@ class AsistenController extends Controller {
         $riwayat = $this->aktif('penjual')['riwayat'] ?? [];
         $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan];
         $asisten->memori = array_slice($riwayat, -12);
-        $jawaban = $asisten->jawabPenjual($this->tokoAktif(), $pesan);
-        $riwayat[] = ['dari' => 'agen', 'teks' => $jawaban,
-            'langkah' => $asisten->langkah('penjual', $pesan, ! str_contains($jawaban, 'di luar batas'))];
+        $formatBerkas = \App\Support\BerkasAgen::deteksi($pesan);
+        if ($formatBerkas !== null) {
+            $berkas = \App\Support\BerkasAgen::buat($this->tokoAktif(), $pesan, $formatBerkas, 'asisten');
+            $jawaban = 'Sudah saya buatkan berkas ' . $berkas['format_label'] . ': ' . $berkas['judul']
+                . '. Ringkasannya, ' . $berkas['ringkasan']
+                . '. Angka dihitung server dari data tokomu sendiri. Tautan unduh berlaku sampai '
+                . $berkas['berlaku_sampai'] . ' dan hanya bisa dibuka akun toko ini.';
+            unset($berkas['ringkasan']);
+            $riwayat[] = ['dari' => 'agen', 'teks' => $jawaban, 'berkas' => $berkas,
+                'langkah' => $asisten->langkah('penjual', $pesan, true)];
+        } else {
+            $jawaban = $asisten->jawabPenjual($this->tokoAktif(), $pesan);
+            $riwayat[] = ['dari' => 'agen', 'teks' => $jawaban,
+                'langkah' => $asisten->langkah('penjual', $pesan, ! str_contains($jawaban, 'di luar batas'))];
+        }
         $this->simpan('penjual', $riwayat, $pesan);
         return redirect('/asisten');
     }

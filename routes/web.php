@@ -184,6 +184,11 @@ Route::middleware('penjual')->group(function () {
     Route::post('/chat-agen', [ChatAgenController::class, 'tanya']);
     Route::post('/chat-agen/sisip', [ChatAgenController::class, 'sisip']);
     Route::post('/chat-agen/baru', [ChatAgenController::class, 'baru']);
+    // Panel agen melayang semua tab penjual dan berkas agen bertoken kedaluwarsa.
+    Route::post('/agen/panel/tanya', [\App\Http\Controllers\AgenPanelController::class, 'tanya'])->middleware('throttle:30,1');
+    Route::get('/agen/berkas/riwayat', [\App\Http\Controllers\AgenPanelController::class, 'riwayat']);
+    Route::get('/agen/berkas/{token}', [\App\Http\Controllers\AgenPanelController::class, 'unduh'])
+        ->where('token', '[A-Za-z0-9]+')->middleware('throttle:60,1');
     Route::get('/sambungan', [SambunganController::class, 'index']);
     Route::post('/sambungan/discord', [SambunganController::class, 'discord']);
     Route::post('/sambungan/email', [SambunganController::class, 'email']);
