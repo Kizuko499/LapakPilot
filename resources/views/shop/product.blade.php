@@ -337,7 +337,7 @@
 @endif
 <div class="h-24 md:h-16" aria-hidden="true"></div>
 {{-- Bilah aksi lengket pola detail marketplace, di atas navigasi bawah --}}
-<div class="bar-aksi-bawah fixed left-1/2 z-10 flex lg:hidden w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
+<div class="bar-aksi-bawah bar-aksi-fokus fixed left-1/2 z-10 flex lg:hidden w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
     <form method="POST" action="/toko/chat" class="shrink-0">@csrf
         <input type="hidden" name="product_id" value="{{ $product->id }}">
         <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
@@ -440,6 +440,7 @@
         kirim.textContent = aksi === 'beli' ? 'Beli langsung' : 'Masukkan keranjang';
         qtyBersih();
         panel.classList.remove('hidden');
+        document.body.classList.add('panel-varian-terbuka');
         document.body.style.overflow = 'hidden';
         requestAnimationFrame(function () {
             latar.style.opacity = '1';
@@ -451,7 +452,7 @@
         latar.style.opacity = '0';
         lembar.style.translate = '';
         document.body.style.overflow = '';
-        setTimeout(function () { panel.classList.add('hidden'); }, kurangiGerak ? 0 : 300);
+        setTimeout(function () { panel.classList.add('hidden'); document.body.classList.remove('panel-varian-terbuka'); }, kurangiGerak ? 0 : 300);
     }
     document.querySelectorAll('[data-buka-panel-varian]').forEach(function (b) {
         b.addEventListener('click', function () { buka(b.dataset.bukaPanelVarian); });

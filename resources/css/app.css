@@ -553,6 +553,22 @@ html.gelap .item-bar-bawah.aktif .titik-bar-bawah { background: #7dd3fc; }
    ditambah safe-area perangkat. Desktop tab bar hilang, bar aksi
    kembali menempel dasar, komposer melayang tetap berjarak 16px. */
 .bar-aksi-bawah { bottom: calc(92px + env(safe-area-inset-bottom)); }
+/* Halaman fokus HP (detail produk, checkout, chat nego): tab bar bawah
+   hilang agar hanya bar aksi yang menempel dasar layar, lega dengan
+   safe-area. Panel varian terbuka juga menyembunyikan tab bar dan bar
+   aksi di belakangnya. Desktop tidak berubah. */
+@media (max-width: 767px) {
+    body.halaman-fokus .bar-bawah,
+    body.panel-varian-terbuka .bar-bawah,
+    body.panel-varian-terbuka .bar-aksi-bawah { display: none !important; }
+    body.halaman-fokus .bar-aksi-bawah.bar-aksi-fokus {
+        bottom: 0;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+        box-shadow: 0 -10px 30px rgb(23 37 84 / 0.10);
+    }
+    body.halaman-fokus #toast-keranjang { bottom: calc(92px + env(safe-area-inset-bottom)); }
+    html:has(body.halaman-fokus) { scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
 @media (min-width: 768px) {
     .bar-aksi-bawah { bottom: 0; }
     .bar-aksi-bawah.bar-aksi-melayang { bottom: 16px; }

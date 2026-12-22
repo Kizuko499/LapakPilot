@@ -11,7 +11,11 @@
     <style>html{scroll-padding-top:170px;scroll-padding-bottom:104px}</style>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-lp-bg font-sans text-slate-800 antialiased">
+@php
+    $jalurFokus = request()->path();
+    $halamanFokus = (bool) preg_match('#^toko/(produk/\d+|checkout|chat/\d+|pesanan/\d+/checkout)$#', $jalurFokus);
+@endphp
+<body class="bg-lp-bg font-sans text-slate-800 antialiased {{ $halamanFokus ? 'halaman-fokus' : '' }}" @if ($halamanFokus) data-halaman-fokus @endif>
 <div class="mx-auto min-h-screen w-full max-w-md bg-lp-bg shadow-sm md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px]">
     @php
         // Satu set ikon garis yang sama dengan konsol penjual.
@@ -107,7 +111,7 @@
             @endauth
         </div>
     </header>
-    <main class="px-5 py-4 pb-32 md:px-8 md:pb-12">
+    <main class="px-5 py-4 {{ $halamanFokus ? 'pb-28' : 'pb-32' }} md:px-8 md:pb-12">
         @if (session('sukses'))
             <div class="mb-3 rounded-lg border border-lp-green/60 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('sukses') }}</div>
         @endif
@@ -116,7 +120,7 @@
         @endif
         @yield('content')
     </main>
-    <footer class="mt-10 border-t border-slate-200/70 px-5 pt-6 pb-44 md:px-8 md:pb-10">
+    <footer class="mt-10 border-t border-slate-200/70 px-5 pt-6 {{ $halamanFokus ? 'pb-28' : 'pb-44' }} md:px-8 md:pb-10">
         <div class="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center">
             <a href="/" class="flex items-center gap-2">@include('partials.logo')<span class="font-display text-sm font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span></a>
             <nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-semibold text-lp-deep">

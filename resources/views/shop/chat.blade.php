@@ -49,7 +49,7 @@
 </div>
 <div class="h-56 md:h-44" aria-hidden="true"></div>
 {{-- Saran tawaran dan kolom pesan lengket di atas navigasi bawah --}}
-<div class="bar-aksi-bawah fixed left-1/2 z-10 w-full max-w-md -translate-x-1/2 overflow-hidden border-t border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-4 md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px]">
+<div class="bar-aksi-bawah bar-aksi-fokus fixed left-1/2 z-10 w-full max-w-md -translate-x-1/2 overflow-hidden border-t border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-4 md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px]">
     <div id="indikator-mengetik" class="mb-2 hidden w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-lp-deep shadow-sm" role="status" aria-live="polite">
         <span class="flex gap-1" aria-hidden="true"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-lp-sky"></span><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-lp-primary"></span><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-lp-deep"></span></span>
         Agen sedang mengetik...

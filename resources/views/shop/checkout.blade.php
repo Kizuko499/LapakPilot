@@ -198,7 +198,7 @@
     @endif
     <div class="h-24 md:h-16" aria-hidden="true"></div>
     {{-- Bilah total lengket pola checkout marketplace --}}
-    <div class="bar-aksi-bawah fixed left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
+    <div class="bar-aksi-bawah bar-aksi-fokus fixed left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
         <div class="leading-tight">
             <p class="text-[11px] text-slate-400">Total bayar</p>
             <p data-total-bayar data-total-dasar="{{ $subtotal + (($ongkirAuto ?? null) ? array_sum(array_column($ongkirAuto, 'fee')) : 0) }}" class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal + (($ongkirAuto ?? null) ? array_sum(array_column($ongkirAuto, 'fee')) : 0) - ($kuponTerpilih['diskon'] ?? 0), 0, ',', '.') }}</p>
