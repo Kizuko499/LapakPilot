@@ -96,7 +96,7 @@ class AsistenTest extends TestCase {
         $halaman = $this->get('/toko/asisten')->assertOk();
         foreach ($pesan as $teks) $halaman->assertSee($teks);
         $halaman->assertSee('data-komposer-chat', false)
-            ->assertSee('fixed bottom-[76px]', false)
+            ->assertSee('bar-aksi-bawah', false)
             ->assertSee('autofocus', false)
             ->assertSee('name="chat_id" value="' . $chatId . '"', false)
             ->assertSee('Lanjut chat ini');

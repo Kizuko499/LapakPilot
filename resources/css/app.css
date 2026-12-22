@@ -546,6 +546,17 @@ html.gelap .item-bar-bawah.aktif .titik-bar-bawah { background: #7dd3fc; }
     .bar-bawah { display: none !important; }
     html { scroll-padding-bottom: 24px; }
 }
+/* Bar aksi lengket halaman (detail produk, keranjang, checkout, chat,
+   asisten) duduk DI ATAS tab bar melayang HP. Tab bar tingginya 72px
+   dengan jarak bawah 12px, jadi tepi atasnya 84px dari dasar layar.
+   Bar aksi mulai 92px agar ada celah 8px dan tombol tidak tertutup,
+   ditambah safe-area perangkat. Desktop tab bar hilang, bar aksi
+   kembali menempel dasar, komposer melayang tetap berjarak 16px. */
+.bar-aksi-bawah { bottom: calc(92px + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+    .bar-aksi-bawah { bottom: 0; }
+    .bar-aksi-bawah.bar-aksi-melayang { bottom: 16px; }
+}
 
 /* Konsol penjual: sidebar gelap submenu buka tutup pola ES6, konten kanan
    pola menu kopi, palet biru LapakPilot. HP sidebar menjadi drawer geser. */

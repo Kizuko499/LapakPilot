@@ -335,9 +335,9 @@
     @endforeach
 </div>
 @endif
-<div class="h-16"></div>
+<div class="h-24 md:h-16" aria-hidden="true"></div>
 {{-- Bilah aksi lengket pola detail marketplace, di atas navigasi bawah --}}
-<div class="fixed bottom-16 left-1/2 md:bottom-0 z-10 flex lg:hidden w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
+<div class="bar-aksi-bawah fixed left-1/2 z-10 flex lg:hidden w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5">
     <form method="POST" action="/toko/chat" class="shrink-0">@csrf
         <input type="hidden" name="product_id" value="{{ $product->id }}">
         <input type="hidden" name="buyer_name" value="{{ auth()->user()->name ?? session('buyer_name') ?? 'Pembeli' }}">
@@ -353,14 +353,163 @@
         </form>
     @endif
     @if ($product->stock > 0)
-        <form method="POST" action="/toko/beli/{{ $product->id }}" class="flex-1">@csrf
-            <button class="btn-press w-full rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-lp-deep sm:text-sm">Beli</button>
-        </form>
-        <form method="POST" action="/toko/keranjang/{{ $product->id }}" data-keranjang class="flex-1">@csrf
-            <button class="btn-press w-full rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-white sm:text-sm">+ Keranjang</button>
-        </form>
+        <button type="button" data-buka-panel-varian="beli" class="btn-press flex-1 rounded-xl border border-lp-primary whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-lp-deep sm:text-sm">Beli</button>
+        <button type="button" data-buka-panel-varian="keranjang" class="btn-press flex-1 rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep whitespace-nowrap px-1 py-3 text-[13px] font-semibold text-white sm:text-sm">+ Keranjang</button>
     @else
         <p class="flex-1 rounded-xl bg-slate-100 px-3 py-3 text-center text-sm font-semibold text-slate-500">Stok habis</p>
     @endif
 </div>
+
+{{-- Panel bawah pilih varian dan jumlah pola marketplace, identitas LapakPilot.
+     Produk tanpa data varian ditampilkan satu pilihan apa adanya. --}}
+@if ($product->stock > 0)
+<div id="panel-varian" class="fixed inset-0 z-40 hidden lg:hidden" role="dialog" aria-modal="true" aria-labelledby="judul-panel-varian">
+    <div id="latar-panel-varian" class="absolute inset-0 bg-slate-950/50 opacity-0 transition-opacity duration-300"></div>
+    <div id="lembar-panel-varian" class="absolute inset-x-0 bottom-0 mx-auto w-full max-w-md translate-y-full rounded-t-[28px] bg-white px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl transition-transform duration-300 md:max-w-3xl">
+        <div id="pegangan-panel-varian" class="cursor-grab touch-none py-2 active:cursor-grabbing" aria-hidden="true">
+            <div class="mx-auto h-1.5 w-12 rounded-full bg-slate-300"></div>
+        </div>
+        <div class="flex items-start gap-3">
+            @if ($product->image && file_exists(public_path(ltrim($product->image, '/'))))
+                <img src="{{ $product->image }}" alt="{{ $product->name }}" class="h-20 w-20 shrink-0 rounded-2xl object-cover">
+            @else
+                <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-2xl font-bold text-lp-deep">{{ substr($product->name, 0, 1) }}</div>
+            @endif
+            <div class="min-w-0 flex-1 pt-0.5">
+                <p id="judul-panel-varian" class="font-display text-base font-bold text-lp-ink">Pilih varian dan jumlah</p>
+                <p class="mt-0.5 line-clamp-2 text-sm text-slate-600">{{ $product->name }}</p>
+                <p class="tnum font-display mt-1 text-lg font-bold text-lp-deep">Rp{{ number_format($product->price, 0, ',', '.') }}</p>
+                <p class="tnum text-xs text-slate-500">Stok tersedia <b class="text-lp-ink">{{ $product->stock }}</b> pcs</p>
+            </div>
+            <button type="button" id="tutup-panel-varian" aria-label="Tutup panel" class="btn-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+        </div>
+        <div class="mt-4">
+            <p class="text-sm font-semibold text-lp-ink">Varian</p>
+            <span class="mt-2 inline-flex items-center gap-1.5 rounded-full border border-lp-primary bg-lp-sky/15 px-3.5 py-2 text-sm font-semibold text-lp-deep">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                Satu pilihan, produk ini tidak punya varian
+            </span>
+        </div>
+        <form id="form-panel-varian" method="POST" action="/toko/keranjang/{{ $product->id }}" class="mt-5">@csrf
+            <div class="flex items-center justify-between gap-3">
+                <label for="qty-panel-varian" class="text-sm font-semibold text-lp-ink">Jumlah</label>
+                <span class="flex items-center gap-3">
+                    <button type="button" id="qty-kurang" aria-label="Kurangi jumlah" class="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 text-xl font-semibold text-lp-deep disabled:opacity-35" disabled>−</button>
+                    <input id="qty-panel-varian" name="qty" type="number" inputmode="numeric" pattern="[0-9]*" step="1" min="1" max="{{ $product->stock }}" value="1" class="tnum w-14 rounded-xl border border-slate-200 py-2 text-center text-base font-bold text-lp-ink outline-none focus:border-lp-primary" aria-label="Jumlah pembelian">
+                    <button type="button" id="qty-tambah" aria-label="Tambah jumlah" class="btn-press flex h-10 w-10 items-center justify-center rounded-full border border-lp-primary bg-lp-sky/15 text-xl font-semibold text-lp-deep disabled:opacity-35">+</button>
+                </span>
+            </div>
+            <div class="mt-4 flex items-baseline justify-between border-t border-dashed border-slate-200 pt-3">
+                <span class="text-sm text-slate-500">Total harga</span>
+                <b id="total-panel-varian" class="tnum font-display text-xl text-lp-ink">Rp{{ number_format($product->price, 0, ',', '.') }}</b>
+            </div>
+            <button id="kirim-panel-varian" class="btn-press mt-4 w-full rounded-2xl bg-lp-primary px-4 py-3.5 text-sm font-bold text-white shadow-sm shadow-blue-600/25 transition hover:bg-lp-deep">Masukkan keranjang</button>
+        </form>
+    </div>
+</div>
+<script>
+(function () {
+    var panel = document.getElementById('panel-varian');
+    if (!panel) return;
+    var latar = document.getElementById('latar-panel-varian');
+    var lembar = document.getElementById('lembar-panel-varian');
+    var form = document.getElementById('form-panel-varian');
+    var input = document.getElementById('qty-panel-varian');
+    var kurang = document.getElementById('qty-kurang');
+    var tambah = document.getElementById('qty-tambah');
+    var kirim = document.getElementById('kirim-panel-varian');
+    var harga = {{ (int) $product->price }};
+    var stok = {{ (int) $product->stock }};
+    var aksi = 'keranjang';
+    var kurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function qtyBersih() {
+        var qty = Math.floor(Number(input.value));
+        if (!isFinite(qty) || qty < 1) qty = 1;
+        if (qty > stok) qty = stok;
+        input.value = qty;
+        kurang.disabled = qty <= 1;
+        tambah.disabled = qty >= stok;
+        document.getElementById('total-panel-varian').textContent = 'Rp' + (harga * qty).toLocaleString('id-ID');
+        return qty;
+    }
+    function buka(pilihan) {
+        aksi = pilihan;
+        form.action = aksi === 'beli' ? '/toko/beli/{{ $product->id }}' : '/toko/keranjang/{{ $product->id }}';
+        kirim.textContent = aksi === 'beli' ? 'Beli langsung' : 'Masukkan keranjang';
+        qtyBersih();
+        panel.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        requestAnimationFrame(function () {
+            latar.style.opacity = '1';
+            lembar.style.translate = '0 0';
+        });
+        kirim.focus({preventScroll: true});
+    }
+    function tutup() {
+        latar.style.opacity = '0';
+        lembar.style.translate = '';
+        document.body.style.overflow = '';
+        setTimeout(function () { panel.classList.add('hidden'); }, kurangiGerak ? 0 : 300);
+    }
+    document.querySelectorAll('[data-buka-panel-varian]').forEach(function (b) {
+        b.addEventListener('click', function () { buka(b.dataset.bukaPanelVarian); });
+    });
+    document.getElementById('tutup-panel-varian').addEventListener('click', tutup);
+    latar.addEventListener('click', tutup);
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !panel.classList.contains('hidden')) tutup();
+    });
+    kurang.addEventListener('click', function () { input.value = qtyBersih() - 1; qtyBersih(); });
+    tambah.addEventListener('click', function () { input.value = qtyBersih() + 1; qtyBersih(); });
+    input.addEventListener('input', function () { input.value = input.value.replace(/[^0-9]/g, ''); });
+    input.addEventListener('change', qtyBersih);
+    input.addEventListener('blur', qtyBersih);
+    form.addEventListener('submit', function (e) {
+        qtyBersih();
+        if (aksi !== 'keranjang') return;
+        e.preventDefault();
+        kirim.disabled = true;
+        fetch(form.action, {method: 'POST', headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}, body: new FormData(form)})
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(function (data) {
+                document.querySelectorAll('[data-badge-keranjang]').forEach(function (b) { b.textContent = data.total; });
+                var toast = document.getElementById('toast-keranjang');
+                if (toast) {
+                    toast.textContent = data.pesan || 'Ditambahkan ke keranjang';
+                    toast.classList.remove('hidden');
+                    clearTimeout(window.__toastTimer);
+                    window.__toastTimer = setTimeout(function () { toast.classList.add('hidden'); }, 2200);
+                }
+                tutup();
+            })
+            .catch(function () { form.submit(); })
+            .finally(function () { kirim.disabled = false; });
+    });
+    var awalY = null, geserY = 0;
+    var pegangan = document.getElementById('pegangan-panel-varian');
+    pegangan.addEventListener('pointerdown', function (e) {
+        awalY = e.clientY; geserY = 0;
+        lembar.style.transition = 'none';
+        pegangan.setPointerCapture(e.pointerId);
+    });
+    pegangan.addEventListener('pointermove', function (e) {
+        if (awalY === null) return;
+        geserY = Math.max(0, e.clientY - awalY);
+        lembar.style.translate = '0 ' + geserY + 'px';
+        latar.style.opacity = String(Math.max(0, 1 - geserY / 260));
+    });
+    function lepasGeser() {
+        if (awalY === null) return;
+        awalY = null;
+        lembar.style.transition = '';
+        if (geserY > 90) tutup();
+        else { lembar.style.translate = '0 0'; latar.style.opacity = '1'; }
+    }
+    pegangan.addEventListener('pointerup', lepasGeser);
+    pegangan.addEventListener('pointercancel', lepasGeser);
+})();
+</script>
+@endif
 @endsection

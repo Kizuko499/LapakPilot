@@ -87,7 +87,7 @@ class PembeliLanjutanTest extends TestCase {
         $this->actingAs($this->pembeli())->post('/toko/keranjang/' . $this->runner()->id);
         $this->actingAs($this->pembeli())->get('/toko/checkout')->assertOk()
             ->assertSee('Checkout satu halaman')->assertSee('1 Alamat')->assertSee('2 Barang dan kupon')
-            ->assertSee('3 Pembayaran')->assertSee('fixed bottom-16', false)->assertSee('Buat Pesanan');
+            ->assertSee('3 Pembayaran')->assertSee('bar-aksi-bawah', false)->assertSee('Buat Pesanan');
     }
 
     public function test_nego_lanjutan_wajib_persetujuan_penjual_menu_sendiri(): void {

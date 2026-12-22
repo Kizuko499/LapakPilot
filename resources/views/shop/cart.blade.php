@@ -66,9 +66,9 @@
         @endforeach
     </div>
     <p class="mt-3 text-center text-xs text-slate-400">Mau harga lebih murah? Nego dulu lewat Chat Agen di halaman produk, harga deal langsung jadi pesanan.</p>
-    <div class="h-16"></div>
+    <div class="h-24 md:h-16" aria-hidden="true"></div>
     {{-- Bilah total lengket pola keranjang marketplace --}}
-    <div class="fixed bottom-16 left-1/2 md:bottom-0 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
+    <div class="bar-aksi-bawah fixed left-1/2 z-10 flex w-full max-w-md md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px] -translate-x-1/2 items-center gap-3 border-t border-slate-200 bg-white px-4 py-3">
         <div class="leading-tight">
             <p class="text-[11px] text-slate-400">Subtotal <span id="jumlah-dipilih">{{ collect($items)->where('dipilih', true)->count() }}</span> barang dipilih, belum ongkir</p>
             <p id="subtotal-dipilih" class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>

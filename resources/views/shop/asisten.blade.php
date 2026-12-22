@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-<div class="mx-auto w-full max-w-2xl pb-36 md:pb-28">
+<div class="mx-auto w-full max-w-2xl pb-52 md:pb-28">
     <p class="font-display text-lg font-semibold text-lp-ink">Asisten Belanja</p>
 @include('partials.panel-chat', ['baru' => '/toko/asisten/baru', 'buka' => '/toko/asisten/buka', 'hapus' => '/toko/asisten/hapus', 'ubah' => '/toko/asisten/ubah'])
 
@@ -63,7 +63,7 @@
             </form>
         @endforeach
     </div>
-    <div data-komposer-chat class="fixed bottom-[76px] left-1/2 z-20 w-[calc(100%-2.5rem)] max-w-2xl -translate-x-1/2 rounded-3xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur-md md:bottom-4">
+    <div data-komposer-chat class="bar-aksi-bawah bar-aksi-melayang fixed left-1/2 z-20 w-[calc(100%-2.5rem)] max-w-2xl -translate-x-1/2 rounded-3xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur-md ">
         <p class="px-2 pb-1.5 text-[11px] font-semibold text-lp-deep">{{ ! empty($riwayat) ? 'Lanjut chat ini, tidak perlu chat baru' : 'Mulai obrolan baru' }}</p>
     <form method="POST" action="/toko/asisten" data-berpikir class="flex gap-2">
         @csrf<input type="hidden" name="chat_id" value="{{ $aktifId ?? '' }}">

@@ -116,7 +116,7 @@
         @endif
         @yield('content')
     </main>
-    <footer class="mt-10 border-t border-slate-200/70 px-5 pt-6 pb-28 md:px-8 md:pb-10">
+    <footer class="mt-10 border-t border-slate-200/70 px-5 pt-6 pb-44 md:px-8 md:pb-10">
         <div class="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center">
             <a href="/" class="flex items-center gap-2">@include('partials.logo')<span class="font-display text-sm font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span></a>
             <nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-semibold text-lp-deep">
@@ -192,7 +192,7 @@
     })();
     </script>
 </div>
-    <div id="toast-keranjang" class="pointer-events-none fixed bottom-24 left-1/2 z-30 hidden -translate-x-1/2 rounded-full bg-lp-sidebar px-4 py-2.5 text-sm font-medium text-white shadow-lg md:bottom-8" role="status">Ditambahkan ke keranjang</div>
+    <div id="toast-keranjang" class="pointer-events-none fixed bottom-44 left-1/2 z-30 hidden -translate-x-1/2 rounded-full bg-lp-sidebar px-4 py-2.5 text-sm font-medium text-white shadow-lg md:bottom-8" role="status">Ditambahkan ke keranjang</div>
     <script>
     document.querySelectorAll('form[data-keranjang]').forEach(function (form) {
         form.addEventListener('submit', function (e) {

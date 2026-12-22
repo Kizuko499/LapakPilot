@@ -153,7 +153,7 @@ class ShopController extends Controller {
         $bandingDetail = Product::with(['store', 'reviews'])->where('is_active', true)->whereKeyNot($product->id)
             ->where(fn ($q) => $q->where('store_id', $product->store_id)
                 ->orWhereHas('store', fn ($x) => $x->where('category', $product->store->category)))
-            ->orderByRaw('ABS(price - ?)', [$product->price])->orderByDesc('sold_count')->limit(3)->get()
+            ->orderByRaw('ABS(CAST(price AS SIGNED) - ?)', [$product->price])->orderByDesc('sold_count')->limit(3)->get()
             ->each(fn ($x) => $x->rating_rata = $x->reviews->count() ? round($x->reviews->avg('rating'), 1) : null);
         $product->load('reviews');
         $product->rating_rata = $product->reviews->count() ? round($product->reviews->avg('rating'), 1) : null;
@@ -473,6 +473,18 @@ class ShopController extends Controller {
         return view('shop.cart', ['store' => null, 'items' => $items, 'subtotal' => $subtotal]);
     }
 
+    /** Qty panel varian wajib bilangan bulat 1 sampai stok, desimal ditolak. */
+    private function qtyValid(\Illuminate\Http\Request $request, Product $product): int {
+        $data = $request->validate([
+            'qty' => ['sometimes', 'integer', 'min:1', 'max:' . $product->stock],
+        ], [
+            'qty.integer' => 'Jumlah harus bilangan bulat, tidak boleh desimal.',
+            'qty.min' => 'Jumlah minimal 1.',
+            'qty.max' => 'Jumlah tidak boleh melebihi stok ' . $product->stock . '.',
+        ]);
+        return (int) ($data['qty'] ?? 1);
+    }
+
     public function addToCart(\Illuminate\Http\Request $request, Product $product) {
         if (!$product->is_active) {
             return back()->with('gagal', $product->name . ' sedang tidak dijual.');
@@ -481,7 +493,7 @@ class ShopController extends Controller {
             return back()->with('gagal', 'Stok ' . $product->name . ' sedang habis. Chat agen untuk kabar restock.');
         }
         $cart = session('cart', []);
-        $qty = max(1, min((int) $request->input('qty', 1), max($product->stock, 1)));
+        $qty = $this->qtyValid($request, $product);
         $cart[$product->id] = min(($cart[$product->id] ?? 0) + $qty, max($product->stock, 1));
         session(['cart' => $cart]);
         if ($request->expectsJson()) {
@@ -499,7 +511,7 @@ class ShopController extends Controller {
             return back()->with('gagal', 'Stok ' . $product->name . ' sedang habis. Chat agen untuk kabar restock.');
         }
         $cart = session('cart', []);
-        $qty = max(1, min((int) $request->input('qty', 1), max($product->stock, 1)));
+        $qty = $this->qtyValid($request, $product);
         $cart[$product->id] = min(($cart[$product->id] ?? 0) + $qty, max($product->stock, 1));
         session(['cart' => $cart]);
         return redirect('/toko/checkout');
