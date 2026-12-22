@@ -595,6 +595,9 @@ class RekapPenjual
         $conv = $this->percakapan($this->dari, $this->sampai);
         $convLalu = $this->percakapan($this->dariLalu, $this->sampaiLalu);
         $pesan = Message::whereIn('conversation_id', $conv->pluck('id'))->get();
+        $pesanLalu = Message::whereIn('conversation_id', $convLalu->pluck('id'))->get();
+        $convJadiPesananLalu = $this->ordersLalu->filter(fn ($o) => ! empty($o->conversation_id))
+            ->pluck('conversation_id')->unique()->count();
         $pesananDariConv = $this->orders->filter(fn ($o) => ! empty($o->conversation_id));
         $convJadiPesanan = $pesananDariConv->pluck('conversation_id')->unique()->count();
         $hematTotal = (int) collect($this->hematPerProduk())->sum('nilai');
@@ -607,11 +610,11 @@ class RekapPenjual
         return [
             'kpi' => [
                 $this->kpi('Percakapan nego', $conv->count(), $convLalu->count()),
-                $this->kpi('Pesan pembeli', $pesan->where('sender', 'buyer')->count(), 0, 'angka', 'Di percakapan periode ini'),
-                $this->kpi('Balasan agen', $pesan->where('sender', 'agent')->count(), 0),
-                $this->kpi('Jadi pesanan', $convJadiPesanan, 0, 'angka', 'Percakapan yang menghasilkan pesanan'),
-                $this->kpi('Konversi nego', $conv->count() ? round($convJadiPesanan / $conv->count() * 100) : 0, 0, 'persen'),
-                $this->kpi('Total hemat pembeli', $hematTotal, 0, 'rp', 'Selisih harga katalog dan final, 5 produk teratas'),
+                $this->kpi('Pesan pembeli', $pesan->where('sender', 'buyer')->count(), $pesanLalu->where('sender', 'buyer')->count(), 'angka', 'Di percakapan periode ini'),
+                $this->kpi('Balasan agen', $pesan->where('sender', 'agent')->count(), $pesanLalu->where('sender', 'agent')->count()),
+                $this->kpi('Jadi pesanan', $convJadiPesanan, $convJadiPesananLalu, 'angka', 'Percakapan yang menghasilkan pesanan'),
+                $this->kpi('Konversi nego', $conv->count() ? round($convJadiPesanan / $conv->count() * 100) : 0, $convLalu->count() ? round($convJadiPesananLalu / $convLalu->count() * 100) : 0, 'persen'),
+                $this->kpi('Total hemat pembeli', $hematTotal, 0, 'rp', 'Selisih harga katalog dan final, 5 produk teratas', true),
             ],
             'blok' => [
                 $this->blokFunnel('Funnel nego', 'Dari percakapan masuk sampai pesanan selesai, data asli periode ini.', [
@@ -702,7 +705,7 @@ class RekapPenjual
         return [
             'kpi' => [
                 $this->kpi('Pelanggan berbelanja', $grup->count(), $grupLalu->count(), 'angka', 'Dari pesanan sah, dihitung per akun atau nama'),
-                $this->kpi('Pembeli baru', $baru, 0, 'angka', 'Pesanan sah pertamanya di periode ini'),
+                $this->kpi('Pembeli baru', $baru, 0, 'angka', 'Pesanan sah pertamanya di periode ini', true),
                 $this->kpi('Pembeli ulang', $ulang, $grupLalu->filter(fn ($g) => $g->count() >= 2)->count(), 'angka', 'Minimal 2 pesanan sah periode ini'),
                 $this->kpi('Rata-rata belanja', $grup->count() ? (int) round($this->sah->sum('final_price') / $grup->count()) : 0,
                     $grupLalu->count() ? (int) round($this->sahLalu->sum('final_price') / $grupLalu->count()) : 0, 'rp'),
@@ -731,7 +734,10 @@ class RekapPenjual
         $approvals = Approval::where('store_id', $this->store->id)
             ->whereBetween('created_at', [$this->dari, $this->sampai])->get();
         $approvalsLalu = Approval::where('store_id', $this->store->id)
+            ->whereBetween('created_at', [$this->dariLalu, $this->sampaiLalu])->get();
+        $logsLalu = AgentLog::where('store_id', $this->store->id)
             ->whereBetween('created_at', [$this->dariLalu, $this->sampaiLalu])->count();
+        $convLalu = $this->percakapan($this->dariLalu, $this->sampaiLalu);
         $logs = AgentLog::where('store_id', $this->store->id)
             ->whereBetween('created_at', [$this->dari, $this->sampai])->orderByDesc('created_at')->get();
         $conv = $this->percakapan($this->dari, $this->sampai);
@@ -744,10 +750,10 @@ class RekapPenjual
                 $this->kpi('Pesanan oleh agen', $agen->count(), $agenLalu->count()),
                 $this->kpi('Omzet agen', (int) $agen->reject(fn ($o) => in_array($o->status, ['cancelled', 'waiting_approval'], true))->sum('final_price'),
                     (int) $agenLalu->reject(fn ($o) => in_array($o->status, ['cancelled', 'waiting_approval'], true))->sum('final_price'), 'rp'),
-                $this->kpi('Naik ke pemilik', $approvals->count(), $approvalsLalu),
-                $this->kpi('Disetujui pemilik', $approvals->where('status', 'approved')->count(), 0),
-                $this->kpi('Aksi agen tercatat', $logs->count(), 0, 'angka', 'Baris log agen periode ini'),
-                $this->kpi('Percakapan ditangani', $conv->count(), 0),
+                $this->kpi('Naik ke pemilik', $approvals->count(), $approvalsLalu->count()),
+                $this->kpi('Disetujui pemilik', $approvals->where('status', 'approved')->count(), $approvalsLalu->where('status', 'approved')->count()),
+                $this->kpi('Aksi agen tercatat', $logs->count(), $logsLalu, 'angka', 'Baris log agen periode ini'),
+                $this->kpi('Percakapan ditangani', $conv->count(), $convLalu->count()),
             ],
             'blok' => [
                 $this->blokGaris('Pesanan agen lawan manual', 'Jumlah pesanan masuk per hari menurut sumbernya.', [
