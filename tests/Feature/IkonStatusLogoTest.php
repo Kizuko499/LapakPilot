@@ -54,6 +54,10 @@ class IkonStatusLogoTest extends TestCase
         $this->assertStringContainsString('#7DD3FC', $favicon);
         $this->assertStringNotContainsString('base64', $favicon);
 
+        $manifest = file_get_contents(public_path('manifest.json'));
+        $this->assertStringContainsString('/images/logo-192.png', $manifest);
+        $this->assertStringContainsString('/images/logo.png', $manifest);
+
         $logo = file_get_contents(resource_path('views/partials/logo.blade.php'));
         $this->assertStringNotContainsString('base64', $logo);
     }
