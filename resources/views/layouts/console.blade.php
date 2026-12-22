@@ -7,7 +7,6 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#172554">
-    <script>try{if(localStorage.getItem('lp-sidebar-konsol')==='tertutup')document.documentElement.classList.add('sidebar-konsol-tertutup')}catch(e){}</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
@@ -81,20 +80,42 @@
         ['label' => 'Kotak Masuk', 'url' => '/kotak-masuk', 'ikon' => 'kotak', 'badge' => $lencana['kotak'] ?? 0, 'aktif' => request()->is('kotak-masuk*')],
         ['label' => 'Cara Pakai', 'url' => '/cara-pakai', 'ikon' => 'bantuan', 'aktif' => request()->is('cara-pakai')],
     ];
+    $segmen = request()->segment(1) ?? '';
+    $kunciAktif = match (true) {
+        $segmen === 'konsol' => 'Ringkasan',
+        $segmen === 'pesanan' => 'Pesanan',
+        in_array($segmen, ['katalog', 'kupon'], true) => 'Produk',
+        $segmen === 'persetujuan' => 'Antrean Persetujuan',
+        $segmen === 'nego-lanjutan' => 'Nego Lanjutan',
+        $segmen === 'ulasan' => 'Ulasan Pembeli',
+        in_array($segmen, ['rekap', 'digest'], true) => 'Rekap',
+        in_array($segmen, ['pagar', 'asisten', 'statistik-agen', 'margin', 'pemasok'], true) => 'Pengaturan Agen',
+        $segmen === 'sambungan' => 'Sambungan',
+        $segmen === 'kotak-masuk' => 'Kotak Masuk',
+        $segmen === 'cara-pakai' => 'Cara Pakai',
+        default => null,
+    };
+    foreach ($menu as &$itemMenu) {
+        $itemMenu['aktif'] = $itemMenu['label'] === $kunciAktif;
+    }
+    unset($itemMenu);
     $gelap = (session('preferensi.mode_tampilan') ?? auth()->user()?->preferences['mode_tampilan'] ?? 'terang') === 'gelap';
 @endphp
 <div class="konsol-shell flex min-h-screen">
-    <div id="latar-drawer-konsol" class="fixed inset-0 z-30 hidden bg-slate-950/55 backdrop-blur-sm md:hidden" aria-hidden="true"></div>
+    <div id="latar-drawer-konsol" class="konsol-latar" aria-hidden="true"></div>
     <aside id="sidebar-konsol" class="konsol-sidebar" aria-label="Menu penjual">
-        <div class="flex items-center gap-3 px-5 pt-6 pb-4">
+        <div class="konsol-kepala flex items-center gap-3 px-5 pt-6 pb-4">
             @include('partials.logo')
-            <div class="min-w-0 flex-1">
+            <div class="konsol-merek-teks min-w-0 flex-1">
                 <p class="font-display leading-tight font-bold text-white">Lapak<span class="text-lp-sky">Pilot</span></p>
                 <p class="text-xs text-sky-200/70">Konsol Penjual</p>
             </div>
-            <button id="tutup-drawer-konsol" type="button" class="konsol-tombol-ikon md:hidden" aria-label="Tutup menu">×</button>
+            <button id="tutup-drawer-konsol" type="button" class="konsol-tombol-ikon konsol-tutup-drawer" aria-label="Tutup menu penjual" title="Tutup menu">
+                <span class="konsol-tutup-x" aria-hidden="true">×</span>
+                <svg class="konsol-tutup-hamburger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
         </div>
-        <div class="mx-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div class="konsol-kartu-toko mx-4 rounded-2xl border border-white/10 bg-white/5 p-4">
             <div class="flex items-center gap-3">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-lg font-bold text-lp-sidebar">{{ substr($lpStore->name ?? 'T', 0, 1) }}</span>
                 <div class="min-w-0">
@@ -109,12 +130,13 @@
             </p>
         </div>
         <nav class="konsol-nav" aria-label="Navigasi konsol">
+            <span class="konsol-indikator" aria-hidden="true"></span>
             @foreach ($menu as $item)
                 @if (! empty($item['anak']))
                     <details class="konsol-grup" @if ($item['aktif']) open @endif>
-                        <summary class="konsol-menu {{ $item['aktif'] ? 'aktif' : '' }}">
+                        <summary class="konsol-menu {{ $item['aktif'] ? 'aktif' : '' }}" data-label="{{ $item['label'] }}" aria-label="{{ $item['label'] }}">
                             <svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikon[$item['ikon']] !!}</svg>
-                            <span class="flex-1">{{ $item['label'] }}</span>
+                            <span class="konsol-label flex-1">{{ $item['label'] }}</span>
                             @if (($item['badge'] ?? 0) > 0)<span class="konsol-lencana tnum">{{ $item['badge'] }}</span>@endif
                             <span class="konsol-chevron" aria-hidden="true">⌄</span>
                         </summary>
@@ -131,34 +153,36 @@
                         </div>
                     </details>
                 @else
-                    <a href="{{ $item['url'] }}" class="konsol-menu {{ $item['aktif'] ? 'aktif' : '' }}" @if ($item['aktif']) aria-current="page" @endif>
+                    <a href="{{ $item['url'] }}" class="konsol-menu {{ $item['aktif'] ? 'aktif' : '' }}" data-label="{{ $item['label'] }}" aria-label="{{ $item['label'] }}" @if ($item['aktif']) aria-current="page" @endif>
                         <svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikon[$item['ikon']] !!}</svg>
-                        <span class="flex-1">{{ $item['label'] }}</span>
+                        <span class="konsol-label flex-1">{{ $item['label'] }}</span>
                         @if (($item['badge'] ?? 0) > 0)<span class="konsol-lencana tnum">{{ $item['badge'] }}</span>@endif
                     </a>
                 @endif
             @endforeach
         </nav>
-        <div class="mt-auto border-t border-white/10 p-5 text-sm">
+        <div class="konsol-kaki mt-auto border-t border-white/10 p-5 text-sm">
             @auth
-                <div class="flex items-center gap-3">
+                <div class="konsol-kaki-isi flex items-center gap-3">
                     @include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])
-                    <div class="min-w-0 flex-1">
+                    <div class="konsol-kaki-teks min-w-0 flex-1">
                         <p class="truncate font-semibold text-white">{{ auth()->user()->name }}</p>
                         <p class="truncate text-xs text-sky-200/70">{{ auth()->user()->store ? 'Mengelola ' . auth()->user()->store->name : 'Akun pembeli' }}</p>
                     </div>
                 </div>
-                <form method="POST" action="/keluar" class="mt-3">@csrf<button class="font-medium text-lp-sky hover:underline">Keluar</button></form>
+                <form method="POST" action="/keluar" class="konsol-kaki-teks mt-3">@csrf<button class="font-medium text-lp-sky hover:underline">Keluar</button></form>
             @else
-                <p class="text-sky-200/70">Mode demo, menampilkan toko contoh.</p>
-                <a href="/masuk" class="mt-1 inline-block font-medium text-lp-sky hover:underline">Masuk sebagai pemilik</a>
+                <p class="konsol-kaki-teks text-sky-200/70">Mode demo, menampilkan toko contoh.</p>
+                <a href="/masuk" class="konsol-kaki-teks mt-1 inline-block font-medium text-lp-sky hover:underline">Masuk sebagai pemilik</a>
             @endauth
         </div>
     </aside>
+    <div id="konsol-tooltip" class="konsol-tooltip" role="tooltip" aria-hidden="true"></div>
     <main class="min-w-0 flex-1">
         <header class="konsol-bar-atas">
-            <button id="buka-drawer-konsol" type="button" class="konsol-tombol-atas md:hidden" aria-label="Buka menu penjual" aria-controls="sidebar-konsol" aria-expanded="false">☰</button>
-            <button id="saklar-sidebar-konsol" type="button" class="konsol-tombol-atas" aria-label="Tutup sidebar penjual" aria-controls="sidebar-konsol" aria-expanded="true" title="Tutup atau buka sidebar">‹</button>
+            <button id="buka-drawer-konsol" type="button" class="konsol-tombol-atas" aria-label="Buka menu penjual" aria-controls="sidebar-konsol" aria-expanded="false" title="Menu penjual">
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
             <div class="min-w-0 flex-1 lg:flex-none">
                 <h1 class="font-display truncate text-lg font-bold text-slate-900">{{ $title ?? 'Konsol' }}</h1>
                 <p class="hidden truncate text-xs text-slate-500 sm:block">{{ $lpStore->name ?? 'Toko' }} · keputusan sensitif selalu oleh pemilik</p>
@@ -209,41 +233,129 @@
 (function () {
     var sidebar = document.getElementById('sidebar-konsol');
     var latar = document.getElementById('latar-drawer-konsol');
-    var buka = document.getElementById('buka-drawer-konsol');
+    var hamburger = document.getElementById('buka-drawer-konsol');
     var tutup = document.getElementById('tutup-drawer-konsol');
-    if (!sidebar || !latar || !buka) return;
-    function atur(bukaDrawer) {
-        sidebar.classList.toggle('terbuka', bukaDrawer);
-        latar.classList.toggle('hidden', !bukaDrawer);
-        buka.setAttribute('aria-expanded', bukaDrawer ? 'true' : 'false');
-        document.body.style.overflow = bukaDrawer ? 'hidden' : '';
-    }
-    buka.addEventListener('click', function () { atur(true); });
-    var saklar = document.getElementById('saklar-sidebar-konsol');
-    function gambarSaklar() {
-        var tertutup = document.documentElement.classList.contains('sidebar-konsol-tertutup');
-        if (saklar) {
-            saklar.textContent = tertutup ? '›' : '‹';
-            saklar.setAttribute('aria-expanded', tertutup ? 'false' : 'true');
-            saklar.setAttribute('aria-label', tertutup ? 'Buka sidebar penjual' : 'Tutup sidebar penjual');
+    var tooltip = document.getElementById('konsol-tooltip');
+    if (!sidebar || !latar || !hamburger) return;
+    var nav = sidebar.querySelector('.konsol-nav');
+    var indikator = sidebar.querySelector('.konsol-indikator');
+    var diam = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var terbuka = false;
+
+    function miniDesktop() { return window.innerWidth >= 768 && !terbuka; }
+
+    function targetAktif() {
+        if (!miniDesktop()) {
+            var anak = nav.querySelector('.konsol-submenu a.aktif');
+            if (anak && anak.offsetParent !== null) return anak;
         }
-        sidebar.setAttribute('aria-hidden', tertutup && window.innerWidth >= 768 ? 'true' : 'false');
+        return nav.querySelector('.konsol-menu.aktif');
     }
-    if (saklar) saklar.addEventListener('click', function () {
-        var tertutup = document.documentElement.classList.toggle('sidebar-konsol-tertutup');
-        try { localStorage.setItem('lp-sidebar-konsol', tertutup ? 'tertutup' : 'terbuka'); } catch (e) {}
-        gambarSaklar();
-    });
-    gambarSaklar();
+    function geserIndikator(el) {
+        if (!indikator) return;
+        if (!el) { indikator.style.opacity = '0'; return; }
+        indikator.style.opacity = '1';
+        indikator.style.transform = 'translateY(' + (el.offsetTop + (el.offsetHeight - 28) / 2) + 'px)';
+    }
+    function posisiIndikator() { geserIndikator(targetAktif()); }
+
+    function sembunyiTooltip() { if (tooltip) tooltip.classList.remove('tampil'); }
+    function tampilTooltip(el) {
+        if (!tooltip || !miniDesktop() || !el.dataset.label) return;
+        var r = el.getBoundingClientRect();
+        tooltip.textContent = el.dataset.label;
+        tooltip.style.left = (r.right + 10) + 'px';
+        tooltip.style.top = (r.top + r.height / 2) + 'px';
+        tooltip.classList.add('tampil');
+    }
+
+    function atur(buka, pindahFokus) {
+        terbuka = buka;
+        sidebar.classList.toggle('terbuka', buka);
+        document.documentElement.classList.toggle('sidebar-konsol-terbuka', buka);
+        latar.classList.toggle('tampil', buka);
+        hamburger.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        hamburger.setAttribute('aria-label', buka ? 'Tutup menu penjual' : 'Buka menu penjual');
+        document.body.style.overflow = buka ? 'hidden' : '';
+        sembunyiTooltip();
+        posisiIndikator();
+        window.setTimeout(posisiIndikator, diam.matches ? 0 : 220);
+        if (pindahFokus === false) return;
+        if (buka && tutup) tutup.focus({ preventScroll: true });
+        if (!buka && sidebar.contains(document.activeElement)) hamburger.focus({ preventScroll: true });
+    }
+
+    hamburger.addEventListener('click', function () { atur(!terbuka); });
     if (tutup) tutup.addEventListener('click', function () { atur(false); });
     latar.addEventListener('click', function () { atur(false); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') atur(false); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && terbuka) atur(false);
+    });
+
+    // Grup submenu: di rail mini klik membuka overlay sekaligus grupnya,
+    // di sidebar penuh tinggi submenu dianimasikan, chevron berputar via CSS.
+    sidebar.querySelectorAll('.konsol-grup > summary').forEach(function (summary) {
+        summary.addEventListener('click', function (e) {
+            var grup = summary.parentElement;
+            var submenu = grup.querySelector('.konsol-submenu');
+            if (miniDesktop()) {
+                e.preventDefault();
+                grup.open = true;
+                atur(true);
+                return;
+            }
+            if (!submenu || diam.matches || !submenu.animate) return;
+            e.preventDefault();
+            if (grup.open) {
+                var dari = submenu.scrollHeight;
+                var animasi = submenu.animate(
+                    [{ height: dari + 'px', opacity: 1 }, { height: '0px', opacity: 0 }],
+                    { duration: 200, easing: 'ease-out' }
+                );
+                animasi.onfinish = function () { grup.open = false; posisiIndikator(); };
+            } else {
+                grup.open = true;
+                var ke = submenu.scrollHeight;
+                submenu.animate(
+                    [{ height: '0px', opacity: 0 }, { height: ke + 'px', opacity: 1 }],
+                    { duration: 200, easing: 'ease-out' }
+                ).onfinish = posisiIndikator;
+            }
+        });
+    });
+
+    // Indikator aktif bergeser vertikal mengikuti menu yang disorot atau
+    // difokus, lalu kembali ke menu aktif rute ini.
+    nav.querySelectorAll('.konsol-menu, .konsol-submenu a').forEach(function (el) {
+        el.addEventListener('mouseenter', function () { geserIndikator(el); tampilTooltip(el); });
+        el.addEventListener('mouseleave', sembunyiTooltip);
+        el.addEventListener('focus', function () { geserIndikator(el); tampilTooltip(el); });
+        el.addEventListener('blur', sembunyiTooltip);
+    });
+    nav.addEventListener('mouseleave', posisiIndikator);
+    nav.addEventListener('focusout', function (e) {
+        if (!nav.contains(e.relatedTarget)) posisiIndikator();
+    });
+    sidebar.addEventListener('scroll', sembunyiTooltip, { passive: true });
+    window.addEventListener('resize', function () {
+        sembunyiTooltip();
+        posisiIndikator();
+    });
+
     var awalX = null;
     sidebar.addEventListener('touchstart', function (e) { awalX = e.touches[0].clientX; }, { passive: true });
     sidebar.addEventListener('touchend', function (e) {
-        if (awalX !== null && e.changedTouches[0].clientX - awalX < -56) atur(false);
+        if (awalX !== null && e.changedTouches[0].clientX - awalX < -56 && terbuka) atur(false);
         awalX = null;
     }, { passive: true });
+
+    // Posisi awal indikator tanpa animasi, sesudahnya baru bergeser.
+    if (indikator) indikator.style.transition = 'none';
+    posisiIndikator();
+    window.requestAnimationFrame(function () {
+        if (indikator) indikator.style.transition = '';
+        posisiIndikator();
+    });
 })();
 </script>
 <script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function () {}); }</script>

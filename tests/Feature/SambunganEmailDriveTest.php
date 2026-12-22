@@ -22,8 +22,9 @@ class SambunganEmailDriveTest extends TestCase {
             ->assertSee('Semua folder Drive')->assertSee('Pesanan baru')
             ->assertSee('Deal menunggu persetujuan')->assertSee('Rekap harian dan mingguan')
             ->assertSee('AI membaca katalog')->assertSee('Ekspor invoice')
-            ->assertSee('id="saklar-sidebar-konsol"', false)
-            ->assertSee('lp-sidebar-konsol', false)
+            ->assertSee('id="buka-drawer-konsol"', false)
+            ->assertSee('konsol-indikator', false)
+            ->assertDontSee('saklar-sidebar-konsol', false)
             ->assertDontSee('☀ Terang')->assertDontSee('☾ Gelap')
             ->assertSee('konsol-mode-ikon', false)
             ->assertSee('Jurnal Sambungan');
