@@ -326,7 +326,10 @@ class ShopController extends Controller {
         $data = $request->validate(['buyer_name' => 'required|string|max:60', 'alamat' => 'required|string|max:300',
             'alamat_id' => 'nullable|integer',
             'metode' => 'required|in:cod,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata']);
+        $alamatPilih = (! empty($data['alamat_id']))
+            ? \App\Models\Alamat::where('user_id', auth()->id())->find($data['alamat_id']) : null;
         $order->update(['buyer_name' => $data['buyer_name'], 'deal_checkout_at' => now(),
+            'shipping_address' => $alamatPilih ? $alamatPilih->alamat . ', ' . $alamatPilih->kota : $data['alamat'],
             'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'payment_method' => $data['metode']]);
         return redirect('/toko/pesanan/' . $order->id)->with('sukses',
             'Checkout deal berhasil di harga Rp' . number_format($order->final_price, 0, ',', '.')
@@ -692,6 +695,7 @@ class ShopController extends Controller {
                     'product_id' => $produk->id, 'buyer_name' => $data['buyer_name'],
                     'qty' => $it['qty'], 'final_price' => $subtotalItem - $diskon, 'source' => 'human',
                     'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'deal_checkout_at' => now(), 'payment_method' => $data['metode'],
+                    'shipping_address' => $data['alamat'],
                     'kupon_kode' => $diskon > 0 ? $kuponSegar->kode : null, 'diskon_kupon' => $diskon,
                 ]);
                 $produk->decrement('stock', $it['qty']);

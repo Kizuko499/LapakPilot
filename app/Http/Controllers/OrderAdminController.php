@@ -2,54 +2,286 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use App\Models\Store;
+use App\Models\Product;
+use App\Services\Sambungan\SambunganService;
+use App\Support\PesananPenjual;
+use App\Support\StatusPesanan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class OrderAdminController extends Controller
 {
-    public const LABEL = \App\Support\StatusPesanan::LABEL;
-    private const ALUR = \App\Support\StatusPesanan::ALUR;
+    public const LABEL = StatusPesanan::LABEL;
+    private const ALUR = StatusPesanan::ALUR;
+    private const STATUS_OMZET = ['paid', 'packed', 'shipped', 'done'];
 
-    public function index(Request $request)
+    public function index(Request $request, SambunganService $sambungan)
     {
         $store = $this->tokoAktif();
-        $status = $request->query('status');
-        $orders = $store->orders()->with('product')
-            ->when($status, fn ($q) => $q->where('status', $status))
+        $saring = $this->saringDariRequest($request);
+        $orders = $this->kueriSaring($store, $saring)
+            ->with(['product', 'user'])
             ->latest()->paginate(10)->withQueryString();
         $hitung = $store->orders()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
-        return view('pesanan.index', ['title' => 'Pesanan', 'store' => $store, 'orders' => $orders,
-            'status' => $status, 'hitung' => $hitung, 'label' => self::LABEL, 'alur' => self::ALUR]);
+
+        $detail = null;
+        if ($request->filled('detail')) {
+            $detail = Order::where('store_id', $store->id)->find((int) $request->query('detail'));
+            if ($detail) $detail = $this->muatDetail($detail);
+        }
+
+        return view('pesanan.index', [
+            'title' => 'Pesanan', 'store' => $store, 'orders' => $orders,
+            'status' => $saring['status'], 'saring' => $saring,
+            'hitung' => $hitung, 'label' => self::LABEL, 'alur' => self::ALUR,
+            'ringkasan' => $this->ringkasan($store),
+            'peringatan' => $this->peringatanToko($store),
+            'sambungan' => $sambungan->semua($store),
+            'pengirimEmailAktif' => $sambungan->pengirimEmailAktif(),
+            'detail' => $detail,
+        ]);
     }
 
-    public function updateStatus(Request $request, Order $order)
+    /** Fragmen detail untuk laci geser kanan, IDOR ditolak 404. */
+    public function detail(Order $order)
+    {
+        $this->pastikanMilikToko($order);
+        return view('pesanan._detail', ['o' => $this->muatDetail($order), 'store' => $this->tokoAktif()]);
+    }
+
+    private function muatDetail(Order $order): Order
+    {
+        return $order->load(['product', 'user', 'conversation.messages']);
+    }
+
+    public function updateStatus(Request $request, Order $order, SambunganService $sambungan)
     {
         $this->pastikanMilikToko($order);
         $data = $request->validate(['status' => ['required', 'in:created,paid,packed,shipped,done,cancelled']]);
-        // Kunci baris dan cek ulang alur di dalam transaksi: klik ganda
-        // batal tidak mengembalikan stok dan sold_count dua kali.
-        $hasil = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $data) {
-            $o = Order::whereKey($order->id)->lockForUpdate()->first();
-            if (! $o || $o->status === 'cancelled' || $o->status === 'done') return 'akhir';
-            $idx = array_search($o->status, self::ALUR, true);
-            $berikut = self::ALUR[$idx + 1] ?? null;
-            if ($data['status'] !== 'cancelled' && $data['status'] !== $berikut) return $berikut;
-            if ($data['status'] === 'cancelled' && $o->product_id) {
-                $produk = \App\Models\Product::whereKey($o->product_id)->lockForUpdate()->first();
-                if ($produk) {
-                    $produk->increment('stock', $o->qty);
-                    $produk->decrement('sold_count', min($o->qty, max(0, $produk->sold_count)));
-                }
-            }
-            $o->update(['status' => $data['status']]);
-            return 'ok';
-        });
+        $hasil = $this->transisi($order->id, $data['status']);
         if ($hasil === 'akhir') {
             return back()->with('sukses', 'Pesanan #' . $order->id . ' sudah berstatus akhir, tidak diubah.');
         }
         if ($hasil !== 'ok') {
             return back()->with('sukses', 'Status pesanan #' . $order->id . ' hanya bisa maju satu langkah ke ' . self::LABEL[$hasil] . ' atau dibatalkan.');
         }
-        return back()->with('sukses', 'Pesanan #' . $order->id . ' sekarang ' . self::LABEL[$data['status']] . '.');
+        $pesan = 'Pesanan #' . $order->id . ' sekarang ' . self::LABEL[$data['status']] . '.';
+        $order->refresh()->load('product');
+        $kabar = SambunganService::ringkasanNotifikasi(
+            $sambungan->notifikasiPesanan($this->tokoAktif(), $order, 'sekarang ' . StatusPesanan::labelPesanan($order)));
+        if ($kabar) $pesan .= ' ' . $kabar;
+        return back()->with('sukses', $pesan);
+    }
+
+    /**
+     * Bulk update status: hanya pesanan milik toko, hanya transisi satu langkah
+     * yang sah untuk tiap pesanan. Yang tidak sah dilewati dan dilaporkan,
+     * bukan dipaksa. Pembatalan massal mengembalikan stok dan sold_count
+     * persis sekali per pesanan di dalam transaksi terkunci.
+     */
+    public function bulkStatus(Request $request, SambunganService $sambungan)
+    {
+        $store = $this->tokoAktif();
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer'],
+            'status' => ['required', 'in:paid,packed,shipped,done,cancelled'],
+            'konfirmasi' => ['accepted'],
+        ], ['konfirmasi.accepted' => 'Centang konfirmasi dulu sebelum mengubah banyak pesanan sekaligus.']);
+        $ids = Order::where('store_id', $store->id)->whereIn('id', $data['ids'])->pluck('id');
+        $berhasil = [];
+        $dilewati = [];
+        foreach ($ids as $id) {
+            $hasil = $this->transisi((int) $id, $data['status']);
+            if ($hasil === 'ok') $berhasil[] = (int) $id;
+            else $dilewati[] = (int) $id;
+        }
+        $asing = count(array_diff(array_map('intval', $data['ids']), $ids->map(fn ($i) => (int) $i)->all()));
+        $pesan = count($berhasil) . ' pesanan diubah ke ' . self::LABEL[$data['status']] . '.';
+        if ($dilewati) $pesan .= ' Dilewati karena transisi tidak sah atau status akhir: #' . implode(', #', $dilewati) . '.';
+        if ($asing > 0) $pesan .= ' ' . $asing . ' pesanan bukan milik toko ini ditolak.';
+        if ($berhasil) {
+            $contoh = Order::with('product')->find($berhasil[0]);
+            $kabar = SambunganService::ringkasanNotifikasi($sambungan->notifikasiPesanan(
+                $store, $contoh, count($berhasil) . ' pesanan sekaligus diubah ke ' . self::LABEL[$data['status']] . ' (#' . implode(', #', $berhasil) . ')'));
+            if ($kabar) $pesan .= ' ' . $kabar;
+        }
+        return back()->with('sukses', $pesan);
+    }
+
+    /** Satu transisi sah dengan kunci baris, dipakai aksi tunggal dan bulk. */
+    private function transisi(int $orderId, string $statusBaru): string
+    {
+        return DB::transaction(function () use ($orderId, $statusBaru) {
+            $o = Order::whereKey($orderId)->lockForUpdate()->first();
+            if (! $o || $o->status === 'cancelled' || $o->status === 'done' || $o->status === 'waiting_approval') return 'akhir';
+            $idx = array_search($o->status, self::ALUR, true);
+            $berikut = self::ALUR[$idx + 1] ?? null;
+            if ($statusBaru !== 'cancelled' && $statusBaru !== $berikut) return $berikut ?? 'akhir';
+            if ($statusBaru === 'cancelled' && $o->product_id) {
+                $produk = Product::whereKey($o->product_id)->lockForUpdate()->first();
+                if ($produk) {
+                    $produk->increment('stock', $o->qty);
+                    $produk->decrement('sold_count', min($o->qty, max(0, $produk->sold_count)));
+                }
+            }
+            $o->update(['status' => $statusBaru]);
+            return 'ok';
+        });
+    }
+
+    /** Catatan internal penjual, hanya toko pemilik, tidak dibuka ke pembeli. */
+    public function catatan(Request $request, Order $order)
+    {
+        $this->pastikanMilikToko($order);
+        $data = $request->validate(['seller_note' => ['nullable', 'string', 'max:1000']]);
+        $order->update(['seller_note' => trim((string) ($data['seller_note'] ?? '')) ?: null]);
+        return back()->with('sukses', 'Catatan internal pesanan #' . $order->id . ' tersimpan. Catatan ini hanya terlihat penjual.');
+    }
+
+    /** Ekspor CSV mengikuti saringan aktif, hanya pesanan toko sendiri. */
+    public function eksporCsv(Request $request)
+    {
+        $store = $this->tokoAktif();
+        $orders = $this->kueriSaring($store, $this->saringDariRequest($request))
+            ->with(['product', 'user'])->latest()->limit(1000)->get();
+        $nama = 'pesanan-' . $store->slug . '-' . now()->format('Ymd-Hi') . '.csv';
+        return response()->streamDownload(function () use ($orders) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fwrite($out, "sep=;\r\n");
+            fputcsv($out, ['ID Pesanan', 'Tanggal', 'Jam', 'Pembeli', 'Produk', 'Qty', 'Total (Rp)', 'Hemat Pembeli (Rp)', 'Sumber', 'Status', 'Metode Bayar', 'Kupon', 'Umur', 'Catatan Internal'], ';');
+            foreach ($orders as $o) {
+                fputcsv($out, [
+                    $o->id, $o->created_at->format('d/m/Y'), $o->created_at->format('H:i'),
+                    $o->buyer_name, $o->product->name ?? 'Produk', $o->qty, $o->final_price,
+                    PesananPenjual::hemat($o), PesananPenjual::labelSumber($o),
+                    StatusPesanan::labelPesanan($o), PesananPenjual::labelMetode($o->payment_method),
+                    $o->kupon_kode ?? '', PesananPenjual::umur($o), $o->seller_note ?? '',
+                ], ';');
+            }
+            fputcsv($out, ['', '', '', '', 'TOTAL ' . $orders->count() . ' pesanan', (int) $orders->sum('qty'),
+                (int) $orders->sum('final_price'), (int) $orders->sum(fn ($o) => PesananPenjual::hemat($o)), '', '', '', '', '', ''], ';');
+            fclose($out);
+        }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Cetak massal label kirim atau invoice PDF untuk pesanan terpilih milik toko. */
+    public function cetakPdf(Request $request)
+    {
+        $store = $this->tokoAktif();
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer'],
+            'jenis' => ['required', 'in:label,invoice'],
+        ], ['ids.required' => 'Pilih minimal satu pesanan untuk dicetak.']);
+        $orders = Order::where('store_id', $store->id)->whereIn('id', $data['ids'])
+            ->with(['product', 'user'])->orderBy('id')->get();
+        abort_if($orders->isEmpty(), 404);
+        $view = $data['jenis'] === 'label' ? 'pesanan.pdf-label' : 'pesanan.pdf-invoice';
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView($view, [
+            'store' => $store, 'orders' => $orders, 'dibuatPada' => now(),
+        ])->setPaper('a4', 'portrait');
+        return $pdf->download($data['jenis'] . '-pesanan-' . $store->slug . '-' . now()->format('Ymd-Hi') . '.pdf');
+    }
+
+    /** Saringan dari query, disanitasi server. */
+    private function saringDariRequest(Request $request): array
+    {
+        $status = $request->query('status');
+        $sumber = $request->query('sumber');
+        $dari = $this->tanggalAman($request->query('dari'));
+        $sampai = $this->tanggalAman($request->query('sampai'));
+        if ($dari && $sampai && $dari->gt($sampai)) [$dari, $sampai] = [$sampai, $dari];
+        $min = max(0, (int) $request->query('min', 0));
+        $max = max(0, (int) $request->query('max', 0));
+        if ($max > 0 && $min > $max) [$min, $max] = [$max, $min];
+        return [
+            'q' => trim((string) $request->query('q', '')),
+            'status' => array_key_exists((string) $status, self::LABEL) ? $status : null,
+            'sumber' => in_array($sumber, ['agent', 'human'], true) ? $sumber : null,
+            'dari' => $dari?->format('Y-m-d'),
+            'sampai' => $sampai?->format('Y-m-d'),
+            'min' => $min ?: null,
+            'max' => $max ?: null,
+        ];
+    }
+
+    private function tanggalAman($nilai): ?Carbon
+    {
+        if (! is_string($nilai) || trim($nilai) === '') return null;
+        try {
+            return Carbon::createFromFormat('Y-m-d', trim($nilai))->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function kueriSaring($store, array $s)
+    {
+        return $store->orders()
+            ->when($s['status'], fn ($q) => $q->where('status', $s['status']))
+            ->when($s['sumber'], fn ($q) => $q->where('source', $s['sumber']))
+            ->when($s['dari'], fn ($q) => $q->where('created_at', '>=', $s['dari'] . ' 00:00:00'))
+            ->when($s['sampai'], fn ($q) => $q->where('created_at', '<=', $s['sampai'] . ' 23:59:59'))
+            ->when($s['min'], fn ($q) => $q->where('final_price', '>=', $s['min']))
+            ->when($s['max'], fn ($q) => $q->where('final_price', '<=', $s['max']))
+            ->when($s['q'] !== '', function ($q) use ($s) {
+                $qari = $s['q'];
+                $nomor = ltrim($qari, '#');
+                $q->where(function ($w) use ($qari, $nomor) {
+                    $w->where('buyer_name', 'like', '%' . $qari . '%')
+                        ->orWhereHas('product', fn ($p) => $p->where('name', 'like', '%' . $qari . '%'));
+                    if (ctype_digit($nomor)) $w->orWhere('id', (int) $nomor);
+                });
+            });
+    }
+
+    /** Ringkasan atas dari data server toko sendiri. */
+    private function ringkasan($store): array
+    {
+        $hariIni = $store->orders()->whereIn('status', self::STATUS_OMZET)
+            ->whereBetween('created_at', [today()->startOfDay(), today()->endOfDay()]);
+        $tigaPuluh = $store->orders()->with('product')
+            ->whereNotIn('status', ['cancelled', 'waiting_approval'])
+            ->where('created_at', '>=', now()->subDays(30))->get();
+        $grafik = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $hari = today()->subDays($i);
+            $grafik[] = [
+                'label' => $hari->translatedFormat('D'),
+                'tanggal' => $hari->translatedFormat('d M'),
+                'omzet' => (int) $store->orders()->whereIn('status', self::STATUS_OMZET)
+                    ->whereBetween('created_at', [$hari->copy()->startOfDay(), $hari->copy()->endOfDay()])
+                    ->sum('final_price'),
+            ];
+        }
+        return [
+            'omzet_hari_ini' => (int) (clone $hariIni)->sum('final_price'),
+            'pesanan_hari_ini' => (int) (clone $hariIni)->count(),
+            'perlu_proses' => (int) $store->orders()
+                ->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed'])->count(),
+            'rata_rata' => $tigaPuluh->isEmpty() ? 0 : (int) round($tigaPuluh->avg('final_price')),
+            'hemat' => (int) $tigaPuluh->sum(fn ($o) => PesananPenjual::hemat($o)),
+            'grafik' => $grafik,
+            'grafik_maks' => max(1, collect($grafik)->max('omzet')),
+        ];
+    }
+
+    /** Hitung peringatan aktif di seluruh pesanan berjalan toko. */
+    private function peringatanToko($store): array
+    {
+        $aktif = $store->orders()->with('product')
+            ->whereNotIn('status', ['done', 'cancelled'])->latest()->limit(200)->get();
+        $hitung = ['macet' => 0, 'deal' => 0, 'stok' => 0];
+        $contoh = [];
+        foreach ($aktif as $o) {
+            foreach (PesananPenjual::peringatan($o) as $p) {
+                $hitung[$p['jenis']] = ($hitung[$p['jenis']] ?? 0) + 1;
+                if (count($contoh) < 5) $contoh[] = ['id' => $o->id, 'teks' => $p['teks']];
+            }
+        }
+        return ['hitung' => $hitung, 'total' => array_sum($hitung), 'contoh' => $contoh];
     }
 }

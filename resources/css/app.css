@@ -669,3 +669,12 @@ html.gelap .lp-page-ke{color:#b9c8e2}
 .konsol-shell :focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 .konsol-isi input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.konsol-isi select{min-height:42px}
 @media(prefers-reduced-motion:reduce){.konsol-sidebar,.konsol-menu,.konsol-chevron{transition:none}.konsol-submenu{animation:none}}
+
+/* Halaman Pesanan penjual: laci detail geser kanan, saringan pill geser,
+   kartu ringkas. Mode gelap memakai token yang sama dengan kartu lain. */
+#laci-detail-pesanan{will-change:transform}
+html.gelap #laci-detail-pesanan{background:linear-gradient(180deg,#101c36,#0b1428)}
+nav[aria-label="Saringan status pesanan"]{scrollbar-width:none;-webkit-overflow-scrolling:touch}
+nav[aria-label="Saringan status pesanan"]::-webkit-scrollbar{display:none}
+.pilih-pesanan{cursor:pointer}
+@media(prefers-reduced-motion:reduce){#laci-detail-pesanan{transition:none}}

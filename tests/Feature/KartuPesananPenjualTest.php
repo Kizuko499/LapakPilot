@@ -19,14 +19,17 @@ class KartuPesananPenjualTest extends TestCase
         $order->update(['status' => 'packed']);
 
         $this->post('/konsol/login/demo')->assertRedirect('/konsol');
+        // Halaman Pesanan memakai kartu ringkas satu baris info penting,
+        // linimasa penuh hanya di detail geser kanan dan Ringkasan.
         $this->get('/pesanan')->assertOk()
-            ->assertSee('Status Pesanan')
-            ->assertSee('Order ID #'.$order->id)
+            ->assertSee('#'.$order->id)
             ->assertSee($order->buyer_name)
             ->assertSee('Dikemas')
             ->assertSee('50%')
-            ->assertSee('Pesanan sedang dikemas')
-            ->assertSee('Tandai Dikirim');
+            ->assertSee('Tandai Dikirim')
+            ->assertSee('Detail pesanan #'.$order->id);
+        $this->get('/pesanan/'.$order->id.'/detail')->assertOk()
+            ->assertSee('Linimasa status pesanan');
         $this->get('/konsol')->assertOk()->assertSee('Status Pesanan')->assertSee('Order ID #');
     }
 }

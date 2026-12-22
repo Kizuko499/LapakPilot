@@ -129,7 +129,10 @@ class FiturBaruTest extends TestCase
             ->assertSee('Berikutnya:', false)
             ->assertSee('Selesai');
         $this->sebagaiPenjualDemo();
-        $this->get('/pesanan')->assertOk()->assertSee('Linimasa status pesanan', false);
+        // Daftar penjual kartu ringkas, linimasa penuh di detail geser kanan.
+        $this->get('/pesanan')->assertOk()->assertSee('Progres pesanan', false);
+        $pesananToko = Order::where('store_id', Store::firstOrFail()->id)->latest('id')->firstOrFail();
+        $this->get('/pesanan/' . $pesananToko->id . '/detail')->assertOk()->assertSee('Linimasa status pesanan', false);
         $this->assertSame('Selesai', \App\Support\StatusPesanan::label('done'));
         $this->assertSame(4, \App\Support\StatusPesanan::indeks('done'));
         $this->assertSame(-1, \App\Support\StatusPesanan::indeks('cancelled'));

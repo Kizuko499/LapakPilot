@@ -60,7 +60,12 @@ Route::middleware('penjual')->group(function () {
     Route::post('/margin/audit', [MarginController::class, 'audit']);
     Route::post('/katalog/{product}/rapikan', [ProductController::class, 'rapikan']);
     Route::get('/pesanan', [OrderAdminController::class, 'index']);
+    Route::get('/pesanan/ekspor.csv', [OrderAdminController::class, 'eksporCsv']);
+    Route::post('/pesanan/bulk-status', [OrderAdminController::class, 'bulkStatus']);
+    Route::post('/pesanan/cetak', [OrderAdminController::class, 'cetakPdf']);
+    Route::get('/pesanan/{order}/detail', [OrderAdminController::class, 'detail']);
     Route::post('/pesanan/{order}/status', [OrderAdminController::class, 'updateStatus']);
+    Route::post('/pesanan/{order}/catatan', [OrderAdminController::class, 'catatan']);
     Route::get('/pemasok', [SupplierController::class, 'index']);
     Route::get('/pemasok/baru', [SupplierController::class, 'create']);
     Route::post('/pemasok', [SupplierController::class, 'store']);

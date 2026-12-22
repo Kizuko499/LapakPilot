@@ -129,6 +129,52 @@ class SambunganService {
         return ['ok' => true, 'pesan' => ($uji ? 'Pesan uji terkirim ke ' : 'Pesan terkirim ke ') . ucfirst($s->channel) . '.'];
     }
 
+    /**
+     * Kabar perubahan status pesanan ke Telegram, Discord, dan Email sesuai
+     * saklar pemilik. Fondasi jujur: kanal yang belum terhubung atau pengirim
+     * email yang belum aktif dilaporkan belum terkirim, tidak pernah diklaim
+     * terkirim. Saklar mati berarti dilewati tanpa jurnal.
+     * @return array<int, array{channel:string, ok:bool, pesan:string}>
+     */
+    public function notifikasiPesanan(Store $store, Order $order, string $peristiwa): array {
+        $teks = 'Pesanan #' . $order->id . ' ' . $store->name . ': ' . $peristiwa
+            . '. Pembeli ' . $order->buyer_name . ', ' . ($order->product->name ?? 'Produk')
+            . ' x' . $order->qty . ', total Rp' . number_format($order->final_price, 0, ',', '.')
+            . '. Kelola di ' . url('/pesanan?detail=' . $order->id);
+        $hasil = [];
+        foreach (['telegram', 'discord', 'email'] as $channel) {
+            $s = $this->satu($store, $channel);
+            if (! $s->notifikasi_aktif || ! $s->saklar('jenis_pesanan', true)) continue;
+            if ($channel === 'email' && ! $this->pengirimEmailAktif()) {
+                // kirim() mencatat jurnal fondasi persiapan dan menolak klaim terkirim.
+                $r = $this->kirim($s, $teks);
+                $hasil[] = ['channel' => $channel, 'ok' => false, 'pesan' => $r['pesan']];
+                continue;
+            }
+            if ($s->status !== 'terhubung') {
+                $pesan = ucfirst($channel) . ' belum terhubung, kabar pesanan belum terkirim ke sana.';
+                $this->jurnal($s, 'notifikasi', 'ditahan', $pesan, ['order_id' => $order->id]);
+                $hasil[] = ['channel' => $channel, 'ok' => false, 'pesan' => $pesan];
+                continue;
+            }
+            $r = $this->kirim($s, $teks);
+            $hasil[] = ['channel' => $channel, 'ok' => (bool) $r['ok'], 'pesan' => $r['pesan']];
+        }
+        return $hasil;
+    }
+
+    /** Ringkasan jujur hasil notifikasi untuk pesan kilat penjual. */
+    public static function ringkasanNotifikasi(array $hasil): ?string {
+        if ($hasil === []) return null;
+        $terkirim = collect($hasil)->where('ok', true)->pluck('channel')
+            ->map(fn ($c) => ucfirst($c))->implode(', ');
+        $belum = collect($hasil)->where('ok', false)->pluck('pesan')->implode(' ');
+        $bagian = [];
+        if ($terkirim !== '') $bagian[] = 'Kabar terkirim ke ' . $terkirim . '.';
+        if ($belum !== '') $bagian[] = $belum;
+        return implode(' ', $bagian);
+    }
+
     public function pengirimEmailAktif(): bool {
         $mailer = (string) config('mail.default', 'log');
         if (in_array($mailer, ['', 'log', 'array'], true)) return false;

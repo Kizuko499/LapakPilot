@@ -23,7 +23,7 @@ class KelengkapanTest extends TestCase
     public function test_penjual_memajukan_status_dan_pembeli_melihat_labelnya(): void
     {
         $order = Order::where('status', 'created')->firstOrFail();
-        $this->get('/pesanan')->assertOk()->assertSee('Pesanan masuk');
+        $this->get('/pesanan')->assertOk()->assertSee('Semua pesanan toko');
         $this->post('/pesanan/' . $order->id . '/status', ['status' => 'paid']);
         $this->post('/pesanan/' . $order->id . '/status', ['status' => 'packed']);
         $this->post('/pesanan/' . $order->id . '/status', ['status' => 'shipped']);
