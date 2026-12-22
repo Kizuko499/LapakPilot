@@ -1035,3 +1035,39 @@ html:not(.gelap) .konsol-tombol-ikon{background:rgb(29 78 216/.08);color:#1d4ed8
  html.sidebar-konsol-terbuka .konsol-tutup-x{display:none}
  html.sidebar-konsol-terbuka .konsol-tutup-hamburger{display:block}
 }
+
+/* Catatan penjual dan Chat Agen */
+.isi-catatan { line-height: 1.65; overflow-wrap: anywhere; }
+.isi-catatan h1 { font-size: 1.6rem; font-weight: 700; margin: .6em 0 .4em; }
+.isi-catatan h2 { font-size: 1.25rem; font-weight: 700; margin: .8em 0 .35em; }
+.isi-catatan h3 { font-size: 1.05rem; font-weight: 700; margin: .7em 0 .3em; }
+.isi-catatan p { margin: .45em 0; }
+.isi-catatan ul, .isi-catatan ol { margin: .45em 0 .45em 1.3em; }
+.isi-catatan ul { list-style: disc; } .isi-catatan ol { list-style: decimal; }
+.isi-catatan blockquote { border-left: 3px solid #7DD3FC; padding-left: .8em; margin: .6em 0; opacity: .85; }
+.isi-catatan code { background: rgba(125,211,252,.18); padding: .1em .35em; border-radius: .35em; font-size: .9em; }
+.isi-catatan table { width: 100%; border-collapse: collapse; margin: .7em 0; font-size: .92em; display: block; overflow-x: auto; }
+.isi-catatan th, .isi-catatan td { border: 1px solid #cbd5e1; padding: .45em .6em; text-align: left; min-width: 5em; }
+.isi-catatan th { background: rgba(125,211,252,.16); font-weight: 700; }
+html.gelap .isi-catatan th, html.gelap .isi-catatan td { border-color: var(--gelap-garis); }
+.isi-catatan img { max-width: 100%; border-radius: .8rem; margin: .5em 0; }
+.isi-catatan a { color: #1D4ED8; text-decoration: underline; }
+html.gelap .isi-catatan a { color: #7DD3FC; }
+.editor-catatan { min-height: 22rem; outline: none; }
+.editor-catatan:focus { box-shadow: 0 0 0 2px #7DD3FC inset; }
+.blok-grafik { margin: .8em 0; padding: 1em; border: 1px solid rgba(125,211,252,.45); border-radius: 1rem; }
+.blok-grafik figcaption { font-weight: 700; margin-bottom: .7em; }
+.grafik-baris, .funnel-baris { display: grid; grid-template-columns: minmax(4.5rem,9rem) 1fr auto; gap: .6rem; align-items: center; margin: .35rem 0; font-size: .85rem; }
+.grafik-jalur, .funnel-jalur { height: 1rem; border-radius: 999px; background: rgba(125,211,252,.18); overflow: hidden; }
+.funnel-jalur { height: 1.5rem; border-radius: .4rem; }
+.grafik-isi, .funnel-isi { height: 100%; border-radius: inherit; }
+.grafik-svg { width: 100%; height: auto; }
+.grafik-bulat { max-width: 15rem; margin: 0 auto; display: block; }
+.grafik-legenda-baris { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin-top: .6rem; font-size: .82rem; }
+.grafik-legenda i { display: inline-block; width: .7rem; height: .7rem; border-radius: .2rem; margin-right: .3rem; }
+.blok-toko { margin: .8em 0; padding: 1em; border-radius: 1rem; background: linear-gradient(135deg, rgba(125,211,252,.28), rgba(29,78,216,.14)); display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; align-items: center; }
+.blok-toko span { font-size: .8rem; font-weight: 600; }
+.blok-toko strong { font-size: 1.35rem; }
+.tombol-alat { padding: .35rem .6rem; border-radius: .6rem; font-size: .8rem; font-weight: 600; border: 1px solid #cbd5e1; background: transparent; cursor: pointer; }
+.tombol-alat:hover { background: rgba(125,211,252,.22); }
+html.gelap .tombol-alat { border-color: var(--gelap-garis); color: var(--gelap-teks); }

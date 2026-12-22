@@ -121,8 +121,9 @@ class KotakMasukPenjualTest extends TestCase {
         $this->post('/kotak-masuk/bulk', ['ids' => [$a->id, $b->id], 'aksi' => 'spam'])->assertRedirect();
         $this->assertNotNull($a->fresh()->spam_at);
         $this->assertNotNull($b->fresh()->spam_at);
-        $this->get('/kotak-masuk?folder=spam')->assertOk()->assertSee('Chat A')->assertSee('Chat B');
-        $this->get('/kotak-masuk?folder=aktif')->assertOk()->assertDontSee('Chat A');
+        // Label sidebar Chat Agen memuat substring Chat A, jadi cek aria-label baris chatnya.
+        $this->get('/kotak-masuk?folder=spam')->assertOk()->assertSee('Pilih chat Chat A')->assertSee('Pilih chat Chat B');
+        $this->get('/kotak-masuk?folder=aktif')->assertOk()->assertDontSee('Pilih chat Chat A');
 
         $this->post('/kotak-masuk/bulk', ['ids' => [$a->id, $b->id], 'aksi' => 'pulihkan'])->assertRedirect();
         $this->post('/kotak-masuk/' . $b->id . '/aksi', ['aksi' => 'arsip'])->assertRedirect();

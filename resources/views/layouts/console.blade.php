@@ -22,6 +22,8 @@
         'agen' => '<path d="M12 3l7 2.8V11c0 4.2-2.9 7-7 9-4.1-2-7-4.8-7-9V5.8z"/>',
         'sambungan' => '<path d="M9 7H7a4 4 0 000 8h2"/><path d="M15 7h2a4 4 0 010 8h-2"/><path d="M8 12h8"/>',
         'kotak' => '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21l3.5-4"/>',
+        'catatan' => '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h6M9 16h6"/>',
+        'chatagen' => '<rect x="4" y="7" width="16" height="11" rx="3"/><path d="M12 7V4M8.5 12.5h.01M15.5 12.5h.01"/><path d="M9.5 15.5h5"/>',
         'bantuan' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.8h.01"/>',
     ];
     $ikonAnak = [
@@ -76,6 +78,8 @@
             ['Pagar harga dan jam kerja', '/pagar'], ['Asisten Pemilik', '/asisten'],
             ['Statistik Agen', '/statistik-agen'], ['Audit Margin', '/margin'], ['Pemasok', '/pemasok'],
         ]],
+        ['label' => 'Catatan', 'url' => '/catatan', 'ikon' => 'catatan', 'aktif' => request()->is('catatan*')],
+        ['label' => 'Chat Agen', 'url' => '/chat-agen', 'ikon' => 'chatagen', 'aktif' => request()->is('chat-agen*')],
         ['label' => 'Sambungan', 'url' => '/sambungan', 'ikon' => 'sambungan', 'aktif' => request()->is('sambungan*')],
         ['label' => 'Kotak Masuk', 'url' => '/kotak-masuk', 'ikon' => 'kotak', 'badge' => $lencana['kotak'] ?? 0, 'aktif' => request()->is('kotak-masuk*')],
         ['label' => 'Cara Pakai', 'url' => '/cara-pakai', 'ikon' => 'bantuan', 'aktif' => request()->is('cara-pakai')],
@@ -90,6 +94,8 @@
         $segmen === 'ulasan' => 'Ulasan Pembeli',
         in_array($segmen, ['rekap', 'digest'], true) => 'Rekap',
         in_array($segmen, ['pagar', 'asisten', 'statistik-agen', 'margin', 'pemasok'], true) => 'Pengaturan Agen',
+        $segmen === 'catatan' => 'Catatan',
+        $segmen === 'chat-agen' => 'Chat Agen',
         $segmen === 'sambungan' => 'Sambungan',
         $segmen === 'kotak-masuk' => 'Kotak Masuk',
         $segmen === 'cara-pakai' => 'Cara Pakai',
