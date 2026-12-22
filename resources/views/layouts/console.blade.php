@@ -78,7 +78,7 @@
             ['Statistik Agen', '/statistik-agen'], ['Audit Margin', '/margin'], ['Pemasok', '/pemasok'],
         ]],
         ['label' => 'Sambungan', 'url' => '/sambungan', 'ikon' => 'sambungan', 'aktif' => request()->is('sambungan*')],
-        ['label' => 'Kotak Masuk', 'url' => '/kotak-masuk', 'ikon' => 'kotak', 'aktif' => request()->is('kotak-masuk*')],
+        ['label' => 'Kotak Masuk', 'url' => '/kotak-masuk', 'ikon' => 'kotak', 'badge' => $lencana['kotak'] ?? 0, 'aktif' => request()->is('kotak-masuk*')],
         ['label' => 'Cara Pakai', 'url' => '/cara-pakai', 'ikon' => 'bantuan', 'aktif' => request()->is('cara-pakai')],
     ];
     $gelap = (session('preferensi.mode_tampilan') ?? auth()->user()?->preferences['mode_tampilan'] ?? 'terang') === 'gelap';

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Approval;
+use App\Models\Conversation;
 use App\Models\NegoLanjutan;
 use App\Models\Order;
 use App\Models\Review;
@@ -39,6 +40,14 @@ class AppServiceProvider extends ServiceProvider
                 'nego' => NegoLanjutan::where('store_id', $toko->id)->where('status', 'pending')->count(),
                 'ulasan' => Review::whereNull('balasan_toko')->whereNull('disembunyikan_pada')->whereHas('product', fn ($q) => $q->where('store_id', $toko->id))->count(),
                 'stok' => $toko->products()->where('is_active', true)->where('stock', '<=', 3)->count(),
+                'kotak' => \Illuminate\Support\Facades\Schema::hasColumn('conversations', 'seller_last_read_message_id')
+                    ? Conversation::where('store_id', $toko->id)->whereNull('archived_at')->whereNull('spam_at')
+                        ->where('is_simulation', false)
+                        ->whereExists(fn ($x) => $x->selectRaw('1')->from('messages')
+                            ->whereColumn('messages.conversation_id', 'conversations.id')
+                            ->where('messages.sender', 'buyer')
+                            ->whereRaw('messages.id > COALESCE(conversations.seller_last_read_message_id, 0)'))->count()
+                    : 0,
             ] : []);
         });
     }

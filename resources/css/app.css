@@ -760,3 +760,135 @@ html.gelap .lp-stat-mini dd{color:#f2f6ff}
   .lp-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lp-media-aksi button{font-size:10.5px;padding:6px 2px}
 }
+
+/* Kotak Masuk penjual: tiga kolom desktop, panel bergantian di HP. */
+.lp-kotak-stat{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.lp-kotak-stat .lp-stat-mini{padding:10px 12px;background:#fff;border:1px solid #e2e8f0}
+html.gelap .lp-kotak-stat .lp-stat-mini{background:#101c31;border-color:#24365a}
+.lp-kotak-folder{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+.lp-kotak-folder a{border:1px solid #dbeafe;background:#fff;color:#1e40af;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700}
+.lp-kotak-folder a span{opacity:.65;font-weight:800}
+.lp-kotak-folder a.aktif{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.lp-kotak-jatuh-tempo{align-self:center;font-size:12px;font-weight:800;color:#1e40af}
+.lp-kotak-grid{display:grid;grid-template-columns:302px minmax(0,1fr) 292px;gap:12px;align-items:start}
+.lp-kotak-panel{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:16px;box-shadow:0 1px 3px rgb(23 37 84/.05);min-width:0}
+.lp-kotak-daftar{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}
+.lp-kotak-konteks{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;display:grid;gap:12px}
+.lp-kotak-input{border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;font-size:13px;background:#fff;color:#1e293b;min-width:0}
+.lp-kotak-saring{display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid #e2e8f0}
+.lp-kotak-bulk{display:flex;gap:6px;align-items:center;padding:10px 0}
+.lp-kotak-list{display:grid;gap:8px}
+.lp-kotak-item{display:flex;gap:8px;align-items:flex-start;border:1px solid #e2e8f0;border-radius:14px;padding:11px}
+.lp-kotak-item:hover{border-color:#7dd3fc}
+.lp-kotak-item.terpilih{border-color:#1d4ed8;background:#eff6ff}
+.lp-kotak-item.belum{box-shadow:inset 3px 0 0 #1d4ed8}
+.lp-kotak-centang{margin-top:4px;accent-color:#1d4ed8}
+.lp-kotak-avatar{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;border-radius:12px;background:#dbeafe;color:#1e40af;font-weight:800;font-size:14px}
+.lp-kotak-badge{background:#1d4ed8;color:#fff;border-radius:999px;padding:1px 7px;font-size:10px;font-weight:800;white-space:nowrap}
+.lp-kotak-chip{display:inline-flex;align-items:center;border-radius:999px;background:#f1f5f9;color:#475569;font-size:10.5px;font-weight:700;padding:2.5px 8px;white-space:nowrap}
+.lp-kotak-chip.prio-tinggi{background:#172554;color:#fff}
+.lp-kotak-chip.prio-sedang{background:#dbeafe;color:#1e40af}
+.lp-kotak-chip.prio-rendah{background:rgb(74 222 128/.22);color:#15803d}
+.lp-kotak-chip.simulasi{background:#172554;color:#7dd3fc;letter-spacing:.04em}
+.lp-kotak-tombol-utama{background:#1d4ed8;color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:800}
+.lp-kotak-tombol-utama:hover{background:#1e40af}
+.lp-kotak-tombol-garis{border:1px solid #1d4ed8;color:#1e40af;border-radius:999px;padding:7px 15px;font-size:13px;font-weight:800;background:#fff}
+.lp-kotak-tombol-garis:hover{background:#eff6ff}
+.lp-kotak-tombol-sekunder{border:1px solid #bfdbfe;color:#1e40af;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:800;background:#eff6ff;width:100%}
+.lp-kotak-tombol-kecil{background:#1d4ed8;color:#fff;border-radius:999px;padding:6px 13px;font-size:12px;font-weight:800;white-space:nowrap}
+.lp-kotak-nav-hp{display:none}
+.lp-kotak-kepala{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;margin-bottom:12px}
+.lp-kotak-banner-simulasi{border:1px dashed #1d4ed8;background:#eff6ff;color:#1e40af;border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:700;margin-bottom:12px}
+.lp-kotak-hasil-simulasi{border:1px solid #7dd3fc;background:#f0f9ff;border-radius:14px;padding:12px;margin-bottom:12px}
+.lp-kotak-aksi-menu{margin-left:auto;position:relative}
+.lp-kotak-aksi-menu summary{cursor:pointer;list-style:none;border:1px solid #cbd5e1;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;color:#334155;background:#fff}
+.lp-kotak-aksi-isi{position:absolute;right:0;z-index:20;width:270px;margin-top:6px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 16px 40px rgb(23 37 84/.16);padding:10px;display:grid;gap:4px}
+.lp-kotak-aksi-isi button{width:100%;text-align:left;border-radius:9px;padding:8px 10px;font-size:12.5px;font-weight:700;color:#1e40af}
+.lp-kotak-aksi-isi button:hover{background:#eff6ff}
+.lp-kotak-pengingat-form{display:grid;gap:6px;border-top:1px solid #e2e8f0;padding-top:8px;margin-top:4px}
+.lp-kotak-ringkasan{border:1px solid #bfdbfe;background:#f6f8fa;border-radius:14px;padding:12px;margin:14px 0}
+.lp-kotak-pesan{display:grid;gap:10px;max-height:520px;overflow:auto;padding:4px 2px}
+.lp-kotak-gelembung{max-width:min(78%,520px);border-radius:16px;padding:10px 13px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+.lp-kotak-gelembung.buyer{background:#f1f5f9;color:#1e293b;border-bottom-left-radius:5px}
+.lp-kotak-gelembung.agent{background:rgb(125 211 252/.25);color:#172554;border-bottom-right-radius:5px}
+.lp-kotak-gelembung.owner{background:#1e40af;color:#fff;border-bottom-right-radius:5px}
+.lp-kotak-kartu-pesan{justify-self:center;max-width:92%;border:1px solid #7dd3fc;background:#f0f9ff;color:#172554;border-radius:14px;padding:10px 13px;font-size:13px;text-align:center;overflow-wrap:anywhere}
+.lp-kotak-kartu-aksi{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid #e2e8f0;margin-top:14px;padding-top:12px}
+.lp-kotak-kartu-aksi button{border:1px solid #7dd3fc;color:#1e40af;background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800}
+.lp-kotak-kartu-aksi button:hover:not(:disabled){background:#eff6ff}
+.lp-kotak-kartu-aksi button:disabled{opacity:.45}
+.lp-kotak-balas{border:1px solid rgb(125 211 252/.6);background:#f6f8fa;border-radius:16px;padding:14px;margin-top:14px}
+.lp-kotak-usulan{border:1px solid #bfdbfe;background:#fff;border-radius:12px;padding:11px;margin-top:10px}
+.lp-kotak-chip-tombol{border:1px solid #7dd3fc;background:#fff;color:#1e40af;border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:700}
+.lp-kotak-chip-tombol:hover{background:#eff6ff}
+.lp-kotak-chip-tersimpan{display:inline-flex;align-items:center;gap:2px;border:1px solid #1d4ed8;background:#eff6ff;color:#1e40af;border-radius:999px;padding:4px 6px 4px 11px;font-size:11.5px;font-weight:700}
+.lp-kotak-simulasi-pesan{border:1px dashed #cbd5e1;border-radius:14px;padding:11px;margin-top:12px}
+.lp-kotak-simulasi-pesan summary{cursor:pointer;font-size:12px;font-weight:800;color:#475569}
+.lp-kotak-blok{border:1px solid #e2e8f0;border-radius:14px;padding:13px;min-width:0;overflow:hidden}
+.lp-kotak-konteks .lp-kotak-chip{white-space:normal;text-align:left}
+.lp-kotak-baris>span:first-child{min-width:0;flex:1}
+.lp-kotak-blok h2{font-size:13px;font-weight:800;color:#1e40af;margin-bottom:7px}
+.lp-kotak-baris{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #f1f5f9}
+.lp-kotak-baris:first-of-type{border-top:0}
+.lp-kotak-tautan{display:inline-block;margin-top:6px;font-size:12px;font-weight:800;color:#1d4ed8}
+.lp-kotak-tautan:hover{text-decoration:underline}
+.lp-kotak-sambungan{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid #f1f5f9;border-radius:11px;padding:8px 10px}
+.lp-kotak-saklar{border-radius:999px;padding:4px 11px;font-size:11px;font-weight:800;background:#f1f5f9;color:#64748b;white-space:nowrap}
+.lp-kotak-saklar.aktif{background:rgb(74 222 128/.25);color:#15803d}
+.lp-kotak-log{border:1px solid #f1f5f9;border-radius:11px;padding:8px 10px}
+html.gelap .lp-kotak-folder a{background:#16233f;border-color:#24365a;color:#7dd3fc}
+html.gelap .lp-kotak-folder a.aktif{background:#1d4ed8;color:#fff}
+html.gelap .lp-kotak-jatuh-tempo{color:#7dd3fc}
+html.gelap .lp-kotak-panel{background:linear-gradient(165deg,#1b2b4d,#16233f 55%,#121e36);border-color:rgb(125 211 252/.16)}
+html.gelap .lp-kotak-input{background:#0d1730;border-color:#24365a;color:#f2f6ff}
+html.gelap .lp-kotak-saring,html.gelap .lp-kotak-kepala,html.gelap .lp-kotak-kartu-aksi{border-color:#24365a}
+html.gelap .lp-kotak-item{border-color:#24365a}
+html.gelap .lp-kotak-item.terpilih{background:#1d2e4e;border-color:#7dd3fc}
+html.gelap .lp-kotak-avatar{background:#1e3a6e;color:#7dd3fc}
+html.gelap .lp-kotak-chip{background:#1d2e4e;color:#b9c8e2}
+html.gelap .lp-kotak-chip.prio-tinggi{background:#7dd3fc;color:#172554}
+html.gelap .lp-kotak-chip.prio-sedang{background:#1e3a6e;color:#7dd3fc}
+html.gelap .lp-kotak-chip.prio-rendah{background:rgb(74 222 128/.16);color:#4ade80}
+html.gelap .lp-kotak-tombol-garis,html.gelap .lp-kotak-chip-tombol,html.gelap .lp-kotak-kartu-aksi button{background:#101c31;color:#7dd3fc;border-color:#2a4a7f}
+html.gelap .lp-kotak-tombol-sekunder{background:#101c31;color:#7dd3fc;border-color:#2a4a7f}
+html.gelap .lp-kotak-aksi-menu summary{background:#101c31;color:#b9c8e2;border-color:#24365a}
+html.gelap .lp-kotak-aksi-isi{background:#16233f;border-color:#24365a}
+html.gelap .lp-kotak-aksi-isi button{color:#7dd3fc}
+html.gelap .lp-kotak-aksi-isi button:hover{background:#1d2e4e}
+html.gelap .lp-kotak-banner-simulasi,html.gelap .lp-kotak-hasil-simulasi,html.gelap .lp-kotak-kartu-pesan{background:#101c31;color:#b9c8e2;border-color:#2a4a7f}
+html.gelap .lp-kotak-ringkasan,html.gelap .lp-kotak-balas{background:#101c31;border-color:#24365a}
+html.gelap .lp-kotak-usulan{background:#16233f;border-color:#24365a}
+html.gelap .lp-kotak-gelembung.buyer{background:#1d2e4e;color:#f2f6ff}
+html.gelap .lp-kotak-gelembung.agent{background:rgb(125 211 252/.18);color:#e9effa}
+html.gelap .lp-kotak-blok,html.gelap .lp-kotak-sambungan,html.gelap .lp-kotak-log{border-color:#24365a}
+html.gelap .lp-kotak-blok h2,html.gelap .lp-kotak-tautan{color:#7dd3fc}
+html.gelap .lp-kotak-baris{border-color:#1d2e4e}
+html.gelap .lp-kotak-chip-tersimpan{background:#1d2e4e;color:#7dd3fc;border-color:#2a4a7f}
+html.gelap .lp-kotak-simulasi-pesan{border-color:#24365a}
+@media(max-width:1399px){
+  .lp-kotak-grid{grid-template-columns:300px minmax(0,1fr)}
+  .lp-kotak-konteks{grid-column:1/-1;position:static;max-height:none;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .lp-kotak-stat{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .lp-kotak-grid{grid-template-columns:minmax(0,1fr)}
+  .lp-kotak-daftar,.lp-kotak-konteks{position:static;max-height:none}
+  .lp-kotak[data-panel="daftar"] .lp-kotak-chat,.lp-kotak[data-panel="daftar"] .lp-kotak-konteks{display:none}
+  .lp-kotak[data-panel="chat"] .lp-kotak-daftar{display:none}
+  .lp-kotak-nav-hp{display:flex;gap:6px;margin-bottom:12px}
+  .lp-kotak-nav-hp a,.lp-kotak-nav-hp span{flex:1;text-align:center;border:1px solid #dbeafe;border-radius:999px;padding:7px 4px;font-size:12px;font-weight:800;color:#1e40af;background:#fff}
+  .lp-kotak-nav-hp span.aktif{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+  html.gelap .lp-kotak-nav-hp a{background:#101c31;color:#7dd3fc;border-color:#24365a}
+  .lp-kotak-stat{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .lp-kotak-stat .lp-stat-mini{padding:8px}
+  .lp-kotak-stat .lp-stat-mini dt{font-size:9px}
+  .lp-kotak-stat .lp-stat-mini dd{font-size:12px}
+  .lp-kotak-panel{padding:13px;border-radius:16px}
+  .lp-kotak-gelembung{max-width:88%}
+  .lp-kotak-aksi-menu{margin-left:0}
+  .lp-kotak-aksi-isi{left:0;right:auto;width:min(270px,86vw)}
+  .lp-kotak-folder{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .lp-kotak-folder a{white-space:nowrap}
+}
+
+html.gelap .lp-kotak-kepala{background:transparent}
