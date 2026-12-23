@@ -1070,6 +1070,7 @@ html.gelap .isi-catatan a { color: #7DD3FC; }
 .blok-toko strong { font-size: 1.35rem; }
 .tombol-alat { padding: .35rem .6rem; border-radius: .6rem; font-size: .8rem; font-weight: 600; border: 1px solid #cbd5e1; background: transparent; cursor: pointer; }
 .tombol-alat:hover { background: rgba(125,211,252,.22); }
+.tombol-dokumen { display: inline-flex; align-items: center; gap: .35rem; padding-block: .2rem; }
 html.gelap .tombol-alat { border-color: var(--gelap-garis); color: var(--gelap-teks); }
 
 /* Agen melayang: tombol bundaran 56px maskot chibi di kanan bawah semua
@@ -1170,6 +1171,10 @@ html.gelap .tombol-alat { border-color: var(--gelap-garis); color: var(--gelap-t
     flex: none; min-width: 46px; text-align: center; padding: 9px 6px; border-radius: 10px;
     background: #172554; color: #7dd3fc; font-size: .72rem; font-weight: 900; letter-spacing: .05em;
 }
+.ikon-dokumen { flex: none; width: 30px; height: 43px; object-fit: contain; }
+.kartu-berkas-ikon-gambar { flex: none; width: 42px; height: 60px; object-fit: contain; filter: drop-shadow(0 5px 8px rgb(23 37 84 / .18)); }
+.ikon-dokumen-kecil { flex: none; width: 22px; height: 31px; object-fit: contain; }
+.ikon-dokumen-lampiran { width: 56px; height: 80px; object-fit: contain; filter: drop-shadow(0 8px 12px rgb(23 37 84 / .18)); }
 .kartu-berkas-unduh {
     flex: none; border-radius: 999px; padding: 8px 13px; background: #1d4ed8; color: #fff !important;
     font-size: .8rem; font-weight: 800; text-decoration: none; white-space: nowrap;
@@ -1364,3 +1369,97 @@ details[data-accordion][open]>summary .lp-chevron{transform:rotate(180deg)}
   details[data-accordion]>summary .lp-chevron,.lp-crossfade-keluar{transition:none!important}
   .lp-roda{scroll-behavior:auto}
 }
+
+/* Panel agen daftar chat persisten + Rekap ringkas anti slop */
+.panel-agen-aksi{flex:none;border:1px solid rgb(255 255 255/.35);background:rgb(255 255 255/.08);color:#fff;border-radius:999px;padding:7px 11px;font-size:.78rem;font-weight:800;cursor:pointer}
+.panel-agen-aksi:hover,.panel-agen-aksi[aria-expanded="true"]{background:#fff;color:#172554}
+.panel-agen-aksi-ikon{width:34px;height:34px;padding:0;font-size:20px;line-height:1}
+.panel-agen-daftar{position:absolute;inset:70px 12px 12px;z-index:5;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid #dbeafe;border-radius:18px;background:#fff;color:#1e293b;box-shadow:0 22px 50px rgb(23 37 84/.28)}
+.panel-agen-daftar[hidden]{display:none}
+.panel-agen-daftar-kepala{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.panel-agen-daftar-tutup{width:34px;height:34px;border:1px solid #e2e8f0;border-radius:999px;background:#f8fafc;font-size:20px;cursor:pointer}
+#cari-panel-agen{width:100%;border:1px solid #cbd5e1;border-radius:999px;padding:10px 14px;background:#f8fafc;color:#1e293b}
+#cari-panel-agen:focus{outline:2px solid #7dd3fc;border-color:#1d4ed8;background:#fff}
+.panel-agen-daftar-isi{overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:2px}
+.panel-agen-daftar-kosong{padding:18px 8px;text-align:center;color:#64748b;font-size:.88rem}
+.panel-agen-chat-item{display:flex;align-items:center;gap:4px;border-radius:14px;padding:4px}
+.panel-agen-chat-item:hover{background:#eff6ff}
+.panel-agen-chat-item.aktif{background:#dbeafe}
+.panel-agen-chat-item.arsip{opacity:.55}
+.panel-agen-chat-buka{flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:8px 9px;cursor:pointer;color:inherit}
+.panel-agen-chat-judul{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;font-weight:700}
+.panel-agen-chat-meta{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;color:#64748b;margin-top:2px}
+.panel-agen-chat-menu{position:relative;flex:none}
+.panel-agen-chat-menu summary{list-style:none;cursor:pointer;border-radius:999px;padding:6px 8px;color:#64748b}
+.panel-agen-chat-menu summary::-webkit-details-marker{display:none}
+.panel-agen-chat-aksi{position:absolute;right:0;top:34px;z-index:8;width:164px;padding:5px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;box-shadow:0 16px 36px rgb(15 23 42/.2)}
+.panel-agen-chat-aksi button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:9px;padding:8px 10px;cursor:pointer;color:#334155;font-size:.86rem}
+.panel-agen-chat-aksi button:hover{background:#eff6ff}
+.panel-agen-pesan-wrap{display:flex;flex-direction:column;gap:12px}
+html.gelap .panel-agen-daftar{background:#121f38;border-color:#2a3f66;color:#e9effa}
+html.gelap .panel-agen-daftar-tutup{background:#16233c;border-color:#2a3f66;color:#e9effa}
+html.gelap #cari-panel-agen{background:#101c31;border-color:#2a3f66;color:#e9effa}
+html.gelap .panel-agen-chat-item:hover{background:#16233c}
+html.gelap .panel-agen-chat-item.aktif{background:#1e3a5f}
+html.gelap .panel-agen-chat-meta{color:#94a3b8}
+html.gelap .panel-agen-chat-aksi{background:#16233c;border-color:#2a3f66}
+html.gelap .panel-agen-chat-aksi button{color:#dbeafe}
+html.gelap .panel-agen-chat-aksi button:hover{background:#1e3a5f}
+@media(max-width:480px){.panel-agen-kepala{gap:8px;padding:12px}.panel-agen-avatar{width:40px;height:40px}.panel-agen-aksi{padding:7px 9px}.panel-agen-daftar{inset:64px 8px 8px}}
+
+.rekap-kepala{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rekap-ekspor{display:inline-flex;gap:4px;padding:4px;border:1px solid #dbeafe;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgb(15 23 42/.06)}
+.rekap-ekspor-tombol{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:4px 13px 4px 8px;border-radius:999px;color:#1e40af;font-size:.82rem;font-weight:800;text-decoration:none;white-space:nowrap}
+.rekap-ekspor-tombol:hover{background:#eff6ff}
+.rekap-ekspor-tombol.utama{background:#172554;color:#fff}
+.rekap-tab{display:flex;gap:2px;overflow-x:auto;padding:4px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgb(15 23 42/.06);scroll-padding-inline:16px}
+.rekap-tab-item{flex:none;padding:8px 14px;border-radius:999px;color:#1e40af;font-size:.86rem;font-weight:700;white-space:nowrap;text-decoration:none}
+.rekap-tab-item:hover{background:#eff6ff}
+.rekap-tab-item.aktif{background:#1d4ed8;color:#fff}
+.rekap-saring{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border-radius:16px;background:#fff;box-shadow:0 1px 3px rgb(15 23 42/.06)}
+.rekap-rentang{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:#f1f5f9}
+.rekap-rentang-item{padding:7px 12px;border-radius:999px;color:#64748b;font-size:.82rem;font-weight:800;text-decoration:none;white-space:nowrap}
+.rekap-rentang-item.aktif{background:#fff;color:#172554;box-shadow:0 1px 4px rgb(15 23 42/.12)}
+.rekap-tanggal{display:flex;align-items:center;gap:7px;color:#64748b;font-size:.78rem;font-weight:700}
+.rekap-tanggal-input{min-height:38px;border:1px solid #cbd5e1;border-radius:11px;padding:6px 9px;background:#fff;color:#1e293b;font-size:.86rem}
+.rekap-banding{display:inline-flex;align-items:center;gap:8px;color:#475569;font-size:.86rem;font-weight:600}
+.rekap-banding input{width:17px;height:17px;accent-color:#1d4ed8}
+.rekap-terapkan{margin-left:auto;min-height:38px;border:0;border-radius:11px;padding:8px 17px;background:#1d4ed8;color:#fff;font-weight:800;cursor:pointer}
+.rekap-terapkan:hover{background:#1e40af}
+.rekap-metrik{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-bottom:88px}
+.rekap-kartu-metrik{min-width:0;padding:16px;border-radius:16px;background:#fff;box-shadow:0 1px 3px rgb(15 23 42/.06);overflow:hidden}
+.rekap-metrik-label,.rekap-kartu-metrik>p:first-child{color:#64748b;font-size:.84rem;line-height:1.35}
+.rekap-metrik-nilai{margin-top:5px;color:#172554;font-size:1.28rem;line-height:1.2;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.gelap .rekap-ekspor,html.gelap .rekap-tab,html.gelap .rekap-saring,html.gelap .rekap-kartu-metrik{background:#16233c;border-color:#2a3f66}
+html.gelap .rekap-ekspor-tombol,html.gelap .rekap-tab-item{color:#7dd3fc}
+html.gelap .rekap-ekspor-tombol:hover,html.gelap .rekap-tab-item:hover{background:#1e3a5f}
+html.gelap .rekap-ekspor-tombol.utama,html.gelap .rekap-tab-item.aktif{background:#1d4ed8;color:#fff}
+html.gelap .rekap-rentang{background:#101c31}
+html.gelap .rekap-rentang-item{color:#94a3b8}
+html.gelap .rekap-rentang-item.aktif{background:#1e3a5f;color:#fff}
+html.gelap .rekap-tanggal,html.gelap .rekap-banding{color:#b3c2da}
+html.gelap .rekap-tanggal-input{background:#101c31;border-color:#2a3f66;color:#e9effa;color-scheme:dark}
+html.gelap .rekap-metrik-label,html.gelap .rekap-kartu-metrik>p:first-child{color:#94a3b8}
+html.gelap .rekap-metrik-nilai{color:#e9effa}
+@media(min-width:1024px){.rekap-metrik{grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:24px}.rekap-metrik-nilai{font-size:1.5rem}}
+@media(max-width:640px){
+  .rekap-kepala{align-items:flex-start}
+  .rekap-ekspor{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  .rekap-ekspor-tombol{padding-inline:8px}
+  .rekap-saring{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+  .rekap-rentang{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+  .rekap-tanggal{flex-direction:column;align-items:stretch;gap:4px}
+  .rekap-tanggal-input{width:100%}
+  .rekap-banding{min-height:38px}
+  .rekap-terapkan{margin-left:0;width:100%}
+  .rekap-kartu-metrik{padding:14px}
+  .rekap-metrik-nilai{font-size:1.12rem}
+}
+.rekap-tanggal>span{display:none}
+.rekap-tanggal .lp-tanggal-bungkus{display:block;width:100%}
+.rekap-tanggal .lp-tanggal-pill{width:100%;justify-content:flex-start;gap:7px;padding:8px 10px;min-height:40px}
+.rekap-tanggal .lp-tanggal-status{flex:none}
+.rekap-tanggal .lp-tanggal-nilai{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.82rem}
+.rekap-tanggal .lp-tanggal-fallback-tombol{display:none}
+@media(max-width:640px){.konsol-isi{padding-bottom:96px}}
+@media(max-width:640px){.rekap-tanggal .lp-tanggal-pill{gap:5px;padding-inline:8px}.rekap-tanggal .lp-tanggal-status{padding-inline:6px;font-size:10px}.rekap-tanggal .lp-tanggal-nilai{font-size:.76rem}}

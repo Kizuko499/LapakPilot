@@ -14,6 +14,7 @@
         </div>
         @if (session('sukses'))<p class="mt-3 rounded-xl bg-lp-bg p-3 text-sm font-medium text-lp-deep" role="status">{{ session('sukses') }}</p>@endif
         @if (session('galat'))<p class="mt-3 rounded-xl bg-lp-bg p-3 text-sm font-medium text-lp-deep" role="alert">{{ session('galat') }}</p>@endif
+        @include('partials.panel-chat', ['chats' => $chats, 'aktifId' => $aktifId, 'baru' => '/chat-agen/baru', 'buka' => '/chat-agen/buka', 'ubah' => '/chat-agen/ubah', 'hapus' => '/chat-agen/hapus'])
         @if ($konteks)
             <p class="mt-3 inline-flex flex-wrap items-center gap-2 rounded-full bg-lp-sky/15 px-3 py-1.5 text-sm font-semibold text-lp-deep">
                 Konteks catatan: {{ $konteks->judul }}
@@ -24,7 +25,7 @@
 
     <section id="isi-chat-agen" class="lp-stagger space-y-3" data-stagger aria-label="Riwayat Chat Agen">
         @forelse ($riwayat as $i => $pesan)
-            @if ($pesan['peran'] === 'pemilik')
+            @if (($pesan['peran'] ?? $pesan['dari'] ?? '') === 'pemilik' || ($pesan['dari'] ?? '') === 'kamu')
                 <div class="agen-masuk ml-auto max-w-2xl rounded-2xl bg-lp-primary p-4 text-sm text-white shadow-sm" style="--d:{{ min($i, 8) * 60 }}ms">
                     <p class="whitespace-pre-wrap">{{ $pesan['teks'] }}</p>
                     @if (! empty($pesan['konteks']))<p class="mt-1 text-xs opacity-80">Konteks: {{ $pesan['konteks'] }}</p>@endif
@@ -36,7 +37,7 @@
                     @include('partials.kartu-berkas', ['berkas' => $pesan['berkas'] ?? null])
                     @if (! empty($pesan['catatan_id']))
                         <form method="POST" action="/chat-agen/sisip" class="mt-3">@csrf
-                            <input type="hidden" name="indeks" value="{{ $i }}">
+                            <input type="hidden" name="pesan_id" value="{{ $pesan['id'] ?? '' }}"><input type="hidden" name="indeks" value="{{ $i }}">
                             <input type="hidden" name="catatan_id" value="{{ $pesan['catatan_id'] }}">
                             <button class="rounded-xl bg-lp-primary px-3 py-2 text-xs font-semibold text-white">Setujui, sisipkan jawaban ke catatan</button>
                         </form>
@@ -52,7 +53,7 @@
     </section>
 
     <div id="berpikir-chat-agen" class="hidden">@include('partials.pill-berpikir')</div>
-    <form method="POST" action="/chat-agen" data-berpikir class="rounded-2xl bg-white p-4 shadow-sm">@csrf
+    <form method="POST" action="/chat-agen" data-berpikir class="rounded-2xl bg-white p-4 shadow-sm">@csrf<input type="hidden" name="chat_id" value="{{ $aktifId ?? '' }}">
         <label class="text-sm font-semibold">Konteks catatan, opsional
             <select name="catatan_id" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-normal">
                 <option value="">Tanpa konteks, cari di semua catatan toko</option>

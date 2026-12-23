@@ -1,69 +1,69 @@
 @extends('layouts.console')
 @section('content')
-<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="rekap-kepala">
     <div>
         <p class="text-sm text-slate-500">Bab <span class="font-semibold text-lp-deep">{{ $babList[$bab] }}</span> · {{ $periodeLabel }} ({{ $jumlahHari }} hari)</p>
         @if ($banding)
             <p class="text-xs text-slate-400">Dibandingkan dengan periode sebelumnya, {{ $periodeLaluLabel }}. Angka server dari data toko sendiri.</p>
         @endif
     </div>
-    <div class="flex flex-wrap gap-2">
-        <a href="/rekap/ekspor.xlsx?{{ $queryEkspor }}" class="btn-press rounded-lg bg-lp-deep px-3.5 py-2 text-sm font-semibold text-white">Ekspor Excel (XLSX)</a>
-        <a href="/rekap/ekspor.csv?{{ $queryEkspor }}" class="btn-press rounded-lg border border-lp-deep px-3.5 py-2 text-sm font-semibold text-lp-deep">CSV cadangan</a>
-        <a href="/rekap/ekspor.pdf?{{ $queryEkspor }}" class="btn-press rounded-lg bg-lp-primary px-3.5 py-2 text-sm font-semibold text-white">Ekspor PDF</a>
+    <div class="rekap-ekspor" aria-label="Ekspor rekap">
+        <a href="/rekap/ekspor.xlsx?{{ $queryEkspor }}" class="rekap-ekspor-tombol utama">@include('partials.ikon-dokumen', ['format' => 'xlsx', 'kelas' => 'ikon-dokumen-kecil'])<span>Excel</span></a>
+        <a href="/rekap/ekspor.csv?{{ $queryEkspor }}" class="rekap-ekspor-tombol">@include('partials.ikon-dokumen', ['format' => 'csv', 'kelas' => 'ikon-dokumen-kecil'])<span>CSV</span></a>
+        <a href="/rekap/ekspor.pdf?{{ $queryEkspor }}" class="rekap-ekspor-tombol">@include('partials.ikon-dokumen', ['format' => 'pdf', 'kelas' => 'ikon-dokumen-kecil'])<span>PDF</span></a>
     </div>
 </div>
 
-<nav id="bab-rekap" class="lp-segmented mt-4 flex gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-sm" data-segmented aria-label="Bab rekap">
+<nav id="bab-rekap" class="lp-segmented rekap-tab mt-4" data-segmented aria-label="Bab rekap">
     @foreach ($babList as $kunci => $label)
         <a href="/rekap?bab={{ $kunci }}&dari={{ $dari->toDateString() }}&sampai={{ $sampai->toDateString() }}&banding={{ $banding ? 1 : 0 }}"
-            class="shrink-0 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap {{ $kunci === $bab ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}"
+            class="rekap-tab-item {{ $kunci === $bab ? 'aktif-seg aktif' : '' }}"
             @if ($kunci === $bab) aria-current="page" @endif>{{ $label }}</a>
     @endforeach
 </nav>
 <script>document.querySelector('#bab-rekap [aria-current="page"]')?.scrollIntoView({block:'nearest',inline:'center'});</script>
 
-<form method="GET" action="/rekap" class="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-white p-4 shadow-sm">
+<form method="GET" action="/rekap" class="rekap-saring mt-3">
     <input type="hidden" name="bab" value="{{ $bab }}">
     <input type="hidden" name="saring" value="1">
-    <div class="flex gap-1.5">
+    <div class="rekap-rentang" role="group" aria-label="Rentang periode">
         @foreach ([7, 30, 90] as $rentang)
             <a href="/rekap?bab={{ $bab }}&rentang={{ $rentang }}&banding={{ $banding ? 1 : 0 }}"
-                class="rounded-lg px-3 py-2 text-sm font-semibold {{ $jumlahHari === $rentang ? 'bg-lp-sky/40 text-lp-deep' : 'text-slate-500' }}">{{ $rentang }} hari</a>
+                class="rekap-rentang-item {{ $jumlahHari === $rentang ? 'aktif' : '' }}" @if ($jumlahHari === $rentang) aria-current="true" @endif>{{ $rentang }} hari</a>
         @endforeach
     </div>
-    <label class="text-xs font-medium text-slate-500">Dari
+    <label class="rekap-tanggal"><span>Dari</span>
         <input type="date" name="dari" data-status-tanggal="Dari" value="{{ $dari->toDateString() }}" max="{{ today()->toDateString() }}"
-            class="mt-1 block rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800">
+            class="rekap-tanggal-input">
     </label>
-    <label class="text-xs font-medium text-slate-500">Sampai
+    <label class="rekap-tanggal"><span>Sampai</span>
         <input type="date" name="sampai" data-status-tanggal="Sampai" value="{{ $sampai->toDateString() }}" max="{{ today()->toDateString() }}"
-            class="mt-1 block rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-800">
+            class="rekap-tanggal-input">
     </label>
-    <label class="flex items-center gap-2 pb-2 text-sm font-medium text-slate-600">
+    <label class="rekap-banding">
         <input type="checkbox" name="banding" value="1" @checked($banding) class="h-4 w-4 accent-lp-primary">
-        Bandingkan periode sebelumnya
+        <span>Bandingkan periode</span>
     </label>
-    <button class="btn-press rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">Terapkan</button>
+    <button class="rekap-terapkan">Terapkan</button>
 </form>
 
 @if ($bab === 'keseluruhan')
-    <div class="lp-bento mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div class="rounded-xl bg-white p-5 shadow-sm" data-metrik>
+    <div class="lp-bento rekap-metrik mt-4">
+        <div class="rekap-kartu-metrik" data-metrik>
             <p class="text-sm text-slate-500">Pesanan hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $totalHariIni }}" data-teks-akhir="{{ $totalHariIni }}">{{ $totalHariIni }}</p><span class="lp-bar-isi" style="--isi:{{ min(100, $totalHariIni) }}%" aria-hidden="true"><span></span></span>
+            <p class="rekap-metrik-nilai tnum" data-count-up="{{ $totalHariIni }}" data-teks-akhir="{{ $totalHariIni }}">{{ $totalHariIni }}</p><span class="lp-bar-isi" style="--isi:{{ min(100, $totalHariIni) }}%" aria-hidden="true"><span></span></span>
         </div>
-        <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:60ms">
+        <div class="rise rekap-kartu-metrik" style="--d:60ms">
             <p class="text-sm text-slate-500">Omzet hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $omzetHariIni }}" data-format="rp" data-teks-akhir="Rp{{ number_format($omzetHariIni, 0, ',', '.') }}">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p><span class="lp-bar-isi" style="--isi:{{ $omzetHariIni > 0 ? 100 : 0 }}%" aria-hidden="true"><span></span></span>
+            <p class="rekap-metrik-nilai tnum" data-count-up="{{ $omzetHariIni }}" data-format="rp" data-teks-akhir="Rp{{ number_format($omzetHariIni, 0, ',', '.') }}">Rp{{ number_format($omzetHariIni, 0, ',', '.') }}</p><span class="lp-bar-isi" style="--isi:{{ $omzetHariIni > 0 ? 100 : 0 }}%" aria-hidden="true"><span></span></span>
         </div>
-        <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:120ms">
+        <div class="rise rekap-kartu-metrik" style="--d:120ms">
             <p class="text-sm text-slate-500">Dibuat agen sendiri hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $persenAgenHariIni }}" data-format="persen" data-teks-akhir="{{ $persenAgenHariIni }}%">{{ $persenAgenHariIni }}%</p><span class="lp-bar-isi" style="--isi:{{ min(100, max(0, $persenAgenHariIni)) }}%" aria-hidden="true"><span></span></span>
+            <p class="rekap-metrik-nilai tnum" data-count-up="{{ $persenAgenHariIni }}" data-format="persen" data-teks-akhir="{{ $persenAgenHariIni }}%">{{ $persenAgenHariIni }}%</p><span class="lp-bar-isi" style="--isi:{{ min(100, max(0, $persenAgenHariIni)) }}%" aria-hidden="true"><span></span></span>
         </div>
-        <div class="rise rounded-xl bg-white p-5 shadow-sm" style="--d:180ms">
+        <div class="rise rekap-kartu-metrik" style="--d:180ms">
             <p class="text-sm text-slate-500">Naik ke pemilik hari ini</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl" data-count-up="{{ $eskalasiHariIni }}" data-teks-akhir="{{ $eskalasiHariIni }}">{{ $eskalasiHariIni }}</p><span class="lp-bar-isi" style="--isi:{{ min(100, $eskalasiHariIni) }}%" aria-hidden="true"><span></span></span>
+            <p class="rekap-metrik-nilai tnum" data-count-up="{{ $eskalasiHariIni }}" data-teks-akhir="{{ $eskalasiHariIni }}">{{ $eskalasiHariIni }}</p><span class="lp-bar-isi" style="--isi:{{ min(100, $eskalasiHariIni) }}%" aria-hidden="true"><span></span></span>
         </div>
     </div>
     <div class="lp-hero-singkat mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-6 shadow-sm" data-metrik>
@@ -75,11 +75,11 @@
     </div>
 @endif
 
-<div class="lp-bento mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+<div class="lp-bento rekap-metrik mt-4">
     @foreach ($kpi as $k)
-        <div class="rise rounded-xl bg-white p-5 shadow-sm">
-            <p class="text-sm text-slate-500">{{ $k['label'] }}</p>
-            <p class="mt-1 tnum text-lg font-semibold text-lp-deep sm:text-xl lg:text-2xl">{{ $k['nilai'] }}</p>
+        <div class="rise rekap-kartu-metrik">
+            <p class="rekap-metrik-label">{{ $k['label'] }}</p>
+            <p class="rekap-metrik-nilai tnum">{{ $k['nilai'] }}</p>
             @if ($k['delta'] !== null)
                 <p class="tnum mt-1 text-xs font-semibold {{ $k['delta'] >= 0 ? 'text-emerald-600' : 'text-lp-deep' }}">
                     {{ $k['delta'] >= 0 ? '▲' : '▼' }} {{ number_format(abs($k['delta']), 1, ',', '.') }}% dari periode sebelumnya

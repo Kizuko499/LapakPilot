@@ -290,9 +290,8 @@ class CatatanPenjualTest extends TestCase {
             ->assertSee('Setujui, sisipkan jawaban ke catatan');
         $this->assertStringNotContainsString('Jawaban Chat Agen', $c->fresh()->isi_html);
 
-        $riwayat = session('chat_agen_riwayat');
-        $indeks = collect($riwayat)->search(fn ($p) => $p['peran'] === 'agen');
-        $this->post('/chat-agen/sisip', ['indeks' => $indeks, 'catatan_id' => $c->id])
+        $pesanId = \App\Models\AgenChatPesan::where('peran', 'agen')->latest('id')->value('id');
+        $this->post('/chat-agen/sisip', ['pesan_id' => $pesanId, 'catatan_id' => $c->id])
             ->assertRedirect('/catatan/' . $c->id);
         $this->assertStringContainsString('Jawaban Chat Agen', $c->fresh()->isi_html);
 
@@ -300,9 +299,8 @@ class CatatanPenjualTest extends TestCase {
         $this->post('/chat-agen', ['pesan' => 'Apa isi catatan asing itu?', 'catatan_id' => $asing->id])
             ->assertRedirect('/chat-agen');
         $this->get('/chat-agen')->assertOk()->assertDontSee('xyzzy');
-        $riwayat = session('chat_agen_riwayat');
-        $indeksTerakhir = count($riwayat) - 1;
-        $this->post('/chat-agen/sisip', ['indeks' => $indeksTerakhir, 'catatan_id' => $asing->id])
+        $pesanTerakhir = \App\Models\AgenChatPesan::where('peran', 'agen')->latest('id')->value('id');
+        $this->post('/chat-agen/sisip', ['pesan_id' => $pesanTerakhir, 'catatan_id' => $asing->id])
             ->assertRedirect()->assertSessionHas('galat');
         $this->assertStringNotContainsString('Jawaban Chat Agen', $asing->fresh()->isi_html);
 

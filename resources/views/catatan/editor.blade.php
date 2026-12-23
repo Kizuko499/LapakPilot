@@ -109,7 +109,7 @@
                                 <img src="{{ $l->url() }}" alt="{{ $l->keterangan ?? $l->nama }}" class="h-28 w-full rounded-xl object-cover" loading="lazy">
                             </button>
                         @else
-                            <a href="{{ $l->url() }}" class="flex h-28 items-center justify-center rounded-xl bg-lp-bg p-2 text-center text-xs font-semibold text-lp-deep">Pratinjau / unduh<br>{{ $l->nama }}</a>
+                            <a href="{{ $l->url() }}" class="flex h-28 flex-col items-center justify-center gap-1 rounded-xl bg-lp-bg p-2 text-center text-xs font-semibold text-lp-deep">@include('partials.ikon-dokumen', ['nama' => $l->nama, 'kelas' => 'ikon-dokumen-lampiran'])<span class="max-w-full truncate">Pratinjau / unduh {{ $l->nama }}</span></a>
                         @endif
                         <figcaption class="mt-1 truncate text-xs text-slate-500">{{ $l->keterangan ?: $l->nama }} · {{ number_format($l->ukuran / 1024, 0, ',', '.') }} KB</figcaption>
                         <form method="POST" action="/catatan/lampiran/{{ $l->id }}/ubah" class="mt-2 space-y-1.5">@csrf
@@ -155,12 +155,12 @@
             <section class="rounded-2xl bg-white p-5 shadow-sm">
                 <p class="font-display font-bold text-lp-deep">Ekspor</p>
                 <div class="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold">
-                    <a class="tombol-alat" href="/catatan/{{ $catatan->id }}/ekspor/pdf">PDF</a>
-                    <a class="tombol-alat" href="/catatan/{{ $catatan->id }}/ekspor/word">Word (.doc)</a>
-                    <a class="tombol-alat" href="/catatan/{{ $catatan->id }}/ekspor/md">Markdown</a>
+                    <a class="tombol-alat tombol-dokumen" href="/catatan/{{ $catatan->id }}/ekspor/pdf">@include('partials.ikon-dokumen', ['format' => 'pdf', 'kelas' => 'ikon-dokumen-kecil'])<span>PDF</span></a>
+                    <a class="tombol-alat tombol-dokumen" href="/catatan/{{ $catatan->id }}/ekspor/word">@include('partials.ikon-dokumen', ['format' => 'docx', 'kelas' => 'ikon-dokumen-kecil'])<span>Word (.doc)</span></a>
+                    <a class="tombol-alat tombol-dokumen" href="/catatan/{{ $catatan->id }}/ekspor/md">@include('partials.ikon-dokumen', ['format' => 'md', 'kelas' => 'ikon-dokumen-kecil'])<span>Markdown</span></a>
                     <a class="tombol-alat" href="/catatan/{{ $catatan->id }}/ekspor/html">HTML</a>
                     <a class="tombol-alat" href="/catatan/{{ $catatan->id }}/ekspor/txt">Teks</a>
-                    <a class="tombol-alat" href="/catatan/{{ $catatan->id }}/ekspor/zip">Teks + gambar (ZIP)</a>
+                    <a class="tombol-alat tombol-dokumen" href="/catatan/{{ $catatan->id }}/ekspor/zip">@include('partials.ikon-dokumen', ['format' => 'zip', 'kelas' => 'ikon-dokumen-kecil'])<span>Teks + gambar (ZIP)</span></a>
                 </div>
                 <p class="mt-2 text-xs text-slate-400">Word diekspor sebagai .doc HTML yang dibuka Word dan LibreOffice. ZIP berisi teks, Markdown, dan semua lampiran.</p>
             </section>

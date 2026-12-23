@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['penjual' => \App\Http\Middleware\PastikanPenjual::class]);
         $middleware->redirectGuestsTo(fn () => '/toko/masuk');
+        // Unduhan berkas agen dilindungi tanda tangan URL atau token hash plus kepemilikan toko.
+        $middleware->validateCsrfTokens(except: ['agen/berkas/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

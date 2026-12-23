@@ -3,24 +3,22 @@ namespace App\Http\Controllers;
 
 use App\Models\AgenBerkas;
 use App\Services\Asisten\AsistenToko;
+use App\Support\AgenChatService;
 use App\Support\BerkasAgen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * Panel agen melayang di semua tab penjual dan unduhan berkas agen.
- * Konteks tab aktif dibawa masuk, jawaban dari data toko sendiri,
- * berkas dibuat server dengan token berkedaluwarsa.
- */
 class AgenPanelController extends Controller {
     public function tanya(Request $request, AsistenToko $asisten) {
         $data = $request->validate([
             'pesan' => ['required', 'string', 'max:2000'],
-            'konteks' => ['nullable', 'string', 'max:60'],
+            'konteks' => ['nullable', 'string', 'max:120'],
+            'chat_id' => ['nullable', 'integer'],
         ]);
         $store = $this->tokoAktif();
         $pesan = trim($data['pesan']);
         $konteks = trim((string) ($data['konteks'] ?? ''));
+        $chat = AgenChatService::pastikan($store, $data['chat_id'] ?? null, $konteks ?: null);
         $berkas = null;
 
         $format = BerkasAgen::deteksi($pesan);
@@ -28,11 +26,12 @@ class AgenPanelController extends Controller {
             $berkas = BerkasAgen::buat($store, $pesan, $format, 'panel');
             $teks = 'Sudah saya buatkan berkas ' . $berkas['format_label'] . ': ' . $berkas['judul']
                 . '. Ringkasannya, ' . $berkas['ringkasan']
-                . '. Angka dihitung server dari data tokomu sendiri. Tautan unduh berlaku sampai '
+                . '. Angka dihitung server dari data tokomu sendiri. Kartu unduhan di bawah aktif sampai '
                 . $berkas['berlaku_sampai'] . ' dan hanya bisa dibuka akun toko ini.';
             unset($berkas['ringkasan']);
+        } elseif (BerkasAgen::perintahBerkasBelumJelas($pesan)) {
+            $teks = 'Siap, mau saya buatkan berkas apa? Sebut format dan isinya, misalnya: Buatin pdfnya ringkasan laba omzet modal, Buatkan Excel stok, atau Buatkan Word pesanan.';
         } else {
-            // Pertanyaan yang menunjuk tab ini diterjemahkan ke topik tab aktif.
             $tanya = $pesan;
             if (preg_match('/tab ini|halaman ini|di sini|yang ini/i', $pesan) && $konteks !== '') {
                 $tanya = match (true) {
@@ -43,28 +42,117 @@ class AgenPanelController extends Controller {
                     default => $pesan,
                 };
             }
-            $asisten->memori = array_slice(session('agen_panel_riwayat', []), -12);
+            $asisten->memori = AgenChatService::memori($chat);
             $teks = $asisten->jawabPenjual($store, $tanya);
             if ($konteks !== '' && ! str_contains($teks, 'di luar batas')) {
                 $teks .= ' Konteks tab aktif: ' . $konteks . '.';
             }
         }
 
+        AgenChatService::catat($chat, 'kamu', $pesan, ['konteks' => $konteks ?: null]);
+        AgenChatService::catat($chat, 'agen', $teks, [
+            'konteks' => $konteks ?: null,
+            'berkas' => $berkas,
+            'mesin' => $berkas ? 'Server' : 'Mesin lokal',
+        ]);
+        // Cermin sesi lama untuk kompatibilitas tampilan lama.
         $riwayat = session('agen_panel_riwayat', []);
         $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan];
         $riwayat[] = ['dari' => 'agen', 'teks' => $teks, 'berkas' => $berkas];
         session(['agen_panel_riwayat' => array_slice($riwayat, -40)]);
 
-        return response()->json(['teks' => $teks, 'berkas' => $berkas, 'konteks' => $konteks]);
+        return response()->json([
+            'teks' => $teks, 'berkas' => $berkas, 'konteks' => $konteks,
+            'chat_id' => $chat?->id,
+            'chat' => $chat ? AgenChatService::ringkas($chat->fresh()) : null,
+            'chats' => AgenChatService::daftar($store),
+        ]);
+    }
+
+    public function chats() {
+        $store = $this->tokoAktif();
+        $aktif = AgenChatService::aktif($store);
+        return response()->json([
+            'chats' => AgenChatService::daftar($store),
+            'aktif_id' => $aktif?->id,
+            'pesan' => AgenChatService::pesanArray($aktif),
+        ]);
+    }
+
+    public function baru(Request $request) {
+        $data = $request->validate(['konteks' => ['nullable','string','max:120']]);
+        $chat = AgenChatService::baru($this->tokoAktif(), $data['konteks'] ?? null);
+        return response()->json([
+            'chat' => $chat ? AgenChatService::ringkas($chat) : null,
+            'chats' => AgenChatService::daftar($this->tokoAktif()),
+            'pesan' => [],
+        ]);
+    }
+
+    public function buka(int $id) {
+        $store = $this->tokoAktif();
+        $chat = AgenChatService::milik($store, $id);
+        abort_if(! $chat, 404);
+        session(['agen_chat_aktif' => $chat->id]);
+        return response()->json([
+            'chat' => AgenChatService::ringkas($chat),
+            'chats' => AgenChatService::daftar($store),
+            'pesan' => AgenChatService::pesanArray($chat),
+        ]);
+    }
+
+    public function ubah(Request $request, int $id) {
+        $data = $request->validate([
+            'aksi' => ['required','in:pin,arsip,nama'],
+            'judul' => ['nullable','string','max:120'],
+        ]);
+        $chat = AgenChatService::milik($this->tokoAktif(), $id);
+        abort_if(! $chat, 404);
+        if ($data['aksi'] === 'pin') $chat->update(['pin' => ! $chat->pin]);
+        if ($data['aksi'] === 'arsip') $chat->update(['arsip' => ! $chat->arsip]);
+        if ($data['aksi'] === 'nama' && trim((string) ($data['judul'] ?? '')) !== '') {
+            $chat->update(['judul' => mb_substr(trim($data['judul']), 0, 120)]);
+        }
+        return response()->json([
+            'chat' => AgenChatService::ringkas($chat->fresh()),
+            'chats' => AgenChatService::daftar($this->tokoAktif()),
+        ]);
+    }
+
+    public function hapus(int $id) {
+        $store = $this->tokoAktif();
+        $chat = AgenChatService::milik($store, $id);
+        abort_if(! $chat, 404);
+        $chat->delete();
+        if ((int) session('agen_chat_aktif') === $id) session()->forget('agen_chat_aktif');
+        $aktif = AgenChatService::aktif($store);
+        return response()->json([
+            'chats' => AgenChatService::daftar($store),
+            'aktif_id' => $aktif?->id,
+            'pesan' => AgenChatService::pesanArray($aktif),
+        ]);
     }
 
     public function riwayat() {
         return response()->json(['berkas' => BerkasAgen::riwayat($this->tokoAktif())]);
     }
 
-    /** Unduh hanya untuk toko yang sama, token hash cocok, dan belum kedaluwarsa. */
-    public function unduh(string $token) {
-        $berkas = AgenBerkas::where('token_hash', hash('sha256', $token))->first();
+    /** Unduhan kartu baru: URL bertanda tangan, GET dan POST, pemilik toko saja. */
+    public function unduh(Request $request, int $berkas) {
+        $model = AgenBerkas::find($berkas);
+        abort_unless($model && (BerkasAgen::tandaSah($model, $request->query('expires'), $request->query('signature'))
+            || ($model->kedaluwarsa() && BerkasAgen::tandaCocok($model, $request->query('expires'), $request->query('signature')))),
+            403, 'Tautan unduhan tidak sah atau sudah kedaluwarsa.');
+        return $this->kirimBerkas($model);
+    }
+
+    /** Tautan token lama tetap diterima GET dan POST agar kartu lama tidak 405. */
+    public function unduhToken(string $token) {
+        $model = AgenBerkas::where('token_hash', hash('sha256', $token))->first();
+        return $this->kirimBerkas($model);
+    }
+
+    private function kirimBerkas(?AgenBerkas $berkas) {
         abort_if(! $berkas || $berkas->store_id !== $this->tokoAktif()->id, 404);
         if ($berkas->kedaluwarsa()) {
             Storage::disk('local')->delete($berkas->path);

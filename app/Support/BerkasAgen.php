@@ -5,6 +5,7 @@ use App\Models\AgenBerkas;
 use App\Models\Order;
 use App\Models\Store;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -31,25 +32,35 @@ class BerkasAgen {
 
     /** Format yang diminta bila pesan memang menyuruh membuat berkas, selain itu null. */
     public static function deteksi(string $pesan): ?string {
-        $p = strtolower($pesan);
+        $p = ' ' . preg_replace('/[^a-z0-9]+/', ' ', strtolower($pesan)) . ' ';
         $format = match (true) {
-            (bool) preg_match('/\b(excel|xlsx|spreadsheet)\b/', $p) => 'xlsx',
-            (bool) preg_match('/\b(word|docx)\b/', $p) => 'docx',
-            (bool) preg_match('/\bpdf\b|pdfnya/', $p) => 'pdf',
-            (bool) preg_match('/\bcsv\b/', $p) => 'csv',
-            (bool) preg_match('/\b(markdown|md)\b/', $p) => 'md',
+            (bool) preg_match('/\b(excel|xlsx|spreadsheet)(nya)?\b/', $p) => 'xlsx',
+            (bool) preg_match('/\b(word|docx)(nya)?\b/', $p) => 'docx',
+            (bool) preg_match('/\bpdf(nya)?\b/', $p) => 'pdf',
+            (bool) preg_match('/\bcsv(nya)?\b/', $p) => 'csv',
+            (bool) preg_match('/\b(markdown|md)(nya)?\b/', $p) => 'md',
             default => null,
         };
         if ($format === null) return null;
-        // Harus ada maksud membuat atau mengekspor, bukan sekadar menyebut format.
-        if (! preg_match('/buat|bikin|ekspor|export|unduh|download|jadikan|file|berkas|dokumen|laporan|ringkasan/', $p)) {
+        if (preg_match('/\b(apa itu|jelaskan|pengertian|bedanya|kenapa|bagaimana cara membuka)\b/', $p)
+            && ! preg_match('/\b(buatin|buatkan|bikinin|bikin|buat|ekspor|export|unduh|download|jadikan|kasih|minta|tolong)\b/', $p)) {
             return null;
         }
-        // Penolakan keras tetap berlaku: data toko lain dan kredensial tidak dibuatkan berkas.
-        if (preg_match('/toko lain|semua toko|password|token|api key|harga lantai|database|bobol|hack/', $p)) {
+        $maksudBuat = preg_match('/\b(buatin|buatkan|bikinin|bikin|buat|ekspor|export|unduh|download|jadikan|kasih|minta|tolong|file|berkas|dokumen|laporan|ringkasan|ringkas|rekap)\b/', $p);
+        $topikToko = preg_match('/\b(laba|omzet|modal|stok|katalog|pesanan|order|terlaris|penjualan|keuangan|inventaris)\b/', $p);
+        if (! $maksudBuat && ! $topikToko) return null;
+        if (preg_match('/\b(toko lain|semua toko|password|token|api key|harga lantai|database|bobol|hack)\b/', $p)) {
             return null;
         }
         return $format;
+    }
+
+    /** Perintah membuat berkas yang belum menyebut format atau topik dengan jelas. */
+    public static function perintahBerkasBelumJelas(string $pesan): bool {
+        $p = ' ' . preg_replace('/[^a-z0-9]+/', ' ', strtolower($pesan)) . ' ';
+        return (bool) preg_match('/^\s*(tolong\s+)?(buatin|buatkan|bikinin|bikin|buat|kasih|minta)\b/', trim($p))
+            && self::deteksi($pesan) === null
+            && ! preg_match('/\b(laba|omzet|modal|stok|pesanan|terlaris|ringkas|ringkasan|rekap|catatan|produk|kupon|ulasan)\b/', $p);
     }
 
     private static function rp(int $n): string { return 'Rp' . number_format($n, 0, ',', '.'); }
@@ -292,7 +303,7 @@ class BerkasAgen {
 
     /**
      * Buat berkas, simpan, dan kembalikan kartu unduhan untuk chat.
-     * Token polos hanya hidup di sesi pemilik, basis data menyimpan hash.
+     * Token lama disimpan sebagai hash, kartu baru memakai URL bertanda tangan.
      */
     public static function buat(Store $store, string $pesan, string $format, string $sumber): array {
         self::bersihkanKedaluwarsa($store);
@@ -309,31 +320,59 @@ class BerkasAgen {
             'path' => $path, 'ukuran' => strlen($isi), 'sumber' => $sumber,
             'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(7),
         ]);
-        $tokenSesi = session('agen_berkas_token', []);
-        $tokenSesi[$berkas->id] = $token;
-        session(['agen_berkas_token' => array_slice($tokenSesi, -20, null, true)]);
-        return self::kartu($berkas, $token) + ['ringkasan' => collect($data['kpi'])
+        return self::kartu($berkas) + ['ringkasan' => collect($data['kpi'])
             ->map(fn ($k) => $k[0] . ' ' . $k[1])->implode(', ')];
     }
 
-    public static function kartu(AgenBerkas $berkas, ?string $token): array {
+    public static function kartu(AgenBerkas $berkas, ?string $token = null): array {
         return [
             'id' => $berkas->id, 'judul' => $berkas->judul, 'nama' => $berkas->nama,
             'format' => $berkas->format, 'format_label' => self::FORMAT[$berkas->format] ?? strtoupper($berkas->format),
             'ukuran' => $berkas->ukuranLabel(),
-            'url' => $token ? url('/agen/berkas/' . $token) : null,
+            'url' => $berkas->kedaluwarsa() ? null : self::urlUnduh($berkas),
             'berlaku_sampai' => $berkas->expires_at->translatedFormat('d M Y'),
             'dibuat' => $berkas->created_at->translatedFormat('d M Y H:i'),
             'sumber' => $berkas->sumber,
         ];
     }
 
-    /** Riwayat berkas toko sendiri, tautan hanya bila token masih di sesi ini. */
+    /**
+     * URL unduhan bertanda tangan HMAC server.
+     * Sengaja tidak memakai signed route Laravel yang mengikat host dan skema,
+     * karena di belakang proxy Kosting host internal berbeda dari host publik
+     * sehingga tautan sah ditolak 403. Tanda ini hanya mengikat id berkas,
+     * toko, dan waktu kedaluwarsa, tetap diperiksa kepemilikan toko saat unduh.
+     */
+    public static function urlUnduh(AgenBerkas $berkas): string {
+        $expires = $berkas->expires_at->timestamp;
+        return url('/agen/berkas/unduh/' . $berkas->id) . '?expires=' . $expires
+            . '&signature=' . self::tanda($berkas, $expires);
+    }
+
+    public static function tandaSah(AgenBerkas $berkas, mixed $expires, mixed $signature): bool {
+        if (! is_numeric($expires) || ! is_string($signature) || $signature === '') {
+            return false;
+        }
+        if ((int) $expires < now()->timestamp || (int) $expires !== $berkas->expires_at->timestamp) {
+            return false;
+        }
+        return self::tandaCocok($berkas, $expires, $signature);
+    }
+
+    public static function tandaCocok(AgenBerkas $berkas, mixed $expires, mixed $signature): bool {
+        return is_numeric($expires) && is_string($signature)
+            && hash_equals(self::tanda($berkas, (int) $expires), $signature);
+    }
+
+    private static function tanda(AgenBerkas $berkas, int $expires): string {
+        return hash_hmac('sha256', $berkas->id . '|' . $berkas->store_id . '|' . $expires, (string) config('app.key'));
+    }
+
+    /** Riwayat berkas toko sendiri. URL bertanda tangan berlaku sampai expires_at, bukan sesi. */
     public static function riwayat(Store $store, int $batas = 8): array {
-        $tokenSesi = session('agen_berkas_token', []);
         return AgenBerkas::where('store_id', $store->id)->where('expires_at', '>', now())
             ->latest()->limit($batas)->get()
-            ->map(fn ($b) => self::kartu($b, $tokenSesi[$b->id] ?? null))->all();
+            ->map(fn ($b) => self::kartu($b))->all();
     }
 
     public static function bersihkanKedaluwarsa(Store $store): void {

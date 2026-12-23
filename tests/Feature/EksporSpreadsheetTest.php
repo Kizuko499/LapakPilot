@@ -123,8 +123,8 @@ class EksporSpreadsheetTest extends TestCase
     {
         foreach (['/rekap', '/pesanan', '/katalog', '/kupon', '/ulasan'] as $halaman) {
             $this->actingAs($this->pemilik)->get($halaman)->assertOk()
-                ->assertSee('Ekspor Excel (XLSX)', false)
-                ->assertSee('CSV cadangan', false)
+                ->assertSee($halaman === '/rekap' ? '<span>Excel</span>' : 'Ekspor Excel (XLSX)', false)
+                ->assertSee($halaman === '/rekap' ? '<span>CSV</span>' : 'CSV cadangan', false)
                 ->assertSee($halaman . '/ekspor.xlsx', false)
                 ->assertSee($halaman . '/ekspor.csv', false);
         }

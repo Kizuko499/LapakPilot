@@ -184,10 +184,20 @@ Route::middleware('penjual')->group(function () {
     Route::post('/chat-agen', [ChatAgenController::class, 'tanya']);
     Route::post('/chat-agen/sisip', [ChatAgenController::class, 'sisip']);
     Route::post('/chat-agen/baru', [ChatAgenController::class, 'baru']);
+    Route::get('/chat-agen/buka/{id}', [ChatAgenController::class, 'buka'])->whereNumber('id');
+    Route::post('/chat-agen/ubah/{id}', [ChatAgenController::class, 'ubah'])->whereNumber('id');
+    Route::post('/chat-agen/hapus/{id}', [ChatAgenController::class, 'hapus'])->whereNumber('id');
     // Panel agen melayang semua tab penjual dan berkas agen bertoken kedaluwarsa.
     Route::post('/agen/panel/tanya', [\App\Http\Controllers\AgenPanelController::class, 'tanya'])->middleware('throttle:30,1');
+    Route::get('/agen/panel/chats', [\App\Http\Controllers\AgenPanelController::class, 'chats']);
+    Route::post('/agen/panel/chats/baru', [\App\Http\Controllers\AgenPanelController::class, 'baru']);
+    Route::get('/agen/panel/chats/{id}', [\App\Http\Controllers\AgenPanelController::class, 'buka'])->whereNumber('id');
+    Route::post('/agen/panel/chats/{id}/ubah', [\App\Http\Controllers\AgenPanelController::class, 'ubah'])->whereNumber('id');
+    Route::post('/agen/panel/chats/{id}/hapus', [\App\Http\Controllers\AgenPanelController::class, 'hapus'])->whereNumber('id');
     Route::get('/agen/berkas/riwayat', [\App\Http\Controllers\AgenPanelController::class, 'riwayat']);
-    Route::get('/agen/berkas/{token}', [\App\Http\Controllers\AgenPanelController::class, 'unduh'])
+    Route::match(['GET', 'POST'], '/agen/berkas/unduh/{berkas}', [\App\Http\Controllers\AgenPanelController::class, 'unduh'])
+        ->whereNumber('berkas')->name('agen.berkas.unduh')->middleware('throttle:60,1');
+    Route::match(['GET', 'POST'], '/agen/berkas/{token}', [\App\Http\Controllers\AgenPanelController::class, 'unduhToken'])
         ->where('token', '[A-Za-z0-9]+')->middleware('throttle:60,1');
     Route::get('/sambungan', [SambunganController::class, 'index']);
     Route::post('/sambungan/discord', [SambunganController::class, 'discord']);

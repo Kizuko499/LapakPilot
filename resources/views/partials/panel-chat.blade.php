@@ -16,7 +16,9 @@
             @forelse (($chats ?? []) as $c)
                 <div data-item-chat class="group flex items-center gap-1 rounded-2xl px-3 py-2.5 {{ ($aktifId ?? null) === $c['id'] ? 'bg-lp-sky/20' : 'hover:bg-lp-bg' }} {{ ($c['arsip'] ?? false) ? 'opacity-50' : '' }}">
                     <a href="{{ $buka }}/{{ $c['id'] }}" class="min-w-0 flex-1 truncate text-sm {{ ($aktifId ?? null) === $c['id'] ? 'font-semibold text-lp-deep' : 'text-slate-700' }}">
-                        @if ($c['pin'] ?? false)<span class="text-lp-primary">📌</span>@endif {{ $c['judul'] }}
+                        @if ($c['pin'] ?? false)<span class="text-lp-primary">📌</span>@endif {{ $c['judul'] }}@if (! empty($c['konteks']))
+                            <span class="block truncate text-xs font-normal text-slate-400">{{ $c['konteks'] }}@isset($c['jumlah_pesan']) · {{ $c['jumlah_pesan'] }} pesan @endisset</span>
+                        @endif
                     </a>
                     <details class="relative shrink-0">
                         <summary class="cursor-pointer list-none rounded-full px-2 py-0.5 text-slate-400 transition hover:bg-white hover:text-lp-deep">•••</summary>
@@ -37,7 +39,7 @@
                 <p class="px-2 py-2 text-sm text-slate-400">Belum ada obrolan. Mulai dengan tombol +.</p>
             @endforelse
         </div>
-        <p class="mt-2 px-1 text-[11px] text-slate-400">Maksimal 8 obrolan, yang lama terhapus otomatis.</p>
+        <p class="mt-2 px-1 text-[11px] text-slate-400">Obrolan tersimpan untuk akun ini. Pin yang penting, arsipkan yang selesai.</p>
     </aside>
 </div>
 <script>

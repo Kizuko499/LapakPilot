@@ -32,7 +32,7 @@ class RekapPenjualTest extends TestCase
             $this->actingAs($this->pemilik)->get('/rekap?bab=' . $kunci)->assertOk()
                 ->assertSee($teks)
                 ->assertSee('href="/rekap?bab=' . $kunci . '"', false)
-                ->assertSee('Bandingkan periode sebelumnya');
+                ->assertSee('Bandingkan periode');
         }
         // Bab aktif ditandai di sidebar walau ada saringan tanggal.
         $this->get('/rekap?bab=kupon&dari=' . today()->subDays(6)->toDateString()
