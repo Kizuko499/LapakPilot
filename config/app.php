@@ -118,6 +118,8 @@ return [
     |
     */
 
+    'allow_demo_reset' => (bool) env('ALLOW_DEMO_RESET', false),
+
     'maintenance' => [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),

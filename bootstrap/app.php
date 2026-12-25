@@ -13,12 +13,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['penjual' => \App\Http\Middleware\PastikanPenjual::class]);
+        $middleware->alias(['penjual' => \App\Http\Middleware\PastikanPenjual::class, 'pembeli' => \App\Http\Middleware\PastikanPembeli::class, 'izin.staf' => \App\Http\Middleware\IzinStaf::class]);
         $middleware->redirectGuestsTo(fn () => '/toko/masuk');
         // Unduhan berkas agen dilindungi tanda tangan URL atau token hash plus kepemilikan toko.
         $middleware->validateCsrfTokens(except: ['agen/berkas/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Secret sambungan tidak pernah di-flash kembali ke session saat
+        // validasi gagal, sama seperti password bawaan Laravel.
+        $exceptions->dontFlash([
+            'bot_token', 'webhook_secret', 'webhook_url', 'access_token',
+            'app_secret', 'verify_token', 'client_secret', 'smtp_password',
+            'password', 'password_confirmation', 'current_password',
+        ]);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

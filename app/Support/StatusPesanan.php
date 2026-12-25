@@ -15,6 +15,21 @@ class StatusPesanan
 
     public const ALUR = ['created', 'paid', 'packed', 'shipped', 'done'];
 
+    /**
+     * Satu definisi omzet sah untuk dashboard, grafik, rekap, berkas,
+     * digest, dan ringkasan sambungan: hanya pesanan yang sudah dibayar
+     * sampai selesai. Menunggu persetujuan, menunggu pembayaran, dan
+     * dibatalkan tidak pernah dihitung sebagai omzet.
+     */
+    public const OMZET_SAH = ['paid', 'packed', 'shipped', 'done'];
+
+    public const KETERANGAN_OMZET_SAH = 'Omzet sah hanya pesanan dibayar, dikemas, dikirim, dan selesai. Menunggu persetujuan, menunggu pembayaran, dan dibatalkan tidak dihitung.';
+
+    public static function omzetSah(string $status): bool
+    {
+        return in_array($status, self::OMZET_SAH, true);
+    }
+
     public static function label(string $status): string
     {
         return self::LABEL[$status] ?? $status;
@@ -23,7 +38,16 @@ class StatusPesanan
     /** Label per pesanan: COD yang sudah checkout menunggu konfirmasi toko, bukan pembayaran. */
     public static function labelPesanan($order): string
     {
-        if ($order->status === 'created' && ! empty($order->deal_checkout_at)) return 'Menunggu konfirmasi toko';
+        if ($order->status === 'created' && ($order->payment_status ?? null) === 'menunggu_verifikasi') {
+            return 'Menunggu verifikasi pembayaran';
+        }
+        if ($order->status === 'created' && ($order->payment_method ?? null) === 'qris_manual') {
+            return ($order->payment_status ?? null) === 'ditolak'
+                ? 'Bukti bayar ditolak, unggah ulang'
+                : 'Menunggu pembayaran QRIS';
+        }
+        if ($order->status === 'created' && ! empty($order->deal_checkout_at)
+            && ($order->payment_method ?? null) === 'cod') return 'Menunggu konfirmasi toko';
         return self::label($order->status);
     }
 
@@ -31,6 +55,8 @@ class StatusPesanan
     {
         return match (true) {
             $order->status === 'waiting_approval' => 'Deal menunggu persetujuan toko sebelum bisa dibayar.',
+            $order->status === 'created' && ($order->payment_status ?? null) === 'menunggu_verifikasi' => 'Bukti bayar sudah diterima. Toko memeriksa nominal dan nama penerima sebelum pesanan diproses.',
+            $order->status === 'created' && ($order->payment_method ?? null) === 'qris_manual' => 'Pindai QRIS toko dan bayar nominal persis termasuk kode unik, lalu unggah bukti bayar di halaman ini.',
             $order->status === 'created' && empty($order->deal_checkout_at) => 'Selesaikan pembayaran supaya toko bisa memproses pesananmu.',
             $order->status === 'created' => 'Checkout COD selesai. Menunggu kabar dan konfirmasi pihak toko.',
             $order->status === 'paid' => 'Pembayaran diterima. Menunggu kabar dan konfirmasi pihak toko untuk pengemasan.',

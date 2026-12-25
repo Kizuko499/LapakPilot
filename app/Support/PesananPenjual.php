@@ -18,6 +18,7 @@ class PesananPenjual
 
     public const METODE = [
         'cod' => 'COD, bayar di tempat',
+        'qris_manual' => 'QRIS manual, diverifikasi toko',
         'ewallet_gopay' => 'E-Wallet GoPay',
         'ewallet_ovo' => 'E-Wallet OVO',
         'ewallet_dana' => 'E-Wallet DANA',
@@ -121,6 +122,8 @@ class PesananPenjual
     /** Aksi utama berikutnya per status, null bila status akhir atau menunggu persetujuan. */
     public static function aksiUtama(Order $o): ?array
     {
+        if ($o->payment_method === 'qris_manual' && $o->status === 'created'
+            && $o->payment_status !== 'terverifikasi') return null;
         $idx = StatusPesanan::indeks($o->status);
         if ($idx < 0) return null;
         $berikut = StatusPesanan::ALUR[$idx + 1] ?? null;
