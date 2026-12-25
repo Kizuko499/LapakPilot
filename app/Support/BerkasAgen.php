@@ -32,7 +32,14 @@ class BerkasAgen {
 
     /** Format yang diminta bila pesan memang menyuruh membuat berkas, selain itu null. */
     public static function deteksi(string $pesan): ?string {
-        $p = ' ' . preg_replace('/[^a-z0-9]+/', ' ', strtolower($pesan)) . ' ';
+        // Toleran typo umum: berua, ringkasann, exel, xls, pdff, wordd.
+        $normal = strtr(strtolower($pesan), [
+            'berua' => 'berupa', 'ringkasann' => 'ringkasan', 'ringkassan' => 'ringkasan',
+            'exel' => 'excel', 'excell' => 'excel', 'pdff' => 'pdf', 'wordd' => 'word',
+            'buattin' => 'buatin', 'buatinn' => 'buatin', 'buatkann' => 'buatkan',
+        ]);
+        $p = ' ' . preg_replace('/[^a-z0-9]+/', ' ', $normal) . ' ';
+        $p = preg_replace('/\bxls\b/', 'xlsx', $p);
         $format = match (true) {
             (bool) preg_match('/\b(excel|xlsx|spreadsheet)(nya)?\b/', $p) => 'xlsx',
             (bool) preg_match('/\b(word|docx)(nya)?\b/', $p) => 'docx',
@@ -108,16 +115,21 @@ class BerkasAgen {
         }
 
         if (preg_match('/pesanan|order/', $p) && ! preg_match('/laba|omzet|modal/', $p)) {
+            $batasBaris = 5000;
+            $totalPesanan = Order::where('store_id', $store->id)
+                ->where('created_at', '>=', $sejak)->count();
             $orders = Order::with('product')->where('store_id', $store->id)
-                ->where('created_at', '>=', $sejak)->orderByDesc('created_at')->limit(500)->get();
+                ->where('created_at', '>=', $sejak)->orderByDesc('created_at')->limit($batasBaris)->get();
+            $terpotong = $totalPesanan > $orders->count();
             $status = ['created' => 'Menunggu bayar', 'paid' => 'Dibayar', 'packed' => 'Dikemas',
                 'shipped' => 'Dikirim', 'done' => 'Selesai', 'cancelled' => 'Dibatalkan',
                 'waiting_approval' => 'Menunggu persetujuan'];
             return [
                 'judul' => 'Pesanan ' . $store->name . ' ' . $label,
                 'subjudul' => 'Per ' . now()->translatedFormat('d F Y H:i') . ' WIB, tanpa nama dan alamat pembeli',
-                'kpi' => [['Pesanan', (string) $orders->count()],
-                    ['Nilai pesanan', self::rp((int) $orders->where('status', '!=', 'cancelled')->sum('final_price'))],
+                'kpi' => [['Pesanan ditampilkan', (string) $orders->count()],
+                    ['Total pesanan periode', (string) $totalPesanan],
+                    ['Omzet sah', self::rp((int) $orders->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->sum('final_price'))],
                     ['Perlu diproses', (string) $orders->whereIn('status', ['created', 'paid'])->count()]],
                 'kolom' => [['label' => 'No Pesanan', 'jenis' => 'teks'], ['label' => 'Tanggal', 'jenis' => 'tanggal_jam'],
                     ['label' => 'Produk', 'jenis' => 'teks'], ['label' => 'Qty', 'jenis' => 'angka'],
@@ -126,22 +138,26 @@ class BerkasAgen {
                 'baris' => $orders->map(fn ($o) => ['#' . $o->id, $o->created_at, $o->product->name ?? '-',
                     (int) $o->qty, (int) $o->final_price, $status[$o->status] ?? $o->status,
                     $o->source === 'agent' ? 'Agen' : 'Manual'])->all(),
-                'total' => ['TOTAL', '', '', (int) $orders->sum('qty'),
-                    (int) $orders->where('status', '!=', 'cancelled')->sum('final_price'), '', ''],
-                'catatan' => 'Nama, alamat, dan kontak pembeli sengaja tidak dimasukkan demi privasi.',
+                'total' => ['TOTAL OMZET SAH', '', '', (int) $orders->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->sum('qty'),
+                    (int) $orders->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->sum('final_price'), '', ''],
+                'catatan' => 'Nama, alamat, dan kontak pembeli sengaja tidak dimasukkan demi privasi. '
+                    . StatusPesanan::KETERANGAN_OMZET_SAH
+                    . ($terpotong ? ' Berkas ini terpotong: menampilkan ' . number_format($orders->count(), 0, ',', '.')
+                        . ' pesanan terbaru dari ' . number_format($totalPesanan, 0, ',', '.')
+                        . ' pesanan periode ini. Persempit periode untuk melihat sisanya.' : ''),
             ];
         }
 
         // Bawaan: ringkasan laba, omzet, dan modal per produk.
         $orders = Order::with('product')->where('store_id', $store->id)
-            ->where('created_at', '>=', $sejak)->whereNotIn('status', ['cancelled', 'waiting_approval'])->get();
+            ->where('created_at', '>=', $sejak)->whereIn('status', StatusPesanan::OMZET_SAH)->get();
         $perProduk = [];
         foreach ($orders as $o) {
             $nama = $o->product->name ?? 'Produk terhapus';
             $perProduk[$nama] ??= ['qty' => 0, 'omzet' => 0, 'modal' => 0];
             $perProduk[$nama]['qty'] += (int) $o->qty;
             $perProduk[$nama]['omzet'] += (int) $o->final_price;
-            $perProduk[$nama]['modal'] += (int) ($o->product->cost_price ?? 0) * (int) $o->qty;
+            $perProduk[$nama]['modal'] += RekapPenjual::modalPesanan($o);
         }
         uasort($perProduk, fn ($a, $b) => $b['omzet'] <=> $a['omzet']);
         $omzet = (int) $orders->sum('final_price');
@@ -151,16 +167,17 @@ class BerkasAgen {
         return [
             'judul' => 'Ringkasan Laba, Omzet, dan Modal ' . $store->name,
             'subjudul' => 'Periode ' . $label . ', dibuat ' . now()->translatedFormat('d F Y H:i') . ' WIB dari data server',
-            'kpi' => [['Omzet', self::rp($omzet)], ['Modal barang', self::rp($modal)],
-                ['Laba kotor', self::rp($laba)], ['Margin kotor', number_format($margin, 1, ',', '.') . '%'],
-                ['Pesanan', (string) $orders->count()]],
+            'kpi' => [['Omzet sah', self::rp($omzet)], ['Modal barang (estimasi)', self::rp($modal)],
+                ['Estimasi laba kotor', self::rp($laba)], ['Estimasi margin kotor', number_format($margin, 1, ',', '.') . '%'],
+                ['Pesanan sah', (string) $orders->count()]],
             'kolom' => [['label' => 'Produk', 'jenis' => 'teks'], ['label' => 'Qty Terjual', 'jenis' => 'angka'],
-                ['label' => 'Omzet (Rp)', 'jenis' => 'rp'], ['label' => 'Modal (Rp)', 'jenis' => 'rp'],
-                ['label' => 'Laba Kotor (Rp)', 'jenis' => 'rp']],
+                ['label' => 'Omzet sah (Rp)', 'jenis' => 'rp'], ['label' => 'Modal estimasi (Rp)', 'jenis' => 'rp'],
+                ['label' => 'Estimasi Laba Kotor (Rp)', 'jenis' => 'rp']],
             'baris' => collect($perProduk)->map(fn ($v, $nama) => [$nama, $v['qty'], $v['omzet'], $v['modal'],
                 $v['omzet'] - $v['modal']])->values()->all(),
             'total' => ['TOTAL', (int) collect($perProduk)->sum('qty'), $omzet, $modal, $laba],
-            'catatan' => 'Modal memakai harga modal katalog saat ini. Laba kotor belum dikurangi biaya platform, ongkir, dan operasional.',
+            'catatan' => StatusPesanan::KETERANGAN_OMZET_SAH
+                . ' Modal memakai snapshot modal pesanan bila tersedia, selain itu harga modal katalog saat ini sehingga laba berlabel estimasi. Estimasi laba kotor belum dikurangi biaya platform, ongkir, dan operasional.',
         ];
     }
 

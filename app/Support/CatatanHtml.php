@@ -51,7 +51,7 @@ class CatatanHtml {
             }
             if ($tag === 'a') {
                 $href = trim($anak->getAttribute('href'));
-                if (! preg_match('#^(https?://|mailto:|/)#i', $href)) $anak->removeAttribute('href');
+                if (! UrlAman::boleh($href)) $anak->removeAttribute('href');
                 else { $anak->setAttribute('rel', 'noopener noreferrer'); $anak->setAttribute('target', '_blank'); }
             }
             if ($tag === 'img') {

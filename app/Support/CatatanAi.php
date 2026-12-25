@@ -2,7 +2,6 @@
 namespace App\Support;
 use App\Models\Catatan;
 use App\Models\Store;
-use Illuminate\Support\Facades\Http;
 
 /**
  * AI catatan penjual. Gemini dipakai bila kunci tersedia, selain itu mesin lokal
@@ -15,8 +14,8 @@ class CatatanAi {
     public function usulan(string $aksi, Catatan $catatan, Store $toko): array {
         $teks = (string) $catatan->isi_teks;
         $gemini = $this->gemini($aksi, $catatan, $toko);
-        if ($gemini !== null) return $gemini + ['mesin' => 'Gemini'];
-        return $this->lokal($aksi, $catatan, $teks) + ['mesin' => 'Mesin lokal (kunci Gemini belum aktif di server ini)'];
+        if ($gemini !== null) return $gemini + ['mesin' => 'Nara'];
+        return $this->lokal($aksi, $catatan, $teks) + ['mesin' => 'Mesin lokal Nara, kunci AI belum aktif di server ini'];
     }
 
     private function lokal(string $aksi, Catatan $catatan, string $teks): array {
@@ -103,7 +102,7 @@ class CatatanAi {
             }
         }
         return 'Saya belum menemukan jawabannya di catatan toko kamu' . ($konteks ? ' "' . $konteks->judul . '"' : '')
-            . '. Coba tanya dengan kata yang ada di catatan, minta ringkasan, atau tanya omzet, pesanan, dan stok kritis. Mesin lokal aktif karena kunci Gemini belum tersedia di server ini.';
+            . '. Coba tanya dengan kata yang ada di catatan, minta ringkasan, atau tanya omzet, pesanan, dan stok kritis. Mesin lokal Nara aktif karena kunci AI belum tersedia di server ini.';
     }
 
     private function gemini(string $aksi, Catatan $catatan, Store $toko): ?array {
@@ -117,7 +116,7 @@ class CatatanAi {
             'grafik' => 'Tambahkan blok grafik di akhir memakai format persis <div data-blok="grafik" data-jenis="batang" data-judul="..." data-data="Label:angka;Label:angka"></div> dari angka catatan'][$aksi] ?? null;
         if (! $tugas) return null;
         try {
-            $res = Http::withHeaders(['x-goog-api-key' => $kunci])->timeout(15)
+            $res = GeminiApi::http(15)
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/' . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent', [
                     'contents' => [['parts' => [['text' => $tugas . '. Balas JSON saja: {"judul":"...","html":"HTML aman tanpa script","label":["..."],"ringkasan":"satu kalimat perubahan"}. '
                         . 'Jangan mengarang angka, jangan menyebut harga lantai atau modal. Judul sekarang: ' . $catatan->judul
@@ -141,9 +140,9 @@ class CatatanAi {
         $konteksTeks = $konteks ? 'Catatan terpilih "' . $konteks->judul . '": ' . mb_substr((string) $konteks->isi_teks, 0, 8000) : 'Tidak ada catatan terpilih.';
         $lain = collect($catatanLain)->map(fn ($c) => '- ' . $c->judul . ': ' . $c->cuplikan(200))->implode("\n");
         try {
-            $res = Http::withHeaders(['x-goog-api-key' => $kunci])->timeout(15)
+            $res = GeminiApi::http(15)
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/' . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent', [
-                    'contents' => [['parts' => [['text' => 'Kamu Chat Agen LapakPilot untuk pemilik toko ' . $toko->name . '. '
+                    'contents' => [['parts' => [['text' => 'Kamu Nara, Agen Toko LapakPilot untuk pemilik toko ' . $toko->name . '. '
                         . 'Jawab hanya dari konteks catatan toko ini dan data server berikut, jangan mengarang angka, jangan menyebut harga lantai atau modal. '
                         . strip_tags(CatatanHtml::blokToko('omzet_30', $toko)) . '. ' . strip_tags(CatatanHtml::blokToko('pesanan_hari', $toko)) . '. '
                         . strip_tags(CatatanHtml::blokToko('stok_kritis', $toko)) . ".\n" . $konteksTeks . "\nCatatan lain:\n" . $lain
