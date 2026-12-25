@@ -59,7 +59,7 @@
             <div class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
                 <div class="rounded-xl bg-slate-50 p-4">
                     <p class="text-xs font-bold text-slate-400">1. Chat gagal</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-700">Contoh: pembeli menawar, agen berhenti di pagar, deal kedaluwarsa.</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-700">Contoh: pembeli menawar, Nara berhenti di pagar, deal kedaluwarsa.</p>
                     <p class="mt-1 text-xs text-slate-500">Chat aslinya tetap bisa kamu periksa di Kotak Masuk.</p>
                 </div>
                 <div class="rounded-xl bg-slate-50 p-4">
@@ -75,7 +75,7 @@
             </div>
             <div class="mt-4 flex flex-wrap gap-2">
                 <a href="/kotak-masuk" class="btn-press rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Lihat chat di Kotak Masuk</a>
-                <a href="/pagar" class="btn-press rounded-full border border-lp-primary px-4 py-2.5 text-sm font-semibold text-lp-deep">Atur pagar nego</a>
+                <a href="/pengaturan-nara?tab=lanjutan#pagar-harga" class="btn-press rounded-full border border-lp-primary px-4 py-2.5 text-sm font-semibold text-lp-deep">Atur pagar nego</a>
                 <a href="/nego-lanjutan?status=semua" class="btn-press rounded-full border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600">Lihat semua riwayat</a>
             </div>
         </section>
@@ -142,8 +142,8 @@
         <p class="font-semibold text-lp-deep">Batas ronde, waktu, dan pengingat</p>
         <p class="mt-1 text-xs leading-relaxed text-slate-500">
             Pengajuan yang lewat batas keputusan kedaluwarsa. Nego yang dibuka dibatasi ronde dan masa berlaku,
-            agen berhenti dan meminta keputusanmu bila tawaran tetap di bawah pagar sesudah ronde habis.
-            Pengingat dan eskalasi dicatat di jurnal agen dan jurnal sambungan. Kanal luar mengikuti Pusat Sambungan,
+            Nara berhenti dan meminta keputusanmu bila tawaran tetap di bawah pagar sesudah ronde habis.
+            Pengingat dan eskalasi dicatat di jurnal Nara dan jurnal sambungan. Kanal luar mengikuti Pusat Sambungan,
             fondasi yang belum aktif tidak diklaim terkirim.
         </p>
         <form method="POST" action="/nego-lanjutan/pengaturan" class="mt-3 grid grid-cols-2 gap-2">

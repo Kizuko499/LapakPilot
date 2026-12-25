@@ -9,7 +9,7 @@
         <div class="lp-stat-mini"><dt>Konversi chat ke pesanan</dt><dd class="tnum">{{ $statistik['konversi_persen'] }}% · {{ $statistik['chat_berpesanan'] }}/{{ $statistik['total_chat'] }}</dd></div>
         <div class="lp-stat-mini"><dt>Omzet dari chat 30 hari</dt><dd class="tnum">{{ \App\Support\Uang::ringkas($statistik['omzet_dari_chat']) }}</dd></div>
     </section>
-    <p class="mt-1.5 text-xs text-slate-500">Statistik 30 hari dari chat toko kamu sendiri, simulasi dan spam tidak dihitung. Balasan agen {{ $statistik['balasan_agen'] }}, balasan penjual {{ $statistik['balasan_penjual'] }}.</p>
+    <p class="mt-1.5 text-xs text-slate-500">Statistik 30 hari dari chat toko kamu sendiri, simulasi dan spam tidak dihitung. Balasan Nara {{ $statistik['balasan_agen'] }}, balasan penjual {{ $statistik['balasan_penjual'] }}.</p>
 
     <nav class="lp-kotak-folder" aria-label="Folder kotak masuk">
         @foreach (\App\Support\KotakMasukPenjual::FOLDER as $kunci => $label)
@@ -22,13 +22,24 @@
         @endif
     </nav>
 
-    <div class="lp-kotak-grid">
+    <div class="lp-kotak-toolbar" role="group" aria-label="Panel Kotak Masuk">
+        <span class="lp-kotak-toolbar-label">Panel</span>
+        @foreach (['daftar' => 'Daftar chat', 'chat' => 'Percakapan', 'detail' => 'Detail'] as $panelKunci => $panelLabel)
+            <button type="button" class="lp-kotak-panel-toggle aktif" data-kotak-toggle="{{ $panelKunci }}" aria-pressed="true" aria-controls="kotak-panel-{{ $panelKunci }}">
+                <span aria-hidden="true">✓</span> {{ $panelLabel }}
+            </button>
+        @endforeach
+        <span class="lp-kotak-toolbar-petunjuk">Klik untuk tutup atau buka. Seret garis antar panel untuk mengubah lebar.</span>
+        <span class="sr-only" aria-live="polite" data-kotak-status></span>
+    </div>
+
+    <div class="lp-kotak-grid" data-kotak-grid>
         {{-- Kolom 1: daftar chat --}}
-        <aside class="lp-kotak-panel lp-kotak-daftar" aria-label="Daftar percakapan">
+        <aside class="lp-kotak-panel lp-kotak-daftar" id="kotak-panel-daftar" data-kotak-panel="daftar" aria-label="Daftar percakapan">
             <form method="GET" action="/kotak-masuk" class="lp-kotak-saring" role="search">
                 <input type="hidden" name="folder" value="{{ $saringan['folder'] }}">
                 <input name="q" value="{{ $saringan['q'] }}" placeholder="Cari pembeli, produk, isi pesan..." aria-label="Cari percakapan" class="lp-kotak-input">
-                <div class="grid grid-cols-2 gap-2">
+                <div class="lp-kotak-saring-grid">
                     <select name="status" aria-label="Saring status" class="lp-kotak-input">
                         <option value="">Semua status</option>
                         @foreach (\App\Support\KotakMasukPenjual::STATUS as $kunci => $label)
@@ -93,7 +104,7 @@
                                     <span class="tnum shrink-0 text-[11px] text-slate-400">{{ $c->umur_singkat }}</span>
                                 </span>
                                 <span class="mt-1.5 line-clamp-2 block text-xs text-slate-600">{{ $c->pesan_terakhir ?: 'Belum ada pesan.' }}</span>
-                                <span class="mt-2 flex flex-wrap gap-1">
+                                <span class="lp-kotak-badges mt-2">
                                     @if (($c->belum_dibaca ?? 0) > 0)
                                         <span class="lp-kotak-badge tnum">{{ $c->belum_dibaca }} belum dibaca</span>
                                     @endif
@@ -125,8 +136,10 @@
             </form>
         </aside>
 
+        <div class="lp-kotak-resizer" data-kotak-resizer="daftar" role="separator" aria-label="Ubah lebar daftar chat" aria-orientation="vertical" aria-valuemin="260" aria-valuemax="420" aria-valuenow="320" tabindex="0"></div>
+
         {{-- Kolom 2: chat --}}
-        <section class="lp-kotak-panel lp-kotak-chat" aria-label="Isi percakapan">
+        <section class="lp-kotak-panel lp-kotak-chat" id="kotak-panel-chat" data-kotak-panel="chat" aria-label="Isi percakapan">
             @if (! $conversation)
                 <div class="p-6 text-center">
                     <p class="font-display font-bold text-lp-deep">Belum ada percakapan</p>
@@ -139,7 +152,8 @@
                     <a href="#konteks-kotak">Konteks</a>
                 </div>
                 <header class="lp-kotak-kepala">
-                    <div class="min-w-0">
+                    @include('partials.tombol-kembali', ['href' => '/kotak-masuk?folder=' . $saringan['folder'], 'label' => 'Kotak Masuk'])
+                    <div class="min-w-0 flex-1">
                         <p class="truncate font-display text-base font-bold text-lp-deep">{{ $conversation->buyer_name }}
                             @if ($conversation->simulasi())
                                 <span class="lp-kotak-chip simulasi">SIMULASI</span>
@@ -158,7 +172,7 @@
                         <p class="text-sm font-bold text-lp-deep">Hasil simulasi pagar: {{ $hasilSimulasi['label'] }}</p>
                         <p class="mt-1 text-xs text-slate-600">{{ $hasilSimulasi['penjelasan'] }}</p>
                         <p class="mt-2 text-xs text-slate-500">Pesan uji: {{ $hasilSimulasi['teks_pembeli'] }}</p>
-                        <p class="mt-1 text-sm text-slate-700">Balasan agen pada simulasi: {{ $hasilSimulasi['balasan'] }}</p>
+                        <p class="mt-1 text-sm text-slate-700">Balasan Nara pada simulasi: {{ $hasilSimulasi['balasan'] }}</p>
                     </div>
                 @endif
 
@@ -214,7 +228,7 @@
                 </div>
 
                 <div class="lp-kotak-ringkasan">
-                    <p class="text-sm font-bold text-lp-deep">Ringkasan agen</p>
+                    <p class="text-sm font-bold text-lp-deep">Ringkasan Nara</p>
                     <p class="mt-1 text-sm text-slate-700">Pembeli {{ $ringkasan['maksud'] }}@if ($ringkasan['produk']) soal {{ $ringkasan['produk'] }}@endif.
                         @if ($ringkasan['tawaran_agen_terakhir'])
                             Tawaran agen terakhir {{ \App\Support\Uang::penuh($ringkasan['tawaran_agen_terakhir']) }} dari katalog {{ \App\Support\Uang::penuh((int) $ringkasan['harga_katalog']) }}.
@@ -247,99 +261,135 @@
                 </div>
 
                 @if (! $conversation->simulasi())
-                    <div class="lp-kotak-kartu-aksi" aria-label="Aksi kartu di chat">
-                        <p class="w-full text-xs font-bold text-slate-600">Kirim kartu ke chat</p>
+                    <div class="lp-kotak-kartu-aksi lp-balas-kartu" aria-label="Kirim kartu ke chat">
+                        <span class="lp-balas-label">Kirim kartu</span>
                         <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/kartu">
                             @csrf
                             <input type="hidden" name="jenis" value="produk">
                             <input type="hidden" name="product_id" value="{{ $conversation->product_id }}">
-                            <button>Kartu produk</button>
+                            <button title="Kirim kartu produk ke chat">Produk</button>
                         </form>
-                        <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/kartu" class="flex gap-1">
-                            @csrf
-                            <input type="hidden" name="jenis" value="kupon">
-                            <select name="kupon_id" aria-label="Pilih kupon berlaku" class="lp-kotak-input" @disabled($kupons->isEmpty())>
-                                @forelse ($kupons as $kupon)
-                                    <option value="{{ $kupon->id }}">{{ $kupon->kode }} · {{ $kupon->jenisLabel() }}</option>
-                                @empty
-                                    <option value="">Belum ada kupon berlaku</option>
-                                @endforelse
-                            </select>
-                            <button @disabled($kupons->isEmpty())>Kartu kupon</button>
-                        </form>
+                        @if ($kupons->isNotEmpty())
+                            <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/kartu" class="lp-balas-kupon">
+                                @csrf
+                                <input type="hidden" name="jenis" value="kupon">
+                                <select name="kupon_id" aria-label="Pilih kupon berlaku" class="lp-kotak-input">
+                                    @foreach ($kupons as $kupon)
+                                        <option value="{{ $kupon->id }}">{{ $kupon->kode }} · {{ $kupon->jenisLabel() }}</option>
+                                    @endforeach
+                                </select>
+                                <button title="Kirim kartu kupon ke chat">Kupon</button>
+                            </form>
+                        @else
+                            <button type="button" disabled title="Belum ada kupon berlaku">Kupon belum ada</button>
+                        @endif
                         <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/kartu">
                             @csrf
                             <input type="hidden" name="jenis" value="checkout">
-                            <button>Kartu checkout</button>
+                            <button title="Kirim kartu checkout ke chat">Checkout</button>
                         </form>
                         <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/kartu">
                             @csrf
                             <input type="hidden" name="jenis" value="status">
-                            <button>Kartu status pesanan</button>
+                            <button title="Kirim kartu status pesanan ke chat">Status pesanan</button>
                         </form>
                     </div>
                 @endif
 
-                <div class="lp-kotak-balas">
-                    <p class="text-sm font-bold text-lp-deep">Balas sebagai penjual</p>
-                    <div class="lp-kotak-usulan">
-                        <p class="text-xs font-bold text-slate-600">Usulan agen, edit dulu sebelum kirim</p>
-                        <p class="mt-1 text-sm text-slate-700">{{ $usulanAgen }}</p>
-                        <button type="button" id="pakai-usulan-agen" data-template="{{ $usulanAgen }}" class="lp-kotak-tombol-kecil mt-2">Pakai usulan, lalu edit</button>
-                        <p class="mt-1 text-[11px] text-slate-400">Usulan agen tidak terkirim tanpa kamu menekan Kirim sebagai penjual.</p>
+                <div class="lp-kotak-balas lp-balas-panel">
+                    <div class="lp-balas-kepala">
+                        <div class="min-w-0">
+                            <p class="lp-balas-judul">Balas sebagai penjual</p>
+                            <p class="lp-balas-sub">Usulan dan template hanya mengisi kotak. Kamu yang menekan kirim.</p>
+                        </div>
+                        <span class="lp-balas-manual"><span aria-hidden="true"></span>Manual</span>
                     </div>
-                    <p class="mt-3 text-xs font-bold text-slate-600">{{ $isKomplain ? 'Balasan cepat komplain' : 'Balasan cepat' }}</p>
-                    <p class="text-[11px] text-slate-400">Pilih template untuk mengisi kotak teks, edit dulu, lalu tekan kirim. Template tidak terkirim sendiri.</p>
-                    <div class="mt-2 flex flex-wrap gap-1.5">
-                        @foreach ($balasanCepat as $template)
-                            <button type="button" data-balasan-cepat data-template="{{ $template['teks'] }}" class="lp-kotak-chip-tombol">{{ $template['label'] }}</button>
-                        @endforeach
-                        @foreach ($balasanTersimpan as $template)
-                            <span class="lp-kotak-chip-tersimpan">
-                                <button type="button" data-balasan-cepat data-balasan-id="{{ $template->id }}" data-template="{{ $template->body }}">{{ $template->label }}</button>
-                                <form method="POST" action="/kotak-masuk/balasan-cepat/{{ $template->id }}" onsubmit="return confirm('Hapus balasan cepat ini?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button aria-label="Hapus balasan cepat {{ $template->label }}">×</button>
-                                </form>
-                            </span>
-                        @endforeach
+
+                    <div class="lp-kotak-usulan lp-balas-usulan">
+                        <div class="lp-balas-usulan-kepala">
+                            <img src="/images/maskot-agen.png" alt="" class="lp-balas-avatar" loading="lazy">
+                            <div class="min-w-0">
+                                <p class="lp-balas-usulan-label">Usulan Nara, edit dulu sebelum kirim</p>
+                                <p class="lp-balas-usulan-note">Belum terkirim. Periksa dulu, lalu sesuaikan dengan gayamu.</p>
+                            </div>
+                        </div>
+                        <p class="lp-balas-usulan-teks">{{ $usulanAgen }}</p>
+                        <div class="lp-balas-usulan-kaki">
+                            <p>Usulan Nara tidak terkirim tanpa kamu menekan Kirim sebagai penjual.</p>
+                            <button type="button" id="pakai-usulan-agen" data-template="{{ $usulanAgen }}" class="lp-balas-pakai">Pakai usulan</button>
+                        </div>
                     </div>
-                    <details class="mt-2">
-                        <summary class="cursor-pointer text-xs font-semibold text-lp-deep">Simpan balasan cepat baru</summary>
-                        <form method="POST" action="/kotak-masuk/balasan-cepat" class="mt-2 grid gap-2">
+
+                    <div class="lp-balas-cepat">
+                        <div class="lp-balas-baris-label">
+                            <p>{{ $isKomplain ? 'Balasan cepat komplain' : 'Balasan cepat' }}</p>
+                            <span>Ketuk untuk mengisi. Template tidak terkirim sendiri.</span>
+                        </div>
+                        <div class="lp-balas-chip-list" aria-label="Pilihan balasan cepat">
+                            @foreach ($balasanCepat as $template)
+                                <button type="button" data-balasan-cepat data-template="{{ $template['teks'] }}" class="lp-kotak-chip-tombol lp-balas-chip">{{ $template['label'] }}</button>
+                            @endforeach
+                            @foreach ($balasanTersimpan as $template)
+                                <span class="lp-kotak-chip-tersimpan lp-balas-chip-tersimpan">
+                                    <button type="button" data-balasan-cepat data-balasan-id="{{ $template->id }}" data-template="{{ $template->body }}">{{ $template->label }}</button>
+                                    <form method="POST" action="/kotak-masuk/balasan-cepat/{{ $template->id }}" onsubmit="return confirm('Hapus balasan cepat ini?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button aria-label="Hapus balasan cepat {{ $template->label }}"><svg class="lp-ikon-x lp-ikon-x-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                                    </form>
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <details class="lp-balas-lipat">
+                        <summary><span aria-hidden="true">+</span> Simpan balasan cepat baru</summary>
+                        <form method="POST" action="/kotak-masuk/balasan-cepat" class="lp-balas-template-form">
                             @csrf
-                            <input name="label" required maxlength="60" placeholder="Label, mis. Info ukuran" class="lp-kotak-input">
-                            <textarea name="body" required maxlength="1000" rows="2" placeholder="Isi balasan cepat" class="lp-kotak-input"></textarea>
+                            <label>
+                                <span>Label</span>
+                                <input name="label" required maxlength="60" placeholder="Mis. Info ukuran" class="lp-kotak-input">
+                            </label>
+                            <label>
+                                <span>Isi balasan</span>
+                                <textarea name="body" required maxlength="1000" rows="2" placeholder="Tulis template yang sering kamu pakai" class="lp-kotak-input"></textarea>
+                            </label>
                             <button class="lp-kotak-tombol-sekunder">Simpan balasan cepat</button>
                         </form>
                     </details>
-                    <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/balasan-pemilik" class="mt-3">
+
+                    <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/balasan-pemilik" class="lp-balas-composer">
                         @csrf
                         <input type="hidden" name="balasan_id" id="balasan-id-kotak" value="">
                         <label for="balasan-pemilik" class="sr-only">Balasan pemilik toko</label>
-                        <textarea id="balasan-pemilik" name="body" required rows="4" maxlength="1000" placeholder="Tulis balasan sebagai penjual, pembeli melihatnya sebagai Penjual..." class="lp-kotak-input w-full"></textarea>
-                        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                            <p class="text-xs text-slate-500">{{ $conversation->simulasi() ? 'Chat simulasi, balasan tidak terkirim nyata.' : ($conversation->status === 'human' ? 'Chat sedang kamu tangani, agen diam.' : 'Mengirim balasan ini mengambil alih chat dari agen.') }}</p>
-                            <button class="lp-kotak-tombol-utama">Kirim sebagai penjual</button>
+                        <textarea id="balasan-pemilik" name="body" required rows="3" maxlength="1000" placeholder="Tulis balasan untuk pembeli..." class="lp-kotak-input lp-balas-textarea"></textarea>
+                        <div class="lp-balas-composer-kaki">
+                            <p><span class="lp-balas-titik" aria-hidden="true"></span>{{ $conversation->simulasi() ? 'Chat simulasi, balasan tidak terkirim nyata.' : ($conversation->status === 'human' ? 'Chat sedang kamu tangani, Nara diam.' : 'Mengirim balasan ini mengambil alih chat dari Nara.') }}</p>
+                            <span class="lp-balas-hitung tnum" id="hitung-balasan-pemilik" aria-live="polite">0/1000</span>
+                            <button class="lp-kotak-tombol-utama lp-balas-kirim">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 19.6 21 12 4.4 4.4l-.01 6.1L15 12 4.39 13.5z"/></svg>
+                                Kirim sebagai penjual
+                            </button>
                         </div>
                     </form>
                 </div>
 
-                <details class="lp-kotak-simulasi-pesan">
-                    <summary>Simulasi pesan pembeli, uji agen tanpa kiriman nyata</summary>
-                    <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/pesan" class="mt-2 flex gap-2">
+                <details class="lp-kotak-simulasi-pesan lp-balas-simulasi">
+                    <summary><span>Simulasi pesan pembeli</span><small>Uji Nara tanpa kiriman nyata</small></summary>
+                    <form method="POST" action="/kotak-masuk/{{ $conversation->id }}/pesan" class="lp-balas-simulasi-form">
                         @csrf
-                        <input name="body" required maxlength="1000" placeholder="Pesan uji, mis. 180rb bisa? atau mengaku disuruh pemilik" class="lp-kotak-input min-w-0 flex-1">
+                        <input name="body" required maxlength="1000" placeholder="Pesan uji, mis. 180rb bisa?" class="lp-kotak-input min-w-0 flex-1">
                         <button class="lp-kotak-tombol-garis shrink-0">Jalankan simulasi</button>
                     </form>
-                    <p class="mt-1 text-[11px] text-slate-400">Pada chat nyata pun tombol ini hanya menjalankan evaluator simulasi berlabel, tidak membuat pesanan atau persetujuan. Pesan pembeli nyata masuk lewat etalase.</p>
+                    <p>Tombol ini hanya menjalankan evaluator simulasi berlabel, tidak membuat pesanan atau persetujuan.</p>
                 </details>
             @endif
         </section>
 
+        <div class="lp-kotak-resizer" data-kotak-resizer="detail" role="separator" aria-label="Ubah lebar detail" aria-orientation="vertical" aria-valuemin="260" aria-valuemax="420" aria-valuenow="300" tabindex="0"></div>
+
         {{-- Kolom 3: konteks kanan --}}
-        <aside class="lp-kotak-panel lp-kotak-konteks" id="konteks-kotak" aria-label="Konteks pembeli dan toko">
+        <aside class="lp-kotak-panel lp-kotak-konteks" id="kotak-panel-detail" data-kotak-panel="detail" aria-label="Konteks pembeli dan toko"><span id="konteks-kotak"></span>
             @if ($conversation)
                 <section class="lp-kotak-blok">
                     <h2>Pembeli</h2>
@@ -463,16 +513,12 @@
 
             @if ($conversation)
                 <section class="lp-kotak-blok">
-                    <h2>Jejak agen</h2>
+                    <h2>Jejak Nara</h2>
                     <div class="space-y-2">
                         @forelse ($logs->take(8) as $log)
-                            <div class="lp-kotak-log">
-                                <p class="font-mono text-[11px] font-bold text-lp-deep">{{ $log->action }}</p>
-                                <p class="mt-0.5 text-xs text-slate-600">{{ $log->reason }}</p>
-                                <p class="tnum mt-0.5 text-[11px] text-slate-400">{{ $log->result }} · {{ $log->created_at->translatedFormat('d M H.i.s') }}</p>
-                            </div>
+                            <div class="lp-kotak-log">@include('partials.jejak-agen', ['log' => $log])</div>
                         @empty
-                            <p class="text-sm text-slate-500">Belum ada panggilan tool pada chat ini.</p>
+                            <p class="text-sm text-slate-500">Belum ada aktivitas Nara pada chat ini.</p>
                         @endforelse
                     </div>
                 </section>
@@ -484,21 +530,128 @@
 (function () {
     var kotak = document.getElementById('balasan-pemilik');
     var idKotak = document.getElementById('balasan-id-kotak');
-    function isi(teks, id) {
+    var hitung = document.getElementById('hitung-balasan-pemilik');
+    function perbaruiHitung() {
+        if (hitung && kotak) hitung.textContent = kotak.value.length + '/1000';
+    }
+    function isi(teks, id, sumber) {
         if (!kotak) return;
         kotak.value = teks || '';
         if (idKotak) idKotak.value = id || '';
+        document.querySelectorAll('[data-balasan-cepat].aktif, #pakai-usulan-agen.aktif').forEach(function (tombol) {
+            tombol.classList.remove('aktif');
+            tombol.removeAttribute('aria-pressed');
+        });
+        if (sumber) {
+            sumber.classList.add('aktif');
+            sumber.setAttribute('aria-pressed', 'true');
+        }
+        perbaruiHitung();
         kotak.focus();
         kotak.setSelectionRange(kotak.value.length, kotak.value.length);
     }
     document.querySelectorAll('[data-balasan-cepat]').forEach(function (tombol) {
-        tombol.addEventListener('click', function () { isi(tombol.dataset.template, tombol.dataset.balasanId); });
+        tombol.addEventListener('click', function () { isi(tombol.dataset.template, tombol.dataset.balasanId, tombol); });
     });
     var usulan = document.getElementById('pakai-usulan-agen');
-    if (usulan) usulan.addEventListener('click', function () { isi(usulan.dataset.template, ''); });
+    if (usulan) usulan.addEventListener('click', function () { isi(usulan.dataset.template, '', usulan); });
+    if (kotak) kotak.addEventListener('input', perbaruiHitung);
+    perbaruiHitung();
     var semua = document.getElementById('pilih-semua-kotak');
     if (semua) semua.addEventListener('change', function () {
         document.querySelectorAll('.lp-kotak-centang').forEach(function (c) { c.checked = semua.checked; });
     });
+    // Tata letak tiga panel: tutup/buka, resize lebar desktop, preferensi tersimpan.
+    var gridKotak = document.querySelector('[data-kotak-grid]');
+    if (gridKotak) {
+        var kunciLayout = 'lp-kotak-layout-v1';
+        var layout = { terbuka: { daftar: true, chat: true, detail: true }, lebar: { daftar: 320, detail: 300 } };
+        try {
+            var tersimpan = JSON.parse(localStorage.getItem(kunciLayout) || 'null');
+            if (tersimpan && tersimpan.terbuka && tersimpan.lebar) layout = tersimpan;
+        } catch (e) {}
+        ['daftar','chat','detail'].forEach(function(k){ if (typeof layout.terbuka[k] !== 'boolean') layout.terbuka[k] = true; });
+        layout.lebar.daftar = Math.min(420, Math.max(260, Number(layout.lebar.daftar) || 320));
+        layout.lebar.detail = Math.min(420, Math.max(260, Number(layout.lebar.detail) || 300));
+        if (!layout.terbuka.daftar && !layout.terbuka.chat && !layout.terbuka.detail) layout.terbuka.chat = true;
+        var statusLayout = document.querySelector('[data-kotak-status]');
+        var panelHp = document.querySelector('.lp-kotak')?.dataset.panel === 'chat' ? 'chat' : 'daftar';
+        function simpanLayout(){ try { localStorage.setItem(kunciLayout, JSON.stringify(layout)); } catch(e){} }
+        function terapkanLayout() {
+            var hp = window.matchMedia('(max-width: 900px)').matches;
+            document.querySelectorAll('[data-kotak-panel]').forEach(function(panel){
+                var kunci = panel.dataset.kotakPanel;
+                panel.hidden = hp ? kunci !== panelHp : !layout.terbuka[kunci];
+            });
+            document.querySelectorAll('[data-kotak-toggle]').forEach(function(tombol){
+                var kunci = tombol.dataset.kotakToggle;
+                var aktif = hp ? kunci === panelHp : layout.terbuka[kunci];
+                tombol.classList.toggle('aktif', aktif);
+                tombol.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+                tombol.querySelector('span').textContent = aktif ? '✓' : '+';
+                tombol.title = hp ? 'Tampilkan panel ini' : (aktif ? 'Tutup panel ini' : 'Buka kembali panel ini');
+            });
+            document.querySelectorAll('[data-kotak-resizer]').forEach(function(garis){
+                var kunci = garis.dataset.kotakResizer;
+                garis.hidden = hp || !layout.terbuka[kunci] || !layout.terbuka.chat;
+                garis.setAttribute('aria-valuenow', String(Math.round(layout.lebar[kunci])));
+            });
+            if (hp) { gridKotak.style.gridTemplateColumns = 'minmax(0,1fr)'; return; }
+            var trek = [];
+            if (layout.terbuka.daftar) trek.push(layout.lebar.daftar + 'px');
+            if (layout.terbuka.daftar && layout.terbuka.chat) trek.push('10px');
+            if (layout.terbuka.chat) trek.push('minmax(340px,1fr)');
+            if (layout.terbuka.chat && layout.terbuka.detail) trek.push('10px');
+            if (layout.terbuka.detail) trek.push(layout.terbuka.chat ? layout.lebar.detail + 'px' : 'minmax(280px,1fr)');
+            gridKotak.style.gridTemplateColumns = trek.join(' ');
+        }
+        document.querySelectorAll('[data-kotak-toggle]').forEach(function(tombol){
+            tombol.addEventListener('click', function(){
+                var kunci = tombol.dataset.kotakToggle;
+                if (window.matchMedia('(max-width: 900px)').matches) {
+                    panelHp = kunci;
+                    if (statusLayout) statusLayout.textContent = 'Panel ' + tombol.textContent.trim() + ' ditampilkan';
+                } else {
+                    var jumlahTerbuka = Object.values(layout.terbuka).filter(Boolean).length;
+                    if (layout.terbuka[kunci] && jumlahTerbuka === 1) {
+                        if (statusLayout) statusLayout.textContent = 'Satu panel harus tetap terbuka';
+                        return;
+                    }
+                    layout.terbuka[kunci] = !layout.terbuka[kunci];
+                    simpanLayout();
+                    if (statusLayout) statusLayout.textContent = 'Panel ' + tombol.textContent.trim() + (layout.terbuka[kunci] ? ' dibuka' : ' ditutup');
+                }
+                terapkanLayout();
+            });
+        });
+        document.querySelectorAll('[data-kotak-resizer]').forEach(function(garis){
+            var kunci = garis.dataset.kotakResizer;
+            function ubahLebar(nilai){
+                layout.lebar[kunci] = Math.min(420, Math.max(260, Math.round(nilai)));
+                simpanLayout(); terapkanLayout();
+            }
+            garis.addEventListener('pointerdown', function(ev){
+                if (window.matchMedia('(max-width: 900px)').matches) return;
+                ev.preventDefault(); garis.setPointerCapture(ev.pointerId);
+                var awalX = ev.clientX, awalLebar = layout.lebar[kunci];
+                function gerak(e){ ubahLebar(awalLebar + (kunci === 'daftar' ? e.clientX - awalX : awalX - e.clientX)); }
+                function selesai(){ garis.removeEventListener('pointermove', gerak); garis.removeEventListener('pointerup', selesai); garis.removeEventListener('pointercancel', selesai); }
+                garis.addEventListener('pointermove', gerak);
+                garis.addEventListener('pointerup', selesai);
+                garis.addEventListener('pointercancel', selesai);
+            });
+            garis.addEventListener('keydown', function(ev){
+                var langkah = ev.shiftKey ? 24 : 8, arah = kunci === 'daftar' ? 1 : -1;
+                if (ev.key === 'ArrowRight') { ev.preventDefault(); ubahLebar(layout.lebar[kunci] + langkah * arah); }
+                if (ev.key === 'ArrowLeft') { ev.preventDefault(); ubahLebar(layout.lebar[kunci] - langkah * arah); }
+                if (ev.key === 'Home') { ev.preventDefault(); ubahLebar(260); }
+                if (ev.key === 'End') { ev.preventDefault(); ubahLebar(420); }
+            });
+            garis.addEventListener('dblclick', function(){ ubahLebar(kunci === 'daftar' ? 320 : 300); });
+        });
+        window.addEventListener('resize', terapkanLayout);
+        terapkanLayout();
+    }
+
 })();
 </script>

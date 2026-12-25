@@ -5,7 +5,8 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <p class="font-display text-lg font-semibold text-lp-deep">Katalog produk</p>
-                <p class="mt-1 max-w-xl text-sm text-slate-500">Agen hanya boleh menyebut produk, harga, dan stok dari katalog ini. Harga lantai hanya tampil di konsol penjual, tidak pernah dibuka ke pembeli.</p>
+                @include('partials.nara-pintu', ['perintah' => 'Rapikan katalog', 'teks' => 'Usulan rapian katalog dari Nara masuk persetujuan dulu, tidak diterapkan diam diam.'])
+                <p class="mt-1 max-w-xl text-sm text-slate-500">Nara hanya boleh menyebut produk, harga, dan stok dari katalog ini. Harga lantai hanya tampil di konsol penjual, tidak pernah dibuka ke pembeli.</p>
             </div>
             <a href="/katalog/baru" class="btn-press shrink-0 rounded-lg bg-lp-primary px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-white hover:bg-lp-deep">+ Tambah produk</a>
         </div>
@@ -62,7 +63,7 @@
         </div>
     @endif
 
-    <nav class="flex gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-sm" data-segmented aria-label="Status produk">
+    <nav class="lp-segmented lp-subtab" data-segmented aria-label="Status produk">
         @foreach (['semua' => 'Semua', 'aktif' => 'Aktif', 'nonaktif' => 'Nonaktif', 'arsip' => 'Arsip'] as $v => $labelSeg)
             <a href="/katalog?{{ http_build_query(array_merge(array_filter($saring), ['status' => $v])) }}"
                class="shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold whitespace-nowrap {{ $saring['status'] === $v ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}"
@@ -161,7 +162,7 @@
 
     @if ($products->isEmpty())
         <div class="rounded-2xl bg-white p-6 shadow-sm">
-            @include('partials.kosong', ['judul' => ($ringkasan['total'] + $ringkasan['arsip'] === 0) ? 'Katalogmu masih kosong' : 'Tidak ada produk yang cocok', 'teks' => 'Longgarkan saringan, atau tambah produk baru dan agen bisa mulai melayani pembeli dari katalog ini.', 'aksiUrl' => '/katalog/baru', 'aksiLabel' => '+ Tambah produk'])
+            @include('partials.kosong', ['judul' => ($ringkasan['total'] + $ringkasan['arsip'] === 0) ? 'Katalogmu masih kosong' : 'Tidak ada produk yang cocok', 'teks' => 'Longgarkan saringan, atau tambah produk baru dan Nara bisa mulai melayani pembeli dari katalog ini.', 'aksiUrl' => '/katalog/baru', 'aksiLabel' => '+ Tambah produk'])
         </div>
     @else
         <div class="space-y-3">
@@ -220,11 +221,13 @@
                         <input type="number" min="1000" step="500" value="{{ $p->price }}" data-inline="price" data-produk="{{ $p->id }}"
                                class="tnum mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm">
                     </label>
+                    @if ($bolehLantai ?? true)
                     <label class="block">
                         <span class="lp-label-harga">Harga lantai (Rp)</span>
                         <input type="number" min="0" step="500" value="{{ $p->floor_price }}" placeholder="Harga pas" data-inline="floor_price" data-produk="{{ $p->id }}"
                                class="tnum mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm">
                     </label>
+                    @endif
                     <label class="block">
                         <span class="text-xs font-semibold text-slate-500">Stok</span>
                         <input type="number" min="0" value="{{ $p->stock }}" data-inline="stock" data-produk="{{ $p->id }}"
@@ -243,6 +246,7 @@
                             Aktif {{ $p->is_active ? 'nyala' : 'mati' }}
                         </button>
                     </form>
+                    @if ($bolehLantai ?? true)
                     <form method="POST" action="/katalog/{{ $p->id }}/saklar">
                         @csrf
                         <input type="hidden" name="jenis" value="nego">
@@ -252,6 +256,7 @@
                             Bisa nego {{ $p->negotiable ? 'nyala' : 'mati' }}
                         </button>
                     </form>
+                    @endif
                     <a href="/katalog/{{ $p->id }}/pratinjau" class="btn-press rounded-full border border-slate-300 px-3.5 py-1.5 text-[13px] font-semibold text-lp-deep">Pratinjau pembeli</a>
                     <a href="/katalog/{{ $p->id }}/ubah" class="btn-press rounded-full border border-slate-300 px-3.5 py-1.5 text-[13px] font-semibold text-lp-deep">Ubah</a>
                     <form method="POST" action="/katalog/{{ $p->id }}/duplikat">

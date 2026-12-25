@@ -6,8 +6,15 @@
     <title>{{ $title ?? 'Konsol' }} · LapakPilot</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#172554">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#172554">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1729">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="LapakPilot">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script>try{if(localStorage.getItem('lp-kartu-sidebar-terbuka')==='0')document.documentElement.classList.add('kartu-sidebar-terlipat')}catch(e){}</script>
 </head>
 <body class="bg-lp-bg font-sans text-slate-800 antialiased">
 @php
@@ -38,19 +45,10 @@
         'Stok menipis' => '<path d="M12 4L2.8 20h18.4z"/><path d="M12 10v4.5M12 17.3h.01"/>',
         'Kupon Promo' => '<path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2.5a2.5 2.5 0 000 5V18a2 2 0 01-2 2H6a2 2 0 01-2-2v-2.5a2.5 2.5 0 000-5z"/><path d="M9.5 9.5l5 5M9.3 9.3h.01M14.7 14.7h.01"/>',
         'Pagar harga dan jam kerja' => '<path d="M12 3l7 2.8V11c0 4.2-2.9 7-7 9-4.1-2-7-4.8-7-9V5.8z"/><path d="M12 8v4l2.5 1.5"/>',
-        'Asisten Pemilik' => '<path d="M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
-        'Statistik Agen' => '<path d="M4 20h16"/><path d="M7 20v-6M12 20V7M17 20v-9"/>',
+        'Nara' => '<path d="M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
+        'Statistik Nara' => '<path d="M4 20h16"/><path d="M7 20v-6M12 20V7M17 20v-9"/>',
         'Audit Margin' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 13.5v-3M10.5 13.5V8M13 13.5v-2"/>',
         'Pemasok' => '<path d="M3 21V9l9-5 9 5v12"/><path d="M3 21h18M8 21v-6h8v6M8 12h.01M12 12h.01M16 12h.01"/>',
-        'Keseluruhan' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-        'Penjualan' => '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
-        'Produk rekap' => '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
-        'Pesanan rekap' => '<path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8"/>',
-        'Pembayaran' => '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
-        'Nego rekap' => '<path d="M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z"/>',
-        'Kupon rekap' => '<path d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2.5a2.5 2.5 0 000 5V18a2 2 0 01-2 2H6a2 2 0 01-2-2v-2.5a2.5 2.5 0 000-5z"/><path d="M9.5 9.5l5 5"/>',
-        'Pelanggan' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><path d="M16 5.2a3.5 3.5 0 010 5.6M18.5 15.4c1.6.7 2.7 2.2 3 4.6"/>',
-        'Agen rekap' => '<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M9 4h6"/><circle cx="9.5" cy="13" r=".6"/><circle cx="14.5" cy="13" r=".6"/><path d="M9.5 16.5h5"/>',
     ];
     $lencana = $lpLencana ?? [];
     $menu = [
@@ -67,23 +65,39 @@
         ['label' => 'Antrean Persetujuan', 'url' => '/persetujuan', 'ikon' => 'antrean', 'badge' => $lencana['antrean'] ?? ($lpPending ?? 0), 'aktif' => request()->is('persetujuan')],
         ['label' => 'Nego Lanjutan', 'url' => '/nego-lanjutan', 'ikon' => 'nego', 'badge' => $lencana['nego'] ?? 0, 'aktif' => request()->is('nego-lanjutan')],
         ['label' => 'Ulasan Pembeli', 'url' => '/ulasan', 'ikon' => 'ulasan', 'badge' => $lencana['ulasan'] ?? 0, 'aktif' => request()->is('ulasan')],
-        ['label' => 'Rekap', 'ikon' => 'rekap', 'aktif' => request()->is('rekap*') || request()->is('digest'), 'anak' => [
-            ['Keseluruhan', '/rekap?bab=keseluruhan'], ['Penjualan', '/rekap?bab=penjualan'],
-            ['Produk rekap', '/rekap?bab=produk', 'Produk'], ['Pesanan rekap', '/rekap?bab=pesanan', 'Pesanan'],
-            ['Pembayaran', '/rekap?bab=pembayaran'], ['Nego rekap', '/rekap?bab=nego', 'Nego'],
-            ['Kupon rekap', '/rekap?bab=kupon', 'Kupon'], ['Pelanggan', '/rekap?bab=pelanggan'],
-            ['Agen rekap', '/rekap?bab=agen', 'Agen'],
-        ]],
-        ['label' => 'Pengaturan Agen', 'ikon' => 'agen', 'aktif' => request()->is('pagar') || request()->is('asisten*') || request()->is('statistik-agen') || request()->is('margin') || request()->is('pemasok*'), 'anak' => [
-            ['Pagar harga dan jam kerja', '/pagar'], ['Asisten Pemilik', '/asisten'],
-            ['Statistik Agen', '/statistik-agen'], ['Audit Margin', '/margin'], ['Pemasok', '/pemasok'],
-        ]],
+        ['label' => 'Rekap dan Optimasi', 'url' => '/rekap-optimasi', 'ikon' => 'rekap', 'aktif' => request()->is('rekap-optimasi') || request()->is('rekap') || request()->is('digest') || request()->is('optimasi*') || request()->is('statistik-agen')],
+        ['label' => 'Pengaturan Nara', 'url' => '/pengaturan-nara?tab=lanjutan', 'ikon' => 'agen', 'aktif' => request()->is('pengaturan-nara') || request()->is('pagar') || request()->is('asisten*') || request()->is('margin') || request()->is('pemasok*')],
         ['label' => 'Catatan', 'url' => '/catatan', 'ikon' => 'catatan', 'aktif' => request()->is('catatan*')],
-        ['label' => 'Chat Agen', 'url' => '/chat-agen', 'ikon' => 'chatagen', 'aktif' => request()->is('chat-agen*')],
         ['label' => 'Sambungan', 'url' => '/sambungan', 'ikon' => 'sambungan', 'aktif' => request()->is('sambungan*')],
         ['label' => 'Kotak Masuk', 'url' => '/kotak-masuk', 'ikon' => 'kotak', 'badge' => $lencana['kotak'] ?? 0, 'aktif' => request()->is('kotak-masuk*')],
         ['label' => 'Cara Pakai', 'url' => '/cara-pakai', 'ikon' => 'bantuan', 'aktif' => request()->is('cara-pakai')],
     ];
+    // Staf hanya melihat menu sesuai izin pemilik. Pemilik dan Admin melihat semua.
+    $stafKonsol = auth()->user()?->keanggotaanStaf();
+    if ($stafKonsol && ! $stafKonsol->admin()) {
+        $izinMenu = [
+            'Pesanan' => 'pesanan', 'Antrean Persetujuan' => 'persetujuan',
+            'Nego Lanjutan' => 'persetujuan', 'Ulasan Pembeli' => 'ulasan',
+            'Catatan' => 'catatan', 'Kotak Masuk' => 'kotak',
+        ];
+        $menu = array_values(array_filter($menu, function ($item) use ($stafKonsol, $izinMenu) {
+            $label = $item['label'];
+            if ($label === 'Pengaturan Nara' || $label === 'Sambungan') return false;
+            if ($label === 'Produk') return $stafKonsol->boleh('katalog') || $stafKonsol->boleh('kupon');
+            if ($label === 'Rekap dan Optimasi') return $stafKonsol->boleh('rekap');
+            if (isset($izinMenu[$label])) return $stafKonsol->boleh($izinMenu[$label])
+                || ($label === 'Nego Lanjutan' && $stafKonsol->boleh('kotak'));
+            return true;
+        }));
+        foreach ($menu as &$itemMenuStaf) {
+            if ($itemMenuStaf['label'] === 'Produk' && isset($itemMenuStaf['anak'])) {
+                $itemMenuStaf['anak'] = array_values(array_filter($itemMenuStaf['anak'], function ($anak) use ($stafKonsol) {
+                    return $anak[0] === 'Kupon Promo' ? $stafKonsol->boleh('kupon') : $stafKonsol->boleh('katalog');
+                }));
+            }
+        }
+        unset($itemMenuStaf);
+    }
     $segmen = request()->segment(1) ?? '';
     $kunciAktif = match (true) {
         $segmen === 'konsol' => 'Ringkasan',
@@ -92,10 +106,10 @@
         $segmen === 'persetujuan' => 'Antrean Persetujuan',
         $segmen === 'nego-lanjutan' => 'Nego Lanjutan',
         $segmen === 'ulasan' => 'Ulasan Pembeli',
-        in_array($segmen, ['rekap', 'digest'], true) => 'Rekap',
-        in_array($segmen, ['pagar', 'asisten', 'statistik-agen', 'margin', 'pemasok'], true) => 'Pengaturan Agen',
+        in_array($segmen, ['rekap-optimasi', 'rekap', 'digest', 'optimasi', 'statistik-agen'], true) => 'Rekap dan Optimasi',
+        in_array($segmen, ['pengaturan-nara', 'pagar', 'asisten', 'margin', 'pemasok'], true) => 'Pengaturan Nara',
         $segmen === 'catatan' => 'Catatan',
-        $segmen === 'chat-agen' => 'Chat Agen',
+        $segmen === 'chat-agen' => 'Nara, Agen Toko',
         $segmen === 'sambungan' => 'Sambungan',
         $segmen === 'kotak-masuk' => 'Kotak Masuk',
         $segmen === 'cara-pakai' => 'Cara Pakai',
@@ -109,7 +123,7 @@
 @endphp
 <div class="konsol-shell flex min-h-screen">
     <div id="latar-drawer-konsol" class="konsol-latar" aria-hidden="true"></div>
-    <aside id="sidebar-konsol" class="konsol-sidebar" aria-label="Menu penjual">
+    <aside id="sidebar-konsol" class="konsol-sidebar" aria-label="Menu penjual" data-theme="{{ auth()->user()?->preferences['tema_sidebar'] ?? session('preferensi.tema_sidebar', 'navy') }}">
         <div class="konsol-kepala flex items-center gap-3 px-5 pt-6 pb-4">
             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white">
                 @include('partials.logo', ['class' => 'h-8 w-8'])
@@ -119,23 +133,68 @@
                 <p class="text-xs text-sky-200/70">Konsol Penjual</p>
             </div>
             <button id="tutup-drawer-konsol" type="button" class="konsol-tombol-ikon konsol-tutup-drawer" aria-label="Tutup menu penjual" title="Tutup menu">
-                <span class="konsol-tutup-x" aria-hidden="true">×</span>
+                <span class="konsol-tutup-x" aria-hidden="true"><svg class="lp-ikon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
                 <svg class="konsol-tutup-hamburger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
         </div>
-        <div class="konsol-kartu-toko mx-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-            <div class="flex items-center gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-lg font-bold text-lp-sidebar">{{ substr($lpStore->name ?? 'T', 0, 1) }}</span>
-                <div class="min-w-0">
-                    <p class="truncate text-sm font-semibold text-white">{{ $lpStore->name ?? 'Toko' }}</p>
-                    <p class="truncate text-xs text-sky-200/70">{{ $lpStore->city ?? '' }} · {{ $lpStore->category ?? 'Toko' }}</p>
+        @php
+            $kategoriToko = Str::lower($lpStore->category ?? '');
+            $ikonKategori = str_contains($kategoriToko, 'elektronik') ? 'agen'
+                : (str_contains($kategoriToko, 'fashion') ? 'ulasan'
+                : (str_contains($kategoriToko, 'rumah') ? 'kotak' : 'produk'));
+            $ringkasanNaraKonsol = \App\Support\BatasanNara::ringkasan($lpStore ?? null);
+            // Kota cukup tampil sekali: bila nama toko sudah memuat kota,
+            // meta hanya kategori. Nama toko membungkus utuh saat kartu dibuka.
+            $namaTokoKartu = trim((string) ($lpStore->name ?? 'Toko'));
+            $kotaTokoKartu = trim((string) ($lpStore->city ?? ''));
+            $metaTokoKartu = collect([
+                ($kotaTokoKartu !== '' && ! Str::contains(Str::lower($namaTokoKartu), Str::lower($kotaTokoKartu))) ? $kotaTokoKartu : null,
+                $lpStore->category ?? 'Toko',
+            ])->filter()->implode(' · ');
+            $batasanNaraKonsol = $ringkasanNaraKonsol['setelan'];
+            $naraAktif = $ringkasanNaraKonsol['boleh_chat'];
+        @endphp
+        <div id="kartu-sidebar-konsol" class="konsol-kartu-toko konsol-kartu-gabung konsol-kartu-satu relative mx-4 rounded-[20px] border border-white/10 bg-white/5 p-3" data-kartu-sidebar>
+            @auth
+                <button type="button" id="lipat-kartu-sidebar" class="konsol-kartu-kepala-tombol" aria-expanded="true" aria-controls="isi-kartu-sidebar" aria-label="Tutup menu profil {{ auth()->user()->name }} dan status Nara" title="Tutup kartu">
+                    <span class="konsol-kartu-avatar" aria-hidden="true">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'konsol-avatar-gambar'])</span>
+                    <span class="konsol-kartu-identitas">
+                        <span class="konsol-kartu-nama">{{ auth()->user()->name }}</span>
+                        <span class="konsol-kartu-peran">{{ auth()->user()->peranKonsolLabel() }}</span>
+                    </span>
+                    <span class="konsol-kartu-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></span>
+                </button>
+            @else
+                <div class="konsol-kartu-kepala-tombol konsol-kartu-kepala-tamu"><span class="konsol-kartu-nama">Toko</span></div>
+            @endauth
+            <div id="isi-kartu-sidebar" class="konsol-kartu-isi"><div class="konsol-kartu-isi-dalam">
+                <div class="konsol-kartu-toko-bawah">
+                    <div class="konsol-kartu-toko-nara text-sky-100">
+                        <span class="konsol-kartu-toko-titik {{ $naraAktif ? 'aktif' : '' }}" aria-hidden="true"></span>
+                        <span class="konsol-kartu-toko-nara-teks">
+                            <strong>{{ $ringkasanNaraKonsol['status'] }}</strong>
+                            @if ($lpStore)
+                                @if (auth()->user()?->adminToko())
+                                    <a href="/pengaturan-nara?tab=lanjutan" class="konsol-nara-jam tnum" title="Atur jam aktif Nara">{{ $ringkasanNaraKonsol['label_jam'] }}</a>
+                                @else
+                                    <span class="tnum text-sky-200/60">{{ $ringkasanNaraKonsol['label_jam'] }}</span>
+                                @endif
+                            @endif
+                        </span>
+                    </div>
+                    @if (! empty($lpStore->slug))
+                        <a href="/toko/{{ $lpStore->slug }}" class="konsol-lihat-toko">Lihat toko</a>
+                    @endif
                 </div>
-            </div>
-            <p class="mt-3 flex items-center gap-2 text-xs font-medium text-sky-100">
-                <span class="h-2 w-2 rounded-full {{ ($lpStore ?? null)?->agenAktif() ? 'bg-lp-green' : 'bg-lp-sky' }}"></span>
-                {{ ($lpStore ?? null)?->agenAktif() ? 'Agen AI aktif' : 'Agen di luar jam kerja' }}
-                <span class="tnum text-sky-200/60">{{ ($lpStore ?? null)?->jamKerjaLabel() ?? '' }}</span>
-            </p>
+                @auth
+                    <nav class="konsol-kartu-menu" aria-label="Menu profil">
+                        <a href="/toko/pengaturan/profil"><span>Profil pengguna</span></a>
+                        @if (auth()->user()->adminToko())
+                            <a href="/pengaturan-nara?tab=lanjutan"><span>Pengaturan Nara</span></a>
+                        @endif
+                    </nav>
+                @endauth
+            </div></div>
         </div>
         <nav class="konsol-nav" aria-label="Navigasi konsol">
             <span class="konsol-indikator" aria-hidden="true"></span>
@@ -143,42 +202,47 @@
                 @if (! empty($item['anak']))
                     <details class="konsol-grup" data-accordion @if ($item['aktif']) open @endif>
                         <summary class="konsol-menu {{ $item['aktif'] ? 'aktif' : '' }}" data-label="{{ $item['label'] }}" aria-label="{{ $item['label'] }}" aria-expanded="{{ $item['aktif'] ? 'true' : 'false' }}">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikon[$item['ikon']] !!}</svg>
+                            @include('partials.ikon-sidebar', ['nama' => $item['ikon']])
                             <span class="konsol-label flex-1">{{ $item['label'] }}</span>
                             @if (($item['badge'] ?? 0) > 0)<span class="konsol-lencana tnum">{{ $item['badge'] }}</span>@endif
-                            <span class="konsol-chevron" aria-hidden="true">⌄</span>
+                            <span class="konsol-chevron" aria-hidden="true">@include('partials.ikon-dropdown', ['nama' => 'bawah', 'kelas' => 'ikon-chevron-konsol'])</span>
                         </summary>
                         <div class="konsol-submenu">
                             @foreach ($item['anak'] as $anak)
                                 @php
                                     $labelAnak = $anak[0]; $urlAnak = $anak[1]; $tampilAnak = $anak[2] ?? $anak[0];
-                                    $anakAktif = str_contains($urlAnak, 'bab=')
-                                        ? (request()->is('rekap') && request()->query('bab', 'keseluruhan') === substr($urlAnak, strpos($urlAnak, 'bab=') + 4))
-                                        : request()->fullUrlIs(url($urlAnak));
+                                    $anakAktif = request()->fullUrlIs(url($urlAnak));
                                 @endphp
-                                <a href="{{ $urlAnak }}" class="{{ $anakAktif ? 'aktif' : '' }}" @if ($anakAktif) aria-current="page" @endif><svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikonAnak[$labelAnak] ?? '<circle cx="12" cy="12" r="4"/>' !!}</svg>{{ $tampilAnak }}</a>
+                                <a href="{{ $urlAnak }}" class="{{ $anakAktif ? 'aktif' : '' }}" @if ($anakAktif) aria-current="page" @endif>@if ($labelAnak === 'Kupon Promo')@include('partials.ikon-sidebar', ['nama' => 'kupon', 'kelas' => 'ikon-sidebar-kecil'])@else<svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikonAnak[$labelAnak] ?? '<circle cx="12" cy="12" r="4"/>' !!}</svg>@endif{{ $tampilAnak }}</a>
                             @endforeach
                         </div>
                     </details>
                 @else
                     <a href="{{ $item['url'] }}" class="konsol-menu {{ $item['aktif'] ? 'aktif' : '' }}" data-label="{{ $item['label'] }}" aria-label="{{ $item['label'] }}" @if ($item['aktif']) aria-current="page" @endif>
-                        <svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikon[$item['ikon']] !!}</svg>
+                        @include('partials.ikon-sidebar', ['nama' => $item['ikon']])
                         <span class="konsol-label flex-1">{{ $item['label'] }}</span>
                         @if (($item['badge'] ?? 0) > 0)<span class="konsol-lencana tnum">{{ $item['badge'] }}</span>@endif
                     </a>
                 @endif
             @endforeach
         </nav>
-        <div class="konsol-kaki mt-auto border-t border-white/10 p-5 text-sm">
+        <div class="konsol-tema" role="group" aria-label="Tema sidebar">
+            <span class="konsol-tema-label">Tema sidebar</span>
+            <span class="konsol-tema-pilih" data-tema-selector>
+                @foreach (['navy' => 'Navy', 'langit' => 'Biru langit', 'putih' => 'Putih', 'gelap' => 'Gelap'] as $temaKunci => $temaLabel)
+                    <button type="button" class="konsol-tema-titik tema-{{ $temaKunci }}" data-tema="{{ $temaKunci }}"
+                        aria-label="Tema sidebar {{ $temaLabel }}" title="{{ $temaLabel }}" aria-pressed="false"></button>
+                @endforeach
+            </span>
+        </div>
+        <div class="konsol-kaki mt-auto border-t border-white/10 p-4 text-sm">
             @auth
-                <div class="konsol-kaki-isi flex items-center gap-3">
-                    @include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])
-                    <div class="konsol-kaki-teks min-w-0 flex-1">
-                        <p class="truncate font-semibold text-white">{{ auth()->user()->name }}</p>
-                        <p class="truncate text-xs text-sky-200/70">{{ auth()->user()->store ? 'Mengelola ' . auth()->user()->store->name : 'Akun pembeli' }}</p>
-                    </div>
-                </div>
-                <form method="POST" action="/keluar" class="konsol-kaki-teks mt-3">@csrf<button class="font-medium text-lp-sky hover:underline">Keluar</button></form>
+                <form method="POST" action="/keluar" class="konsol-kaki-teks">@csrf
+                    <button class="konsol-keluar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+                        <span>Keluar</span>
+                    </button>
+                </form>
             @else
                 <p class="konsol-kaki-teks text-sky-200/70">Mode demo, menampilkan toko contoh.</p>
                 <a href="/masuk" class="konsol-kaki-teks mt-1 inline-block font-medium text-lp-sky hover:underline">Masuk sebagai pemilik</a>
@@ -196,14 +260,38 @@
                 <p class="hidden truncate text-xs text-slate-500 sm:block">{{ $lpStore->name ?? 'Toko' }} · keputusan sensitif selalu oleh pemilik</p>
             </div>
             <form method="GET" action="/katalog" class="konsol-cari" role="search">
-                <span aria-hidden="true">⌕</span>
+                <svg class="konsol-cari-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input name="q" value="{{ request('q') }}" placeholder="Cari produk di toko..." aria-label="Cari produk di toko">
             </form>
             <a href="/katalog/baru" class="konsol-tambah">+ <span>Tambah Produk</span></a>
-            <a href="/persetujuan" class="konsol-tombol-atas relative" aria-label="Antrean persetujuan">
-                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 16v-4a6 6 0 1112 0v4l1 3H5z"/><path d="M10.3 21a1.9 1.9 0 003.4 0"/></svg>
-                @if (($lpPending ?? 0) > 0)<span class="konsol-lencana-atas tnum">{{ $lpPending }}</span>@endif
-            </a>
+            <div class="konsol-notif" data-notif-penjual data-csrf="{{ csrf_token() }}">
+                <button type="button" class="konsol-tombol-atas relative" data-notif-tombol aria-label="Buka notifikasi{{ ($lpNotifBelum ?? 0) > 0 ? ', ' . $lpNotifBelum . ' belum dibaca' : '' }}" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel-notifikasi-penjual" title="Notifikasi">
+                    <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-4a6 6 0 1112 0v4l1 3H5z"/><path d="M10.3 21a1.9 1.9 0 003.4 0"/></svg>
+                    @if (($lpNotifBelum ?? 0) > 0)<span class="konsol-lencana-atas tnum" data-notif-badge>{{ $lpNotifBelum > 99 ? '99+' : $lpNotifBelum }}</span>@endif
+                </button>
+                <section id="panel-notifikasi-penjual" class="konsol-notif-panel" data-notif-panel role="dialog" aria-modal="false" aria-labelledby="judul-notifikasi-penjual" hidden>
+                    <div class="konsol-notif-kepala">
+                        <div class="min-w-0">
+                            <h2 id="judul-notifikasi-penjual" class="font-display">Notifikasi</h2>
+                            <p data-notif-ringkas>{{ ($lpNotifBelum ?? 0) > 0 ? $lpNotifBelum . ' belum dibaca' : 'Semua sudah dibaca' }}</p>
+                        </div>
+                        @if (($lpNotifBelum ?? 0) > 0)
+                            <form method="POST" action="/notifikasi-penjual/tandai">
+                                @csrf
+                                <input type="hidden" name="semua" value="1">
+                                <button type="submit" class="konsol-notif-semua">Tandai semua</button>
+                            </form>
+                        @endif
+                        <button type="button" class="konsol-notif-tutup" data-notif-tutup aria-label="Tutup notifikasi"><svg class="lp-ikon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                    </div>
+                    <div class="konsol-notif-daftar" data-notif-daftar aria-live="polite">
+                        <div class="konsol-notif-kosong" data-notif-muat>
+                            <strong>Memuat notifikasi…</strong>
+                            <p>Mengambil kabar terbaru toko kamu.</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
             <form method="POST" action="/toko/pengaturan/saklar">
                 @csrf
                 <input type="hidden" name="mode_tampilan" value="{{ $gelap ? 'terang' : 'gelap' }}">
@@ -216,7 +304,7 @@
                 </button>
             </form>
             @auth
-                <a href="/pagar" class="hidden shrink-0 sm:block" aria-label="Pengaturan agen {{ auth()->user()->name }}">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])</a>
+                <a href="/toko/pengaturan/profil" class="hidden shrink-0 sm:block" aria-label="Profil pengguna {{ auth()->user()->name }}" title="Profil pengguna">@include('partials.avatar', ['user' => auth()->user(), 'class' => 'h-10 w-10 text-xs'])</a>
             @endauth
         </header>
         <div class="konsol-isi">
@@ -392,8 +480,107 @@
     });
 })();
 </script>
-@include('partials.agen-melayang')
+<script>
+(function () {
+    var wadah = document.querySelector('[data-notif-penjual]');
+    if (!wadah) return;
+    var tombol = wadah.querySelector('[data-notif-tombol]');
+    var panel = wadah.querySelector('[data-notif-panel]');
+    var tutup = wadah.querySelector('[data-notif-tutup]');
+    var daftar = wadah.querySelector('[data-notif-daftar]');
+    var ringkas = wadah.querySelector('[data-notif-ringkas]');
+    var dimuat = false;
+    var ikon = {
+        persetujuan: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
+        pesanan: '<path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8M12 12.5V20"/>',
+        nego: '<path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 8.5-8.5 8.38 8.38 0 0 1 3.8.9l.7.3a8.38 8.38 0 0 1 3 2.4 8.4 8.4 0 0 1 1 5.5z"/>',
+        chat: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21l3.5-4"/>',
+        ulasan: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+        stok: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'
+    };
+    function el(tag, kelas, teks) {
+        var e = document.createElement(tag);
+        if (kelas) e.className = kelas;
+        if (teks !== undefined) e.textContent = teks;
+        return e;
+    }
+    function kosong(judul, isi) {
+        daftar.textContent = '';
+        var kotak = el('div', 'konsol-notif-kosong');
+        var ik = el('span', 'konsol-notif-ikon');
+        ik.setAttribute('aria-hidden', 'true');
+        ik.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 16v-4a6 6 0 1112 0v4l1 3H5z"/><path d="M10.3 21a1.9 1.9 0 003.4 0"/></svg>';
+        kotak.append(ik, el('strong', '', judul), el('p', '', isi));
+        daftar.appendChild(kotak);
+    }
+    function render(data) {
+        ringkas.textContent = data.belum > 0 ? data.belum + ' belum dibaca' : 'Semua sudah dibaca';
+        if (!data.item.length) {
+            if (data.alasan) {
+                ringkas.textContent = 'Notifikasi ditahan';
+                kosong('Notifikasi ditahan', data.alasan);
+            } else {
+                kosong('Belum ada notifikasi', 'Persetujuan, pesanan, nego, chat, ulasan, dan stok menipis akan muncul di sini.');
+            }
+            return;
+        }
+        daftar.textContent = '';
+        data.item.forEach(function (x) {
+            var form = el('form', 'konsol-notif-item-form');
+            form.method = 'POST';
+            form.action = '/notifikasi-penjual/tandai';
+            var csrf = el('input'); csrf.type = 'hidden'; csrf.name = '_token'; csrf.value = wadah.dataset.csrf;
+            var kunci = el('input'); kunci.type = 'hidden'; kunci.name = 'kunci'; kunci.value = x.kunci;
+            var btn = el('button', 'konsol-notif-item' + (x.belum ? ' belum' : ''));
+            btn.type = 'submit';
+            btn.setAttribute('aria-label', x.judul + (x.belum ? ', belum dibaca' : ', sudah dibaca'));
+            var ik = el('span', 'konsol-notif-ikon jenis-' + x.jenis);
+            ik.setAttribute('aria-hidden', 'true');
+            ik.innerHTML = '<svg viewBox="0 0 24 24">' + (ikon[x.jenis] || ikon.stok) + '</svg>';
+            var teks = el('span', 'konsol-notif-teks');
+            var meta = el('span', 'konsol-notif-meta');
+            meta.append(el('span', '', x.label), el('time', '', x.waktu || ''));
+            teks.append(meta, el('strong', '', x.judul), el('span', 'konsol-notif-isi', x.isi));
+            btn.append(ik, teks);
+            if (x.belum) btn.appendChild(el('span', 'konsol-notif-titik'));
+            form.append(csrf, kunci, btn);
+            daftar.appendChild(form);
+        });
+    }
+    function muat() {
+        if (dimuat) return;
+        dimuat = true;
+        fetch('/notifikasi-penjual', { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+            .then(function (r) { if (!r.ok) throw new Error('gagal'); return r.json(); })
+            .then(render)
+            .catch(function () {
+                dimuat = false;
+                kosong('Notifikasi gagal dimuat', 'Periksa koneksi lalu klik lonceng lagi.');
+            });
+    }
+    function atur(buka, fokus) {
+        panel.hidden = !buka;
+        tombol.setAttribute('aria-expanded', buka ? 'true' : 'false');
+        tombol.setAttribute('aria-label', buka ? 'Tutup notifikasi' : tombol.dataset.labelAwal);
+        if (buka) muat();
+        if (buka && fokus !== false) tutup.focus({ preventScroll: true });
+        if (!buka && fokus !== false) tombol.focus({ preventScroll: true });
+    }
+    tombol.dataset.labelAwal = tombol.getAttribute('aria-label');
+    tombol.addEventListener('click', function () { atur(panel.hidden); });
+    tutup.addEventListener('click', function () { atur(false); });
+    document.addEventListener('click', function (e) {
+        if (!panel.hidden && !wadah.contains(e.target)) atur(false, false);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !panel.hidden) atur(false);
+    });
+})();
+</script>
+@if (auth()->user()?->adminToko())
+@include('partials.nara-bundaran')
+@endif
 @include('partials.poles-animasi')
-<script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(function () {}); }</script>
+@include('partials.service-worker')
 </body>
 </html>

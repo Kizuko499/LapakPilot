@@ -10,7 +10,7 @@
             <p class="flex flex-wrap items-center gap-2 text-sm font-semibold text-lp-ink">{{ $a->label }}
                 @if ($a->utama)<span class="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-lp-deep">Utama</span>@endif
             </p>
-            <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ $a->alamat }}, {{ $a->kota }}</p>
+            <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ $a->alamat }}, {{ $a->kota }}{{ $a->provinsi ? ', ' . $a->provinsi : '' }}</p>
             <div class="mt-3 flex flex-wrap gap-2">
                 @unless ($a->utama)
                 <form method="POST" action="/toko/pengaturan/alamat/{{ $a->id }}/utama">@csrf
@@ -21,6 +21,7 @@
                     <form method="POST" action="/toko/pengaturan/alamat/{{ $a->id }}/ubah" class="mt-2 grid gap-2 sm:grid-cols-2">@csrf
                         <input name="label" required maxlength="30" value="{{ $a->label }}" list="label-alamat" aria-label="Label alamat" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
                         <input name="kota" required maxlength="60" value="{{ $a->kota }}" aria-label="Kota" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input name="provinsi" maxlength="80" value="{{ $a->provinsi }}" aria-label="Provinsi" placeholder="Provinsi" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
                         <textarea name="alamat" required maxlength="300" rows="2" aria-label="Alamat lengkap" class="rounded-xl border border-slate-300 px-3 py-2 text-sm sm:col-span-2">{{ $a->alamat }}</textarea>
                         <button class="btn-press rounded-xl bg-lp-primary px-3 py-2 text-xs font-semibold text-white hover:bg-lp-deep sm:col-span-2">Simpan perubahan</button>
                     </form>
@@ -45,6 +46,8 @@
                 <input id="label-alamat-baru" name="label" required maxlength="30" placeholder="Rumah, Kos, Kantor" list="label-alamat" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
             <label class="block"><span class="text-xs font-medium text-slate-500">Kota</span>
                 <input name="kota" required maxlength="60" placeholder="Rembang" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
+            <label class="block"><span class="text-xs font-medium text-slate-500">Provinsi</span>
+                <input name="provinsi" maxlength="80" placeholder="Jawa Tengah" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
         </div>
         <datalist id="label-alamat"><option value="Rumah"></option><option value="Kos"></option><option value="Kantor"></option></datalist>
         <label class="mt-3 block"><span class="text-xs font-medium text-slate-500">Alamat lengkap</span>

@@ -14,37 +14,45 @@
         (MP4 atau WebM, maks 30 MB). Foto pertama berlabel Utama tampil di kartu produk.
         Geser petak atau pakai tombol panah untuk mengubah urutan carousel pembeli.
     </p>
-    <div class="lp-media-grid" data-media-grid>
-        @foreach ($mediaFoto as $m)
-            <div class="lp-media-tile{{ $m->is_primary ? ' utama' : '' }}" data-media-tile data-token="{{ $m->id }}" draggable="true">
-                <img src="{{ $m->url }}" alt="Foto {{ $product->name }}" draggable="false">
-                @if ($m->is_primary)<span class="lp-media-label" data-media-label>Utama</span>@endif
-                <div class="lp-media-aksi">
-                    <button type="button" data-media-geser="-1" aria-label="Geser foto ke kiri">&larr;</button>
-                    <button type="button" data-media-utama>Utama</button>
-                    <button type="button" data-media-hapus>Hapus</button>
-                    <button type="button" data-media-geser="1" aria-label="Geser foto ke kanan">&rarr;</button>
+    <div class="lp-upload">
+        @include('partials.lp-upload-drop', [
+            'namaInput' => 'foto[]',
+            'accept' => 'image/jpeg,image/png,image/webp',
+            'multiple' => true,
+            'ringkas' => true,
+            'judul' => 'Seret foto produk',
+            'subjudul' => 'maksimal 9 foto dan 1 video',
+            'atributInput' => 'data-media-input-foto',
+        ])
+        <div class="lp-media-grid" data-media-grid>
+            @foreach ($mediaFoto as $m)
+                <div class="lp-media-tile{{ $m->is_primary ? ' utama' : '' }}" data-media-tile data-token="{{ $m->id }}" draggable="true">
+                    <img src="{{ $m->url }}" alt="Foto {{ $product->name }}" draggable="false">
+                    @if ($m->is_primary)<span class="lp-media-label" data-media-label>Utama</span>@endif
+                    <div class="lp-media-aksi">
+                        <button type="button" data-media-geser="-1" aria-label="Geser foto ke kiri">&larr;</button>
+                        <button type="button" data-media-utama>Utama</button>
+                        <button type="button" data-media-hapus>Hapus</button>
+                        <button type="button" data-media-geser="1" aria-label="Geser foto ke kanan">&rarr;</button>
+                    </div>
                 </div>
-            </div>
-        @endforeach
-        <label class="lp-media-tambah" data-media-tambah>
-            <span class="text-2xl leading-none">+</span>
-            <span>Tambah foto</span>
-            <input type="file" name="foto[]" accept="image/jpeg,image/png,image/webp" multiple class="hidden" data-media-input-foto>
-        </label>
-    </div>
-    <div class="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
-        <div class="lp-media-tile" style="width:84px;flex:0 0 84px" data-media-video-tile @if (! $mediaVideo) hidden @endif>
-            <video @if ($mediaVideo) src="{{ $mediaVideo->url }}" @endif muted playsinline preload="metadata" data-media-video-preview></video>
-            <span class="lp-media-label">Video</span>
-            <div class="lp-media-aksi">
-                <button type="button" data-media-hapus-video>Hapus</button>
-            </div>
+            @endforeach
         </div>
-        <label class="btn-press cursor-pointer rounded-lg border border-lp-primary px-4 py-2 text-sm font-semibold text-lp-deep">
-            {{ $mediaVideo ? 'Ganti video' : 'Tambah video' }}
-            <input type="file" name="video" accept="video/mp4,video/webm" class="hidden" data-media-input-video>
-        </label>
+        <p class="lp-upload-status" data-media-status role="status"></p>
+        <div class="lp-upload-file" data-media-video-row>
+            <span class="lp-upload-file-ico" data-media-video-tile @if (! $mediaVideo) hidden @endif>
+                <video @if ($mediaVideo) src="{{ $mediaVideo->url }}" @endif muted playsinline preload="metadata" data-media-video-preview></video>
+            </span>
+            <span class="lp-upload-file-ico" data-media-video-ikon @if ($mediaVideo) hidden @endif aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg></span>
+            <p class="lp-upload-file-nama" data-media-video-nama>{{ $mediaVideo ? 'Video produk terpasang' : 'Belum ada video' }}</p>
+            <label class="btn-press cursor-pointer rounded-lg border border-lp-primary px-3 py-2 text-xs font-semibold text-lp-deep">
+                <span data-media-video-label>{{ $mediaVideo ? 'Ganti video' : 'Tambah video' }}</span>
+                <input type="file" name="video" accept="video/mp4,video/webm" class="hidden" data-media-input-video>
+            </label>
+            <button type="button" class="lp-upload-file-hapus" data-media-hapus-video aria-label="Hapus video" @if (! $mediaVideo) hidden @endif>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+            </button>
+        </div>
         <p class="text-xs text-slate-500">Video tampil sesudah foto di carousel dan bisa diputar pembeli.</p>
     </div>
     <input type="hidden" name="urutan_media" data-media-urutan value="{{ $mediaFoto->pluck('id')->implode(',') }}">
@@ -58,7 +66,13 @@
     if (!root || root.dataset.siap) return;
     root.dataset.siap = '1';
     var grid = root.querySelector('[data-media-grid]');
-    var tambah = root.querySelector('[data-media-tambah]');
+    var dropFoto = root.querySelector('[data-lp-upload-drop]');
+    var statusMedia = root.querySelector('[data-media-status]');
+    var barisVideo = root.querySelector('[data-media-video-row]');
+    var ikonVideo = root.querySelector('[data-media-video-ikon]');
+    var namaVideo = root.querySelector('[data-media-video-nama]');
+    var labelVideo = root.querySelector('[data-media-video-label]');
+    var tombolHapusVideo = root.querySelector('[data-media-hapus-video]');
     var inputFoto = root.querySelector('[data-media-input-foto]');
     var inputVideo = root.querySelector('[data-media-input-video]');
     var urutanInput = root.querySelector('[data-media-urutan]');
@@ -92,7 +106,8 @@
             if (!utama && label) label.remove();
         });
         hitung.textContent = aktif.length + '/9 foto · ' + (adaVideo ? 1 : 0) + '/1 video';
-        tambah.style.display = aktif.length >= 9 ? 'none' : '';
+        dropFoto.style.display = aktif.length >= 9 ? 'none' : '';
+        grid.style.display = aktif.length ? '' : 'none';
     }
     function bangunInputFoto() {
         var dt = new DataTransfer();
@@ -155,9 +170,14 @@
         });
     }
     petak().forEach(pasangAksi);
-    inputFoto.addEventListener('change', function () {
+    function tambahFoto(files) {
         var sisa = 9 - petak().filter(function (t) { return !t.classList.contains('dihapus'); }).length;
-        Array.prototype.slice.call(inputFoto.files).slice(0, Math.max(0, sisa)).forEach(function (file) {
+        var ditolak = [];
+        Array.prototype.forEach.call(files || [], function (file) {
+            if (sisa <= 0) { ditolak.push(file.name + ' melebihi batas 9 foto'); return; }
+            if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) < 0) { ditolak.push(file.name + ' bukan JPG, PNG, atau WebP'); return; }
+            if (file.size > 5 * 1024 * 1024) { ditolak.push(file.name + ' lebih dari 5 MB'); return; }
+            sisa--;
             berkasBaru.push(file);
             var tile = document.createElement('div');
             tile.className = 'lp-media-tile';
@@ -176,24 +196,63 @@
                 + '<button type="button" data-media-hapus>Hapus</button>'
                 + '<button type="button" data-media-geser="1" aria-label="Geser foto ke kanan">&rarr;</button>';
             tile.appendChild(aksi);
-            grid.insertBefore(tile, tambah);
+            grid.appendChild(tile);
             pasangAksi(tile);
         });
+        statusMedia.textContent = ditolak.length ? ditolak.join('. ') + '.' : '';
         bangunInputFoto();
         sinkron();
+    }
+    inputFoto.addEventListener('change', function () { tambahFoto(inputFoto.files); });
+    ['dragover', 'dragenter'].forEach(function (ev) {
+        dropFoto.addEventListener(ev, function (e) { e.preventDefault(); dropFoto.classList.add('is-drag'); });
     });
-    inputVideo.addEventListener('change', function () {
-        if (!inputVideo.files.length) return;
-        videoPreview.src = URL.createObjectURL(inputVideo.files[0]);
+    ['dragleave', 'drop'].forEach(function (ev) {
+        dropFoto.addEventListener(ev, function (e) {
+            e.preventDefault(); dropFoto.classList.remove('is-drag');
+            if (ev === 'drop') tambahFoto(e.dataTransfer.files);
+        });
+    });
+    function tampilVideo(file) {
+        if (file) {
+            if (['video/mp4', 'video/webm'].indexOf(file.type) < 0 || file.size > 30 * 1024 * 1024) {
+                statusMedia.textContent = file.name + ' harus MP4 atau WebM, maks 30 MB.';
+                inputVideo.value = '';
+                return;
+            }
+            var dt = new DataTransfer(); dt.items.add(file); inputVideo.files = dt.files;
+            videoPreview.src = URL.createObjectURL(file);
+            namaVideo.textContent = file.name; namaVideo.title = file.name;
+        }
+        statusMedia.textContent = '';
         videoTile.hidden = false;
+        ikonVideo.hidden = true;
+        tombolHapusVideo.hidden = false;
+        labelVideo.textContent = 'Ganti video';
         adaVideo = true;
         hapusVideoInput.value = '0';
         sinkron();
+    }
+    inputVideo.addEventListener('change', function () {
+        if (inputVideo.files.length) tampilVideo(inputVideo.files[0]);
     });
-    root.querySelector('[data-media-hapus-video]').addEventListener('click', function () {
+    ['dragover', 'dragenter'].forEach(function (ev) {
+        barisVideo.addEventListener(ev, function (e) { e.preventDefault(); barisVideo.classList.add('is-drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+        barisVideo.addEventListener(ev, function (e) {
+            e.preventDefault(); barisVideo.classList.remove('is-drag');
+            if (ev === 'drop' && e.dataTransfer.files.length) tampilVideo(e.dataTransfer.files[0]);
+        });
+    });
+    tombolHapusVideo.addEventListener('click', function () {
         inputVideo.value = '';
         videoPreview.removeAttribute('src');
         videoTile.hidden = true;
+        ikonVideo.hidden = false;
+        tombolHapusVideo.hidden = true;
+        labelVideo.textContent = 'Tambah video';
+        namaVideo.textContent = 'Belum ada video'; namaVideo.removeAttribute('title');
         adaVideo = false;
         hapusVideoInput.value = '1';
         sinkron();

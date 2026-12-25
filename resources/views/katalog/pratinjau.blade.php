@@ -3,7 +3,8 @@
 <div class="rise space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <p class="font-display text-lg font-semibold text-lp-deep">Pratinjau pembeli</p>
+            @include('partials.tombol-kembali', ['href' => '/katalog', 'label' => 'Katalog'])
+            <p class="font-display mt-3 text-lg font-semibold text-lp-deep">Pratinjau pembeli</p>
             <p class="mt-0.5 text-sm text-slate-500">Persis yang dilihat pembeli. Harga lantai dan harga modal tidak tampil di sini maupun di halaman pembeli.</p>
         </div>
         <div class="flex gap-2">
@@ -14,7 +15,7 @@
 
     @if ($product->archived_at)
         <p class="rounded-2xl border border-lp-sky bg-lp-sky/10 px-5 py-3.5 text-sm font-medium text-lp-deep">
-            Produk ini sedang di arsip sejak {{ $product->archived_at->translatedFormat('d M Y') }}. Pembeli dan agen tidak melihatnya.
+            Produk ini sedang di arsip sejak {{ $product->archived_at->translatedFormat('d M Y') }}. Pembeli dan Nara tidak melihatnya.
         </p>
     @elseif (! $product->is_active)
         <p class="rounded-2xl border border-lp-sky bg-lp-sky/10 px-5 py-3.5 text-sm font-medium text-lp-deep">

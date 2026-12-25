@@ -1,7 +1,7 @@
 @extends('layouts.console')
 @section('content')
 <div class="rise mx-auto max-w-2xl space-y-4">
-    <a href="/kupon" class="text-xs font-semibold text-lp-primary hover:underline">Kembali ke Kupon Promo</a>
+    @include('partials.tombol-kembali', ['href' => '/kupon', 'label' => 'Kupon Promo'])
     <div class="rounded-2xl bg-white p-5 shadow-sm sm:p-6">
         <p class="font-display text-lg font-semibold text-lp-deep">Pratinjau pembeli</p>
         <p class="mt-1 text-sm text-slate-500">Persis yang dilihat pembeli. Harga lantai dan modal tidak tampil di sini.</p>
@@ -16,7 +16,7 @@
         </div>
         <div class="mt-4 flex flex-wrap items-center gap-4">
             @if ($qr)
-                <div class="shrink-0 rounded-2xl border border-slate-200 bg-white p-2">{!! $qr !!}</div>
+                <div class="kupon-qr shrink-0 rounded-2xl border border-slate-200 bg-white p-2">{!! $qr !!}</div>
             @endif
             <div class="min-w-0 flex-1">
                 <p class="text-sm font-semibold text-lp-ink">QR tautan redeem</p>

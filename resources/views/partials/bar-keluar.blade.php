@@ -6,6 +6,6 @@
             <span class="block font-display text-base font-semibold text-lp-ink">Keluar akun</span>
             <span class="mt-1 block text-[13px] leading-relaxed text-slate-500">Akhiri sesi masuk di perangkat ini.</span>
         </span>
-        <span class="shrink-0 text-slate-300" aria-hidden="true">›</span>
+        <span class="shrink-0 text-slate-300" aria-hidden="true">@include('partials.ikon-dropdown', ['nama' => 'kanan', 'kelas' => 'ikon-chevron-tautan'])</span>
     </button>
 </form>
