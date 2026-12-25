@@ -2,18 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Agent\StatistikAgen;
+use App\Support\RekapOptimasiTab;
 
+/** URL lama statistik diarahkan ke tab Nara Rekap dan Optimasi. */
 class StatistikAgenController extends Controller
 {
-    public function index(StatistikAgen $statistik)
+    public function index()
     {
-        $toko = $this->tokoAktif();
-
-        return view('statistik-agen.index', [
-            'title' => 'Statistik Agen',
-            'toko' => $toko,
-            'statistik' => $statistik->untukToko($toko),
-        ]);
+        return redirect(RekapOptimasiTab::url('nara', ['bab' => 'agen']));
     }
 }

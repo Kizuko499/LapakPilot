@@ -44,7 +44,7 @@ class AsistenController extends Controller {
             if ($c['id'] === $id) { session(['asisten_' . $peran . '_aktif' => $id]); return; }
         }
     }
-    public function hapusPenjual(string $id) { return $this->hapus('penjual', $id, '/asisten'); }
+    public function hapusPenjual(string $id) { return redirect('/chat-agen'); }
     public function hapusPembeli(string $id) { return $this->hapus('pembeli', $id, '/toko/asisten'); }
     private function hapus(string $peran, string $id, string $tujuan) {
         $chats = array_values(array_filter($this->chats($peran), fn ($c) => $c['id'] !== $id));
@@ -52,7 +52,7 @@ class AsistenController extends Controller {
         if (session('asisten_' . $peran . '_aktif') === $id) session(['asisten_' . $peran . '_aktif' => null]);
         return redirect($tujuan)->with('sukses', 'Riwayat chat dihapus.');
     }
-    public function ubahPenjual(\Illuminate\Http\Request $request, string $id) { return $this->ubah($request, 'penjual', $id, '/asisten'); }
+    public function ubahPenjual(\Illuminate\Http\Request $request, string $id) { return redirect('/chat-agen'); }
     public function ubahPembeli(\Illuminate\Http\Request $request, string $id) { return $this->ubah($request, 'pembeli', $id, '/toko/asisten'); }
     private function ubah(\Illuminate\Http\Request $request, string $peran, string $id, string $tujuan) {
         $aksi = $request->input('aksi');
@@ -69,49 +69,25 @@ class AsistenController extends Controller {
         session(['asisten_' . $peran . '_chats' => $chats]);
         return redirect($tujuan);
     }
-    public function baruPenjual() { session(['asisten_penjual_aktif' => null]); return redirect('/asisten'); }
-    public function bukaPenjual(string $id) { session(['asisten_penjual_aktif' => $id]); return redirect('/asisten'); }
+    public function baruPenjual() { return redirect('/chat-agen'); }
+    public function bukaPenjual(string $id) { return redirect('/chat-agen'); }
     public function baruPembeli() { session(['asisten_pembeli_aktif' => null]); return redirect('/toko/asisten'); }
     public function bukaPembeli(string $id) { session(['asisten_pembeli_aktif' => $id]); return redirect('/toko/asisten'); }
 
+    /** URL lama Asisten Pemilik diarahkan ke satu pintu Nara. */
     public function penjual() {
-        $store = $this->tokoAktif();
-        $panel = [
-            'omzet30' => (int) \App\Models\Order::where('store_id', $store->id)
-                ->where('created_at', '>=', now()->subDays(30))->where('status', '!=', 'cancelled')->sum('final_price'),
-            'menunggu' => \App\Models\Order::where('store_id', $store->id)->whereIn('status', ['created', 'paid'])->count(),
-            'antrean' => \App\Models\Approval::where('store_id', $store->id)->where('status', 'pending')->count(),
-            'stokKritis' => $store->products()->where('is_active', true)->where('stock', '<=', 3)->orderBy('stock')->take(5)->get(),
-            'sambungan' => \App\Models\SambunganToko::where('store_id', $store->id)->get()->keyBy('channel'),
-        ];
-        return view('asisten.penjual', ['title' => 'Asisten Pemilik', 'store' => $store, 'panel' => $panel,
-            'riwayat' => $this->aktif('penjual')['riwayat'] ?? [], 'chats' => $this->chats('penjual'),
-            'aktifId' => session('asisten_penjual_aktif')]);
+        return redirect('/chat-agen?dari=asisten');
     }
     public function tanyaPenjual(Request $request, AsistenToko $asisten) {
-        $data = $request->validate(['pesan' => ['required', 'string', 'max:500'], 'chat_id' => ['nullable', 'string', 'max:64']]);
-        $this->pilihChat('penjual', $data['chat_id'] ?? null);
-        $pesan = trim((string) $data['pesan']);
-        $riwayat = $this->aktif('penjual')['riwayat'] ?? [];
-        $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan];
-        $asisten->memori = array_slice($riwayat, -12);
-        $formatBerkas = \App\Support\BerkasAgen::deteksi($pesan);
-        if ($formatBerkas !== null) {
-            $berkas = \App\Support\BerkasAgen::buat($this->tokoAktif(), $pesan, $formatBerkas, 'asisten');
-            $jawaban = 'Sudah saya buatkan berkas ' . $berkas['format_label'] . ': ' . $berkas['judul']
-                . '. Ringkasannya, ' . $berkas['ringkasan']
-                . '. Angka dihitung server dari data tokomu sendiri. Tautan unduh berlaku sampai '
-                . $berkas['berlaku_sampai'] . ' dan hanya bisa dibuka akun toko ini.';
-            unset($berkas['ringkasan']);
-            $riwayat[] = ['dari' => 'agen', 'teks' => $jawaban, 'berkas' => $berkas,
-                'langkah' => $asisten->langkah('penjual', $pesan, true)];
-        } else {
-            $jawaban = $asisten->jawabPenjual($this->tokoAktif(), $pesan);
-            $riwayat[] = ['dari' => 'agen', 'teks' => $jawaban,
-                'langkah' => $asisten->langkah('penjual', $pesan, ! str_contains($jawaban, 'di luar batas'))];
-        }
-        $this->simpan('penjual', $riwayat, $pesan);
-        return redirect('/asisten');
+        $data = $request->validate(['pesan' => ['required', 'string', 'max:2000'], 'chat_id' => ['nullable', 'string', 'max:64']]);
+        $panelRequest = Request::create('/agen/panel/tanya', 'POST', [
+            'pesan' => trim($data['pesan']), 'konteks' => 'Ringkasan',
+        ]);
+        $panelRequest->setUserResolver(fn () => auth()->user());
+        $panelRequest->setLaravelSession(app('session.store'));
+        $hasil = app(AgenPanelController::class)->tanya($panelRequest, $asisten);
+        if ($request->expectsJson()) return $hasil;
+        return redirect('/chat-agen');
     }
     public function pembeli() {
         return view('shop.asisten', ['riwayat' => $this->aktif('pembeli')['riwayat'] ?? [],
@@ -125,22 +101,43 @@ class AsistenController extends Controller {
         $this->pilihChat('pembeli', $dataIzin['chat_id'] ?? null);
         $pending = session('asisten_izin_pending');
         session()->forget('asisten_izin_pending');
-        if (! $pending || empty($pending['pesan'])) return redirect('/toko/asisten');
+        if (! $pending || empty($pending['pesan'])) {
+            if ($request->expectsJson()) return response()->json(['pesan' => null, 'chat_id' => session('asisten_pembeli_aktif'), 'izin_pending' => null]);
+            return redirect('/toko/asisten');
+        }
         if ($keputusan === 'batal') {
             $riwayat = $this->aktif('pembeli')['riwayat'] ?? [];
             $riwayat[] = ['dari' => 'agen', 'teks' => 'Baik, tidak saya jalankan. Beri tahu saya bila kamu berubah pikiran.', 'produk' => []];
             $this->simpan('pembeli', $riwayat, $pending['pesan']);
+            if ($request->expectsJson()) return response()->json(['pesan' => end($riwayat), 'chat_id' => session('asisten_pembeli_aktif'), 'izin_pending' => null]);
             return redirect('/toko/asisten');
         }
-        return $this->prosesPembeli($pending['pesan'], $asisten, true, false);
+        return $this->prosesPembeli($pending['pesan'], $asisten, true, false, $request);
     }
     public function tanyaPembeli(Request $request, AsistenToko $asisten) {
+        $pref = auth()->user()?->preferences ?? [];
+        $setelanJam = \App\Support\BatasanNara::normalisasi(array_filter([
+            'preset' => $pref['nara_preset'] ?? null,
+            'mode_jam' => $pref['nara_mode_jam'] ?? null,
+            'jam_mulai' => $pref['nara_jam_mulai'] ?? null,
+            'jam_selesai' => $pref['nara_jam_selesai'] ?? null,
+        ], fn ($nilai) => $nilai !== null));
+        $jamMulai = $setelanJam['jam_mulai'];
+        $jamSelesai = $setelanJam['jam_selesai'];
+        $dalamJam = \App\Support\BatasanNara::dalamJam($setelanJam);
+        if (! ($pref['nara_aktif'] ?? true) || ! $dalamJam) {
+            $pesanTolak = ! ($pref['nara_aktif'] ?? true)
+                ? 'Asisten Belanja sedang mati di Profil pengguna, Batasan Asisten Belanja. Nyalakan lagi di profil bila kamu mau dibantu.'
+                : 'Asisten Belanja sedang di luar jam aktif ' . str_replace(':', '.', $jamMulai) . ' sampai ' . str_replace(':', '.', $jamSelesai) . ' WIB menurut profilmu.';
+            if ($request->expectsJson()) return response()->json(['pesan' => ['dari' => 'agen', 'teks' => $pesanTolak, 'produk' => []], 'batasan_nara' => true], 403);
+            return redirect('/toko/pengaturan/profil')->with('gagal', $pesanTolak);
+        }
         $data = $request->validate(['pesan' => ['required', 'string', 'max:500'], 'chat_id' => ['nullable', 'string', 'max:64']]);
         $this->pilihChat('pembeli', $data['chat_id'] ?? null);
         $pesan = trim((string) $data['pesan']);
-        return $this->prosesPembeli($pesan, $asisten, false, true);
+        return $this->prosesPembeli($pesan, $asisten, false, true, $request);
     }
-    private function prosesPembeli(string $pesan, AsistenToko $asisten, bool $izinDisetujui, bool $catatPengguna) {
+    private function prosesPembeli(string $pesan, AsistenToko $asisten, bool $izinDisetujui, bool $catatPengguna, ?Request $request = null) {
         $asisten->izinDisetujui = $izinDisetujui;
         // Konteks obrolan: "coba cari lagi" dan sejenisnya mengulang pencarian terakhir.
         if (preg_match('/^(coba )?(cari|ulang|ulangi|lagi|yang lain|lainnya|tampilkan lagi)/i', $pesan)
@@ -166,7 +163,10 @@ class AsistenController extends Controller {
                 ->first(fn ($x) => str_contains(strtolower($pesan), strtolower($x->name))
                     || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
                         ->every(fn ($w) => str_contains(strtolower($pesan), $w)));
-            if ($produk) {
+            if ($produk && auth()->user()?->pemilikToko($produk->store_id)) {
+                $hasil = ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi tidak saya masukkan ke keranjang. Kelola lewat Edit produk di katalog.',
+                    'produk' => collect([$produk->load('store')])];
+            } elseif ($produk) {
                 $cart = session('cart', []);
                 $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, $produk->stock);
                 session(['cart' => $cart]);
@@ -185,11 +185,26 @@ class AsistenController extends Controller {
         if ($catatPengguna) $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan, 'produk' => []];
         $riwayat[] = ['dari' => 'agen', 'teks' => $hasil['teks'],
             'langkah' => array_merge($asisten->langkah('pembeli', $pesan, ! str_contains($hasil['teks'], 'di luar batas')),
-                [$asisten->pakaiGemini ? 'Mesin: Gemini API aktif.' : 'Mesin: lokal, GEMINI_API_KEY belum terbaca di server ini.']),
+                [$asisten->pakaiGemini ? 'Mesin: Gemini API aktif untuk jawaban ini.'
+                    : ($asisten->statusGemini === 'lokal-sengaja'
+                        ? 'Mesin: lokal untuk sapaan atau pertanyaan kemampuan ini, Gemini memang tidak perlu dipanggil.'
+                        : ($asisten->statusGemini
+                            ? 'Mesin: lokal sebagai fallback, Gemini gagal (' . $asisten->statusGemini . '). Jalankan php artisan gemini:tes untuk diagnosis.'
+                            : (\App\Support\GeminiApi::kunci() !== '' ? 'Mesin: lokal untuk jawaban ini, Gemini terpasang di server.'
+                                : 'Mesin: lokal, Gemini belum terhubung di server ini.')))]),
             'produk' => $hasil['produk']->map(fn ($x) => ['id' => $x->id, 'name' => $x->name,
                 'price' => $x->price, 'image' => $x->image, 'store' => $x->store->name,
                 'negotiable' => (bool) $x->negotiable])->all()];
         $this->simpan('pembeli', $riwayat, $pesan);
+        if ($request?->expectsJson()) {
+            $izin = session('asisten_izin_pending');
+            return response()->json([
+                'pesan' => end($riwayat),
+                'chat_id' => session('asisten_pembeli_aktif'),
+                'izin_pending' => $izin ? ['kemampuan' => $izin['kemampuan'] ?? null,
+                    'label' => \App\Support\IzinAsisten::label($izin['kemampuan'] ?? '')] : null,
+            ]);
+        }
         return redirect('/toko/asisten');
     }
 }

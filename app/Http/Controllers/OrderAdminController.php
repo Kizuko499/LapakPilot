@@ -5,6 +5,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Services\Sambungan\SambunganService;
 use App\Support\PesananPenjual;
+use App\Support\RiwayatNegoChat;
 use App\Support\StatusPesanan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -28,7 +29,7 @@ class OrderAdminController extends Controller
         $detail = null;
         if ($request->filled('detail')) {
             $detail = Order::where('store_id', $store->id)->find((int) $request->query('detail'));
-            if ($detail) $detail = $this->muatDetail($detail);
+            if ($detail) $detail = $this->muatDetail($detail, $request);
         }
 
         return view('pesanan.index', [
@@ -44,15 +45,43 @@ class OrderAdminController extends Controller
     }
 
     /** Fragmen detail untuk laci geser kanan, IDOR ditolak 404. */
-    public function detail(Order $order)
+    public function detail(Request $request, Order $order)
     {
         $this->pastikanMilikToko($order);
-        return view('pesanan._detail', ['o' => $this->muatDetail($order), 'store' => $this->tokoAktif()]);
+        return view('pesanan._detail', ['o' => $this->muatDetail($order, $request), 'store' => $this->tokoAktif()]);
     }
 
-    private function muatDetail(Order $order): Order
+    /** Fragmen daftar riwayat nego dan chat, dipaginasi server per 20 pesan. */
+    public function riwayatChat(Request $request, Order $order)
     {
-        return $order->load(['product', 'user', 'conversation.messages']);
+        $this->pastikanMilikToko($order);
+        $order->load('conversation:id,store_id,status');
+        $saringNego = RiwayatNegoChat::saring($request);
+
+        return response()
+            ->view('pesanan._riwayat-chat-list', [
+                'o' => $order,
+                'saringNego' => $saringNego,
+                'riwayatNego' => RiwayatNegoChat::paginasi($order->conversation, $saringNego),
+            ])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    private function muatDetail(Order $order, ?Request $request = null): Order
+    {
+        $order->load(['product', 'user', 'conversation:id,store_id,status', 'pengajuanRefund', 'peristiwaPengiriman']);
+        $order->auditPembayaran = \App\Models\AgentLog::where('store_id', $order->store_id)
+            ->where('context', 'like', '%"order_id":' . (int) $order->id . ',%')
+            ->latest('id')->limit(20)->get();
+        $saringNego = $request
+            ? RiwayatNegoChat::saring($request)
+            : ['q' => '', 'status' => 'semua', 'urut' => 'terbaru', 'halaman' => 1];
+        $order->riwayatNegoData = [
+            'saringNego' => $saringNego,
+            'riwayatNego' => RiwayatNegoChat::paginasi($order->conversation, $saringNego),
+        ];
+
+        return $order;
     }
 
     public function updateStatus(Request $request, Order $order, SambunganService $sambungan)
@@ -119,6 +148,9 @@ class OrderAdminController extends Controller
             $idx = array_search($o->status, self::ALUR, true);
             $berikut = self::ALUR[$idx + 1] ?? null;
             if ($statusBaru !== 'cancelled' && $statusBaru !== $berikut) return $berikut ?? 'akhir';
+            // QRIS manual hanya menjadi Dibayar lewat verifikasi bukti bayar.
+            if ($statusBaru === 'paid' && $o->payment_method === 'qris_manual'
+                && $o->payment_status !== 'terverifikasi') return 'paid';
             if ($statusBaru === 'cancelled' && $o->product_id) {
                 $produk = Product::whereKey($o->product_id)->lockForUpdate()->first();
                 if ($produk) {

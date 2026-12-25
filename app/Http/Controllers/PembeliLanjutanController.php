@@ -17,6 +17,7 @@ class PembeliLanjutanController extends Controller {
     /** Chat penjual langsung dari detail produk, terpisah dari agen nego. */
     public function chatPenjualProduk(Product $product) {
         abort_unless($product->is_active && $product->store?->is_active, 404);
+        abort_if(auth()->user()?->akunPenjual(), 403, 'Akun penjual tidak bisa chat sebagai pembeli.');
         $conv = Conversation::firstOrCreate(
             ['store_id' => $product->store_id, 'user_id' => auth()->id(), 'channel' => 'penjual', 'product_id' => $product->id],
             ['buyer_name' => auth()->user()->name, 'status' => 'owner']);
@@ -31,6 +32,10 @@ class PembeliLanjutanController extends Controller {
 
     public function ikutiToko(Store $store) {
         abort_unless($store->is_active, 404);
+        if (auth()->user()?->akunPenjual()) {
+            TokoDiikuti::where('user_id', auth()->id())->delete();
+            abort(403, 'Akun penjual tidak bisa mengikuti toko mana pun.');
+        }
         $ada = TokoDiikuti::where('user_id', auth()->id())->where('store_id', $store->id)->first();
         if ($ada) { $ada->delete(); return back()->with('sukses', 'Berhenti mengikuti ' . $store->name . '.'); }
         TokoDiikuti::create(['user_id' => auth()->id(), 'store_id' => $store->id]);
@@ -73,6 +78,7 @@ class PembeliLanjutanController extends Controller {
 
     public function ajukanNegoLanjutan(Conversation $conversation) {
         abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
+        abort_if(auth()->user()?->akunPenjual(), 403, 'Akun penjual tidak bisa menawar sebagai pembeli.');
         abort_unless($conversation->product && $conversation->product->negotiable, 403);
         $aktif = Order::where('conversation_id', $conversation->id)
             ->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed', 'shipped'])->exists();
@@ -157,15 +163,25 @@ class PembeliLanjutanController extends Controller {
     }
 
     public function tukarPoin(Request $request) {
+        abort_if(auth()->user()?->akunPenjual(), 403, 'Akun penjual tidak bisa menukar poin pembeli.');
         $data = $request->validate(['kupon_id' => ['required', 'integer']]);
-        $kupon = Kupon::with('store')->whereKey($data['kupon_id'])->berlaku()->first();
-        if (! $kupon) return back()->with('gagal', 'Kupon toko peserta itu sudah tidak aktif.');
-        $ringkas = PoinHemat::ringkasan(auth()->id());
-        if ($ringkas['saldo'] < PoinHemat::POIN_TUKAR) {
-            return back()->with('gagal', 'Poinmu belum cukup. Butuh ' . PoinHemat::POIN_TUKAR . ' poin, saldomu ' . $ringkas['saldo'] . ' poin.');
-        }
-        PoinPenukaran::create(['user_id' => auth()->id(), 'store_id' => $kupon->store_id,
-            'kupon_id' => $kupon->id, 'poin' => PoinHemat::POIN_TUKAR, 'kupon_kode' => $kupon->kode]);
+        $hasil = DB::transaction(function () use ($data) {
+            $user = \App\Models\User::whereKey(auth()->id())->lockForUpdate()->first();
+            if (! $user) return ['ok' => false, 'pesan' => 'Akun tidak ditemukan.'];
+            $kupon = Kupon::with('store')->whereKey($data['kupon_id'])->berlaku()->first();
+            if (! $kupon) return ['ok' => false, 'pesan' => 'Kupon toko peserta itu sudah tidak aktif.'];
+            $ringkas = PoinHemat::ringkasan($user->id);
+            if ($ringkas['saldo'] < PoinHemat::POIN_TUKAR) {
+                return ['ok' => false, 'pesan' => 'Poinmu belum cukup. Butuh ' . PoinHemat::POIN_TUKAR . ' poin, saldomu ' . $ringkas['saldo'] . ' poin.'];
+            }
+            PoinPenukaran::create([
+                'user_id' => $user->id, 'store_id' => $kupon->store_id,
+                'kupon_id' => $kupon->id, 'poin' => PoinHemat::POIN_TUKAR, 'kupon_kode' => $kupon->kode,
+            ]);
+            return ['ok' => true, 'kupon' => $kupon];
+        });
+        if (! $hasil['ok']) return back()->with('gagal', $hasil['pesan']);
+        $kupon = $hasil['kupon'];
         session(['kupon_pilihan' => $kupon->kode, 'kupon_pilihan_id' => $kupon->id, 'kupon_sumber' => 'poin']);
         return redirect('/toko/kupon')->with('sukses', PoinHemat::POIN_TUKAR . ' poin ditukar. Kupon aktif ' . $kupon->kode
             . ' dari ' . $kupon->store->name . ' dipilih untuk checkout berikutnya, potongannya tetap dari kupon toko itu.');

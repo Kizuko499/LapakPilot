@@ -48,22 +48,29 @@ class RekapController extends Controller
 
     public function index(Request $request)
     {
+        return view('rekap.index', $this->dataRekap($request));
+    }
+
+    /** Data satu bab rekap, dipakai halaman lama dan tab Rekap dan Optimasi. */
+    public function dataRekap(Request $request, ?string $babPaksa = null): array
+    {
         $store = $this->tokoAktif();
+        if ($babPaksa !== null) {
+            $request->merge(['bab' => $babPaksa]);
+        }
         [$bab, $dari, $sampai, $banding, $mesin] = $this->mesin($request);
         $isi = $mesin->bab($bab);
         $hariIni = Order::where('store_id', $store->id)->whereDate('created_at', today());
         $totalHariIni = (clone $hariIni)->count();
         $agenHariIni = (clone $hariIni)->where('source', 'agent')->count();
-        $ordersPeriode = Order::with('product')->where('store_id', $store->id)
-            ->whereBetween('created_at', [$dari->copy()->startOfDay(), $sampai->copy()->endOfDay()])->get();
-        $feePersen = (int) ($store->guardrail->platform_fee_percent ?? 6);
-        $labaKotor = (int) $ordersPeriode->reject(fn ($o) => in_array($o->status, ['cancelled', 'waiting_approval'], true))
-            ->sum(fn ($o) => $o->final_price - $o->final_price * $feePersen / 100 - (int) ($o->product->cost_price ?? 0) * $o->qty);
+        // Laba kotor dari mesin rekap yang sama dengan KPI Penjualan,
+        // supaya angka Ringkasan dan Penjualan tidak pernah beda definisi.
+        $labaKotor = $mesin->labaKotorPeriode();
         $queryEkspor = http_build_query(array_filter([
             'bab' => $bab === 'keseluruhan' ? null : $bab,
             'dari' => $dari->toDateString(), 'sampai' => $sampai->toDateString(),
         ]));
-        return view('rekap.index', [
+        return [
             'title' => 'Rekap ' . RekapPenjual::BAB[$bab],
             'bab' => $bab,
             'babList' => RekapPenjual::BAB,
@@ -74,13 +81,13 @@ class RekapController extends Controller
             'kpi' => $isi['kpi'], 'blok' => $isi['blok'], 'tabel' => $isi['tabel'],
             'queryEkspor' => $queryEkspor,
             'totalHariIni' => $totalHariIni,
-            'omzetHariIni' => (int) (clone $hariIni)->sum('final_price'),
+            'omzetHariIni' => (int) (clone $hariIni)->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)->sum('final_price'),
             'labaKotor' => $labaKotor,
             'persenAgenHariIni' => $totalHariIni > 0 ? (int) round($agenHariIni / $totalHariIni * 100) : 0,
             'eskalasiHariIni' => Approval::where('store_id', $store->id)->whereDate('created_at', today())->count(),
             'kritis' => $store->products()->where('is_active', true)->where('stock', '<=', 3)->get(),
             'rekapTersimpan' => DailyRecap::where('store_id', $store->id)->latest('date')->limit(7)->get(),
-        ]);
+        ];
     }
 
     /** Data ekspor bab aktif: kolom berjenis agar XLSX/CSV bertipe benar. */
@@ -148,6 +155,7 @@ class RekapController extends Controller
     public function usul(Product $product, UsulPesananUlang $usul)
     {
         $this->pastikanMilikToko($product);
+        if ($penolakan = \App\Support\BatasanNara::tolakDanAudit($this->tokoAktif(), 'rekap')) return back()->with('gagal', $penolakan);
         $r = $usul->usul($this->tokoAktif(), $product);
         \App\Models\AgentLog::create(['store_id' => $product->store_id, 'action' => 'tool:usul_pesanan_ulang',
             'context' => json_encode(['produk' => $product->name]), 'reason' => $r['reason'], 'result' => $r['created'] ? 'usul dibuat' : 'sudah ada usul menggantung']);

@@ -44,7 +44,7 @@ class AuthController extends Controller
     // ---------- Penjual ----------
     public function showSellerLogin()
     {
-        if (auth()->check() && auth()->user()->penjual()) {
+        if (auth()->check() && auth()->user()->bisaKonsol()) {
             return redirect('/konsol');
         }
         return view('auth.penjual-masuk', ['store' => Store::firstOrFail()]);
@@ -89,16 +89,16 @@ class AuthController extends Controller
         }
         \Illuminate\Support\Facades\RateLimiter::clear($this->kunciMasuk($data['email'], $request));
         $request->session()->regenerate();
-        if (! auth()->user()->penjual()) {
+        if (! auth()->user()->bisaKonsol()) {
             $nama = auth()->user()->name;
             Auth::logout();
-            return back()->withErrors(['email' => 'Akun ' . $nama . ' bukan akun penjual. Pembeli masuk lewat halaman Masuk Pembeli.'])->onlyInput('email');
+            return back()->withErrors(['email' => 'Akun ' . $nama . ' bukan akun pemilik atau staf toko. Pembeli masuk lewat halaman Masuk Pembeli.'])->onlyInput('email');
         }
         $tujuan = redirect()->intended('/konsol')->getTargetUrl();
         if ($tantangan = $this->tantanganDuaFaktor($request, auth()->user(), $tujuan, 'Selamat datang kembali.')) return $tantangan;
         \App\Models\AktivitasKeamanan::catat(auth()->user(), 'Masuk ke akun', $request);
         return redirect($tujuan)
-            ->with('sukses', 'Selamat datang kembali. Kamu mengelola ' . auth()->user()->store->name . '.');
+            ->with('sukses', 'Selamat datang kembali. Kamu ' . (auth()->user()->penjual() ? 'mengelola ' : auth()->user()->peranKonsolLabel() . ' di ') . auth()->user()->store->name . '.');
     }
 
     public function demoSellerLogin(Request $request)
@@ -117,7 +117,7 @@ class AuthController extends Controller
     public function showBuyerLogin()
     {
         if (auth()->check()) {
-            return redirect(auth()->user()->penjual() ? '/konsol' : '/');
+            return redirect(auth()->user()->bisaKonsol() ? '/konsol' : '/');
         }
         return view('shop.masuk', ['store' => null]);
     }
@@ -141,12 +141,12 @@ class AuthController extends Controller
         \Illuminate\Support\Facades\RateLimiter::clear($this->kunciMasuk($identitas, $request));
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
-        $tujuanAwal = $user->penjual() ? '/konsol' : '/';
+        $tujuanAwal = $user->bisaKonsol() ? '/konsol' : '/';
         if ($tantangan = $this->tantanganDuaFaktor($request, $user, $tujuanAwal, 'Selamat datang kembali, ' . $user->name . '.')) return $tantangan;
         \App\Models\AktivitasKeamanan::catat($user, 'Masuk ke akun', $request);
-        if ($user->penjual()) {
+        if ($user->bisaKonsol()) {
             return redirect()->intended('/konsol')
-                ->with('sukses', 'Selamat datang kembali. Kamu mengelola ' . $user->store->name . '.');
+                ->with('sukses', 'Selamat datang kembali. Kamu ' . ($user->penjual() ? 'mengelola ' : 'staf di ') . $user->store->name . '.');
         }
         session(['buyer_name' => $user->name]);
         return redirect()->intended('/')
@@ -169,7 +169,7 @@ class AuthController extends Controller
     public function showBuyerRegister()
     {
         if (auth()->check()) {
-            return redirect(auth()->user()->penjual() ? '/konsol' : '/');
+            return redirect(auth()->user()->bisaKonsol() ? '/konsol' : '/');
         }
         return view('shop.daftar', ['store' => null, 'peran' => request('peran') === 'penjual' ? 'penjual' : 'pembeli']);
     }
@@ -244,13 +244,13 @@ class AuthController extends Controller
                 'city' => $data['city'],
                 'category' => $data['category'] ?? null,
                 'tone' => 'ramah',
-                'agent_open_time' => '07:00',
-                'agent_close_time' => '23:00',
+                'agent_open_time' => '00:00',
+                'agent_close_time' => '00:00',
                 'is_active' => true,
                 'shipping_local_fee' => $data['shipping_local_fee'] ?? 10000,
                 'shipping_outside_fee' => $data['shipping_outside_fee'] ?? 20000,
             ]);
-            Guardrail::create(['store_id' => $store->id] + self::PAGAR_BAWAAN);
+            Guardrail::create(['store_id' => $store->id, 'nara_limits' => \App\Support\BatasanNara::bawaan($store)] + self::PAGAR_BAWAAN);
             $user->update(['store_id' => $store->id, 'role' => 'seller']);
         });
         return redirect('/konsol')
@@ -296,7 +296,7 @@ class AuthController extends Controller
         session()->forget(['dua_faktor_user', 'dua_faktor_tujuan', 'dua_faktor_pesan']);
         Auth::login($user);
         $request->session()->regenerate();
-        if (! $user->penjual()) session(['buyer_name' => $user->name]);
+        if (! $user->bisaKonsol()) session(['buyer_name' => $user->name]);
         \App\Models\AktivitasKeamanan::catat($user, 'Masuk dengan verifikasi dua langkah', $request);
         return redirect($tujuan)->with('sukses', $pesan);
     }

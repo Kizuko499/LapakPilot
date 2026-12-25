@@ -5,9 +5,15 @@ use App\Models\CatatanFolder;
 use App\Models\CatatanLabel;
 use App\Models\CatatanLampiran;
 use App\Models\CatatanShare;
+use App\Models\CatatanTautan;
+use App\Models\Kupon;
+use App\Models\Order;
+use App\Models\Product;
 use App\Models\CatatanVersi;
 use App\Support\CatatanAi;
 use App\Support\CatatanHtml;
+use App\Support\CatatanMindMap;
+use App\Support\CatatanSlide;
 use App\Support\CatatanImpor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +30,7 @@ class CatatanController extends Controller {
     public function index(Request $request) {
         $toko = $this->tokoAktif();
         $sampah = $request->boolean('sampah');
-        $q = Catatan::with(['folder', 'labels'])->withCount('lampirans')->where('store_id', $toko->id);
+        $q = Catatan::with(['folder', 'labels', 'tautans'])->withCount('lampirans')->where('store_id', $toko->id);
         if ($sampah) $q->onlyTrashed();
         if ($request->boolean('template')) $q->where('is_template', true);
         elseif (! $sampah) $q->where('is_template', false);
@@ -43,11 +49,25 @@ class CatatanController extends Controller {
             'manual' => $q->orderBy('urutan')->orderByDesc('updated_at'),
             default => $q->orderByDesc('pin')->orderByDesc('updated_at'),
         };
+        $semua = Catatan::where('store_id', $toko->id)->where('is_template', false)->get();
+        $tugasBelum = collect();
+        foreach ($semua as $c) foreach ((array) $c->tugas as $i => $t) {
+            if (($t['status'] ?? (! empty($t['selesai']) ? 'selesai' : 'belum')) !== 'selesai') {
+                $tugasBelum->push(['catatan' => $c, 'indeks' => $i, 'teks' => $t['teks'] ?? '', 'tempo' => $t['tempo'] ?? null,
+                    'status' => $t['status'] ?? 'belum']);
+            }
+        }
         return view('catatan.index', [
             'title' => 'Catatan Penjual',
             'catatans' => $q->limit(200)->get(),
-            'folders' => CatatanFolder::where('store_id', $toko->id)->orderBy('urutan')->orderBy('nama')->get(),
-            'labels' => CatatanLabel::where('store_id', $toko->id)->orderBy('nama')->get(),
+            'folders' => CatatanFolder::withCount(['catatans' => fn ($w) => $w->where('is_template', false)])
+                ->where('store_id', $toko->id)->orderBy('urutan')->orderBy('nama')->get(),
+            'labels' => CatatanLabel::withCount('catatans')->where('store_id', $toko->id)->orderBy('nama')->get(),
+            'jumlahSemua' => $semua->count(), 'jumlahPin' => $semua->where('pin', true)->count(),
+            'jumlahPengingat' => $semua->filter(fn ($c) => $c->pengingat_at && $c->pengingat_at->lte(now()->addDays(7)))->count(),
+            'jumlahTemplate' => Catatan::where('store_id', $toko->id)->where('is_template', true)->count(),
+            'tugasBelum' => $tugasBelum->sortBy(fn ($t) => $t['tempo'] ?: '9999')->take(8)->values(),
+            'terakhirDiubah' => ($request->filled('q') || $request->filled('folder') || $request->filled('label') || $request->boolean('pin')) ? collect() : $semua->sortByDesc('updated_at')->take(5)->values(),
             'templates' => Catatan::where('store_id', $toko->id)->where('is_template', true)->latest()->get(),
             'templateBawaan' => array_keys(CatatanHtml::templateBawaan()),
             'sampah' => $sampah,
@@ -83,7 +103,7 @@ class CatatanController extends Controller {
     }
 
     public function editor(int $id) {
-        $catatan = $this->cari($id)->load(['folder', 'labels', 'lampirans', 'versis', 'shares']);
+        $catatan = $this->cari($id)->load(['folder', 'labels', 'lampirans', 'versis', 'shares', 'tautans']);
         $toko = $this->tokoAktif();
         return view('catatan.editor', [
             'title' => $catatan->judul, 'catatan' => $catatan, 'toko' => $toko,
@@ -92,6 +112,9 @@ class CatatanController extends Controller {
             'htmlTampil' => CatatanHtml::renderBlok($catatan->isi_html, $toko),
             'usulan' => session('catatan_usulan_' . $catatan->id),
             'tautanBersama' => session('catatan_tautan_' . $catatan->id),
+            'produkToko' => Product::where('store_id', $toko->id)->orderBy('name')->limit(100)->get(['id','name','stock']),
+            'pesananToko' => Order::with('product:id,name')->where('store_id', $toko->id)->latest()->limit(50)->get(),
+            'kuponToko' => Kupon::where('store_id', $toko->id)->latest()->limit(50)->get(['id','kode','jenis']),
         ]);
     }
 
@@ -100,13 +123,14 @@ class CatatanController extends Controller {
         $data = $request->validate([
             'judul' => 'required|string|max:200', 'isi_html' => 'nullable|string|max:' . CatatanHtml::MAKS_HTML,
             'folder_id' => 'nullable|integer', 'labels' => 'nullable|string|max:500',
-            'pengingat_at' => 'nullable|date', 'tugas' => 'nullable|string|max:10000',
+            'pengingat_at' => 'nullable|date', 'pengingat_ulang' => 'nullable|in:tidak,harian,mingguan,bulanan', 'tugas' => 'nullable|string|max:10000',
         ]);
         $html = CatatanHtml::sanitasi($data['isi_html'] ?? '');
         if ($html !== $catatan->isi_html || $data['judul'] !== $catatan->judul) $this->simpanVersi($catatan);
         $catatan->update(['judul' => $data['judul'], 'isi_html' => $html, 'isi_teks' => CatatanHtml::teks($html),
             'folder_id' => $this->folderMilik($data['folder_id'] ?? null),
             'pin' => $request->boolean('pin'), 'pengingat_at' => $data['pengingat_at'] ?? null,
+            'pengingat_ulang' => ($data['pengingat_at'] ?? null) ? ($data['pengingat_ulang'] ?? 'tidak') : 'tidak',
             'tugas' => $this->uraiTugas($data['tugas'] ?? null)]);
         $this->sinkronLabel($catatan, (string) ($data['labels'] ?? ''));
         return back()->with('sukses', 'Catatan disimpan. Versi sebelumnya masuk riwayat.');
@@ -118,15 +142,20 @@ class CatatanController extends Controller {
         if (! is_array($data)) return null;
         return collect($data)->take(50)->map(fn ($t) => [
             'teks' => mb_substr(trim((string) ($t['teks'] ?? '')), 0, 200),
-            'selesai' => (bool) ($t['selesai'] ?? false),
+            'status' => in_array($t['status'] ?? '', ['belum','proses','selesai'], true) ? $t['status'] : (! empty($t['selesai']) ? 'selesai' : 'belum'),
+            'selesai' => (($t['status'] ?? '') === 'selesai') || (bool) ($t['selesai'] ?? false),
             'tempo' => isset($t['tempo']) && strtotime((string) $t['tempo']) ? date('Y-m-d', strtotime((string) $t['tempo'])) : null,
         ])->filter(fn ($t) => $t['teks'] !== '')->values()->all();
     }
 
     private function sinkronLabel(Catatan $catatan, string $teks): void {
         $nama = collect(explode(',', $teks))->map(fn ($n) => mb_substr(trim($n), 0, 60))->filter()->unique()->take(10);
-        $ids = $nama->map(fn ($n) => CatatanLabel::firstOrCreate(
-            ['store_id' => $catatan->store_id, 'nama' => $n])->id);
+        $warna = ['#1D4ED8','#0369A1','#0F766E','#7C3AED','#B45309','#BE185D'];
+        $ids = $nama->map(function ($n) use ($catatan, $warna) {
+            $label = CatatanLabel::firstOrCreate(['store_id' => $catatan->store_id, 'nama' => $n],
+                ['warna' => $warna[abs(crc32(mb_strtolower($n))) % count($warna)]]);
+            return $label->id;
+        });
         $catatan->labels()->sync($ids);
     }
 
@@ -134,6 +163,130 @@ class CatatanController extends Controller {
         CatatanVersi::create(['catatan_id' => $catatan->id, 'judul' => $catatan->judul, 'isi_html' => $catatan->isi_html]);
         $lebih = CatatanVersi::where('catatan_id', $catatan->id)->orderByDesc('id')->pluck('id')->slice(30)->values();
         if ($lebih->isNotEmpty()) CatatanVersi::whereIn('id', $lebih)->delete();
+    }
+
+
+    private function targetTautan(string $jenis, int $id): array {
+        $toko = $this->tokoAktif();
+        return match ($jenis) {
+            'produk' => (function () use ($toko, $id) { $p = Product::where('store_id', $toko->id)->findOrFail($id);
+                return ['label' => $p->name, 'judul' => 'Catatan produk: ' . $p->name,
+                    'html' => '<h1>Catatan produk: ' . e($p->name) . '</h1><p>Stok saat catatan dibuat: <strong>' . (int) $p->stock . '</strong>.</p><h2>Catatan</h2><p></p><h2>Tindak lanjut</h2><ul class="ceklist"><li><input type="checkbox" disabled> </li></ul>']; })(),
+            'pesanan' => (function () use ($toko, $id) { $o = Order::with('product')->where('store_id', $toko->id)->findOrFail($id);
+                $label = 'Pesanan #' . $o->id . ' · ' . ($o->product?->name ?: 'Produk');
+                return ['label' => $label, 'judul' => 'Catatan ' . $label,
+                    'html' => '<h1>Catatan ' . e($label) . '</h1><p>Pembeli: <strong>' . e($o->buyer_name) . '</strong>. Status: <strong>' . e($o->status) . '</strong>.</p><h2>Catatan</h2><p></p><h2>Tindak lanjut</h2><ul class="ceklist"><li><input type="checkbox" disabled> </li></ul>']; })(),
+            'kupon' => (function () use ($toko, $id) { $k = Kupon::where('store_id', $toko->id)->findOrFail($id);
+                return ['label' => 'Kupon ' . $k->kode, 'judul' => 'Catatan kupon ' . $k->kode,
+                    'html' => '<h1>Catatan kupon ' . e($k->kode) . '</h1><p>Jenis: <strong>' . e($k->jenis) . '</strong>. Terpakai: <strong>' . (int) $k->terpakai_count . '</strong>.</p><h2>Evaluasi</h2><p></p><h2>Tindak lanjut</h2><ul class="ceklist"><li><input type="checkbox" disabled> </li></ul>']; })(),
+            default => abort(404),
+        };
+    }
+
+    public function cepat(Request $request) {
+        $data = $request->validate(['jenis' => 'required|in:produk,pesanan,kupon', 'target_id' => 'required|integer']);
+        $target = $this->targetTautan($data['jenis'], (int) $data['target_id']);
+        $toko = $this->tokoAktif();
+        $catatan = Catatan::create(['store_id' => $toko->id, 'judul' => mb_substr($target['judul'], 0, 200),
+            'isi_html' => CatatanHtml::sanitasi($target['html']), 'isi_teks' => CatatanHtml::teks($target['html']),
+            'sumber_jenis' => $data['jenis'], 'sumber_id' => (int) $data['target_id'],
+            'urutan' => (int) Catatan::where('store_id', $toko->id)->max('urutan') + 1]);
+        CatatanTautan::create(['catatan_id' => $catatan->id, 'store_id' => $toko->id, 'jenis' => $data['jenis'],
+            'target_id' => (int) $data['target_id'], 'label' => mb_substr($target['label'], 0, 200)]);
+        return redirect('/catatan/' . $catatan->id)->with('sukses', 'Catatan cepat dibuat dan tertaut dua arah.');
+    }
+
+    public function tautanTambah(Request $request, int $id) {
+        $catatan = $this->cari($id);
+        $data = $request->validate(['jenis' => 'required|in:produk,pesanan,kupon', 'target_id' => 'required|integer']);
+        $target = $this->targetTautan($data['jenis'], (int) $data['target_id']);
+        CatatanTautan::firstOrCreate(['catatan_id' => $catatan->id, 'jenis' => $data['jenis'], 'target_id' => (int) $data['target_id']],
+            ['store_id' => $catatan->store_id, 'label' => mb_substr($target['label'], 0, 200)]);
+        return back()->with('sukses', 'Tautan ditambahkan. Catatan ini juga muncul dari halaman ' . $data['jenis'] . ' terkait.');
+    }
+
+    public function tautanHapus(int $id, int $tautan) {
+        $catatan = $this->cari($id);
+        CatatanTautan::where('catatan_id', $catatan->id)->findOrFail($tautan)->delete();
+        return back()->with('sukses', 'Tautan dilepas, catatan dan data toko tetap ada.');
+    }
+
+    public function simpanOtomatis(Request $request, int $id) {
+        $catatan = $this->cari($id);
+        $data = $request->validate(['judul' => 'required|string|max:200',
+            'isi_html' => 'nullable|string|max:' . CatatanHtml::MAKS_HTML,
+            'folder_id' => 'nullable|integer', 'labels' => 'nullable|string|max:500',
+            'pengingat_at' => 'nullable|date', 'pengingat_ulang' => 'nullable|in:tidak,harian,mingguan,bulanan',
+            'pin' => 'nullable|boolean', 'tugas' => 'nullable|string|max:10000']);
+        $html = CatatanHtml::sanitasi($data['isi_html'] ?? '');
+        // Versi hanya bila jeda cukup lama agar autosave tidak membanjiri riwayat.
+        $versiTerakhir = $catatan->versis()->first();
+        if (($html !== $catatan->isi_html || $data['judul'] !== $catatan->judul)
+            && (! $versiTerakhir || $versiTerakhir->created_at->lt(now()->subMinutes(5)))) $this->simpanVersi($catatan);
+        $catatan->update(['judul' => $data['judul'], 'isi_html' => $html, 'isi_teks' => CatatanHtml::teks($html),
+            'folder_id' => $this->folderMilik($data['folder_id'] ?? null), 'pin' => (bool) ($data['pin'] ?? false),
+            'pengingat_at' => $data['pengingat_at'] ?? null,
+            'pengingat_ulang' => ($data['pengingat_at'] ?? null) ? ($data['pengingat_ulang'] ?? 'tidak') : 'tidak',
+            'tugas' => $this->uraiTugas($data['tugas'] ?? null)]);
+        $this->sinkronLabel($catatan, (string) ($data['labels'] ?? ''));
+        return response()->json(['ok' => true, 'tersimpan_pada' => now()->translatedFormat('H:i:s'),
+            'kata' => str_word_count(strip_tags($html))]);
+    }
+
+    public function tugasStatus(Request $request, int $id) {
+        $catatan = $this->cari($id);
+        $data = $request->validate(['indeks' => 'required|integer|min:0', 'status' => 'required|in:belum,proses,selesai']);
+        $tugas = array_values((array) $catatan->tugas);
+        abort_unless(isset($tugas[$data['indeks']]), 404);
+        $tugas[$data['indeks']]['status'] = $data['status'];
+        $tugas[$data['indeks']]['selesai'] = $data['status'] === 'selesai';
+        $catatan->update(['tugas' => $tugas]);
+        return back()->with('sukses', 'Status tugas diubah.');
+    }
+
+    private function semuaTugas(): array {
+        $toko = $this->tokoAktif(); $hasil = [];
+        foreach (Catatan::where('store_id', $toko->id)->where('is_template', false)->get() as $c) {
+            foreach ((array) $c->tugas as $i => $t) $hasil[] = ['catatan' => $c, 'indeks' => $i,
+                'teks' => $t['teks'] ?? '', 'tempo' => $t['tempo'] ?? null,
+                'status' => $t['status'] ?? (! empty($t['selesai']) ? 'selesai' : 'belum')];
+        }
+        return $hasil;
+    }
+
+    public function kalender(Request $request) {
+        $toko = $this->tokoAktif();
+        $bulan = now()->startOfMonth();
+        if ($request->filled('bulan') && strtotime($request->input('bulan') . '-01')) $bulan = \Carbon\Carbon::parse($request->input('bulan') . '-01')->startOfMonth();
+        $acara = collect();
+        foreach (Catatan::where('store_id', $toko->id)->where('is_template', false)->whereNotNull('pengingat_at')->get() as $c) {
+            $tanggal = $c->pengingat_at->copy();
+            // Pengingat berulang diproyeksikan ke bulan tampil, data asli tidak diubah.
+            if ($c->pengingat_ulang === 'harian') $tanggal = $bulan->copy()->setTimeFrom($tanggal);
+            elseif ($c->pengingat_ulang === 'mingguan') { while ($tanggal->lt($bulan)) $tanggal->addWeek(); }
+            elseif ($c->pengingat_ulang === 'bulanan') $tanggal = $bulan->copy()->day(min($tanggal->day, $bulan->daysInMonth))->setTimeFrom($c->pengingat_at);
+            if ($tanggal->between($bulan, $bulan->copy()->endOfMonth())) $acara->push(['tanggal' => $tanggal->toDateString(),
+                'judul' => $c->judul, 'jenis' => 'Pengingat' . ($c->pengingat_ulang !== 'tidak' ? ' ' . $c->pengingat_ulang : ''),
+                'url' => '/catatan/' . $c->id]);
+            if ($c->pengingat_ulang === 'harian') for ($d = 2; $d <= $bulan->daysInMonth; $d++)
+                $acara->push(['tanggal' => $bulan->copy()->day($d)->toDateString(), 'judul' => $c->judul,
+                    'jenis' => 'Pengingat harian', 'url' => '/catatan/' . $c->id]);
+            if ($c->pengingat_ulang === 'mingguan') { $t = $tanggal->copy()->addWeek();
+                while ($t->lte($bulan->copy()->endOfMonth())) { $acara->push(['tanggal' => $t->toDateString(), 'judul' => $c->judul,
+                    'jenis' => 'Pengingat mingguan', 'url' => '/catatan/' . $c->id]); $t->addWeek(); } }
+        }
+        foreach ($this->semuaTugas() as $t) if ($t['tempo'] && str_starts_with($t['tempo'], $bulan->format('Y-m')))
+            $acara->push(['tanggal' => $t['tempo'], 'judul' => $t['teks'], 'jenis' => 'Tugas · ' . $t['catatan']->judul,
+                'url' => '/catatan/' . $t['catatan']->id]);
+        return view('catatan.kalender', ['title' => 'Kalender Catatan', 'bulan' => $bulan, 'acara' => $acara->groupBy('tanggal')]);
+    }
+
+    public function kanban() {
+        $tugas = collect($this->semuaTugas());
+        return view('catatan.kanban', ['title' => 'Kanban Tugas Catatan',
+            'kolom' => ['belum' => $tugas->where('status', 'belum')->values(),
+                'proses' => $tugas->where('status', 'proses')->values(),
+                'selesai' => $tugas->where('status', 'selesai')->values()]]);
     }
 
     public function pin(int $id) { $c = $this->cari($id); $c->update(['pin' => ! $c->pin]); return back()->with('sukses', $c->pin ? 'Catatan dipin.' : 'Pin dilepas.'); }
@@ -223,9 +376,12 @@ class CatatanController extends Controller {
     public function lampiranBerkas(int $lampiran) {
         $l = $this->lampiranMilik($lampiran);
         abort_unless(Storage::disk('local')->exists($l->path), 404);
-        return Storage::disk('local')->response($l->path, $l->nama, ['Content-Type' => $l->mime,
-            'Content-Disposition' => ($l->jenis === 'foto' ? 'inline' : 'attachment') . '; filename="' . str_replace('"', '', $l->nama) . '"',
-            'X-Content-Type-Options' => 'nosniff']);
+        $namaAman = preg_replace('/[\r\n"\\\\\/]+/', '_', basename((string) $l->nama)) ?: 'lampiran';
+        return Storage::disk('local')->response($l->path, $namaAman, [
+            'Content-Type' => $l->mime,
+            'Content-Disposition' => ($l->jenis === 'foto' ? 'inline' : 'attachment') . '; filename="' . $namaAman . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function lampiranUbah(Request $request, int $lampiran) {
@@ -312,14 +468,16 @@ class CatatanController extends Controller {
     }
 
     public function ai(Request $request, int $id) {
+        if ($penolakan = \App\Support\BatasanNara::tolakDanAudit($this->tokoAktif(), 'catatan')) return back()->with('galat', $penolakan);
         $catatan = $this->cari($id);
         $aksi = $request->validate(['aksi' => 'required|in:ringkas,rapikan,judul,label,tabel,grafik'])['aksi'];
         $usulan = (new CatatanAi())->usulan($aksi, $catatan, $this->tokoAktif());
         session(['catatan_usulan_' . $catatan->id => $usulan + ['aksi' => $aksi]]);
-        return back()->with('sukses', 'Usulan AI siap ditinjau. Belum diterapkan, setujui dulu untuk memasangnya.');
+        return back()->with('sukses', 'Usulan Nara siap ditinjau. Belum diterapkan, setujui dulu untuk memasangnya.');
     }
 
     public function aiSetujui(int $id) {
+        if ($penolakan = \App\Support\BatasanNara::tolakDanAudit($this->tokoAktif(), 'catatan')) return back()->with('galat', $penolakan);
         $catatan = $this->cari($id);
         $usulan = session('catatan_usulan_' . $catatan->id);
         if (! $usulan) return back()->with('galat', 'Tidak ada usulan AI yang menunggu persetujuan.');
@@ -329,12 +487,12 @@ class CatatanController extends Controller {
             'isi_html' => $html, 'isi_teks' => CatatanHtml::teks($html)]);
         if (! empty($usulan['label'])) $this->sinkronLabel($catatan, implode(',', (array) $usulan['label']));
         session()->forget('catatan_usulan_' . $catatan->id);
-        return back()->with('sukses', 'Usulan AI diterapkan. Versi sebelumnya tersimpan di riwayat.');
+        return back()->with('sukses', 'Usulan Nara diterapkan. Versi sebelumnya tersimpan di riwayat.');
     }
 
     public function aiTolak(int $id) {
         session()->forget('catatan_usulan_' . $this->cari($id)->id);
-        return back()->with('sukses', 'Usulan AI ditolak, catatan tidak berubah.');
+        return back()->with('sukses', 'Usulan Nara ditolak, catatan tidak berubah.');
     }
 
     public function versiPulihkan(int $id, int $versi) {
@@ -365,12 +523,62 @@ class CatatanController extends Controller {
 
     public function presentasi(int $id) {
         $catatan = $this->cari($id);
-        $html = CatatanHtml::renderBlok($catatan->isi_html, $this->tokoAktif());
-        $slide = preg_split('/(?=<h[12][ >])|<hr\s*\/?>/i', $html) ?: [];
-        $slide = array_values(array_filter(array_map('trim', $slide), fn ($s) => strip_tags($s) !== '' || str_contains($s, '<img')));
-        if ($slide === []) $slide = ['<h1>' . e($catatan->judul) . '</h1>'];
-        array_unshift($slide, '<h1>' . e($catatan->judul) . '</h1><p>' . e($this->tokoAktif()->name) . '</p>');
-        return view('catatan.presentasi', ['title' => 'Presentasi ' . $catatan->judul, 'catatan' => $catatan, 'slide' => $slide]);
+        $toko = $this->tokoAktif();
+        return view('catatan.presentasi', [
+            'title' => 'Presentasi ' . $catatan->judul, 'catatan' => $catatan, 'toko' => $toko,
+            'slide' => CatatanSlide::dariCatatan($catatan->isi_html, $catatan->judul, $toko),
+            'tema' => in_array($catatan->presentasi_tema ?? '', CatatanSlide::TEMA, true) ? $catatan->presentasi_tema : 'terang',
+        ]);
+    }
+
+    public function presentasiSimpan(Request $request, int $id) {
+        $catatan = $this->cari($id);
+        $data = $request->validate([
+            'judul_catatan' => 'required|string|max:200',
+            'tema' => 'required|in:' . implode(',', CatatanSlide::TEMA),
+            'slides' => 'required|array|min:1|max:100',
+            'slides.*.judul' => 'nullable|string|max:200',
+            'slides.*.isi_html' => 'nullable|string|max:' . CatatanHtml::MAKS_HTML,
+        ]);
+        $html = CatatanSlide::keHtml($data['slides']);
+        if (mb_strlen($html) > CatatanHtml::MAKS_HTML) {
+            return response()->json(['ok' => false, 'pesan' => 'Isi slide terlalu panjang untuk satu catatan.'], 422);
+        }
+        $versiTerakhir = $catatan->versis()->first();
+        if (($html !== $catatan->isi_html || $data['judul_catatan'] !== $catatan->judul)
+            && (! $versiTerakhir || $versiTerakhir->created_at->lt(now()->subMinutes(5)))) $this->simpanVersi($catatan);
+        $catatan->update(['judul' => trim($data['judul_catatan']), 'isi_html' => $html,
+            'isi_teks' => CatatanHtml::teks($html), 'presentasi_tema' => $data['tema']]);
+        return response()->json(['ok' => true, 'tersimpan_pada' => now()->translatedFormat('H:i:s'),
+            'slide' => CatatanSlide::dariCatatan($html, $catatan->judul, $this->tokoAktif())]);
+    }
+
+    public function mindmap(int $id) {
+        $catatan = $this->cari($id);
+        return view('catatan.mindmap', [
+            'title' => 'Mind Map ' . $catatan->judul, 'catatan' => $catatan,
+            'pohon' => CatatanMindMap::dariCatatan($catatan->isi_html, $catatan->judul),
+        ]);
+    }
+
+    public function mindmapSimpan(Request $request, int $id) {
+        $catatan = $this->cari($id);
+        $data = $request->validate([
+            'judul' => 'required|string|max:200',
+            'cabang' => 'nullable|array|max:' . CatatanMindMap::MAKS_CABANG,
+            'cabang.*.teks' => 'nullable|string|max:200',
+            'cabang.*.anak' => 'nullable|array|max:' . CatatanMindMap::MAKS_ANAK,
+            'cabang.*.anak.*.teks' => 'nullable|string|max:200',
+            'cabang.*.anak.*.anak' => 'nullable|array|max:' . CatatanMindMap::MAKS_ANAK,
+            'cabang.*.anak.*.anak.*.teks' => 'nullable|string|max:200',
+        ]);
+        $html = CatatanMindMap::keHtml($data);
+        $versiTerakhir = $catatan->versis()->first();
+        if (($html !== $catatan->isi_html || trim($data['judul']) !== $catatan->judul)
+            && (! $versiTerakhir || $versiTerakhir->created_at->lt(now()->subMinutes(5)))) $this->simpanVersi($catatan);
+        $catatan->update(['judul' => trim($data['judul']), 'isi_html' => $html, 'isi_teks' => CatatanHtml::teks($html)]);
+        return response()->json(['ok' => true, 'tersimpan_pada' => now()->translatedFormat('H:i:s'),
+            'pohon' => CatatanMindMap::dariCatatan($html, $catatan->judul)]);
     }
 
     // Berbagi publik hanya-baca.
@@ -407,8 +615,11 @@ class CatatanController extends Controller {
         if ($share->password_hash && ! session('catatan_bersama_' . $share->id)) abort(403);
         $l = CatatanLampiran::where('catatan_id', $share->catatan_id)->findOrFail($lampiran);
         abort_unless(Storage::disk('local')->exists($l->path), 404);
-        return Storage::disk('local')->response($l->path, $l->nama, ['Content-Type' => $l->mime,
-            'Content-Disposition' => ($l->jenis === 'foto' ? 'inline' : 'attachment') . '; filename="' . str_replace('"', '', $l->nama) . '"',
-            'X-Content-Type-Options' => 'nosniff']);
+        $namaAman = preg_replace('/[\r\n"\\\\\/]+/', '_', basename((string) $l->nama)) ?: 'lampiran';
+        return Storage::disk('local')->response($l->path, $namaAman, [
+            'Content-Type' => $l->mime,
+            'Content-Disposition' => ($l->jenis === 'foto' ? 'inline' : 'attachment') . '; filename="' . $namaAman . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

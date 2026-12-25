@@ -3,10 +3,10 @@ namespace App\Http\Controllers;
 use Illuminate\Support\Facades\Artisan;
 class DemoController extends Controller {
     public function index() {
-        return view('cara-pakai', ['title' => 'Cara Pakai', 'resetAktif' => (bool) env('ALLOW_DEMO_RESET', false)]);
+        return view('cara-pakai', ['title' => 'Cara Pakai', 'resetAktif' => (bool) config('app.allow_demo_reset')]);
     }
     public function reset() {
-        abort_unless(env('ALLOW_DEMO_RESET', false), 403, 'Atur ulang demo tidak aktif di lingkungan ini.');
+        abort_unless(config('app.allow_demo_reset'), 403, 'Atur ulang demo tidak aktif di lingkungan ini.');
         // Atur ulang menghapus seluruh data termasuk toko terdaftar, jadi hanya untuk konteks toko demo.
         if (auth()->check() && auth()->user()->store_id !== \App\Models\Store::first()?->id) {
             return redirect('/cara-pakai')->with('sukses', 'Atur ulang demo hanya tersedia untuk toko demo, bukan untuk toko terdaftar.');

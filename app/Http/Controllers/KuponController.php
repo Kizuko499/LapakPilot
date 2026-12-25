@@ -13,8 +13,14 @@ use Illuminate\Validation\Rule;
 class KuponController extends Controller {
     public function index(Request $request) {
         $toko = $this->tokoAktif();
-        $kupons = Kupon::with('product')->where('store_id', $toko->id)->latest()->get()
-            ->each(fn ($k) => $k->statistik = KuponPromo::statistik($k));
+        $kupons = Kupon::with('product')->where('store_id', $toko->id)->latest()->get();
+        KuponPromo::statistikBanyak($kupons);
+        // Prioritas tampilan awal: berlaku dulu, lalu paling dekat kedaluwarsa, lalu terbaru.
+        $kupons = $kupons->sortBy(fn ($k) => [
+            $k->berlaku() ? 0 : 1,
+            $k->berlaku_sampai?->timestamp ?? PHP_INT_MAX,
+            -$k->id,
+        ])->values();
         $ubah = null;
         if ($request->query('ubah')) {
             $ubah = $kupons->firstWhere('id', (int) $request->query('ubah'));
@@ -34,6 +40,7 @@ class KuponController extends Controller {
             'guardrail' => $guardrail,
             'riwayat' => KuponEvent::with('kupon')->whereHas('kupon', fn ($q) => $q->where('store_id', $toko->id))
                 ->latest()->limit(10)->get(),
+            'kuponsTampil' => $kupons->take(4), 'kuponAktif' => $kupons->filter(fn ($k) => $k->berlaku())->count(),
             'totalStatistik' => [
                 'dilihat' => $kupons->sum(fn ($k) => $k->statistik['dilihat']),
                 'klaim' => $kupons->sum(fn ($k) => $k->statistik['klaim']),
@@ -67,7 +74,8 @@ class KuponController extends Controller {
             'gratis_qty' => ['nullable', 'integer', 'min:1', 'max:100'],
             'paket_qty' => ['nullable', 'integer', 'min:0', 'max:100'],
             'paket_harga' => ['nullable', 'integer', 'min:0', 'max:100000000'],
-        ], ['kode.unique' => 'Kode itu sudah dipakai kupon lain di tokomu. Pakai kode lain atau ubah kupon yang ada.']);
+        ], ['kode.unique' => 'Kode itu sudah dipakai kupon lain di tokomu. Pakai kode lain atau ubah kupon yang ada.',
+            'kode.max' => 'Kode kupon maksimal 30 karakter. Pendekkan kodenya lalu simpan lagi.']);
         $jenis = $data['jenis'] ?? 'persen';
         $salah = [];
         if ($jenis === 'persen' && (int) ($data['persen'] ?? 0) < 1) $salah['persen'] = 'Diskon persen wajib 1 sampai 90.';
@@ -185,7 +193,7 @@ class KuponController extends Controller {
     /**
      * Kupon otomatis agen: hanya lahir bila pemilik menyetujui pagarnya di
      * sini. Persen tidak boleh melewati pagar, kuota dan masa berlaku
-     * mengikuti pagar, dan pembuatannya tercatat di jurnal agen.
+     * mengikuti pagar, dan pembuatannya tercatat di jurnal Nara.
      */
     public function pagarAgen(Request $request) {
         $data = $request->validate([
@@ -193,41 +201,88 @@ class KuponController extends Controller {
             'kupon_otomatis_min_belanja' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'kupon_otomatis_kuota' => ['required', 'integer', 'min:1', 'max:10000'],
             'kupon_otomatis_hari' => ['required', 'integer', 'min:1', 'max:90'],
+            'pemicu' => ['nullable', 'array'],
+            'pemicu.*' => ['string', Rule::in(array_keys(KuponPromo::PEMICU))],
         ]);
+        $pemicu = array_values(array_unique($data['pemicu'] ?? []));
+        unset($data['pemicu']);
         $toko = $this->tokoAktif();
         $guardrail = $toko->guardrail()->firstOrCreate([], [
             'max_discount_percent' => 20, 'auto_order_limit' => 500000, 'allow_orders' => true,
             'platform_fee_percent' => 6, 'min_margin_percent' => 15]);
         $aktif = $request->boolean('kupon_otomatis');
-        $guardrail->update($data + ['kupon_otomatis' => $aktif]);
+        $guardrail->update($data + ['kupon_otomatis' => $aktif, 'kupon_otomatis_pemicu' => $pemicu]);
         if (! $aktif) {
             return back()->with('sukses', 'Kupon otomatis agen dimatikan. Agen tidak akan membuat kupon baru.');
         }
-        // Persen agen dibatasi pagar pemilik dan pagar diskon agen yang ada.
-        $persen = min((int) $data['kupon_otomatis_maks_persen'], (int) ($guardrail->max_discount_percent ?: 50));
-        $persen = max(1, $persen);
+        // Persen agen dibatasi pagar pemilik dan pagar diskon agen yang
+        // ada. Batas diskon agen 0 tetap 0, tidak pernah berubah jadi 50:
+        // setelan tersimpan, tetapi tidak ada kupon aktif yang dibuat.
+        $persen = min((int) $data['kupon_otomatis_maks_persen'],
+            $guardrail->max_discount_percent === null ? 0 : (int) $guardrail->max_discount_percent);
+        if ($persen < 1) {
+            return back()->with('gagal', 'Pagar kupon otomatis tersimpan, tetapi kupon tidak dibuat karena batas diskon agen pemilik 0 persen. Naikkan batas diskon agen dulu bila memang ingin kupon otomatis.');
+        }
+        // Peringatan margin menahan kupon jadi draf, pemilik meninjau dulu
+        // di menu Kupon sebelum mengaktifkan.
+        $peringatanMargin = KuponPromo::peringatanMargin($toko, ['jenis' => 'persen', 'persen' => $persen]);
+        $aktifKupon = $peringatanMargin === [];
+        $maksPotongan = (int) $guardrail->auto_order_limit > 0
+            ? intdiv((int) $guardrail->auto_order_limit * $persen, 100) : null;
+        if ($maksPotongan !== null && $maksPotongan < 1) $maksPotongan = null;
+        if ($maksPotongan === null) $aktifKupon = false;
         $catatan = 'Disetujui pemilik: maks. ' . $data['kupon_otomatis_maks_persen'] . ' persen, min. belanja '
             . KuponPromo::rp((int) ($data['kupon_otomatis_min_belanja'] ?? 0)) . ', kuota '
             . $data['kupon_otomatis_kuota'] . ', berlaku ' . $data['kupon_otomatis_hari'] . ' hari.';
         $kupon = Kupon::create([
             'store_id' => $toko->id, 'kode' => KuponPromo::kodeAcak($toko, 'AGEN'),
-            'jenis' => 'persen', 'persen' => $persen, 'aktif' => true, 'status' => 'aktif',
+            'jenis' => 'persen', 'persen' => $persen,
+            'aktif' => $aktifKupon, 'status' => $aktifKupon ? 'aktif' : 'draft',
             'min_belanja' => (int) ($data['kupon_otomatis_min_belanja'] ?? 0),
+            'maks_potongan' => $maksPotongan,
             'kuota_total' => (int) $data['kupon_otomatis_kuota'],
             'kuota_per_pembeli' => 1, 'target' => 'semua',
             'berlaku_sampai' => now()->addDays((int) $data['kupon_otomatis_hari']),
             'sumber' => 'agen', 'catatan_pagar' => $catatan, 'statistik_mulai_at' => now(),
         ]);
+        // Kupon per pemicu yang disetujui pemilik, tetap di dalam pagar yang sama.
+        $kodePemicu = [];
+        foreach ($pemicu as $p) {
+            $targetPemicu = match ($p) {
+                'pengikut' => 'pengikut',
+                'keranjang_ditinggalkan' => 'pernah_beli',
+                default => 'semua',
+            };
+            $kp = Kupon::create([
+                'store_id' => $toko->id, 'kode' => KuponPromo::kodeAcak($toko, 'NARA'),
+                'jenis' => 'persen', 'persen' => $persen,
+                'aktif' => $aktifKupon, 'status' => $aktifKupon ? 'aktif' : 'draft',
+                'min_belanja' => (int) ($data['kupon_otomatis_min_belanja'] ?? 0),
+                'maks_potongan' => $maksPotongan,
+                'kuota_total' => (int) $data['kupon_otomatis_kuota'],
+                'kuota_per_pembeli' => 1, 'target' => $targetPemicu,
+                'berlaku_sampai' => $p === 'promo_kilat' ? now()->addHours(3) : now()->addDays((int) $data['kupon_otomatis_hari']),
+                'sumber' => 'agen', 'statistik_mulai_at' => now(),
+                'catatan_pagar' => 'Kupon otomatis Nara pemicu ' . KuponPromo::PEMICU[$p] . '. ' . $catatan
+                    . ($p === 'ulang_tahun' ? ' Bagikan saat ulang tahun pembeli, tanggal lahir tidak dikarang server.' : '')
+                    . ($p === 'keranjang_ditinggalkan' ? ' Untuk pembeli yang pernah pesan dan belum checkout lagi.' : ''),
+            ]);
+            $kodePemicu[] = $kp->kode . ' (' . KuponPromo::PEMICU[$p] . ')';
+        }
         AgentLog::create(['store_id' => $toko->id, 'action' => 'kupon_otomatis:dibuat',
             'context' => $kupon->kode, 'reason' => $catatan,
-            'result' => 'Kupon agen ' . $kupon->kode . ' diskon ' . $persen . ' persen aktif dalam pagar pemilik.']);
-        return back()->with('sukses', 'Pagar kupon otomatis disetujui dan tercatat. Agen membuat kupon '
-            . $kupon->kode . ' diskon ' . $persen . ' persen dalam pagar itu.');
+            'result' => 'Kupon agen ' . $kupon->kode . ' diskon ' . $persen . ' persen '
+                . ($aktifKupon ? 'aktif dalam pagar pemilik.' : 'dibuat sebagai draf menunggu tinjauan margin pemilik.')]);
+        return back()->with('sukses', 'Pagar kupon otomatis Nara disetujui dan tercatat. Nara membuat kupon '
+            . $kupon->kode . ' diskon ' . $persen . ' persen dalam pagar itu'
+            . ($aktifKupon ? '.' : ' sebagai draf nonaktif, peringatan margin perlu kamu tinjau dulu di menu Kupon sebelum mengaktifkan.')
+            . ($kodePemicu ? ' Kupon pemicu: ' . implode(', ', $kodePemicu) . '.' : ''));
     }
 
     /** Data ekspor kupon toko sendiri beserta statistik event tercatat. */
     private function dataEkspor(): array {
         $kupons = Kupon::with('product')->where('store_id', $this->tokoAktif()->id)->latest()->get();
+        KuponPromo::statistikBanyak($kupons);
         $kolom = [
             ['label' => 'Kode', 'jenis' => 'teks'],
             ['label' => 'Jenis Potongan', 'jenis' => 'teks'],
@@ -252,7 +307,7 @@ class KuponController extends Controller {
             ['label' => 'Konversi Klaim (%)', 'jenis' => 'persen'],
         ];
         $baris = $kupons->map(function ($k) {
-            $st = KuponPromo::statistik($k);
+            $st = $k->statistik;
             return [$k->kode, $k->jenisLabel(), (int) $k->persen, (int) $k->nominal > 0 ? (int) $k->nominal : null,
                 $k->maks_potongan !== null ? (int) $k->maks_potongan : null,
                 (int) $k->min_belanja,

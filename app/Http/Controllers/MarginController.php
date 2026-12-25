@@ -22,6 +22,9 @@ class MarginController extends Controller
 
     public function audit(AuditMargin $audit)
     {
+        if ($tolak = \App\Support\BatasanNara::tolakSalahSatu($this->tokoAktif(), ['katalog', 'rekap'])) {
+            return back()->with('gagal', $tolak[0]);
+        }
         $hasil = $audit->audit($this->tokoAktif());
         $dibuat = collect($hasil)->whereNotNull('approval')->count();
         $tertag = collect($hasil)->where('flagged', true)->count();

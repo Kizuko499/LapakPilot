@@ -5,6 +5,8 @@ use App\Models\Store;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 class ProductController extends Controller {
+    /** Harga lantai dan modal hanya untuk pemilik dan Admin, bukan staf lain. */
+    private function bolehLantai(): bool { return (bool) auth()->user()?->adminToko(); }
     public function index(\Illuminate\Http\Request $request) {
         $toko = $this->tokoAktif();
         $saring = [
@@ -59,7 +61,7 @@ class ProductController extends Controller {
             'statistik' => \App\Support\KatalogPenjual::statistik($products->items()),
             'ringkasan' => $ringkasan, 'restock' => $restock,
             'daftarKategori' => array_values(array_unique(array_merge($kategoriAda, \App\Support\KatalogPenjual::KATEGORI_USULAN))),
-            'kategoriAda' => $kategoriAda,
+            'kategoriAda' => $kategoriAda, 'bolehLantai' => $this->bolehLantai(),
         ]);
     }
     /** Kueri katalog toko sendiri dengan saringan yang sama untuk daftar dan ekspor. */
@@ -86,7 +88,7 @@ class ProductController extends Controller {
     }
     public function create() {
         return view('katalog.form', ['title' => 'Tambah Produk', 'product' => new Product(), 'media' => collect(),
-            'daftarKategori' => $this->daftarKategori()]);
+            'daftarKategori' => $this->daftarKategori(), 'bolehLantai' => $this->bolehLantai()]);
     }
     public function store(Request $request) {
         $data = $this->validasi($request);
@@ -100,7 +102,7 @@ class ProductController extends Controller {
     public function edit(Product $product) {
         $this->pastikanMilikToko($product);
         return view('katalog.form', ['title' => 'Ubah Produk', 'product' => $product,
-            'media' => \App\Support\MediaProduk::daftar($product), 'daftarKategori' => $this->daftarKategori()]);
+            'media' => \App\Support\MediaProduk::daftar($product), 'daftarKategori' => $this->daftarKategori(), 'bolehLantai' => $this->bolehLantai()]);
     }
     public function update(Request $request, Product $product) {
         $this->pastikanMilikToko($product);
@@ -163,7 +165,7 @@ class ProductController extends Controller {
         $sebelum = \App\Support\KatalogPenjual::potret($product);
         $product->update(['is_active' => false, 'archived_at' => now()]);
         \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'form');
-        return back()->with('sukses', 'Produk ' . $product->name . ' diarsipkan. Pembeli dan agen tidak melihatnya, data pesanan dan ulasan tetap utuh dan bisa dipulihkan dari saringan Arsip.');
+        return back()->with('sukses', 'Produk ' . $product->name . ' diarsipkan. Pembeli dan Nara tidak melihatnya, data pesanan dan ulasan tetap utuh dan bisa dipulihkan dari saringan Arsip.');
     }
     public function pulihkan(Product $product) {
         $this->pastikanMilikToko($product);
@@ -180,14 +182,22 @@ class ProductController extends Controller {
             'value' => ['nullable', 'integer'],
         ]);
         $field = $data['field'];
+        if ($field === 'floor_price' && ! $this->bolehLantai()) {
+            return response()->json(['ok' => false, 'pesan' => 'Harga lantai hanya diubah pemilik atau Admin.'], 403);
+        }
         $nilai = $data['value'] ?? null;
         $pesan = null;
         if ($field === 'price' && ($nilai === null || $nilai < 1000)) $pesan = 'Harga jual minimal Rp1.000.';
         if ($field === 'price' && $product->floor_price && $nilai !== null && $nilai < $product->floor_price) {
-            $pesan = 'Harga jual tidak boleh di bawah harga lantai Rp' . number_format($product->floor_price, 0, ',', '.') . '. Turunkan harga lantai dulu.';
+            $pesan = $this->bolehLantai()
+                ? 'Harga jual tidak boleh di bawah harga lantai Rp' . number_format($product->floor_price, 0, ',', '.') . '. Turunkan harga lantai dulu.'
+                : 'Harga jual itu di bawah batas aman toko. Minta pemilik atau Admin yang mengubahnya.';
         }
         if ($field === 'floor_price' && $nilai !== null && ($nilai < 0 || $nilai > $product->price)) {
             $pesan = 'Harga lantai harus antara Rp0 dan harga jual Rp' . number_format($product->price, 0, ',', '.') . '.';
+        }
+        if ($field === 'floor_price' && $nilai !== null && $product->cost_price && $nilai < $product->cost_price) {
+            $pesan = 'Harga lantai tidak boleh di bawah harga modal Rp' . number_format($product->cost_price, 0, ',', '.') . '.';
         }
         if ($field === 'stock' && ($nilai === null || $nilai < 0)) $pesan = 'Stok tidak boleh negatif.';
         if ($pesan) return response()->json(['ok' => false, 'pesan' => $pesan], 422);
@@ -214,6 +224,9 @@ class ProductController extends Controller {
             $product->update(['is_active' => (bool) $data['nilai']]);
             $pesan = $product->name . ($data['nilai'] ? ' diaktifkan.' : ' dinonaktifkan. Agen tidak akan menawarkannya lagi.');
         } else {
+            if (! $this->bolehLantai()) {
+                return back()->with('gagal', 'Saklar nego hanya diubah pemilik atau Admin.');
+            }
             if ($data['nilai'] && empty($product->floor_price)) {
                 return back()->with('gagal', 'Isi harga lantai dulu sebelum mengaktifkan nego untuk ' . $product->name . '.');
             }
@@ -225,7 +238,7 @@ class ProductController extends Controller {
         \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'saklar');
         return back()->with('sukses', $pesan);
     }
-    /** Duplikat produk beserta medianya. Salinan mulai nonaktif agar agen tidak bingung. */
+    /** Duplikat produk beserta medianya. Salinan mulai nonaktif agar Nara tidak bingung. */
     public function duplikat(Product $product) {
         $this->pastikanMilikToko($product);
         $nama = $product->name . ' (salinan)';
@@ -306,8 +319,8 @@ class ProductController extends Controller {
     }
     public function templateCsv() {
         return \App\Support\EksporSpreadsheet::csv('template-impor-katalog.csv', self::kolomCsvProduk(), [
-            ['Sepatu Contoh', 'Olahraga', 'Deskripsi bahan ukuran dan warna produk contoh', 150000, 120000, 90000, 10, 'ya', 'ya'],
-            ['Produk Harga Pas', 'Fashion', 'Contoh produk tanpa nego harga lantai dikosongkan', 75000, null, 45000, 20, 'tidak', 'ya'],
+            ['Sepatu Contoh', 'Olahraga', 'Deskripsi bahan ukuran dan warna produk contoh', 150000, 120000, 90000, 10, 'ya', 'ya', 800],
+            ['Produk Harga Pas', 'Fashion', 'Contoh produk tanpa nego harga lantai dikosongkan', 75000, null, 45000, 20, 'tidak', 'ya', 500],
         ]);
     }
     private static function kolomCsvProduk(): array {
@@ -316,14 +329,16 @@ class ProductController extends Controller {
             ['label' => 'deskripsi', 'jenis' => 'teks'], ['label' => 'harga_jual', 'jenis' => 'angka'],
             ['label' => 'harga_lantai', 'jenis' => 'angka'], ['label' => 'harga_modal', 'jenis' => 'angka'],
             ['label' => 'stok', 'jenis' => 'angka'], ['label' => 'bisa_nego', 'jenis' => 'teks'],
-            ['label' => 'aktif', 'jenis' => 'teks'],
+            ['label' => 'aktif', 'jenis' => 'teks'], ['label' => 'berat_gram', 'jenis' => 'angka'],
         ];
     }
     private function barisProduk($produk): array {
+        $bolehLantai = $this->bolehLantai();
         return collect($produk)->map(fn ($p) => [$p->name, $p->category, $p->description, (int) $p->price,
-            ! empty($p->floor_price) ? (int) $p->floor_price : null,
-            ! empty($p->cost_price) ? (int) $p->cost_price : null,
-            (int) $p->stock, $p->negotiable ? 'ya' : 'tidak', $p->is_active ? 'ya' : 'tidak'])->all();
+            $bolehLantai && ! empty($p->floor_price) ? (int) $p->floor_price : null,
+            $bolehLantai && ! empty($p->cost_price) ? (int) $p->cost_price : null,
+            (int) $p->stock, $p->negotiable ? 'ya' : 'tidak', $p->is_active ? 'ya' : 'tidak',
+            $p->weight_gram !== null ? (int) $p->weight_gram : null])->all();
     }
     private function xlsxProduk($produk, string $namaBerkas) {
         $kolom = [
@@ -331,7 +346,7 @@ class ProductController extends Controller {
             ['label' => 'Deskripsi', 'jenis' => 'teks'], ['label' => 'Harga Jual (Rp)', 'jenis' => 'rp'],
             ['label' => 'Harga Lantai (Rp)', 'jenis' => 'rp'], ['label' => 'Harga Modal (Rp)', 'jenis' => 'rp'],
             ['label' => 'Stok', 'jenis' => 'angka'], ['label' => 'Bisa Nego', 'jenis' => 'teks'],
-            ['label' => 'Aktif', 'jenis' => 'teks'],
+            ['label' => 'Aktif', 'jenis' => 'teks'], ['label' => 'Berat (gram)', 'jenis' => 'angka'],
         ];
         return \App\Support\EksporSpreadsheet::xlsx($namaBerkas, 'Katalog Produk', $kolom, $this->barisProduk($produk));
     }
@@ -377,6 +392,8 @@ class ProductController extends Controller {
             $modalMentah = str_replace(['.', ' '], '', $r['harga_modal'] ?? '');
             $modal = $modalMentah === '' ? null : filter_var($modalMentah, FILTER_VALIDATE_INT);
             $stok = filter_var($r['stok'] ?? '', FILTER_VALIDATE_INT);
+            $beratMentah = str_replace(['.', ' '], '', $r['berat_gram'] ?? '');
+            $berat = $beratMentah === '' ? null : filter_var($beratMentah, FILTER_VALIDATE_INT);
             $nego = in_array(strtolower($r['bisa_nego'] ?? ''), ['ya', '1', 'true'], true);
             $aktif = ! in_array(strtolower($r['aktif'] ?? 'ya'), ['tidak', '0', 'false'], true);
             if ($nama === '' || mb_strlen($nama) > 120) { $gagal[] = "Baris $no: nama kosong atau lebih dari 120 karakter."; continue; }
@@ -385,13 +402,15 @@ class ProductController extends Controller {
             if ($lantai === false || ($lantai !== null && ($lantai < 0 || $lantai > $harga))) { $gagal[] = "Baris $no: harga_lantai harus antara 0 dan harga_jual."; continue; }
             if ($modal === false || ($modal !== null && $modal < 0)) { $gagal[] = "Baris $no: harga_modal tidak boleh negatif."; continue; }
             if ($stok === false || $stok < 0) { $gagal[] = "Baris $no: stok harus angka bulat tidak negatif."; continue; }
+            if ($berat === false || ($berat !== null && ($berat < 1 || $berat > 1000000))) { $gagal[] = "Baris $no: berat_gram harus angka bulat 1 sampai 1000000, atau kosongkan bila belum ditimbang."; continue; }
             if ($nego && empty($lantai)) { $gagal[] = "Baris $no: bisa_nego ya wajib mengisi harga_lantai."; continue; }
+            if ($lantai !== null && $modal !== null && $lantai < $modal) { $gagal[] = "Baris $no: harga_lantai tidak boleh di bawah harga_modal."; continue; }
             Product::create([
                 'store_id' => $toko->id, 'name' => $nama,
                 'category' => ($r['kategori'] ?? '') !== '' ? mb_substr($r['kategori'], 0, 60) : null,
                 'description' => ($r['deskripsi'] ?? '') !== '' ? mb_substr($r['deskripsi'], 0, 1200) : null,
                 'price' => $harga, 'floor_price' => $lantai, 'cost_price' => $modal,
-                'stock' => $stok, 'negotiable' => $nego, 'is_active' => $aktif,
+                'stock' => $stok, 'weight_gram' => $berat, 'negotiable' => $nego, 'is_active' => $aktif,
                 'statistik_mulai_at' => now(),
             ]);
             $namaAda[] = strtolower($nama);
@@ -416,12 +435,20 @@ class ProductController extends Controller {
     }
     public function rapikan(Product $product, \App\Services\Agent\Tools\RapikanKatalog $rapikan) {
         $this->pastikanMilikToko($product);
+        if ($penolakan = \App\Support\BatasanNara::tolakDanAudit($this->tokoAktif(), 'katalog')) return back()->with('gagal', $penolakan);
         $r = $rapikan->usul($this->tokoAktif(), $product);
         return back()->with('sukses', $r['created']
             ? 'Usul deskripsi terstruktur untuk ' . $product->name . ' dibuat. Bandingkan dan putuskan di Antrean Persetujuan.'
             : 'Deskripsi ' . $product->name . ' sudah terstruktur atau usulnya sedang menunggu keputusan.');
     }
     private function validasi(Request $request, ?Product $produkLama = null): array {
+        // Form menampilkan Rupiah berformat 140.000. Server menerima format
+        // itu dan angka polos, lalu tetap memvalidasi integer rupiah.
+        foreach (['price', 'cost_price', 'floor_price', 'stock', 'weight_gram'] as $kolom) {
+            if (is_string($request->input($kolom))) {
+                $request->merge([$kolom => str_replace(['Rp', '.', ' '], '', trim($request->input($kolom)))]);
+            }
+        }
         $storeId = $this->tokoAktif()->id;
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120', function (string $attr, mixed $value, \Closure $fail) use ($storeId, $produkLama) {
@@ -441,6 +468,7 @@ class ProductController extends Controller {
             'cost_price' => ['nullable', 'integer', 'min:0'],
             'floor_price' => ['nullable', 'integer', 'min:0', 'lte:price'],
             'stock' => ['required', 'integer', 'min:0'],
+            'weight_gram' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ], [
             'name.required' => 'Nama produk wajib diisi.',
             'name.max' => 'Nama produk maksimal 120 karakter.',
@@ -456,6 +484,9 @@ class ProductController extends Controller {
             'stock.required' => 'Stok wajib diisi.',
             'stock.integer' => 'Stok harus berupa angka bulat.',
             'stock.min' => 'Stok tidak boleh negatif.',
+            'weight_gram.integer' => 'Berat harus angka bulat gram.',
+            'weight_gram.min' => 'Berat minimal 1 gram. Kosongkan bila belum ditimbang.',
+            'weight_gram.max' => 'Berat maksimal 1.000.000 gram per pcs.',
         ]);
         // Saklar pemilik: panduan dan info penting hanya tersimpan bila diaktifkan.
         if (! $request->boolean('pakai_panduan')) $data['panduan'] = null;
@@ -463,7 +494,27 @@ class ProductController extends Controller {
         $data['category'] = filled($data['category'] ?? null) ? trim($data['category']) : null;
         // Harga lantai tetap tersimpan walau nego dimatikan, agen hanya menawar
         // bila negotiable aktif dan lantai tidak pernah dibuka ke pembeli.
-        $data['negotiable'] = $request->boolean('negotiable') && !empty($data['floor_price']);
+        if (! $this->bolehLantai()) {
+            // Staf katalog tidak melihat dan tidak mengubah lantai, modal, saklar nego.
+            $data['floor_price'] = $produkLama?->floor_price;
+            $data['cost_price'] = $produkLama?->cost_price;
+            $data['negotiable'] = (bool) ($produkLama?->negotiable ?? false);
+            if ($produkLama && $data['price'] < (int) $produkLama->floor_price) {
+                throw ValidationException::withMessages(['price' =>
+                    'Harga jual itu di bawah batas aman toko. Minta pemilik atau Admin yang mengubahnya.']);
+            }
+        } else {
+            if (! empty($data['floor_price']) && ! empty($data['cost_price'])
+                && (int) $data['floor_price'] < (int) $data['cost_price']) {
+                throw ValidationException::withMessages(['floor_price' =>
+                    'Harga lantai tidak boleh di bawah harga modal Rp' . number_format($data['cost_price'], 0, ',', '.') . '. Naikkan harga lantai agar nego tidak membuatmu rugi.']);
+            }
+            if ($request->boolean('negotiable') && empty($data['floor_price'])) {
+                throw ValidationException::withMessages(['floor_price' =>
+                    'Isi harga lantai dulu untuk mengaktifkan Bisa dinego.']);
+            }
+            $data['negotiable'] = $request->boolean('negotiable') && !empty($data['floor_price']);
+        }
         $data['is_active'] = $request->boolean('is_active', true);
         return $data;
     }

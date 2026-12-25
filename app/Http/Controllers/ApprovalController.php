@@ -7,6 +7,7 @@ use App\Models\ApprovalRejectPattern;
 use App\Models\JurnalSambungan;
 use App\Services\Persetujuan\KeputusanPersetujuan;
 use App\Support\AntreanPersetujuan;
+use App\Support\Durasi;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -43,14 +44,24 @@ class ApprovalController extends Controller {
         $pending = $pending->values();
 
         $hasilFilter = $request->query('hasil');
-        $riwayat = Approval::with('conversation')->where('store_id', $store->id)
+        $riwayat = Approval::with('conversation.product')->where('store_id', $store->id)
             ->where('status', '!=', 'pending')
             ->when($hasilFilter, fn ($q) => $q->where('status', $hasilFilter))
-            ->latest('decided_at')->limit(30)->get();
+            ->latest('decided_at')->limit(100)->get();
+        $riwayatStatistik = [
+            'disetujui' => $riwayat->where('status', 'approved')->count(),
+            'ditolak' => $riwayat->where('status', 'rejected')->count(),
+            'rata_menit' => ($rataDetik = $riwayat->filter(fn ($a) => $a->decided_at)
+                ->avg(fn ($a) => max(0, $a->created_at->diffInSeconds($a->decided_at)))) === null
+                ? null : round($rataDetik / 60, 2),
+            'rata_label' => isset($rataDetik) && $rataDetik !== null ? Durasi::manusia($rataDetik) : 'belum tercatat',
+            'omzet_diselamatkan' => $riwayat->where('status', 'approved')
+                ->sum(fn ($a) => AntreanPersetujuan::dampak($a)['omzet']),
+        ];
 
         $data = [
             'title' => 'Persetujuan', 'store' => $store,
-            'pending' => $pending, 'semuaPending' => $semua, 'riwayat' => $riwayat,
+            'pending' => $pending, 'semuaPending' => $semua, 'riwayat' => $riwayat, 'riwayatStatistik' => $riwayatStatistik,
             'jenis' => $jenis, 'prioritas' => $prioritas, 'umur' => $umur,
             'cari' => $cari, 'urut' => $urut, 'hasilFilter' => $hasilFilter,
             'aturan' => ApprovalAutoRule::where('store_id', $store->id)->latest()->get(),
@@ -71,6 +82,34 @@ class ApprovalController extends Controller {
             return view('persetujuan.fokus', $data);
         }
         return view('persetujuan.index', $data);
+    }
+
+    public function eksporRiwayat(string $format) {
+        $riwayat = Approval::with('conversation.product')->where('store_id', $this->tokoAktif()->id)
+            ->where('status', '!=', 'pending')->latest('decided_at')->limit(500)->get();
+        $kolom = [
+            ['label' => 'Jenis', 'jenis' => 'teks'], ['label' => 'Usul', 'jenis' => 'teks'],
+            ['label' => 'Status', 'jenis' => 'teks'], ['label' => 'Pemutus', 'jenis' => 'teks'],
+            ['label' => 'Diajukan', 'jenis' => 'tanggal_jam'], ['label' => 'Diputuskan', 'jenis' => 'tanggal_jam'],
+            ['label' => 'Dampak Omzet (Rp)', 'jenis' => 'rp'], ['label' => 'Hasil', 'jenis' => 'teks'],
+        ];
+        $baris = $riwayat->map(fn ($a) => [
+            AntreanPersetujuan::label($a->type), $a->proposal,
+            $a->status === 'approved' ? 'Disetujui' : 'Ditolak', $a->decided_by ?? '-',
+            $a->created_at, $a->decided_at,
+            AntreanPersetujuan::dampak($a)['omzet'], $a->outcome ?? $a->reject_reason ?? '-',
+        ])->all();
+        if ($format === 'xlsx') {
+            return \App\Support\EksporSpreadsheet::xlsx('riwayat-keputusan.xlsx', 'Riwayat Keputusan', $kolom, $baris);
+        }
+        $langkah = $riwayat->take(10)->map(fn ($a) => AntreanPersetujuan::label($a->type) . ' '
+            . ($a->status === 'approved' ? 'disetujui' : 'ditolak') . ' '
+            . optional($a->decided_at)->translatedFormat('d M Y H.i'))->all();
+        return response(\App\Support\NaraDiagram::pdf(['judul' => 'Riwayat Keputusan ' . $this->tokoAktif()->name,
+            'langkah' => $langkah ?: ['Belum ada riwayat keputusan']]), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="riwayat-keputusan.pdf"',
+        ]);
     }
 
     public function show(Approval $approval) {

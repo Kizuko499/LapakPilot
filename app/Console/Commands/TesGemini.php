@@ -16,23 +16,30 @@ class TesGemini extends Command
 
     public function handle(GeminiIntentService $gemini): int
     {
-        if (!config('services.gemini.key')) {
-            $this->error('GEMINI_API_KEY belum terpasang. Agen berjalan dengan IntentStub lokal.');
+        if (\App\Support\GeminiApi::kunci() === '') {
+            $this->error('GEMINI_API_KEY belum terpasang. Agen berjalan dengan mesin lokal, bukan Gemini live.');
+            $this->line('Isi kunci sendiri di dashboard Kosting atau .env server, lalu jalankan php artisan config:clear dan php artisan gemini:tes. Config cache saat ini: ' . (\App\Support\GeminiApi::konfigurasiTercache() ? 'aktif, nilai .env baru belum terbaca sebelum config:clear' : 'tidak aktif') . '.');
+            $this->line('Checklist sesudah kunci terisi: nego pembeli, Asisten Belanja, Nara penjual, Catatan AI, fallback saat API gagal.');
             return self::FAILURE;
         }
+        $bundle = \App\Support\GeminiApi::caBundle();
+        $this->line('Diagnosis aman: CA bundle ' . \App\Support\GeminiApi::sumberCaBundle()
+            . ($bundle !== null ? ', file terbaca ' . number_format((int) filesize($bundle), 0, ',', '.') . ' byte' : ', verify bawaan sistem')
+            . ', PHP ' . PHP_VERSION . ', cURL ' . (curl_version()['version'] ?? '?')
+            . ' ' . (curl_version()['ssl_version'] ?? '') . '.');
         // Panggilan mentah dulu supaya status dan pesan error Google terlihat, tanpa mencetak kunci.
         try {
-            $mentah = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-                ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
-                    . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent',
+            $mentah = \App\Support\GeminiApi::http(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
+                    . \App\Support\GeminiApi::model() . ':generateContent',
                     ['contents' => [['parts' => [['text' => 'Balas satu kata: halo']]]]]);
-            $this->line('Model: ' . config('services.gemini.model', 'gemini-3.5-flash-lite') . ', status HTTP: ' . $mentah->status());
+            $this->line('Model: ' . \App\Support\GeminiApi::model() . ', kategori kunci: ' . \App\Support\GeminiApi::kategoriKunci() . ', config cache: ' . (\App\Support\GeminiApi::konfigurasiTercache() ? 'aktif' : 'tidak aktif') . ', CA bundle: ' . \App\Support\GeminiApi::sumberCaBundle() . ', status HTTP: ' . $mentah->status());
             if (! $mentah->ok()) {
-                $this->error('Pesan Google: ' . ($mentah->json('error.message') ?? 'tanpa pesan'));
+                $this->error('Google menolak permintaan, status error: ' . ($mentah->json('error.status') ?? 'tidak diketahui') . '. Periksa kunci, kuota, model, lalu config:clear bila .env baru diubah.');
                 return self::FAILURE;
             }
         } catch (\Throwable $e) {
-            $this->error('Gagal menghubungi Google: ' . $e->getMessage());
+            $this->error('Gagal menghubungi Google. ' . \App\Support\GeminiApi::diagnosisKoneksi($e));
+            $this->line('Bila cURL error 60 padahal bundle terbaca, antivirus atau proxy lokal kemungkinan mengganti sertifikat Google dengan root sendiri; tambahkan root itu ke bundle atau matikan pemindaian HTTPS untuk php.exe. Bila error 6, 7, atau 28, masalahnya DNS, firewall, atau jaringan, bukan kunci.');
             return self::FAILURE;
         }
         $hasil = $gemini->detect('Sepatu Runner X 180rb bisa?');
@@ -43,6 +50,7 @@ class TesGemini extends Command
         $this->info('Gemini menjawab: niat=' . $hasil['type'] . ', tawaran=' . ($hasil['offer'] ? 'Rp' . number_format($hasil['offer'], 0, ',', '.') : '-'));
         if ($hasil['type'] === 'negotiate' && $hasil['offer'] === 180000) {
             $this->info('LULUS: function calling Gemini bekerja, angka final tetap diputuskan tool server.');
+            $this->line('Lanjut uji manual: nego di bawah batas masuk persetujuan, Asisten Belanja cari produk, Nara tanya data toko, Catatan AI ringkas, lalu matikan kunci di staging untuk cek fallback lokal.');
             return self::SUCCESS;
         }
         $this->warn('Jawaban di luar dugaan, periksa lagi sebelum demo.');

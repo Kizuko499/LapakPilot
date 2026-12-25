@@ -10,6 +10,22 @@ use App\Support\RingkasanUlasan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 class ShopController extends Controller {
+    /** Keranjang lama akun penjual dibersihkan saat pratinjau, dengan pesan jujur sekali. */
+    private function bersihkanKeranjangAkunPenjual(): void
+    {
+        if (! auth()->user()?->akunPenjual()) return;
+        if (session('cart') || session('cart_pilih') || session('kupon_pilihan')) {
+            session()->forget(['cart', 'cart_pilih', 'kupon_pilihan', 'kupon_pilihan_id', 'kupon_sumber']);
+            session()->flash('gagal', 'Keranjang lama dibersihkan. Produk toko sendiri tidak bisa dibeli, dan akun penjual hanya bisa pratinjau beranda serta produk.');
+        }
+    }
+
+    private function tolakAkunPenjual(): void
+    {
+        abort_if(auth()->user()?->akunPenjual(), 403,
+            'Akun penjual tidak bisa melakukan aksi pembeli. Masuk akun pembeli untuk belanja.');
+    }
+
     /** Saring produk ala marketplace: pencarian nama + kategori ikon (nego, harga pas, stok menipis, terlaris). */
     private function saringProduk(Request $request, $query): array {
         $q = trim((string) $request->query('q', ''));
@@ -47,6 +63,7 @@ class ShopController extends Controller {
     }
 
     public function index(Request $request) {
+        $this->bersihkanKeranjangAkunPenjual();
         // Halaman utama adalah marketplace: produk dari semua toko, tiap toko dilayani agennya sendiri.
         [$products, $q, $kat] = $this->saringProduk($request,
             Product::with('store')->where('is_active', true));
@@ -67,17 +84,25 @@ class ShopController extends Controller {
         } elseif ($urut === 'rating') {
             $products = $products->sortByDesc(fn ($x) => [$x->rating_rata ?? 0, $x->jumlah_ulasan])->values();
         }
-        $stores = Store::where('is_active', true)->with(['products' => fn ($x) => $x->where('is_active', true)->with('reviews')])->get()
-            ->each(function ($s) {
+        $pengikutToko = \App\Models\TokoDiikuti::pengikutSah()
+            ->selectRaw('store_id, COUNT(*) as jumlah')->groupBy('store_id')->pluck('jumlah', 'store_id');
+        $stores = Store::where('is_active', true)->with(['pemilik', 'products' => fn ($x) => $x->where('is_active', true)->with('reviews')])->get()
+            ->each(function ($s) use ($pengikutToko) {
                 $ulasan = $s->products->flatMap->reviews;
                 $s->rating = $ulasan->count() ? round($ulasan->avg('rating'), 1) : null;
+                $s->jumlah_ulasan = $ulasan->count();
                 $s->jumlah_produk = $s->products->count();
+                $s->total_terjual = $s->products->sum('sold_count');
+                $s->jumlah_pengikut = (int) ($pengikutToko[$s->id] ?? 0);
+                $s->bisa_nego = $s->products->contains('negotiable', true);
+                $s->sampul = $s->products->first(fn ($produk) => $produk->image && \App\Support\MediaProduk::tampil($produk->image))?->image;
             })->sortByDesc(fn ($s) => $s->products->sum('sold_count'))->values();
         $user = auth()->user();
         $hematSaya = $user ? Order::with('product')->where('user_id', $user->id)->where('status', 'done')->get()
             ->sum(fn ($o) => max(0, (($o->product->price ?? 0) * $o->qty) - $o->final_price)) : 0;
         return view('shop.index', ['store' => null, 'products' => $products, 'q' => $q, 'kategori' => $kat,
             'stores' => $stores, 'hematSaya' => $hematSaya, 'urut' => $urut,
+            'diikuti' => auth()->check() ? \App\Models\TokoDiikuti::pengikutSah()->where('user_id', auth()->id())->pluck('store_id')->all() : [],
             'hitungBar' => ['semua' => $semuaProduk->count(), 'nego' => $semuaProduk->where('negotiable', true)->count(),
                 'pas' => $semuaProduk->where('negotiable', false)->count(),
                 'menipis' => $semuaProduk->whereBetween('stock', [1, 3])->count(),
@@ -90,18 +115,23 @@ class ShopController extends Controller {
     }
 
     public function semuaToko(Request $request) {
+        $this->bersihkanKeranjangAkunPenjual();
         $q = trim((string) $request->query('q', ''));
         $kategori = (string) $request->query('kategori', 'semua');
         $kota = (string) $request->query('kota', 'semua');
         $urut = (string) $request->query('urut', 'terlaris');
-        $toko = Store::where('is_active', true)->with(['products' => fn ($x) => $x->where('is_active', true)->with('reviews')])->get()
-            ->map(function ($s) {
+        $pengikutToko = \App\Models\TokoDiikuti::pengikutSah()
+            ->selectRaw('store_id, COUNT(*) as jumlah')->groupBy('store_id')->pluck('jumlah', 'store_id');
+        $toko = Store::where('is_active', true)->with(['pemilik', 'products' => fn ($x) => $x->where('is_active', true)->with('reviews')])->get()
+            ->map(function ($s) use ($pengikutToko) {
                 $s->jumlah_produk = $s->products->count();
                 $s->total_terjual = $s->products->sum('sold_count');
                 $ulasan = $s->products->flatMap->reviews;
                 $s->rating = $ulasan->count() ? round($ulasan->avg('rating'), 1) : null;
                 $s->jumlah_ulasan = $ulasan->count();
                 $s->bisa_nego = $s->products->contains('negotiable', true);
+                $s->jumlah_pengikut = (int) ($pengikutToko[$s->id] ?? 0);
+                $s->sampul = $s->products->first(fn ($produk) => $produk->image && \App\Support\MediaProduk::tampil($produk->image))?->image;
                 return $s;
             })
             ->when($q !== '', fn ($c) => $c->filter(fn ($s) => str_contains(strtolower($s->name . ' ' . $s->category . ' ' . $s->city), strtolower($q))))
@@ -113,10 +143,12 @@ class ShopController extends Controller {
         return view('shop.semua-toko', ['toko' => $toko, 'q' => $q, 'kategori' => $kategori, 'kota' => $kota, 'urut' => $urut,
             'daftarKategori' => Store::where('is_active', true)->distinct()->orderBy('category')->pluck('category'),
             'daftarKota' => Store::where('is_active', true)->distinct()->orderBy('city')->pluck('city'),
-            'diikuti' => auth()->check() ? \App\Models\TokoDiikuti::where('user_id', auth()->id())->pluck('store_id')->all() : []]);
+            'diikuti' => auth()->check() ? \App\Models\TokoDiikuti::pengikutSah()->where('user_id', auth()->id())->pluck('store_id')->all() : []]);
     }
 
     public function storefront(Request $request, Store $store) {
+        $store->loadMissing('pemilik');
+        $this->bersihkanKeranjangAkunPenjual();
         abort_unless($store->is_active, 404);
         [$products, $q, $kat] = $this->saringProduk($request,
             $store->products()->where('is_active', true));
@@ -127,19 +159,24 @@ class ShopController extends Controller {
             'tokoSebelum' => $jumlahToko > 1 ? $daftarToko[($posisiToko - 1 + $jumlahToko) % $jumlahToko] : null,
             'tokoSesudah' => $jumlahToko > 1 ? $daftarToko[($posisiToko + 1) % $jumlahToko] : null,
             'posisiToko' => $posisiToko === false ? 1 : $posisiToko + 1, 'jumlahToko' => $jumlahToko,
-            'diikuti' => auth()->check() && \App\Models\TokoDiikuti::where('user_id', auth()->id())->where('store_id', $store->id)->exists(),
-            'pengikut' => \App\Models\TokoDiikuti::where('store_id', $store->id)->count()]);
+            'diikuti' => auth()->check() && ! auth()->user()->akunPenjual()
+                && \App\Models\TokoDiikuti::pengikutSah()->where('user_id', auth()->id())->where('store_id', $store->id)->exists(),
+            'tokoSendiri' => auth()->user()?->pemilikToko($store) ?? false,
+            'akunPenjual' => auth()->user()?->akunPenjual() ?? false,
+            'pengikut' => \App\Models\TokoDiikuti::pengikutSah()->where('store_id', $store->id)->count()]);
     }
 
     public function product(Product $product) {
+        $product->loadMissing('store.pemilik');
+        $this->bersihkanKeranjangAkunPenjual();
         abort_unless($product->is_active && ! $product->archived_at && $product->store?->is_active, 404);
-        \App\Models\ProductEvent::catat($product, 'view');
+        if (! auth()->user()?->akunPenjual()) \App\Models\ProductEvent::catat($product, 'view');
         $lainnya = $product->store->products()->where('is_active', true)
             ->whereKeyNot($product->id)->orderByDesc('sold_count')->limit(6)->get();
         $ulasan = $product->reviews()->withCount('helpfuls')->latest()->get();
         $ulasan->each(fn ($u) => $u->sayaMembantu = auth()->check() && \App\Models\ReviewHelpful::where('review_id', $u->id)->where('user_id', auth()->id())->exists());
         $diWishlist = false; $peringatanAktif = false;
-        if (auth()->check()) {
+        if (auth()->check() && ! auth()->user()->akunPenjual()) {
             \App\Models\DilihatProduk::updateOrCreate(
                 ['user_id' => auth()->id(), 'product_id' => $product->id], ['dilihat_pada' => now()]);
             $diWishlist = \App\Models\Wishlist::where('user_id', auth()->id())->where('product_id', $product->id)->exists();
@@ -160,7 +197,10 @@ class ShopController extends Controller {
         $product->rating_rata = $product->reviews->count() ? round($product->reviews->avg('rating'), 1) : null;
         return view('shop.product', ['store' => $product->store, 'product' => $product, 'lainnya' => $lainnya, 'luarToko' => $luarToko,
             'bandingDetail' => $bandingDetail,
-            'diikutiToko' => auth()->check() && \App\Models\TokoDiikuti::where('user_id', auth()->id())->where('store_id', $product->store_id)->exists(),
+            'diikutiToko' => auth()->check() && ! auth()->user()->akunPenjual()
+                && \App\Models\TokoDiikuti::pengikutSah()->where('user_id', auth()->id())->where('store_id', $product->store_id)->exists(),
+            'tokoSendiri' => auth()->user()?->pemilikToko($product->store_id) ?? false,
+            'akunPenjual' => auth()->user()?->akunPenjual() ?? false,
             'diWishlist' => $diWishlist, 'peringatanAktif' => $peringatanAktif,
             'ulasan' => $ulasan, 'rataUlasan' => $ulasan->isNotEmpty() ? round($ulasan->avg('rating'), 1) : null,
             'ringkasanUlasan' => RingkasanUlasan::ringkasan($ulasan), 'chipUlasan' => RingkasanUlasan::kataKunci($ulasan)]);
@@ -168,7 +208,12 @@ class ShopController extends Controller {
 
     /** Kabari saya: peringatan harga turun atau stok kembali, dicek saat halaman notifikasi dibuka. */
     public function kabari(Product $product) {
+        $this->tolakAkunPenjual();
         abort_unless($product->is_active, 404);
+        if (auth()->user()?->pemilikToko($product->store_id)) {
+            \App\Models\PeringatanProduk::where('user_id', auth()->id())->where('product_id', $product->id)->delete();
+            abort(403, 'Pemilik tidak bisa membuat peringatan pembeli untuk produk toko sendiri.');
+        }
         $jenis = $product->stock < 1 ? 'stok' : 'harga';
         \App\Models\PeringatanProduk::updateOrCreate(
             ['user_id' => auth()->id(), 'product_id' => $product->id, 'jenis' => $jenis],
@@ -178,16 +223,25 @@ class ShopController extends Controller {
             : 'Siap, kamu akan dikabari di Notifikasi saat harga ' . $product->name . ' turun dari Rp' . number_format($product->price, 0, ',', '.') . '.');
     }
     public function wishlistToggle(Product $product) {
+        $this->tolakAkunPenjual();
+        if (auth()->user()?->pemilikToko($product->store_id)) {
+            \App\Models\Wishlist::where('user_id', auth()->id())->where('product_id', $product->id)->delete();
+            abort(403, 'Pemilik tidak bisa memasukkan produk toko sendiri ke wishlist.');
+        }
         $ada = \App\Models\Wishlist::where('user_id', auth()->id())->where('product_id', $product->id)->first();
         if ($ada) { $ada->delete(); return back()->with('sukses', $product->name . ' dihapus dari wishlist.'); }
         \App\Models\Wishlist::create(['user_id' => auth()->id(), 'product_id' => $product->id]);
         return back()->with('sukses', $product->name . ' masuk wishlist.');
     }
     public function wishlist() {
-        $wishlist = \App\Models\Wishlist::with('product.store')->where('user_id', auth()->id())->latest()->get()
-            ->pluck('product')->filter();
+        $daftarWishlist = \App\Models\Wishlist::with('product.store')->where('user_id', auth()->id())->latest()->get();
+        $daftarWishlist->filter(fn ($w) => $w->product && auth()->user()?->pemilikToko($w->product->store_id))
+            ->each(fn ($w) => $w->delete());
+        $wishlist = $daftarWishlist->pluck('product')->filter()
+            ->reject(fn ($p) => auth()->user()?->pemilikToko($p->store_id))->values();
         $terakhir = \App\Models\DilihatProduk::with('product.store')->where('user_id', auth()->id())
-            ->orderByDesc('dilihat_pada')->limit(12)->get()->pluck('product')->filter();
+            ->orderByDesc('dilihat_pada')->limit(12)->get()->pluck('product')->filter()
+            ->reject(fn ($p) => auth()->user()?->pemilikToko($p->store_id))->values();
         return view('shop.wishlist', ['store' => null, 'wishlist' => $wishlist, 'terakhir' => $terakhir]);
     }
     /** Bandingkan dua produk pilihan dari katalog. */
@@ -199,14 +253,16 @@ class ShopController extends Controller {
         $baris = $produk->map(fn ($x) => ['produk' => $x,
             'rating' => $x->reviews->isNotEmpty() ? round($x->reviews->avg('rating'), 1) : null,
             'jumlahUlasan' => $x->reviews->count(),
-            'ongkir' => $kota && strtolower(trim($kota)) === strtolower(trim($x->store->city))
-                ? $x->store->shipping_local_fee : $x->store->shipping_outside_fee,
-            'ongkirLabel' => $kota ? (strtolower(trim($kota)) === strtolower(trim($x->store->city)) ? 'dalam kota' : 'luar kota') : 'luar kota (isi kotamu untuk ongkir pasti)']);
+            'ongkir' => ($hitung = \App\Support\OngkirToko::hitung($x->store,
+                [['product' => $x, 'qty' => 1, 'total' => (int) $x->price]], $kota))['fee'],
+            'ongkirLabel' => $kota ? $hitung['label'] : 'perkiraan luar kota (isi kotamu untuk ongkir pasti)']);
         return view('shop.bandingkan', ['store' => null, 'baris' => $baris]);
     }
     /** Chat penjual langsung untuk komplain, terpisah dari chat agen nego. */
     public function chatPenjual(\App\Models\Order $order) {
+        $this->tolakAkunPenjual();
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        abort_if(auth()->user()?->pemilikToko($order->store_id), 403, 'Ini pesanan dari toko kamu sendiri.');
         $conv = Conversation::firstOrCreate(
             ['store_id' => $order->store_id, 'user_id' => auth()->id(), 'channel' => 'penjual', 'product_id' => $order->product_id],
             ['buyer_name' => auth()->user()->name, 'status' => 'owner']);
@@ -215,6 +271,7 @@ class ShopController extends Controller {
     }
     public function simpanAlamat(Request $request) {
         $data = $request->validate(['label' => 'required|string|max:30', 'kota' => 'required|string|max:60',
+            'provinsi' => 'nullable|string|max:80',
             'alamat' => 'required|string|max:300', 'utama' => 'nullable|boolean']);
         if (! empty($data['utama'])) \App\Models\Alamat::where('user_id', auth()->id())->update(['utama' => false]);
         \App\Models\Alamat::create($data + ['user_id' => auth()->id(), 'utama' => ! empty($data['utama'])]);
@@ -235,6 +292,7 @@ class ShopController extends Controller {
     public function ubahAlamat(Request $request, \App\Models\Alamat $alamat) {
         abort_unless($alamat->user_id === auth()->id(), 403);
         $data = $request->validate(['label' => 'required|string|max:30', 'kota' => 'required|string|max:60',
+            'provinsi' => 'nullable|string|max:80',
             'alamat' => 'required|string|max:300']);
         $alamat->update($data);
         if ($alamat->utama) auth()->user()->update(['city' => $alamat->kota, 'address' => $alamat->alamat]);
@@ -270,12 +328,19 @@ class ShopController extends Controller {
     }
     /** Tandai ulasan membantu, satu akun satu suara, bisa dibatalkan. */
     public function ulasanMembantu(\App\Models\Review $review) {
+        $this->tolakAkunPenjual();
+        $review->loadMissing('product');
+        if (auth()->user()?->pemilikToko($review->product?->store_id)) {
+            \App\Models\ReviewHelpful::where('review_id', $review->id)->where('user_id', auth()->id())->delete();
+            abort(403, 'Pemilik tidak bisa menandai ulasan produk toko sendiri sebagai membantu.');
+        }
         $ada = \App\Models\ReviewHelpful::where('review_id', $review->id)->where('user_id', auth()->id())->first();
         if ($ada) { $ada->delete(); return back()->with('sukses', 'Tanda membantu dibatalkan.'); }
         \App\Models\ReviewHelpful::create(['review_id' => $review->id, 'user_id' => auth()->id()]);
         return back()->with('sukses', 'Terima kasih, ulasan ditandai membantu.');
     }
     public function startChat(Request $request, AgentService $agent) {
+        $this->tolakAkunPenjual();
         $data = $request->validate([
             'buyer_name' => ['required', 'string', 'max:60'],
             'product_id' => ['nullable', 'integer'],
@@ -285,6 +350,7 @@ class ShopController extends Controller {
         $produkChat = !empty($data['product_id']) ? Product::with('store')->find($data['product_id']) : null;
         if (!empty($data['product_id'])) {
             abort_unless($produkChat && $produkChat->is_active && $produkChat->store?->is_active, 404);
+            abort_if(auth()->user()?->pemilikToko($produkChat->store_id), 403, 'Pemilik tidak bisa menawar produk toko sendiri.');
         }
         if ($produkChat) \App\Models\ProductEvent::catat($produkChat, 'chat');
         $conv = Conversation::create(['store_id' => $produkChat->store_id ?? Store::firstOrFail()->id,
@@ -305,7 +371,9 @@ class ShopController extends Controller {
     }
     /** Checkout khusus pesanan deal: harga deal terkunci, manusia menekan bayar. */
     public function dealCheckoutForm(\App\Models\Order $order) {
+        $this->tolakAkunPenjual();
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        abort_if(auth()->user()?->pemilikToko($order->store_id), 403, 'Pemilik tidak bisa checkout produk toko sendiri.');
         \App\Support\DealKedaluwarsa::cek(auth()->id());
         $order->refresh()->load(['product', 'store']);
         if ($order->status === 'waiting_approval') return redirect('/toko/chat/' . $order->conversation_id)
@@ -315,30 +383,107 @@ class ShopController extends Controller {
                 ? 'Harga deal sudah kedaluwarsa, harga kembali normal. Nego lagi untuk harga baru.'
                 : 'Pesanan ini sudah checkout.');
         $user = auth()->user();
-        $lokal = $user?->city && strtolower(trim($user->city)) === strtolower(trim($order->store->city));
-        $ongkir = $lokal ? $order->store->shipping_local_fee : $order->store->shipping_outside_fee;
-        return view('shop.deal-checkout', ['store' => null, 'o' => $order, 'profil' => $user, 'ongkir' => $ongkir,
-            'alamats' => \App\Models\Alamat::where('user_id', $user->id)->orderByDesc('utama')->get()]);
+        $alamats = \App\Models\Alamat::where('user_id', $user->id)->orderByDesc('utama')->get();
+        $utama = $alamats->firstWhere('utama', true) ?? $alamats->first();
+        $rincian = \App\Support\OngkirToko::hitung($order->store,
+            [['product' => $order->product, 'qty' => (int) $order->qty, 'total' => (int) $order->final_price]],
+            $utama?->kota ?? $user?->city, $utama?->provinsi);
+        return view('shop.deal-checkout', ['store' => null, 'o' => $order, 'profil' => $user,
+            'ongkir' => $rincian['fee'], 'rincianOngkir' => $rincian, 'alamatUtama' => $utama,
+            'alamats' => $alamats]);
     }
-    public function dealCheckout(Request $request, \App\Models\Order $order) {
+    /** Pratinjau ongkir deal saat kota, provinsi, alamat, atau kurir berubah. */
+    public function pratinjauOngkirDeal(Request $request, \App\Models\Order $order) {
+        $this->tolakAkunPenjual();
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
-        \App\Support\DealKedaluwarsa::cek(auth()->id());
-        $order->refresh();
-        abort_unless($order->status === 'created' && ! $order->deal_checkout_at, 403);
-        $data = $request->validate(['buyer_name' => 'required|string|max:60', 'alamat' => 'required|string|max:300',
-            'alamat_id' => 'nullable|integer',
-            'metode' => 'required|in:cod,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata']);
+        $data = $request->validate([
+            'kota' => ['nullable', 'string', 'max:80'],
+            'provinsi' => ['nullable', 'string', 'max:80'],
+            'alamat_id' => ['nullable', 'integer'],
+            'kurir' => ['nullable', 'string', 'max:60'],
+        ]);
         $alamatPilih = (! empty($data['alamat_id']))
             ? \App\Models\Alamat::where('user_id', auth()->id())->find($data['alamat_id']) : null;
-        $order->update(['buyer_name' => $data['buyer_name'], 'deal_checkout_at' => now(),
-            'shipping_address' => $alamatPilih ? $alamatPilih->alamat . ', ' . $alamatPilih->kota : $data['alamat'],
-            'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'payment_method' => $data['metode']]);
+        $order->load(['product', 'store.zonaOngkir']);
+        $rincian = \App\Support\OngkirToko::hitung($order->store,
+            [['product' => $order->product, 'qty' => (int) $order->qty, 'total' => (int) $order->final_price]],
+            $alamatPilih?->kota ?? ($data['kota'] ?? null) ?? auth()->user()?->city,
+            $alamatPilih?->provinsi ?? ($data['provinsi'] ?? null),
+            $data['kurir'] ?? null);
+        return response()->json([
+            'fee' => $rincian['fee'], 'label' => $rincian['label'],
+            'berat_gram' => $rincian['berat_gram'], 'kg_ditagih' => $rincian['kg_ditagih'],
+            'zona' => $rincian['zona'], 'kurir' => $rincian['kurir'],
+            'total' => (int) $order->final_price + $rincian['fee'],
+        ]);
+    }
+
+    public function dealCheckout(Request $request, \App\Models\Order $order) {
+        $this->tolakAkunPenjual();
+        abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        abort_if(auth()->user()?->pemilikToko($order->store_id), 403, 'Pemilik tidak bisa checkout produk toko sendiri.');
+        \App\Support\DealKedaluwarsa::cek(auth()->id());
+        $data = $request->validate(['buyer_name' => 'required|string|max:60', 'alamat' => 'required|string|max:300',
+            'alamat_id' => 'nullable|integer', 'kota' => 'nullable|string|max:80',
+            'provinsi' => 'nullable|string|max:80', 'kurir' => 'nullable|string|max:60',
+            'metode' => 'required|in:cod,qris_manual,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata']);
+        if ($data['metode'] === 'qris_manual' && ! \App\Support\PembayaranQris::qrisSiap($order->store)) {
+            return back()->withInput()->with('gagal', 'QRIS manual toko ini belum aktif. Pilih metode lain atau chat penjual.');
+        }
+        $berhasil = DB::transaction(function () use ($order, $data) {
+            $o = \App\Models\Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $o || $o->user_id !== auth()->id() || $o->status !== 'created' || $o->deal_checkout_at) {
+                return false;
+            }
+            if ($o->deal_expires_at && $o->deal_expires_at->isPast()) {
+                return false;
+            }
+            $alamatPilih = (! empty($data['alamat_id']))
+                ? \App\Models\Alamat::where('user_id', auth()->id())->find($data['alamat_id']) : null;
+            $pengguna = auth()->user();
+            // Ongkir deal dihitung ulang di dalam transaksi dari produk dan
+            // toko segar, kota dari alamat pilihan atau isian pembeli.
+            $o->load(['product', 'store.zonaOngkir']);
+            $rincian = \App\Support\OngkirToko::hitung($o->store,
+                [['product' => $o->product, 'qty' => (int) $o->qty, 'total' => (int) $o->final_price]],
+                $alamatPilih?->kota ?? ($data['kota'] ?? null) ?? $pengguna?->city,
+                $alamatPilih?->provinsi ?? ($data['provinsi'] ?? null),
+                $data['kurir'] ?? null);
+            $ongkir = (int) $rincian['fee'];
+            $dasar = (int) $o->final_price + $ongkir;
+            $kode = $data['metode'] === 'qris_manual'
+                ? \App\Support\PembayaranQris::kodeUnikBaru($o->store_id, $dasar) : null;
+            $o->update([
+                'buyer_name' => $data['buyer_name'],
+                'deal_checkout_at' => now(),
+                'shipping_address' => $alamatPilih ? $alamatPilih->alamat . ', ' . $alamatPilih->kota : $data['alamat'],
+                'status' => in_array($data['metode'], ['cod', 'qris_manual'], true) ? 'created' : 'paid',
+                'payment_method' => $data['metode'],
+                'shipping_fee' => $ongkir,
+                'shipping_weight_gram' => $rincian['berat_gram'],
+                'shipping_zone' => $rincian['zona'],
+                'shipping_detail' => \App\Support\OngkirToko::snapshot($rincian),
+                'courier' => $rincian['kurir'] ?? $o->courier,
+                'payment_unique_code' => $kode,
+                'payment_total' => $dasar + (int) $kode,
+                'payment_status' => $data['metode'] === 'qris_manual' ? 'menunggu_bayar'
+                    : ($data['metode'] === 'cod' ? 'bayar_di_tempat' : null),
+            ]);
+            return true;
+        });
+        abort_unless($berhasil, 403, 'Deal sudah kedaluwarsa, dibatalkan, atau sudah checkout.');
+        $order->refresh();
         return redirect('/toko/pesanan/' . $order->id)->with('sukses',
-            'Checkout deal berhasil di harga Rp' . number_format($order->final_price, 0, ',', '.')
-            . '. Pembayaran simulasi demo, petunjuk dikirim sesudah pesanan dibuat.');
+            'Checkout deal berhasil di harga Rp' . number_format($order->final_price, 0, ',', '.') . '. '
+            . ($order->payment_method === 'qris_manual'
+                ? 'Pindai QRIS toko dan bayar nominal persis Rp' . number_format($order->payment_total, 0, ',', '.') . ' termasuk kode unik, lalu unggah bukti bayar di halaman ini.'
+                : 'Pembayaran simulasi demo, petunjuk dikirim sesudah pesanan dibuat.'));
     }
     public function send(Request $request, Conversation $conversation, AgentService $agent) {
+        $this->tolakAkunPenjual();
         abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
+        abort_if($conversation->channel !== 'penjual' && auth()->user()?->pemilikToko($conversation->store_id),
+            403, 'Pemilik tidak bisa menawar produk toko sendiri.');
         $data = $request->validate(['body' => ['required', 'string', 'max:1000']]);
         $menungguNego = \App\Models\NegoLanjutan::where('conversation_id', $conversation->id)->where('status', 'pending')->exists();
         if ($menungguNego && $conversation->channel !== 'penjual') {
@@ -393,7 +538,7 @@ class ShopController extends Controller {
 
     public function orderDetail(\App\Models\Order $order) {
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
-        $order->load(['product', 'store', 'conversation.messages']);
+        $order->load(['product', 'store', 'conversation.messages', 'pengajuanRefund', 'peristiwaPengiriman']);
         $ulasanSaya = \App\Models\Review::where('order_id', $order->id)->first()
             ?? \App\Models\Review::where('user_id', auth()->id())->where('product_id', $order->product_id)
                 ->whereNull('order_id')->latest()->first();
@@ -419,7 +564,9 @@ class ShopController extends Controller {
     }
 
     public function orderReview(Request $request, \App\Models\Order $order) {
+        $this->tolakAkunPenjual();
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        abort_if(auth()->user()?->pemilikToko($order->store_id), 403, 'Pemilik tidak bisa mengulas produk toko sendiri.');
         abort_unless($order->status === 'done' && $order->product_id, 403);
         $sudah = \App\Models\Review::where('order_id', $order->id)->exists()
             || \App\Models\Review::where('user_id', auth()->id())->where('product_id', $order->product_id)->whereNull('order_id')->exists();
@@ -433,7 +580,9 @@ class ShopController extends Controller {
     }
 
     public function orderCancel(\App\Models\Order $order) {
+        $this->tolakAkunPenjual();
         abort_unless($order->user_id !== null && $order->user_id === auth()->id(), 403);
+        abort_if(auth()->user()?->pemilikToko($order->store_id), 403, 'Pemilik tidak bisa membatalkan pesanan toko sendiri lewat akun pembeli.');
         abort_unless($order->status === 'created', 403);
         // Kunci baris dan cek ulang di dalam transaksi: klik ganda atau
         // balapan dengan kedaluwarsa deal tidak mengembalikan stok dua kali.
@@ -451,23 +600,48 @@ class ShopController extends Controller {
     }
 
     /** Isi keranjang dari sesi: [product_id => qty] beserta produk dan subtotalnya. */
-    private function isiKeranjang(bool $hanyaDipilih = false): array {
+    private function isiKeranjang(bool $hanyaDipilih = false, bool $sertakanTokoSendiri = false): array {
+        if (auth()->user()?->akunPenjual()) {
+            session()->forget(['cart', 'cart_pilih', 'kupon_pilihan', 'kupon_pilihan_id', 'kupon_sumber']);
+            return [[], 0];
+        }
         $cart = session('cart', []);
         $pilih = session('cart_pilih');
         $items = [];
         $subtotal = 0;
+        $cartBersih = $cart;
         foreach ($cart as $pid => $qty) {
             $p = Product::with('store')->find($pid);
             if (!$p || !$p->is_active) continue;
+            if (! $sertakanTokoSendiri && auth()->user()?->pemilikToko($p->store_id)) {
+                unset($cartBersih[$pid]);
+                continue;
+            }
             $dipilih = $pilih === null || in_array((int) $pid, array_map('intval', $pilih), true);
             if ($hanyaDipilih && ! $dipilih) continue;
             $items[] = ['product' => $p, 'qty' => (int) $qty, 'total' => $p->price * (int) $qty, 'dipilih' => $dipilih];
             if ($dipilih) $subtotal += $p->price * (int) $qty;
         }
+        if (! $sertakanTokoSendiri && $cartBersih !== $cart) {
+            session(['cart' => $cartBersih]);
+            if (is_array($pilih)) {
+                session(['cart_pilih' => array_values(array_filter(
+                    array_map('intval', $pilih),
+                    fn ($id) => array_key_exists($id, $cartBersih) || array_key_exists((string) $id, $cartBersih)
+                ))]);
+            }
+        }
         return [$items, $subtotal];
     }
 
+    private function tolakProdukTokoSendiri(Product $product): void
+    {
+        abort_if(auth()->user()?->akunPenjual(), 403,
+            'Akun penjual tidak bisa membeli produk toko mana pun. Masuk akun pembeli untuk belanja.');
+    }
+
     public function pilihKeranjang(Request $request) {
+        $this->tolakAkunPenjual();
         $pilih = array_map('intval', (array) $request->input('pilih', []));
         session(['cart_pilih' => $pilih]);
         return back();
@@ -491,6 +665,7 @@ class ShopController extends Controller {
     }
 
     public function addToCart(\Illuminate\Http\Request $request, Product $product) {
+        $this->tolakProdukTokoSendiri($product);
         if (!$product->is_active) {
             return back()->with('gagal', $product->name . ' sedang tidak dijual.');
         }
@@ -510,6 +685,7 @@ class ShopController extends Controller {
 
     // Beli langsung: masuk keranjang lalu lompat ke checkout.
     public function beliLangsung(\Illuminate\Http\Request $request, Product $product) {
+        $this->tolakProdukTokoSendiri($product);
         if (!$product->is_active) {
             return back()->with('gagal', $product->name . ' sedang tidak dijual.');
         }
@@ -525,6 +701,7 @@ class ShopController extends Controller {
     }
 
     public function updateCart(Request $request) {
+        $this->tolakAkunPenjual();
         $data = $request->validate([
             'product_id' => ['required', 'integer'],
             'aksi' => ['required', 'in:tambah,kurang,hapus'],
@@ -535,6 +712,7 @@ class ShopController extends Controller {
             unset($cart[$pid]);
         } elseif ($data['aksi'] === 'tambah') {
             $p = Product::find($pid);
+            if ($p) $this->tolakProdukTokoSendiri($p);
             $cart[$pid] = min(($cart[$pid] ?? 0) + 1, max($p->stock ?? 1, 1));
         } else {
             $cart[$pid] = ($cart[$pid] ?? 1) - 1;
@@ -544,30 +722,76 @@ class ShopController extends Controller {
         return back();
     }
 
-    /** Ongkir per toko: otomatis dari kota profil pembeli bila ada, selain itu ikut pilihan tujuan manual. */
-    private function ongkirPerToko(array $items, ?string $kotaPembeli, ?string $tujuan): array {
+    /**
+     * Ongkir per toko dari mesin server: mode flat lama atau berat dan zona.
+     * Berat keranjang per toko, zona dari kota dan provinsi alamat pembeli,
+     * kurir pilihan divalidasi terhadap pengaturan toko itu sendiri.
+     */
+    private function ongkirPerToko(array $items, ?string $kotaPembeli, ?string $tujuan,
+        ?string $provinsiPembeli = null, array $kurirPerToko = []): array {
         $perToko = [];
-        foreach ($items as $it) {
-            $toko = $it['product']->store;
-            if (! $toko || isset($perToko[$toko->id])) continue;
-            if ($kotaPembeli) {
-                $lokal = strtolower(trim($kotaPembeli)) === strtolower(trim($toko->city));
-                $perToko[$toko->id] = ['toko' => $toko, 'fee' => $lokal ? $toko->shipping_local_fee : $toko->shipping_outside_fee,
-                    'label' => $lokal ? 'dalam kota ' . $toko->city . ' (otomatis dari kotamu)' : 'luar kota (otomatis dari kotamu)'];
-            } else {
-                $lokal = $tujuan !== 'luar';
-                $perToko[$toko->id] = ['toko' => $toko, 'fee' => $lokal ? $toko->shipping_local_fee : $toko->shipping_outside_fee,
-                    'label' => $lokal ? 'dalam kota' : 'luar kota'];
+        foreach (collect($items)->groupBy(fn ($it) => $it['product']->store_id) as $storeId => $grup) {
+            $toko = $grup->first()['product']->store;
+            if (! $toko) continue;
+            $hasil = \App\Support\OngkirToko::hitung($toko, $grup->values()->all(),
+                $kotaPembeli, $provinsiPembeli, $kurirPerToko[$storeId] ?? null, $tujuan);
+            if ($kotaPembeli && $hasil['mode'] === 'flat') {
+                $hasil['label'] .= ' (otomatis dari kotamu)';
             }
+            $perToko[$toko->id] = $hasil;
         }
         return $perToko;
     }
 
-
     /** Ongkir per toko untuk evaluasi kupon, selalu dari server. */
-    private function ongkirUntukKupon(array $items, ?string $tujuan = null): array {
+    private function ongkirUntukKupon(array $items, ?string $tujuan = null,
+        ?string $kota = null, ?string $provinsi = null, array $kurirPerToko = []): array {
         $user = auth()->user();
-        return $this->ongkirPerToko($items, $user?->city, $tujuan);
+        $utama = $user ? \App\Models\Alamat::where('user_id', $user->id)
+            ->orderByDesc('utama')->first() : null;
+        return $this->ongkirPerToko($items, $kota ?? $utama?->kota ?? $user?->city,
+            $tujuan, $provinsi ?? $utama?->provinsi, $kurirPerToko);
+    }
+
+    /** Pratinjau ongkir checkout saat kota, provinsi, alamat, atau kurir berubah. */
+    public function pratinjauOngkir(Request $request) {
+        $this->tolakAkunPenjual();
+        $data = $request->validate([
+            'kota' => ['nullable', 'string', 'max:80'],
+            'provinsi' => ['nullable', 'string', 'max:80'],
+            'alamat_id' => ['nullable', 'integer'],
+            'tujuan' => ['nullable', 'in:semarang,luar'],
+            'kurir' => ['nullable', 'array'],
+            'kurir.*' => ['nullable', 'string', 'max:60'],
+            'kupon' => ['nullable', 'string', 'max:30'],
+        ]);
+        [$items, $subtotal] = $this->isiKeranjang(true);
+        $user = auth()->user();
+        $alamatPilih = (! empty($data['alamat_id']) && $user)
+            ? \App\Models\Alamat::where('user_id', $user->id)->find($data['alamat_id']) : null;
+        $kota = $alamatPilih?->kota ?? ($data['kota'] ?? null) ?? $user?->city;
+        $provinsi = $alamatPilih?->provinsi ?? ($data['provinsi'] ?? null);
+        $ongkir = $this->ongkirPerToko($items, $kota, $data['tujuan'] ?? null, $provinsi,
+            array_map(fn ($v) => $v ?: null, (array) ($data['kurir'] ?? [])));
+        $diskonKupon = null;
+        if (! empty($data['kupon'])) {
+            $evaluasi = $this->evaluasiRedeemKupon($data['kupon'], $items,
+                (int) session('kupon_pilihan_id', 0) ?: null, $data['tujuan'] ?? null,
+                $kota, $provinsi, (array) ($data['kurir'] ?? []));
+            $diskonKupon = $evaluasi['ok'] ? (int) $evaluasi['diskon'] : 0;
+        }
+        return response()->json([
+            'subtotal' => $subtotal,
+            'total_ongkir' => array_sum(array_column($ongkir, 'fee')),
+            'diskon_kupon' => $diskonKupon,
+            'per_toko' => collect($ongkir)->map(fn ($o) => [
+                'store_id' => $o['toko']->id, 'nama_toko' => $o['toko']->name,
+                'fee' => $o['fee'], 'label' => $o['label'], 'mode' => $o['mode'],
+                'zona' => $o['zona'], 'berat_gram' => $o['berat_gram'],
+                'kg_ditagih' => $o['kg_ditagih'], 'kurir' => $o['kurir'],
+                'gratis_ambang' => $o['gratis_ambang'],
+            ])->values(),
+        ]);
     }
 
     /** Catat kupon dilihat sekali per sesi per kupon, statistik jujur. */
@@ -582,7 +806,8 @@ class ShopController extends Controller {
     }
 
     /** Evaluasi redeem satu kode terhadap keranjang terpilih, semua angka dari server. */
-    private function evaluasiRedeemKupon(string $kode, array $items, ?int $kuponIdPilihan = null, ?string $tujuan = null): array {
+    private function evaluasiRedeemKupon(string $kode, array $items, ?int $kuponIdPilihan = null, ?string $tujuan = null,
+        ?string $kota = null, ?string $provinsi = null, array $kurirPerToko = []): array {
         $kode = strtoupper(trim($kode));
         $semua = \App\Models\Kupon::with(['store', 'product'])->where('kode', $kode)->get();
         if ($semua->isEmpty()) return ['ok' => false, 'pesan' => 'Kode kupon ' . $kode . ' tidak ditemukan. Periksa lagi tulisannya ya.'];
@@ -590,7 +815,7 @@ class ShopController extends Controller {
             $khusus = $semua->firstWhere('id', $kuponIdPilihan);
             if ($khusus) $semua = collect([$khusus]);
         }
-        $ongkir = $this->ongkirUntukKupon($items, $tujuan);
+        $ongkir = $this->ongkirUntukKupon($items, $tujuan, $kota, $provinsi, $kurirPerToko);
         if ($items === []) {
             $berlaku = $semua->filter(fn ($k) => $k->berlaku())->values();
             if ($berlaku->isEmpty()) {
@@ -637,48 +862,70 @@ class ShopController extends Controller {
     }
 
     public function checkoutForm() {
+        $this->tolakAkunPenjual();
         [$items, $subtotal] = $this->isiKeranjang(true);
         if ($items === []) return redirect('/toko/keranjang')->with('gagal', 'Belum ada barang yang dicentang untuk checkout.')->with('gagal', 'Keranjang masih kosong. Tambahkan produk dulu sebelum checkout.');
         $storesToko = collect($items)->pluck('product.store')->filter()->unique('id')->values();
         $user = auth()->user();
-        $ongkirAuto = ($user && $user->city) ? $this->ongkirPerToko($items, $user->city, null) : null;
+        $alamats = $user ? \App\Models\Alamat::where('user_id', $user->id)->orderByDesc('utama')->get() : collect();
+        $alamatUtama = $alamats->firstWhere('utama', true) ?? $alamats->first();
+        $kotaAwal = $alamatUtama?->kota ?? $user?->city;
+        $ongkirAuto = $kotaAwal ? $this->ongkirPerToko($items, $kotaAwal, null, $alamatUtama?->provinsi) : null;
         $daftarKupon = $this->daftarKuponCheckout($items);
         $kodeTerpilih = strtoupper(trim((string) session('_old_input.kupon', session('kupon_pilihan', ''))));
         $idTerpilih = (int) session('kupon_pilihan_id', 0);
         $kuponTerpilih = collect($daftarKupon)->first(fn ($d) => $d['bisa'] && ($idTerpilih ? $d['kupon']->id === $idTerpilih : $d['kupon']->kode === $kodeTerpilih));
         return view('shop.checkout', ['store' => null, 'items' => $items, 'subtotal' => $subtotal, 'storesToko' => $storesToko,
-            'profil' => $user, 'ongkirAuto' => $ongkirAuto,
+            'profil' => $user, 'ongkirAuto' => $ongkirAuto, 'alamatUtama' => $alamatUtama,
             'daftarKupon' => $daftarKupon, 'kuponTerpilih' => $kuponTerpilih,
-            'alamats' => $user ? \App\Models\Alamat::where('user_id', $user->id)->orderByDesc('utama')->get() : collect()]);
+            'alamats' => $alamats]);
     }
 
     public function checkout(Request $request) {
+        $this->tolakAkunPenjual();
         $data = $request->validate([
             'buyer_name' => ['required', 'string', 'max:60'],
             'alamat' => ['required', 'string', 'max:300'],
             'tujuan' => ['nullable', 'in:semarang,luar'],
             'alamat_id' => ['nullable', 'integer'],
+            'kota' => ['nullable', 'string', 'max:80'],
+            'provinsi' => ['nullable', 'string', 'max:80'],
+            'kurir' => ['nullable', 'array'],
+            'kurir.*' => ['nullable', 'string', 'max:60'],
             'kupon' => ['nullable', 'string', 'max:30'],
-            'metode' => ['required', 'in:cod,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata'],
+            'metode' => ['required', 'in:cod,qris_manual,ewallet_gopay,ewallet_ovo,ewallet_dana,ewallet_shopeepay,ewallet_linkaja,va_bca,va_mandiri,va_bri,va_bni,va_bsi,va_permata'],
         ]);
-        [$items] = $this->isiKeranjang(true);
+        [$items] = $this->isiKeranjang(true, true);
         if ($items === []) return redirect('/toko/keranjang');
+        foreach ($items as $it) $this->tolakProdukTokoSendiri($it['product']);
         $user = auth()->user();
         $alamatPilih = (! empty($data['alamat_id']) && $user)
             ? \App\Models\Alamat::where('user_id', $user->id)->find($data['alamat_id']) : null;
-        if ($alamatPilih) $data['alamat'] = $alamatPilih->alamat . ', ' . $alamatPilih->kota;
+        if ($alamatPilih) $data['alamat'] = $alamatPilih->alamat . ', ' . $alamatPilih->kota
+            . ($alamatPilih->provinsi ? ', ' . $alamatPilih->provinsi : '');
+        $kotaTujuan = $alamatPilih?->kota ?? ($data['kota'] ?? null) ?? $user?->city;
+        $provinsiTujuan = $alamatPilih?->provinsi ?? ($data['provinsi'] ?? null);
+        $kurirPerToko = array_map(fn ($v) => $v ?: null, (array) ($data['kurir'] ?? []));
         $kupon = null;
         if (! empty($data['kupon'])) {
             $idPilihan = (int) session('kupon_pilihan_id', 0);
-            $evaluasi = $this->evaluasiRedeemKupon($data['kupon'], $items, $idPilihan ?: null, $data['tujuan'] ?? null);
+            $evaluasi = $this->evaluasiRedeemKupon($data['kupon'], $items, $idPilihan ?: null, $data['tujuan'] ?? null,
+                $kotaTujuan, $provinsiTujuan, $kurirPerToko);
             if (! $evaluasi['ok']) return back()->withInput()->with('gagal', $evaluasi['pesan']);
             $kupon = $evaluasi['kupon'];
         }
-        $ongkir = $this->ongkirPerToko($items, $alamatPilih?->kota ?? $user?->city, $data['tujuan'] ?? null);
-        $totalOngkir = array_sum(array_column($ongkir, 'fee'));
+        if ($data['metode'] === 'qris_manual') {
+            foreach (collect($items)->pluck('product.store')->unique('id') as $tokoQris) {
+                if (! \App\Support\PembayaranQris::qrisSiap($tokoQris)) {
+                    return back()->withInput()->with('gagal',
+                        'QRIS manual ' . $tokoQris->name . ' belum aktif, jadi checkout QRIS belum bisa untuk toko itu. Pilih metode lain.');
+                }
+            }
+        }
+        $ongkir = $this->ongkirPerToko($items, $kotaTujuan, $data['tujuan'] ?? null, $provinsiTujuan, $kurirPerToko);
         // Transaksi + kunci baris produk: stok dicek ulang di dalam kunci,
         // jadi dua checkout bersamaan tidak bisa membuat stok minus.
-        $hasil = DB::transaction(function () use ($items, $data, $user, $kupon, $ongkir) {
+        $hasil = DB::transaction(function () use ($items, $data, $user, $kupon, $kotaTujuan, $provinsiTujuan, $kurirPerToko) {
             $dibuat = [];
             // Kunci baris kupon dan produk: kuota, syarat, dan potongan
             // dihitung ulang dari data terkunci, jadi checkout bersamaan
@@ -687,12 +934,19 @@ class ShopController extends Controller {
             $produkTerkunci = [];
             foreach ($items as $it) {
                 $produk = Product::with('store')->whereKey($it['product']->id)->lockForUpdate()->first();
+                if ($produk && $user?->pemilikToko($produk->store_id)) {
+                    return ['gagal' => 'Pemilik tidak bisa checkout produk toko sendiri.'];
+                }
                 if (! $produk || ! $produk->is_active || $it['qty'] > $produk->stock) {
                     return ['gagal' => 'Stok ' . $it['product']->name . ' tinggal ' . ($produk->stock ?? 0) . ' pcs atau produk tidak tersedia, periksa keranjangmu dulu ya.'];
                 }
                 $produkTerkunci[] = ['product' => $produk, 'qty' => (int) $it['qty'],
                     'total' => (int) $produk->price * (int) $it['qty']];
             }
+            // Ongkir dihitung ulang dari produk dan toko terkunci, bukan
+            // dari data sebelum transaksi yang bisa sudah berubah.
+            $ongkir = $this->ongkirPerToko($produkTerkunci, $kotaTujuan,
+                $data['tujuan'] ?? null, $provinsiTujuan, $kurirPerToko);
             $alokasi = []; $diskonTotal = 0;
             if ($kupon) {
                 if (! $kuponSegar) return ['gagal' => 'Kode kupon sudah tidak berlaku, periksa keranjangmu dulu ya.'];
@@ -708,15 +962,39 @@ class ShopController extends Controller {
                 if ($naik !== 1) return ['gagal' => 'Kuota kupon ' . $kuponSegar->kode . ' baru saja habis dipakai pembeli lain.'];
             }
             $omzetTokoKupon = 0;
+            $ongkirTerpakai = [];
             foreach ($produkTerkunci as $it) {
                 $produk = $it['product'];
                 $subtotalItem = $it['total'];
                 $diskon = min((int) ($alokasi[$produk->id] ?? 0), $subtotalItem);
+                // Ongkir per toko dibebankan sekali ke pesanan pertama toko
+                // itu, supaya jumlah nominal semua pesanan tetap persis.
+                $rincianToko = $ongkir[$produk->store_id] ?? null;
+                $ongkirPesanan = isset($ongkirTerpakai[$produk->store_id])
+                    ? 0 : (int) ($rincianToko['fee'] ?? 0);
+                $snapshotOngkir = $rincianToko ? \App\Support\OngkirToko::snapshot($rincianToko) : null;
+                if ($snapshotOngkir && isset($ongkirTerpakai[$produk->store_id])) {
+                    $snapshotOngkir['fee'] = 0;
+                    $snapshotOngkir['digabung_pesanan_pertama_toko'] = true;
+                }
+                $ongkirTerpakai[$produk->store_id] = true;
+                $dasarBayar = $subtotalItem - $diskon + $ongkirPesanan;
+                $kodeUnik = $data['metode'] === 'qris_manual'
+                    ? \App\Support\PembayaranQris::kodeUnikBaru($produk->store_id, $dasarBayar) : null;
                 $order = Order::create([
                     'store_id' => $produk->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
                     'product_id' => $produk->id, 'buyer_name' => $data['buyer_name'],
                     'qty' => $it['qty'], 'final_price' => $subtotalItem - $diskon, 'source' => 'human',
-                    'status' => $data['metode'] === 'cod' ? 'created' : 'paid', 'deal_checkout_at' => now(), 'payment_method' => $data['metode'],
+                    'status' => in_array($data['metode'], ['cod', 'qris_manual'], true) ? 'created' : 'paid', 'deal_checkout_at' => now(), 'payment_method' => $data['metode'],
+                    'shipping_fee' => $ongkirPesanan,
+                    'shipping_weight_gram' => (int) (($produk->weight_gram ?? \App\Support\OngkirToko::BERAT_PERKIRAAN_GRAM) * $it['qty']),
+                    'shipping_zone' => $rincianToko['zona'] ?? null,
+                    'shipping_detail' => $snapshotOngkir,
+                    'courier' => $rincianToko['kurir'] ?? null,
+                    'payment_unique_code' => $kodeUnik,
+                    'payment_total' => $dasarBayar + (int) $kodeUnik,
+                    'payment_status' => $data['metode'] === 'qris_manual' ? 'menunggu_bayar'
+                        : ($data['metode'] === 'cod' ? 'bayar_di_tempat' : null),
                     'shipping_address' => $data['alamat'],
                     'kupon_kode' => $diskon > 0 ? $kuponSegar->kode : null, 'diskon_kupon' => $diskon,
                     'kupon_id' => $diskon > 0 ? $kuponSegar->id : null,
@@ -731,16 +1009,17 @@ class ShopController extends Controller {
             if ($kuponSegar && $diskonTotal > 0) {
                 \App\Models\KuponEvent::catat($kuponSegar, 'pakai', $user?->id, $diskonTotal, $omzetTokoKupon, $dibuat[0] ?? null);
             }
-            return ['dibuat' => $dibuat];
+            return ['dibuat' => $dibuat, 'total_ongkir' => array_sum(array_column($ongkir, 'fee'))];
         });
         if (isset($hasil['gagal'])) return back()->with('gagal', $hasil['gagal']);
         $dibuat = $hasil['dibuat'];
+        $totalOngkir = (int) ($hasil['total_ongkir'] ?? 0);
         // Alamat checkout pertama disimpan ke profil agar checkout berikutnya terisi sendiri.
         if ($user && ! $user->address) {
             $user->update(['address' => $data['alamat']]);
         }
         $labelMetode = [
-            'cod' => 'di tempat (COD)',
+            'cod' => 'di tempat (COD)', 'qris_manual' => 'QRIS manual, buka detail pesanan untuk memindai QR toko dan mengunggah bukti bayar',
             'ewallet_gopay' => 'lewat e-wallet GoPay', 'ewallet_ovo' => 'lewat e-wallet OVO',
             'ewallet_dana' => 'lewat e-wallet DANA', 'ewallet_shopeepay' => 'lewat e-wallet ShopeePay',
             'ewallet_linkaja' => 'lewat e-wallet LinkAja',
@@ -752,6 +1031,10 @@ class ShopController extends Controller {
         session(['cart' => $sisa]);
         session()->forget(['cart_pilih', 'kupon_pilihan', 'kupon_pilihan_id', 'kupon_sumber']);
         session(['buyer_name' => $data['buyer_name']]);
+        if ($data['metode'] === 'qris_manual' && count($dibuat) === 1) {
+            return redirect('/toko/pesanan/' . $dibuat[0])
+                ->with('sukses', 'Checkout berhasil. Pindai QRIS toko di bawah ini, bayar nominal persis termasuk kode unik, lalu unggah bukti bayar.');
+        }
         return redirect('/toko/pesanan?nama=' . urlencode($data['buyer_name']))
             ->with('sukses', 'Checkout berhasil. ' . count($dibuat) . ' pesanan dibuat (#' . implode(', #', $dibuat) . '). Total ongkir Rp' . number_format($totalOngkir, 0, ',', '.') . ($user?->city ? ' terdeteksi otomatis dari kota profilmu' : '') . ', dibayar ' . $labelMetode . '. Petunjuk pembayaran dikirim sesudah pesanan dibuat.');
     }
@@ -807,7 +1090,7 @@ class ShopController extends Controller {
                 ->unique('product_id')->take(3)->values();
         }
         if ($user && $pref['notif_promo']) {
-            $ikut = \App\Models\TokoDiikuti::where('user_id', $user->id)->get();
+            $ikut = \App\Models\TokoDiikuti::pengikutSah()->where('user_id', $user->id)->get();
             foreach ($ikut as $ik) {
                 $produkBaruToko = $produkBaruToko->concat(Product::with('store')->where('store_id', $ik->store_id)
                     ->where('is_active', true)->where('created_at', '>', $ik->created_at)->latest('id')->limit(3)->get());
@@ -891,7 +1174,7 @@ class ShopController extends Controller {
         }
         if (preg_match('/^toko-baru-(\d+)$/', $kunci, $m)) {
             $produk = Product::find($m[1]);
-            return $produk && \App\Models\TokoDiikuti::where('user_id', $uid)->where('store_id', $produk->store_id)->exists();
+            return $produk && \App\Models\TokoDiikuti::pengikutSah()->where('user_id', $uid)->where('store_id', $produk->store_id)->exists();
         }
         return false;
     }
@@ -937,6 +1220,7 @@ class ShopController extends Controller {
 
     /** Redeem kode kupon manual: validasi aktif, kedaluwarsa, toko, dan syarat belanja di server. */
     public function kuponRedeem(Request $request) {
+        $this->tolakAkunPenjual();
         $data = $request->validate(['kode' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]+$/'],
             'asal' => ['nullable', 'in:kupon,checkout']]);
         [$items] = $this->isiKeranjang(true);
@@ -958,6 +1242,7 @@ class ShopController extends Controller {
 
     /** Pilih kupon dari daftar untuk checkout berikutnya; redeem manual lewat kuponRedeem. */
     public function kuponPakai(Request $request) {
+        $this->tolakAkunPenjual();
         $data = $request->validate(['kode' => ['required', 'string', 'max:30'],
             'kupon_id' => ['nullable', 'integer']]);
         if (! empty($data['kupon_id'])) {
@@ -1040,6 +1325,9 @@ class ShopController extends Controller {
     }
 
     public function updateProfile(Request $request) {
+        // Info checkout dan pengiriman hanya milik pembeli. Penjual mengubah
+        // kontak, kota, dan alamat toko lewat profil toko.
+        $this->tolakAkunPenjual();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -1084,13 +1372,23 @@ class ShopController extends Controller {
 
     /** Preferensi pembeli: tersimpan di akun bila masuk, di sesi bila tamu. */
     public function preferensi(): array {
-        $bawaan = ['bahasa' => 'id', 'safe_mode' => false, 'mode_tampilan' => 'terang',
+        $bawaan = ['bahasa' => 'id', 'safe_mode' => false, 'mode_tampilan' => 'terang', 'tema_sidebar' => 'navy',
             'notif_pesanan' => true, 'notif_chat' => true, 'notif_promo' => false,
             'notif_peringatan_harga' => true, 'notif_keamanan' => true,
-            'privasi_kota' => true, 'privasi_personalisasi' => true]
+            'privasi_kota' => true, 'privasi_personalisasi' => true,
+            'nara_aktif' => true, 'nara_preset' => 'custom', 'nara_mic' => true,
+            'nara_bacakan' => true, 'nara_notifikasi' => true, 'nara_mode_jam' => 'selalu',
+            'nara_jam_mulai' => '07:00', 'nara_jam_selesai' => '23:00']
             + \App\Support\IzinAsisten::bawaan();
         $tersimpan = auth()->check() ? (auth()->user()->preferences ?? []) : session('preferensi', []);
-        $hasil = array_merge($bawaan, is_array($tersimpan) ? $tersimpan : []);
+        $tersimpan = is_array($tersimpan) ? $tersimpan : [];
+        $hasil = array_merge($bawaan, $tersimpan);
+        if (! isset($tersimpan['nara_mode_jam'])) {
+            // Jam berbeda yang tersimpan sebelum pilihan mode ada adalah
+            // pilihan eksplisit. Tanpa jam tersimpan, awalnya selalu 24 jam.
+            $hasil['nara_mode_jam'] = isset($tersimpan['nara_jam_mulai'], $tersimpan['nara_jam_selesai'])
+                && $tersimpan['nara_jam_mulai'] !== $tersimpan['nara_jam_selesai'] ? 'batas' : 'selalu';
+        }
         if (! in_array($hasil['mode_tampilan'], ['terang', 'gelap'], true)) $hasil['mode_tampilan'] = 'terang';
         return array_merge($hasil, \App\Support\IzinAsisten::dariPreferensi($hasil));
     }
@@ -1107,12 +1405,165 @@ class ShopController extends Controller {
         return view('shop.pengaturan', ['store' => null, 'user' => auth()->user(),
             'nama' => session('buyer_name') ?? auth()->user()?->name, 'pref' => $this->preferensi()]);
     }
+    /** Ringkasan profil penjual dari data server toko sendiri, bukan statistik pembeli. */
+    private function statistikToko(Store $toko): array {
+        $pesanan = Order::where('store_id', $toko->id);
+        $ulasan = \App\Models\Review::whereHas('product', fn ($q) => $q->where('store_id', $toko->id));
+        return [
+            'jumlahPesanan' => (clone $pesanan)->where('status', '!=', 'cancelled')->count(),
+            'jumlahSelesai' => (clone $pesanan)->where('status', 'done')->count(),
+            'perluProses' => (clone $pesanan)->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed'])->count(),
+            // Omzet sah mengikuti ringkasan pesanan penjual: dibayar sampai selesai.
+            'omzet' => (int) (clone $pesanan)->whereIn('status', ['paid', 'packed', 'shipped', 'done'])->sum('final_price'),
+            'jumlahUlasan' => (clone $ulasan)->count(),
+            'ratingRata' => (clone $ulasan)->count() ? round((float) (clone $ulasan)->avg('rating'), 1) : null,
+            'jumlahProduk' => Product::where('store_id', $toko->id)->where('is_active', true)->whereNull('archived_at')->count(),
+            'produkHabis' => Product::where('store_id', $toko->id)->where('is_active', true)->whereNull('archived_at')->where('stock', '<=', 0)->count(),
+        ];
+    }
+
     public function pengaturanProfil() {
-        $statistik = $this->statistikPembeli();
-        return view('shop.pengaturan-profil', ['store' => null, 'user' => auth()->user(),
-            'statistik' => $statistik, 'level' => $statistik['level'],
-            'alamats' => auth()->check() ? \App\Models\Alamat::where('user_id', auth()->id())->orderByDesc('utama')->latest()->get() : collect(),
-            'nama' => session('buyer_name') ?? auth()->user()?->name]);
+        $user = auth()->user();
+        $akunPenjual = $user?->akunPenjual() ?? false;
+        $tokoNara = $user?->penjual() ? $user->store()->with('guardrail')->first() : null;
+        // Role menentukan data yang dihitung server. Akun penjual tidak pernah
+        // menerima level, hemat nego, wishlist, atau alamat checkout pembeli.
+        $statistik = $akunPenjual ? null : $this->statistikPembeli();
+        return view('shop.pengaturan-profil', ['store' => null, 'user' => $user,
+            'akunPenjual' => $akunPenjual,
+            'statistik' => $statistik, 'level' => $statistik['level'] ?? null,
+            'statistikToko' => $tokoNara ? $this->statistikToko($tokoNara) : null,
+            'alamats' => (! $akunPenjual && auth()->check())
+                ? \App\Models\Alamat::where('user_id', auth()->id())->orderByDesc('utama')->latest()->get()
+                : collect(),
+            'nama' => session('buyer_name') ?? $user?->name,
+            'pref' => $this->preferensi(),
+            'batasanNara' => $tokoNara ? \App\Support\BatasanNara::dariToko($tokoNara) : null,
+            'tokoNara' => $tokoNara]);
+    }
+
+    /** Batasan Nara di Profil pengguna: penjual per toko, pembeli per akun. */
+    public function simpanBatasanNara(Request $request) {
+        $data = $request->validate([
+            'preset' => ['required', 'in:custom,aman,seimbang,cepat,mati'],
+            'aktif' => ['nullable', 'boolean'],
+            'kemampuan' => ['nullable', 'array'],
+            'kemampuan.*' => ['nullable', 'boolean'],
+            'mode_jam' => ['nullable', 'in:selalu,batas,toko'],
+            'jam_mulai' => ['required', 'date_format:H:i'],
+            'jam_selesai' => ['required', 'date_format:H:i'],
+            'batas_nominal_persetujuan' => ['required', 'integer', 'min:0', 'max:500000'],
+            'paham_dampak' => ['required', 'accepted'],
+            'sumber' => ['nullable', 'in:profil,pagar,pengaturan-nara'],
+            'akses_halaman' => ['nullable', 'array'],
+            'akses_halaman.*' => ['nullable', 'boolean'],
+            'aktivitas_halaman' => ['nullable', 'array'],
+            'aktivitas_halaman.*' => ['nullable', 'in:mati,lihat,usul,kendali'],
+            'kendali_semua' => ['nullable', 'boolean'],
+            'paham_kendali_semua' => ['nullable', 'boolean'],
+            'perintah_kustom' => ['nullable', 'array', 'max:' . \App\Support\BatasanNara::MAKS_PERINTAH_KUSTOM],
+            'perintah_kustom.*.nama' => ['nullable', 'string', 'max:60'],
+            'perintah_kustom.*.pemicu' => ['nullable', 'string', 'max:80'],
+            'perintah_kustom.*.instruksi' => ['nullable', 'string', 'max:300'],
+            'perintah_kustom.*.aktif' => ['nullable', 'boolean'],
+        ]);
+        // Perintah kustom tidak boleh menjadi jalan menembus pagar. Yang
+        // mencoba mematikan pagar atau membuka rahasia ditolak terang
+        // terangan, bukan diam diam dibuang.
+        foreach ((array) ($data['perintah_kustom'] ?? []) as $perintah) {
+            $gabungan = trim(($perintah['nama'] ?? '') . ' ' . ($perintah['pemicu'] ?? '') . ' ' . ($perintah['instruksi'] ?? ''));
+            if ($gabungan !== '' && \App\Support\BatasanNara::perintahKustomDitolak($gabungan)) {
+                return back()->withErrors(['perintah_kustom' => 'Perintah kustom tidak boleh mematikan pagar, membuka harga lantai atau modal, menyetujui refund otomatis, atau meminta rahasia. Ubah instruksinya menjadi preferensi cara kerja biasa.'])->withInput();
+            }
+        }
+        $sumberBatasan = in_array($data['sumber'] ?? 'profil', ['pagar', 'pengaturan-nara'], true) ? 'Pengaturan Nara terpadu' : 'Profil pengguna';
+        $user = auth()->user();
+        abort_unless($user, 403);
+        $setelan = $data['preset'] !== 'custom'
+            ? \App\Support\BatasanNara::preset($data['preset'])
+            : \App\Support\BatasanNara::normalisasi([
+                'preset' => 'custom',
+                'aktif' => $request->boolean('aktif'),
+                'kemampuan' => collect(array_keys(\App\Support\BatasanNara::KEMAMPUAN))
+                    ->mapWithKeys(fn ($k) => [$k => $request->boolean('kemampuan.' . $k)])->all(),
+                'mode_jam' => $data['mode_jam'] ?? null,
+                'jam_mulai' => $data['jam_mulai'],
+                'jam_selesai' => $data['jam_selesai'],
+                'batas_nominal_persetujuan' => $data['batas_nominal_persetujuan'],
+                'akses_halaman' => collect(array_keys(\App\Support\BatasanNara::HALAMAN))
+                    ->mapWithKeys(fn ($h) => [$h => $request->has('akses_halaman') ? $request->boolean('akses_halaman.' . $h) : true])->all(),
+                'aktivitas_halaman' => collect(array_keys(\App\Support\BatasanNara::HALAMAN))
+                    ->mapWithKeys(fn ($h) => [$h => $data['aktivitas_halaman'][$h] ?? 'usul'])->all(),
+                'kendali_semua' => $request->boolean('kendali_semua'),
+                'perintah_kustom' => $data['perintah_kustom'] ?? [],
+            ]);
+
+        if ($user->penjual()) {
+            $toko = $user->store()->with('guardrail')->firstOrFail();
+            $guardrail = $toko->guardrail ?: $toko->guardrail()->create([
+                'max_discount_percent' => 20, 'auto_order_limit' => 500000, 'allow_orders' => true,
+                'allow_restock_proposals' => true, 'allow_refund_approval' => false,
+                'platform_fee_percent' => 6, 'min_margin_percent' => 15,
+            ]);
+            if ($data['preset'] !== 'custom') {
+                // Preset mengatur saklar dan aktivitas, perintah kustom
+                // pemilik tidak ikut terhapus.
+                $setelan['perintah_kustom'] = \App\Support\BatasanNara::dariToko($toko)['perintah_kustom'] ?? [];
+            }
+            $kendaliSebelumnya = (bool) (\App\Support\BatasanNara::dariToko($toko)['kendali_semua'] ?? false);
+            if (! empty($setelan['kendali_semua']) && ! $kendaliSebelumnya
+                && ! $request->boolean('paham_kendali_semua')) {
+                return back()->withErrors(['kendali_semua' => 'Kendali semua butuh konfirmasi peringatan dampak. Centang pernyataan paham kendali semua dulu, baru simpan.'])->withInput();
+            }
+            $persetujuan = \App\Support\PengaturanPersetujuanAgen::dariGuardrail($guardrail);
+            foreach ($persetujuan['limits'] as $jenis => $batas) {
+                $persetujuan['limits'][$jenis] = min($batas, $setelan['batas_nominal_persetujuan']);
+            }
+            if (($setelan['mode_jam'] ?? null) === 'toko') {
+                $setelan = \App\Support\BatasanNara::normalisasi($setelan, $toko);
+            }
+            $guardrail->update([
+                'nara_limits' => $setelan,
+                'auto_order_limit' => $setelan['batas_nominal_persetujuan'],
+                'approval_limits' => $persetujuan['limits'],
+            ]);
+            // Jam toko disinkronkan untuk semua mode: selalu aktif berarti
+            // 00:00 sampai 00:00, supaya dashboard, sidebar, bundaran, dan
+            // nego pembeli tidak lagi terkunci jam lama.
+            if (($setelan['mode_jam'] ?? null) === 'selalu') {
+                $toko->update(['agent_open_time' => '00:00', 'agent_close_time' => '00:00']);
+            } elseif (($setelan['mode_jam'] ?? null) === 'batas') {
+                $toko->update(['agent_open_time' => $setelan['jam_mulai'], 'agent_close_time' => $setelan['jam_selesai']]);
+            }
+            \App\Support\BatasanNara::audit($toko, 'nara:batasan_disimpan',
+                'Batasan Nara ' . ($setelan['aktif'] ? 'aktif' : 'mati') . ' disimpan pemilik dari ' . $sumberBatasan . '.',
+                ['preset' => $setelan['preset'], 'status' => \App\Support\BatasanNara::status($setelan),
+                    'kemampuan_mati' => collect($setelan['kemampuan'])->filter(fn ($v) => ! $v)->keys()
+                        ->map(fn ($k) => \App\Support\BatasanNara::label($k))->values()->all(),
+                    'batas_nominal_persetujuan' => $setelan['batas_nominal_persetujuan'],
+                    'halaman_diakses' => collect($setelan['akses_halaman'] ?? [])->filter()->keys()
+                        ->map(fn ($h) => \App\Support\BatasanNara::labelHalaman($h))->values()->all(),
+                    'kendali_semua' => ! empty($setelan['kendali_semua'])
+                        ? 'Kendali semua aktif dalam pagar sesudah peringatan dampak' : 'Kendali semua mati',
+                    'perintah_kustom_aktif' => collect($setelan['perintah_kustom'] ?? [])
+                        ->filter(fn ($p) => $p['aktif'] ?? true)->count(),
+                    'sumber' => $sumberBatasan]);
+            return back()->with('sukses', 'Batasan Nara tersimpan untuk ' . $toko->name . '. Status sekarang: '
+                . \App\Support\BatasanNara::status($setelan) . '.');
+        }
+
+        $this->simpanPreferensi([
+            'nara_aktif' => $setelan['aktif'],
+            'nara_preset' => $setelan['preset'],
+            'nara_mic' => $setelan['kemampuan']['mic'],
+            'nara_bacakan' => $setelan['kemampuan']['bacakan'],
+            'nara_notifikasi' => $setelan['kemampuan']['notifikasi'],
+            'nara_mode_jam' => $setelan['mode_jam'] ?? 'selalu',
+            'nara_jam_mulai' => $setelan['jam_mulai'],
+            'nara_jam_selesai' => $setelan['jam_selesai'],
+        ]);
+        return back()->with('sukses', 'Batasan Asisten Belanja tersimpan di akunmu. Status sekarang: '
+            . ($setelan['aktif'] ? 'aktif' : 'mati') . '.');
     }
     public function pengaturanLevel() {
         $statistik = $this->statistikPembeli();
@@ -1507,6 +1958,9 @@ class ShopController extends Controller {
         }
         if ($request->has('mode_tampilan')) {
             $ubah['mode_tampilan'] = $request->validate(['mode_tampilan' => ['in:terang,gelap']])['mode_tampilan'];
+        }
+        if ($request->has('tema_sidebar')) {
+            $ubah['tema_sidebar'] = $request->validate(['tema_sidebar' => ['in:navy,langit,putih,gelap']])['tema_sidebar'];
         }
         $this->simpanPreferensi($ubah);
         return back()->with('sukses', 'Pengaturan tersimpan.');

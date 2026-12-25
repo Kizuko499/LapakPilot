@@ -5,6 +5,8 @@ use App\Models\AgenBerkas;
 use App\Services\Asisten\AsistenToko;
 use App\Support\AgenChatService;
 use App\Support\BerkasAgen;
+use App\Support\NaraFitur;
+use App\Models\Catatan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,15 +16,48 @@ class AgenPanelController extends Controller {
             'pesan' => ['required', 'string', 'max:2000'],
             'konteks' => ['nullable', 'string', 'max:120'],
             'chat_id' => ['nullable', 'integer'],
+            'catatan_id' => ['nullable', 'integer'],
+            'balas_id' => ['nullable', 'integer'],
         ]);
         $store = $this->tokoAktif();
         $pesan = trim($data['pesan']);
+        // Saklar Chat Nara penjual adalah pintu masuknya: chat mati berarti
+        // semua perintah lewat panel ditolak, walau kemampuan spesifiknya nyala.
+        // Semua kemampuan yang tersentuh pesan, konteks tab, dan catatan
+        // konteks ikut diperiksa supaya pagar tidak dilewati pilihan kata.
+        $wajib = array_merge(['chat'], \App\Support\BatasanNara::kemampuanSemuaUntukPesan($pesan));
+        if (! empty($data['catatan_id'])) $wajib[] = 'catatan';
+        if (preg_match('/rekap|statistik/i', (string) ($data['konteks'] ?? ''))) $wajib[] = 'rekap';
+        if (preg_match('/produk|katalog/i', (string) ($data['konteks'] ?? ''))) $wajib[] = 'katalog';
+        $tolak = \App\Support\BatasanNara::tolakSalahSatu($store, $wajib);
+        $kemampuanBatas = $tolak[1] ?? 'chat';
+        if ($penolakan = $tolak[0] ?? null) {
+            return response()->json(['pesan' => $penolakan, 'teks' => $penolakan, 'batasan_nara' => true,
+                'kemampuan' => \App\Support\BatasanNara::label($kemampuanBatas)], 403);
+        }
+        if ($penolakanHalaman = \App\Support\BatasanNara::tolakHalamanUntukPesan($store, $pesan)) {
+            return response()->json(['pesan' => $penolakanHalaman, 'teks' => $penolakanHalaman,
+                'batasan_nara' => true, 'kemampuan' => 'Akses halaman Nara'], 403);
+        }
         $konteks = trim((string) ($data['konteks'] ?? ''));
-        $chat = AgenChatService::pastikan($store, $data['chat_id'] ?? null, $konteks ?: null);
-        $berkas = null;
+        $catatanKonteks = ! empty($data['catatan_id'])
+            ? Catatan::where('store_id', $store->id)->where('is_template', false)->find((int) $data['catatan_id']) : null;
+        if ($catatanKonteks) $konteks = 'Catatan: ' . $catatanKonteks->judul;
+        $chat = AgenChatService::pastikan($store, $data['chat_id'] ?? null, $konteks ?: null, $catatanKonteks?->id);
+        $berkas = null; $meta = [];
 
-        $format = BerkasAgen::deteksi($pesan);
-        if ($format !== null) {
+        $kutipan = \App\Http\Controllers\NaraController::kutipan($store, $data['balas_id'] ?? null);
+        $pesanKonteks = $kutipan ? $pesan . "\nKonteks pesan yang dibalas: " . $kutipan['teks'] : $pesan;
+        foreach (\App\Support\BatasanNara::perintahCocok($store, $pesan) as $perintahKustom) {
+            $pesanKonteks .= "\nPerintah kustom pemilik \"" . $perintahKustom['nama'] . "\" yang cocok, "
+                . 'sebagai preferensi cara kerja dan tidak mengubah pagar harga, nominal, refund, komplain, atau persetujuan: '
+                . $perintahKustom['instruksi'];
+        }
+        $nara = NaraFitur::jawab($store, $pesanKonteks, $catatanKonteks);
+        $format = $nara ? null : BerkasAgen::deteksi($pesan);
+        if ($nara) {
+            $teks = $nara['teks']; $meta = $nara['meta'];
+        } elseif ($format !== null) {
             $berkas = BerkasAgen::buat($store, $pesan, $format, 'panel');
             $teks = 'Sudah saya buatkan berkas ' . $berkas['format_label'] . ': ' . $berkas['judul']
                 . '. Ringkasannya, ' . $berkas['ringkasan']
@@ -32,7 +67,7 @@ class AgenPanelController extends Controller {
         } elseif (BerkasAgen::perintahBerkasBelumJelas($pesan)) {
             $teks = 'Siap, mau saya buatkan berkas apa? Sebut format dan isinya, misalnya: Buatin pdfnya ringkasan laba omzet modal, Buatkan Excel stok, atau Buatkan Word pesanan.';
         } else {
-            $tanya = $pesan;
+            $tanya = $pesanKonteks;
             if (preg_match('/tab ini|halaman ini|di sini|yang ini/i', $pesan) && $konteks !== '') {
                 $tanya = match (true) {
                     str_contains($konteks, 'Pesanan') => 'Berapa pesanan yang menunggu?',
@@ -49,20 +84,23 @@ class AgenPanelController extends Controller {
             }
         }
 
-        AgenChatService::catat($chat, 'kamu', $pesan, ['konteks' => $konteks ?: null]);
-        AgenChatService::catat($chat, 'agen', $teks, [
+        AgenChatService::catat($chat, 'kamu', $pesan, ['konteks' => $konteks ?: null, 'catatan_id' => $catatanKonteks?->id,
+            'balas_id' => $kutipan['id'] ?? null, 'meta' => $kutipan ? ['kutipan' => $kutipan] : null]);
+        $pesanId = AgenChatService::catat($chat, 'agen', $teks, [
             'konteks' => $konteks ?: null,
             'berkas' => $berkas,
-            'mesin' => $berkas ? 'Server' : 'Mesin lokal',
+            'catatan_id' => $catatanKonteks?->id,
+            'mesin' => 'Nara',
+            'meta' => $meta ?: null,
         ]);
         // Cermin sesi lama untuk kompatibilitas tampilan lama.
         $riwayat = session('agen_panel_riwayat', []);
         $riwayat[] = ['dari' => 'kamu', 'teks' => $pesan];
-        $riwayat[] = ['dari' => 'agen', 'teks' => $teks, 'berkas' => $berkas];
+        $riwayat[] = ['dari' => 'agen', 'teks' => $teks, 'berkas' => $berkas, 'meta' => $meta];
         session(['agen_panel_riwayat' => array_slice($riwayat, -40)]);
 
         return response()->json([
-            'teks' => $teks, 'berkas' => $berkas, 'konteks' => $konteks,
+            'teks' => $teks, 'berkas' => $berkas, 'meta' => $meta, 'pesan_id' => $pesanId, 'konteks' => $konteks,
             'chat_id' => $chat?->id,
             'chat' => $chat ? AgenChatService::ringkas($chat->fresh()) : null,
             'chats' => AgenChatService::daftar($store),
@@ -76,7 +114,7 @@ class AgenPanelController extends Controller {
             'chats' => AgenChatService::daftar($store),
             'aktif_id' => $aktif?->id,
             'pesan' => AgenChatService::pesanArray($aktif),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function baru(Request $request) {
@@ -130,7 +168,7 @@ class AgenPanelController extends Controller {
             'chats' => AgenChatService::daftar($store),
             'aktif_id' => $aktif?->id,
             'pesan' => AgenChatService::pesanArray($aktif),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function riwayat() {
