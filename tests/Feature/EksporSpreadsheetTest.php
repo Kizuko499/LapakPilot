@@ -121,12 +121,13 @@ class EksporSpreadsheetTest extends TestCase
 
     public function test_tombol_excel_utama_dan_csv_cadangan_di_semua_halaman(): void
     {
-        foreach (['/rekap', '/pesanan', '/katalog', '/kupon', '/ulasan'] as $halaman) {
+        foreach (['/rekap-optimasi', '/pesanan', '/katalog', '/kupon', '/ulasan'] as $halaman) {
             $this->actingAs($this->pemilik)->get($halaman)->assertOk()
-                ->assertSee($halaman === '/rekap' ? '<span>Excel</span>' : 'Ekspor Excel (XLSX)', false)
-                ->assertSee($halaman === '/rekap' ? '<span>CSV</span>' : 'CSV cadangan', false)
-                ->assertSee($halaman . '/ekspor.xlsx', false)
-                ->assertSee($halaman . '/ekspor.csv', false);
+                ->assertSee($halaman === '/rekap-optimasi' ? '<span>Excel</span>' : 'Ekspor Excel (XLSX)', false)
+                ->assertSee($halaman === '/rekap-optimasi' ? '<span>CSV</span>' : 'CSV cadangan', false)
+                // Ekspor rekap tetap di alamat lama /rekap/ekspor walau menunya gabungan.
+                ->assertSee(($halaman === '/rekap-optimasi' ? '/rekap' : $halaman) . '/ekspor.xlsx', false)
+                ->assertSee(($halaman === '/rekap-optimasi' ? '/rekap' : $halaman) . '/ekspor.csv', false);
         }
     }
 
@@ -149,6 +150,6 @@ class EksporSpreadsheetTest extends TestCase
         $ekspor = $this->get('/katalog/ekspor.csv')->getContent();
         $kepala = str_getcsv(trim(explode("\r\n", $ekspor)[0], "\xEF\xBB\xBF"), ',');
         $this->assertSame(['nama', 'kategori', 'deskripsi', 'harga_jual', 'harga_lantai',
-            'harga_modal', 'stok', 'bisa_nego', 'aktif'], $kepala);
+            'harga_modal', 'stok', 'bisa_nego', 'aktif', 'berat_gram'], $kepala);
     }
 }

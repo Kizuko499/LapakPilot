@@ -5,6 +5,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
 use App\Models\Supplier;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -28,7 +29,9 @@ class KelengkapanTest extends TestCase
         $this->post('/pesanan/' . $order->id . '/status', ['status' => 'packed']);
         $this->post('/pesanan/' . $order->id . '/status', ['status' => 'shipped']);
         $this->assertSame('shipped', $order->fresh()->status);
-        $this->get('/toko/pesanan?nama=' . urlencode($order->buyer_name))->assertOk()->assertSee('Dikirim');
+        $order->update(['user_id' => User::where('email', 'pembeli@contoh.id')->value('id')]);
+        $this->actingAs(User::where('email', 'pembeli@contoh.id')->firstOrFail())
+            ->get('/toko/pesanan?nama=' . urlencode($order->buyer_name))->assertOk()->assertSee('Dikirim');
     }
 
     public function test_batalkan_pesanan_mengembalikan_stok(): void
@@ -60,6 +63,7 @@ class KelengkapanTest extends TestCase
             'shipping_local_fee' => 12000, 'shipping_outside_fee' => 20000])->assertRedirect();
         $this->assertSame(12000, (int) Store::first()->shipping_local_fee);
         $sepatu = Product::where('name', 'Sepatu Runner X')->firstOrFail();
+        $this->actingAs(User::where('email', 'pembeli@contoh.id')->firstOrFail());
         session(['cart' => [$sepatu->id => 1]]);
         $this->get('/toko/checkout')->assertOk()->assertSee('Rp12.000');
         $desk = app(\App\Services\Agent\Tools\RapikanKatalog::class)->susun($sepatu->fresh());

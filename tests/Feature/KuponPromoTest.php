@@ -130,8 +130,14 @@ class KuponPromoTest extends TestCase {
     public function test_penjual_template_duplikat_pratinjau_qr_dan_hapus(): void {
         $penjual = $this->penjual();
         $this->actingAs($penjual)->get('/kupon')->assertOk()
-            ->assertSee('Template cepat')->assertSee('Kupon otomatis agen')->assertSee('Statistik dicatat');
-        $this->actingAs($penjual)->get('/kupon?template=1')->assertOk()->assertSee('Potongan Rp20.000');
+            ->assertSee('Template kupon')->assertSee('Kupon otomatis Nara')->assertSee('Statistik dicatat')
+            ->assertSee('data-ikon-slot="hemat10"', false)->assertSee('data-ikon-slot="gratis-ongkir"', false)->assertSee('data-ikon-slot="keranjang-ditinggalkan"', false)
+            ->assertSee('Hemat 10%')->assertSee('Pakai template')
+            ->assertSee('Kode, jenis, dan nilai')->assertSee('data-jenis-pilih="gratis_ongkir"', false)
+            ->assertSee('Pratinjau pembeli langsung')->assertSee('Pagar margin penjual')
+            ->assertSee('id="tombol-salin-kode-form"', false);
+        $this->actingAs($penjual)->get('/kupon?template=1')->assertOk()->assertSee('Pengguna Baru')->assertSee('PENGGUNABARU')
+            ->assertSee('Sedang dipakai')->assertSee('aria-current="true"', false);
         $this->actingAs($penjual)->post('/kupon', ['kode' => 'TEMPLATE20', 'jenis' => 'nominal',
             'nominal' => 20000, 'min_belanja' => 150000, 'sumber' => 'template', 'konfirmasi_margin' => 1])
             ->assertRedirect('/kupon')->assertSessionHas('sukses');
@@ -207,5 +213,19 @@ class KuponPromoTest extends TestCase {
         $this->actingAs($user)->get('/toko/checkout')->assertOk()->assertSee('LAMA10');
         $this->checkout($user, 'LAMA10')->assertSessionHas('sukses');
         $this->assertSame(intdiv($p->price * 10, 100), (int) Order::latest('id')->first()->diskon_kupon);
+    }
+
+    public function test_daftar_kupon_dibatasi_dan_panel_semua_kupon(): void {
+        for ($i = 1; $i <= 7; $i++) {
+            $this->buatKupon(['kode' => 'BATAS' . $i, 'jenis' => 'persen', 'persen' => 5,
+                'berlaku_sampai' => now()->addDays($i)]);
+        }
+        $res = $this->actingAs($this->penjual())->get('/kupon')->assertOk()
+            ->assertSee('Menampilkan 4 dari 7 kupon')
+            ->assertSee('Lihat semua kupon (7)')
+            ->assertSee('data-panel-semua-kupon', false)
+            ->assertSee('BATAS7');
+        // Kartu awal hanya 4 di grid utama, sisanya hanya di panel semua kupon.
+        $this->assertSame(11, substr_count($res->getContent(), 'data-salin-kode='));
     }
 }

@@ -37,7 +37,7 @@ class PolesHpAnimasiTest extends TestCase
 
     public function test_animasi_segmented_accordion_metrik_dan_roda_tanggal(): void
     {
-        foreach (['/konsol', '/pesanan', '/rekap', '/katalog', '/pagar'] as $url) {
+        foreach (['/konsol', '/pesanan', '/rekap-optimasi', '/katalog', '/pagar'] as $url) {
             $this->get($url)->assertOk()->assertSee('data-segmented', false)
                 ->assertSee('lp-tanggal-pill', false);
         }
@@ -48,7 +48,7 @@ class PolesHpAnimasiTest extends TestCase
             ->assertSee('lp-bar-isi', false)
             ->assertSee('aria-expanded', false);
         $this->get('/pesanan')->assertOk()->assertSee('data-status-tanggal="Dari"', false);
-        $this->get('/rekap')->assertOk()
+        $this->get('/rekap-optimasi?tab=ringkasan')->assertOk()
             ->assertSee('data-status-tanggal="Sampai"', false)
             ->assertSee('data-stagger', false);
         $this->get('/kupon')->assertOk()

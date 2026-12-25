@@ -24,7 +24,7 @@ class AgenMelayangBerkasTest extends TestCase {
     }
 
     public function test_tombol_bundaran_dan_panel_ada_di_semua_tab_penjual(): void {
-        foreach (['/konsol', '/pesanan', '/katalog', '/rekap', '/asisten', '/chat-agen', '/catatan'] as $url) {
+        foreach (['/konsol', '/pesanan', '/katalog', '/rekap-optimasi', '/chat-agen', '/catatan'] as $url) {
             $this->get($url)->assertOk()
                 ->assertSee('id="tombol-agen"', false)
                 ->assertSee('id="panel-agen"', false)
@@ -36,7 +36,7 @@ class AgenMelayangBerkasTest extends TestCase {
         $this->assertStringContainsString('data:image/gif;base64,', $css);
         $this->assertStringContainsString('data:image/png;base64,', $css);
         $this->assertStringContainsString('prefers-reduced-motion: reduce', $css);
-        $this->assertStringContainsString('Sedang mikir', file_get_contents(resource_path('views/partials/pill-berpikir.blade.php')));
+        $this->assertStringContainsString('Nara sedang mikir', file_get_contents(resource_path('views/partials/pill-berpikir.blade.php')));
         $this->assertLessThan(90000, filesize(public_path('images/maskot-agen.gif')));
         $this->assertLessThan(40000, filesize(public_path('images/maskot-agen.png')));
     }
@@ -106,8 +106,8 @@ class AgenMelayangBerkasTest extends TestCase {
 
     public function test_asisten_pemilik_dan_chat_agen_membuat_kartu_unduhan(): void {
         $this->post('/asisten', ['pesan' => 'Buatin pdfnya ringkasan laba omzet modal'])
-            ->assertRedirect('/asisten');
-        $this->get('/asisten')->assertOk()
+            ->assertRedirect('/chat-agen');
+        $this->get('/chat-agen')->assertOk()
             ->assertSee('data-kartu-berkas', false)->assertSee('Unduh PDF');
         $this->post('/chat-agen', ['pesan' => 'Buatkan Excel stok'])->assertRedirect('/chat-agen');
         $this->get('/chat-agen')->assertOk()

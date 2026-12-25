@@ -65,7 +65,7 @@ class KotakMasukPenjualTest extends TestCase {
             ->assertSee('Sari Prioritas')->assertDontSee('Budi Santai')
             ->assertSee('1 belum dibaca')->assertSee('Prioritas tinggi')
             ->assertSee('komplain menunggu pemilik')
-            ->assertSee('Ringkasan agen')->assertSee('Usulan agen, edit dulu sebelum kirim')
+            ->assertSee('Ringkasan Nara')->assertSee('Usulan Nara, edit dulu sebelum kirim')
             ->assertSee('Mode uji skenario pagar')->assertSee('Notifikasi sambungan')
             ->assertSee('Konversi chat ke pesanan')->assertSee('Median respons pertama')
             ->assertSee('Sepatu Uji Kotak')->assertSee('Rp300.000')
@@ -141,7 +141,7 @@ class KotakMasukPenjualTest extends TestCase {
             'body' => 'Sepatu uji kotak masih ada?']);
 
         $this->actingAs($this->pemilik)->get('/kotak-masuk/' . $conv->id)->assertOk()
-            ->assertSee('Usulan agen tidak terkirim tanpa kamu menekan Kirim sebagai penjual')
+            ->assertSee('Usulan Nara tidak terkirim tanpa kamu menekan Kirim sebagai penjual')
             ->assertSee('Template tidak terkirim sendiri')
             ->assertSee('data-balasan-cepat', false);
         $this->assertSame(0, Message::where('conversation_id', $conv->id)
@@ -249,6 +249,9 @@ class KotakMasukPenjualTest extends TestCase {
         $this->assertGreaterThanOrEqual(1, $statistik['chat_berpesanan']);
         $this->assertGreaterThan(0, $statistik['konversi_persen']);
         $this->assertNotNull($statistik['median_respons_menit']);
+        $this->assertIsInt($statistik['median_respons_detik']);
+        $this->assertMatchesRegularExpression('/^\d+ (detik|menit|jam)( \d+ (detik|menit))?$/', $statistik['median_respons_label']);
+        $this->assertStringNotContainsString('0.016666', $statistik['median_respons_label']);
 
         $this->actingAs($this->pemilik)->get('/kotak-masuk/' . $conv->id)->assertOk()
             ->assertSee('Notifikasi sambungan')
@@ -273,5 +276,20 @@ class KotakMasukPenjualTest extends TestCase {
             ->assertRedirect();
         $this->assertSame('agent', $a->fresh()->status);
         $this->assertSame('agent', $b->fresh()->status);
+    }
+
+    public function test_tiga_panel_bisa_ditutup_dibuka_dan_resize_lebar(): void {
+        $conv = $this->chat(['buyer_name' => 'Pembeli Panel']);
+        $this->actingAs($this->pemilik)->get('/kotak-masuk/' . $conv->id)->assertOk()
+            ->assertSee('data-kotak-toggle="daftar"', false)
+            ->assertSee('data-kotak-toggle="chat"', false)
+            ->assertSee('data-kotak-toggle="detail"', false)
+            ->assertSee('data-kotak-resizer="daftar"', false)
+            ->assertSee('data-kotak-resizer="detail"', false)
+            ->assertSee('aria-valuemin="260"', false)
+            ->assertSee('aria-valuemax="420"', false)
+            ->assertSee('lp-kotak-layout-v1', false)
+            ->assertSee('Semua status')
+            ->assertSee('Semua prioritas');
     }
 }

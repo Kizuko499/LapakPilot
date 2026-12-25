@@ -5,6 +5,7 @@ use App\Models\AgenBerkas;
 use App\Models\AgenChat;
 use App\Models\Store;
 use App\Models\User;
+use App\Support\AgenChatService;
 use App\Support\BerkasAgen;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -104,6 +105,49 @@ class AgenChatDaftarTest extends TestCase {
         $this->assertNull(AgenChat::find($chatId));
     }
 
+    public function test_panel_tidak_ditimbun_riwayat_berkas_dan_chat_kosong_tidak_menumpuk(): void {
+        $hasil = $this->postJson('/agen/panel/tanya', [
+            'pesan' => 'Buatin pdfnya ringkasan laba omzet modal', 'konteks' => 'Antrean Persetujuan',
+        ])->assertOk()->json();
+        $lama = $hasil['chat_id'];
+
+        $html = $this->get('/persetujuan')->assertOk()->getContent();
+        $posisiPesan = strpos($html, 'id="pesan-panel-agen"');
+        $posisiBerkas = strpos($html, 'Berkas terakhir, aktif 7 hari');
+        $posisiDaftar = strpos($html, 'id="panel-agen-daftar"');
+        $this->assertNotFalse($posisiPesan);
+        $this->assertNotFalse($posisiBerkas);
+        // Riwayat berkas berada di overlay Chats, sebelum area pesan, bukan
+        // sesudah pesan yang membuat panel terbuka hanya berisi kartu PDF.
+        $this->assertLessThan($posisiPesan, $posisiBerkas);
+        $this->assertLessThan($posisiBerkas, $posisiDaftar);
+        $this->assertStringContainsString('segarkanChatDariServer', $html);
+        $this->assertStringContainsString("cache: 'no-store'", $html);
+
+        $baru1 = $this->postJson('/agen/panel/chats/baru', ['konteks' => 'Persetujuan'])->assertOk()->json();
+        $baru2 = $this->postJson('/agen/panel/chats/baru', ['konteks' => 'Persetujuan'])->assertOk()->json();
+        $this->assertSame($baru1['chat']['id'], $baru2['chat']['id']);
+        $this->assertCount(2, $baru2['chats']);
+        $this->assertSame(2, AgenChat::where('store_id', $this->store->id)->count());
+
+        $bukaLama = $this->getJson('/agen/panel/chats/' . $lama)->assertOk()->json();
+        $this->assertCount(2, $bukaLama['pesan']);
+        $this->assertSame('pdf', $bukaLama['pesan'][1]['berkas']['format']);
+        $this->getJson('/agen/panel/chats')->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store');
+        $this->get('/chat-agen')->assertOk()->assertSee('Sedang dibuka')
+            ->assertSee('2 pesan');
+    }
+
+    public function test_pesan_array_mengambil_pesan_terakhir_bukan_awal(): void {
+        $chat = AgenChatService::baru($this->store, 'Uji');
+        for ($i = 1; $i <= 205; $i++) AgenChatService::catat($chat, 'kamu', 'Pesan ' . $i);
+        $pesan = AgenChatService::pesanArray($chat->fresh());
+        $this->assertCount(200, $pesan);
+        $this->assertSame('Pesan 6', $pesan[0]['teks']);
+        $this->assertSame('Pesan 205', $pesan[199]['teks']);
+    }
+
     public function test_chat_dan_berkas_toko_lain_ditolak(): void {
         $hasil = $this->postJson('/agen/panel/tanya', ['pesan' => 'Buatkan CSV stok', 'konteks' => 'Produk'])
             ->assertOk()->json();
@@ -118,7 +162,7 @@ class AgenChatDaftarTest extends TestCase {
     }
 
     public function test_rekap_ringkas_dan_panel_daftar_tampil(): void {
-        $this->get('/rekap?bab=agen')->assertOk()
+        $this->get('/rekap-optimasi?tab=nara&bab=agen')->assertOk()
             ->assertSee('rekap-ekspor', false)
             ->assertSee('<span>Excel</span>', false)
             ->assertSee('<span>CSV</span>', false)

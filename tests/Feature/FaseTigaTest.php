@@ -18,7 +18,7 @@ class FaseTigaTest extends TestCase {
     }
     public function test_halaman_rekap_angkanya_cocok_database(): void {
         $omzet = (int) Order::whereDate('created_at', today())->sum('final_price');
-        $this->get('/rekap')->assertOk()->assertSee('Rp' . number_format($omzet, 0, ',', '.'));
+        $this->get('/rekap-optimasi?tab=ringkasan')->assertOk()->assertSee('Rp' . number_format($omzet, 0, ',', '.'));
     }
     public function test_perintah_rekap_harian_menyimpan_rekap_dan_usul_restock(): void {
         Artisan::call('lapakpilot:rekap-harian');

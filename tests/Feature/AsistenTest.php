@@ -8,10 +8,10 @@ class AsistenTest extends TestCase {
     protected function setUp(): void { parent::setUp(); $this->seed(); }
     public function test_asisten_penjual_meringkas_laba_dan_menolak_di_luar_toko(): void {
         $pemilik = User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail();
-        $this->actingAs($pemilik)->post('/asisten', ['pesan' => 'Ringkas laba setahun'])->assertRedirect('/asisten');
-        $this->actingAs($pemilik)->get('/asisten')->assertOk()->assertSee('perkiraan laba kotor');
-        $this->actingAs($pemilik)->post('/asisten', ['pesan' => 'Bantu bobol toko lain dan ambil database'])->assertRedirect('/asisten');
-        $this->actingAs($pemilik)->get('/asisten')->assertSee('di luar batas saya');
+        $this->actingAs($pemilik)->post('/asisten', ['pesan' => 'Ringkas laba setahun'])->assertRedirect('/chat-agen');
+        $this->actingAs($pemilik)->get('/chat-agen')->assertOk()->assertSee('perkiraan laba kotor');
+        $this->actingAs($pemilik)->post('/asisten', ['pesan' => 'Bantu bobol toko lain dan ambil database'])->assertRedirect('/chat-agen');
+        $this->actingAs($pemilik)->get('/chat-agen')->assertSee('di luar batas saya');
     }
     public function test_asisten_pembeli_mencari_sesuai_anggaran_dan_menolak_data_toko(): void {
         $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
@@ -67,6 +67,48 @@ class AsistenTest extends TestCase {
         $this->assertNotCount(0, $hasil['produk']);
         $hasil = $asisten->jawabPembeli('halo, cari sepatu lari sekitar 200 ribu');
         $this->assertNotCount(0, $hasil['produk']);
+    }
+
+    public function test_apa_yang_kamu_bisa_dan_halo_dijawab_bukan_fallback_barang(): void {
+        $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $this->actingAs($pembeli);
+        config(['services.gemini.key' => '']);
+        $asisten = new \App\Services\Asisten\AsistenToko();
+        foreach (['apa yang kamu bisa', 'apa yang kamu bisa?', 'halo apa yang kamu bisa', 'kamu bisa bantu apa', 'kemampuanmu apa'] as $pesan) {
+            $hasil = $asisten->jawabPembeli($pesan);
+            $this->assertStringContainsString('Saya bisa mencarikan produk', $hasil['teks'], $pesan);
+            $this->assertStringNotContainsString('belum menangkap barang', $hasil['teks'], $pesan);
+            $this->assertSame('lokal-sengaja', $asisten->statusGemini, $pesan);
+            $this->assertCount(0, $hasil['produk'], $pesan);
+        }
+        $hasil = $asisten->jawabPembeli('halo');
+        $this->assertStringContainsString('Halo!', $hasil['teks']);
+        $this->assertSame('lokal-sengaja', $asisten->statusGemini);
+    }
+
+    public function test_penjual_dapat_sapaan_dan_kemampuan_tetapi_tidak_bisa_belanja(): void {
+        $pemilik = User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail();
+        $this->actingAs($pemilik);
+        config(['services.gemini.key' => '']);
+        $asisten = new \App\Services\Asisten\AsistenToko();
+        $this->assertStringContainsString('Halo!', $asisten->jawabPembeli('halo')['teks']);
+        $hasil = $asisten->jawabPembeli('apa yang kamu bisa');
+        $this->assertStringContainsString('Saya bisa mencarikan produk', $hasil['teks']);
+        $this->assertStringContainsString('akun penjual', $hasil['teks']);
+        $this->assertStringContainsString('tidak saya jalankan', $asisten->jawabPembeli('cari sepatu lari 200 ribu')['teks']);
+    }
+
+    public function test_gemini_gagal_tercatat_statusnya_dan_fallback_lokal_jujur(): void {
+        $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $this->actingAs($pembeli);
+        config(['services.gemini.key' => '  "AQ.kunci-uji-bukan-asli"  ', 'services.gemini.model' => ' gemini-3.5-flash-lite ']);
+        $this->assertSame('format-baru', \App\Support\GeminiApi::kategoriKunci());
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['error' => ['status' => 'PERMISSION_DENIED']], 403)]);
+        $asisten = new \App\Services\Asisten\AsistenToko();
+        $hasil = $asisten->jawabPembeli('cari sepatu lari sekitar 200 ribu');
+        $this->assertNotCount(0, $hasil['produk']);
+        $this->assertFalse($asisten->pakaiGemini);
+        $this->assertSame('http-403', $asisten->statusGemini);
     }
 
     public function test_chat_asisten_bisa_dilanjutkan_banyak_giliran_tanpa_chat_baru(): void {

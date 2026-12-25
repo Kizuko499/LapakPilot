@@ -67,7 +67,7 @@ class CatatanPenjualTest extends TestCase {
         $label = CatatanLabel::where('nama', 'Stok')->firstOrFail();
         $this->get('/catatan?label=' . $label->id)->assertOk()->assertSee('Rencana Stok');
         $this->get('/catatan?pin=1')->assertOk()->assertSee('Rencana Stok')->assertDontSee('Keuangan Desember');
-        $this->get('/catatan')->assertOk()->assertSee('Catatan')->assertSee('Chat Agen')
+        $this->get('/catatan')->assertOk()->assertSee('Catatan')->assertSee('Tanya Nara')
             ->assertSee('Pengingat dan tugas dekat')->assertSee('Pesan sepatu');
 
         // Urutan manual tetap bekerja walau nilai urutan awal sama (hasil duplikat).
@@ -214,7 +214,7 @@ class CatatanPenjualTest extends TestCase {
             'isi_teks' => "Promo stok sepatu berjalan baik. Omzet naik bulan ini. Pelanggan senang dengan diskon.\nJanuari: 10\nFebruari: 14"]);
         foreach (['ringkas', 'rapikan', 'judul', 'label', 'tabel', 'grafik'] as $aksi) {
             $this->post('/catatan/' . $c->id . '/ai', ['aksi' => $aksi])->assertRedirect();
-            $this->get('/catatan/' . $c->id)->assertOk()->assertSee('Usulan AI')->assertSee('Belum diterapkan');
+            $this->get('/catatan/' . $c->id)->assertOk()->assertSee('Usulan Nara')->assertSee('Belum diterapkan');
             $this->post('/catatan/' . $c->id . '/ai/tolak')->assertRedirect();
         }
         $this->assertSame('Catatan Promo', $c->fresh()->judul);
@@ -283,17 +283,17 @@ class CatatanPenjualTest extends TestCase {
             'isi_html' => '<p>kode xyzzy asing</p>', 'isi_teks' => 'kode xyzzy asing']);
 
         $this->get('/chat-agen?catatan=' . $c->id)->assertOk()
-            ->assertSee('Chat Agen')->assertSee('Konteks catatan: Strategi Promo');
+            ->assertSee('Nara, Agen Toko')->assertSee('Konteks catatan: Strategi Promo')->assertDontSee('Chat Agen')->assertDontSee('Gemini');
         $this->post('/chat-agen', ['pesan' => 'Ringkas catatan ini', 'catatan_id' => $c->id])
             ->assertRedirect('/chat-agen');
         $this->get('/chat-agen')->assertOk()->assertSee('Promo sepatu dimulai Jumat')
             ->assertSee('Setujui, sisipkan jawaban ke catatan');
-        $this->assertStringNotContainsString('Jawaban Chat Agen', $c->fresh()->isi_html);
+        $this->assertStringNotContainsString('Jawaban Nara', $c->fresh()->isi_html);
 
         $pesanId = \App\Models\AgenChatPesan::where('peran', 'agen')->latest('id')->value('id');
         $this->post('/chat-agen/sisip', ['pesan_id' => $pesanId, 'catatan_id' => $c->id])
             ->assertRedirect('/catatan/' . $c->id);
-        $this->assertStringContainsString('Jawaban Chat Agen', $c->fresh()->isi_html);
+        $this->assertStringContainsString('Jawaban Nara', $c->fresh()->isi_html);
 
         // Konteks toko lain tidak bocor dan tidak bisa disisipi.
         $this->post('/chat-agen', ['pesan' => 'Apa isi catatan asing itu?', 'catatan_id' => $asing->id])
@@ -302,11 +302,11 @@ class CatatanPenjualTest extends TestCase {
         $pesanTerakhir = \App\Models\AgenChatPesan::where('peran', 'agen')->latest('id')->value('id');
         $this->post('/chat-agen/sisip', ['pesan_id' => $pesanTerakhir, 'catatan_id' => $asing->id])
             ->assertRedirect()->assertSessionHas('galat');
-        $this->assertStringNotContainsString('Jawaban Chat Agen', $asing->fresh()->isi_html);
+        $this->assertStringNotContainsString('Jawaban Nara', $asing->fresh()->isi_html);
 
         $this->post('/chat-agen', ['pesan' => 'Berapa omzet 30 hari?'])->assertRedirect('/chat-agen');
         $this->get('/chat-agen')->assertOk()->assertSee('Omzet 30 hari');
         $this->post('/chat-agen/baru')->assertRedirect('/chat-agen');
-        $this->get('/chat-agen')->assertOk()->assertSee('Mulai bertanya');
+        $this->get('/chat-agen')->assertOk()->assertSee('Halo, saya Nara');
     }
 }

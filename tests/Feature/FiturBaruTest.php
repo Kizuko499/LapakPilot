@@ -110,8 +110,8 @@ class FiturBaruTest extends TestCase
         $omzet = (int) (clone $harapan)->sum('final_price');
         $this->assertGreaterThan(0, $jumlah);
         $this->post('/digest/buat')->assertRedirect();
-        $this->get('/digest')->assertOk()
-            ->assertSee('Digest Mingguan')
+        $this->get('/rekap-optimasi?tab=ringkasan')->assertOk()
+            ->assertSee('Digest mingguan')
             ->assertSee('KicksHub Semarang')
             ->assertSee('mencatat ' . $jumlah . ' pesanan');
         $digest = \App\Models\WeeklyDigest::firstOrFail();

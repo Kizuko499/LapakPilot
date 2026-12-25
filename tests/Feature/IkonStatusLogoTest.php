@@ -54,9 +54,14 @@ class IkonStatusLogoTest extends TestCase
         $this->assertStringContainsString('#7DD3FC', $favicon);
         $this->assertStringNotContainsString('base64', $favicon);
 
-        $manifest = file_get_contents(public_path('manifest.json'));
-        $this->assertStringContainsString('/images/logo-192.png', $manifest);
-        $this->assertStringContainsString('/images/logo.png', $manifest);
+        $manifest = json_decode(file_get_contents(public_path('manifest.json')), true, flags: JSON_THROW_ON_ERROR);
+        $ikon = collect($manifest['icons'] ?? [])->keyBy('src');
+        foreach (['/icons/icon-192.png' => '192x192', '/icons/icon-512.png' => '512x512',
+            '/icons/icon-maskable-192.png' => '192x192', '/icons/icon-maskable-512.png' => '512x512'] as $src => $ukuran) {
+            $this->assertSame($ukuran, $ikon[$src]['sizes'] ?? null, $src);
+            $this->assertFileExists(public_path(ltrim($src, '/')));
+        }
+        $this->assertSame('maskable', $ikon['/icons/icon-maskable-512.png']['purpose'] ?? null);
 
         $logo = file_get_contents(resource_path('views/partials/logo.blade.php'));
         $this->assertStringNotContainsString('base64', $logo);

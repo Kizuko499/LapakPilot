@@ -172,6 +172,7 @@ class AuthTokoTest extends TestCase
 
     public function test_reset_demo_hanya_penjual_demo_dan_data_penjual_lain_aman(): void
     {
+        config(['app.allow_demo_reset' => true]);
         // Tamu tidak bisa lagi memicu reset, konsol terkunci.
         $this->post('/demo/reset')->assertRedirect('/konsol/login');
         // Penjual terdaftar (bukan demo) ditolak halus dan datanya utuh.

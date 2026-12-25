@@ -88,7 +88,7 @@ class AntreanPersetujuanTest extends TestCase {
         $this->actingAs($this->penjual())->post('/persetujuan/' . $b->id . '/tolak', [
             'alasan' => 'Perlu bukti foto dulu, Kak.', 'simpan_pola' => 1]);
         $this->assertDatabaseHas('approval_reject_patterns', ['template' => 'Perlu bukti foto dulu, Kak.']);
-        $this->actingAs($this->penjual())->get('/persetujuan?hasil=rejected')->assertOk()->assertSee('Riwayat keputusan');
+        $this->actingAs($this->penjual())->get('/persetujuan?hasil=rejected')->assertOk()->assertSee('Riwayat Keputusan');
     }
 
     public function test_bulk_konfirmasi_dan_sensitif_dilewati(): void {

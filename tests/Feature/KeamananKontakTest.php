@@ -66,7 +66,7 @@ class KeamananKontakTest extends TestCase {
             ->assertSessionHasErrors('nilai');
         $this->assertSame('081234567890', $this->pembeli()->fresh()->phone);
         $penjual = User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail();
-        $this->actingAs($penjual)->get('/toko/pengaturan/keamanan/kontak/setujui/' . $token)->assertForbidden();
+        $this->actingAs($penjual)->get('/toko/pengaturan/keamanan/kontak/setujui/' . $token)->assertRedirect('/konsol');
     }
 
     public function test_validasi_kontak_sandi_salah_duplikat_dan_format(): void {

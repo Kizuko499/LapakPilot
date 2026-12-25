@@ -65,6 +65,10 @@ class PesananPenjualTest extends TestCase
             ->assertOk()->assertSee('Zahra Unik')->assertDontSee('Orang Lain');
         $this->actingAs($this->pemilik())->get('/pesanan?dari=2020-01-01&sampai=2020-01-31')
             ->assertOk()->assertDontSee('Zahra Unik');
+        $this->actingAs($this->pemilik())->get('/pesanan')->assertOk()
+            ->assertSee('filter-pesanan-grid', false)->assertSee('Rentang tanggal')
+            ->assertSee('Rentang nilai (Rp)')->assertSee('filter-pesanan-aksi', false)
+            ->assertSee('Atur ulang')->assertSee('Saring');
     }
 
     public function test_aksi_cepat_per_status_dan_transisi_tidak_sah_ditolak(): void

@@ -200,4 +200,18 @@ class MediaProdukTest extends TestCase
         $this->assertNotNull($p->image);
         $this->get('/toko/produk/' . $p->id)->assertOk()->assertSee('1/2');
     }
+
+    public function test_media_di_atas_field_formulir_tambah_dan_edit(): void
+    {
+        $pemilik = $this->pemilik();
+        foreach (['/katalog/baru', '/katalog/' . $this->produk()->id . '/ubah'] as $url) {
+            $html = $this->actingAs($pemilik)->get($url)->assertOk()->getContent();
+            $posisiMedia = strpos($html, 'Foto dan video produk');
+            $posisiNama = strpos($html, 'name="name"');
+            $this->assertNotFalse($posisiMedia);
+            $this->assertNotFalse($posisiNama);
+            $this->assertLessThan($posisiNama, $posisiMedia);
+            $this->assertSame(1, substr_count($html, 'Foto dan video produk'));
+        }
+    }
 }
