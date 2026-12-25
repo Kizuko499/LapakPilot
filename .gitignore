@@ -40,3 +40,9 @@ db-backups/
 *.pem
 *.key
 !public/.well-known/assetlinks.json
+
+# Alat agen lokal, bukan source lomba
+/.agents/
+/AGENTS.md
+/CLAUDE.md
+/knowledge.md
