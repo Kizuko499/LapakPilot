@@ -199,7 +199,8 @@ class NegoLanjutanPenjual {
         $kuponTerbaik = null;
         if ($n->product) {
             $item = [['product' => $n->product, 'qty' => $qty, 'total' => $harga * $qty]];
-            $ongkir = (int) ($n->store?->shipping_local_fee ?? 0);
+            $pembeliNego = $n->user_id ? \App\Models\User::find($n->user_id) : null;
+            $ongkir = $n->store ? \App\Support\OngkirToko::hitung($n->store, $item, $pembeliNego?->city)['fee'] : 0;
             foreach (Kupon::with(['store', 'product'])->where('store_id', $n->store_id)->berlaku()->get() as $kupon) {
                 $cek = KuponPromo::evaluasi($kupon, $item, $n->user_id, $ongkir);
                 if (! $cek['ok'] || $cek['diskon'] <= 0) continue;

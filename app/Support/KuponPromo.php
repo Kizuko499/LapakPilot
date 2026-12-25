@@ -14,7 +14,8 @@ use App\Models\Store;
  */
 class KuponPromo {
     public const JENIS = ['persen', 'nominal', 'gratis_ongkir', 'bogo', 'paket'];
-    public const TARGET = ['semua', 'baru', 'pernah_beli', 'langganan'];
+    public const TARGET = ['semua', 'baru', 'pernah_beli', 'langganan', 'pengikut'];
+    public const PEMICU = ['nego_macet' => 'Nego macet', 'ulang_tahun' => 'Ulang tahun pembeli', 'keranjang_ditinggalkan' => 'Keranjang ditinggalkan', 'pengikut' => 'Pengikut toko', 'promo_kilat' => 'Promo kilat beberapa jam'];
 
     public static function rp(int $n): string { return 'Rp' . number_format($n, 0, ',', '.'); }
 
@@ -47,6 +48,9 @@ class KuponPromo {
                 : [false, 'Kupon ' . $k->kode . ' khusus pembeli baru di toko ini, akunmu sudah pernah pesan di toko ini.'],
             'pernah_beli' => $pesanan > 0 ? [true, null]
                 : [false, 'Kupon ' . $k->kode . ' khusus yang pernah beli di toko ini, akunmu belum punya pesanan di toko ini.'],
+            'pengikut' => \App\Models\TokoDiikuti::pengikutSah()->where('user_id', $userId)->where('store_id', $k->store_id)->exists()
+                ? [true, null]
+                : [false, 'Kupon ' . $k->kode . ' khusus pengikut toko ini, ikuti tokonya dulu ya.'],
             'langganan' => $selesai >= 2 ? [true, null]
                 : [false, 'Kupon ' . $k->kode . ' khusus pelanggan setia dengan min. 2 pesanan selesai di toko ini, pesanan selesai akunmu ' . $selesai . '.'],
             default => [true, null],
@@ -216,6 +220,26 @@ class KuponPromo {
     }
 
     /** Statistik asli dari event tercatat. Konversi pakai per klaim. */
+    /** Statistik banyak kupon dalam satu query kelompok, menghindari N+1. */
+    public static function statistikBanyak($kupons): void {
+        $ids = collect($kupons)->pluck('id')->all();
+        $baris = $ids ? KuponEvent::whereIn('kupon_id', $ids)
+            ->selectRaw("kupon_id, jenis_event, COUNT(*) jumlah, COALESCE(SUM(potongan),0) potongan, COALESCE(SUM(omzet),0) omzet")
+            ->groupBy('kupon_id', 'jenis_event')->get()->groupBy('kupon_id') : collect();
+        foreach ($kupons as $k) {
+            $event = collect($baris->get($k->id, []))->keyBy('jenis_event');
+            $klaim = (int) ($event->get('klaim')->jumlah ?? 0);
+            $pakai = (int) ($event->get('pakai')->jumlah ?? 0);
+            $k->statistik = [
+                'dilihat' => (int) ($event->get('dilihat')->jumlah ?? 0), 'klaim' => $klaim, 'pakai' => $pakai,
+                'potongan' => (int) ($event->get('pakai')->potongan ?? 0),
+                'omzet' => (int) ($event->get('pakai')->omzet ?? 0),
+                'konversi' => $klaim > 0 ? round($pakai / $klaim * 100, 1) : null,
+                'mulai' => $k->statistik_mulai_at ?? $k->created_at,
+            ];
+        }
+    }
+
     public static function statistik(Kupon $k): array {
         $basis = KuponEvent::where('kupon_id', $k->id);
         $dilihat = (clone $basis)->where('jenis_event', 'dilihat')->count();
@@ -263,6 +287,82 @@ class KuponPromo {
         return $peringatan;
     }
 
+    /**
+     * Pagar kupon usulan Nara. Kupon hanya boleh aktif sendiri bila saklar
+     * kupon otomatis pemilik menyala DAN semua pagar lolos: persen di dalam
+     * batas kupon otomatis dan batas diskon agen (0 tetap 0, tidak pernah
+     * berubah jadi 50), min. belanja, kuota, masa berlaku, dan maks.
+     * potongan mengikuti pagar pemilik, serta tidak ada peringatan margin
+     * menembus harga lantai atau modal. Di luar itu kupon lahir sebagai
+     * draf nonaktif menunggu pemilik. Nilai usulan yang lebih longgar dari
+     * pagar dipangkas ke pagar, nilai yang lebih ketat dipertahankan.
+     *
+     * @param array $usulan persen, dan opsional min_belanja, kuota_total,
+     *                      berlaku_hari, maks_potongan dari usulan Nara.
+     * @return array{boleh_aktif:bool,alasan:array<int,string>,data:array}
+     *         data siap digabung ke pembuatan kupon persen.
+     */
+    public static function pagarNara(Store $store, array $usulan): array {
+        $store->loadMissing('guardrail');
+        $g = $store->guardrail;
+        $persen = (int) ($usulan['persen'] ?? 0);
+        $alasan = [];
+        if (! $g || ! $g->kupon_otomatis) {
+            $alasan[] = 'saklar kupon otomatis pemilik mati';
+        }
+        // Batas diskon agen 0 berarti pemilik melarang diskon agen sama
+        // sekali. Null berarti pagar belum diatur, kupon otomatis tidak
+        // boleh mengarang batas sendiri.
+        $maksPersen = $g === null ? 0 : min(
+            (int) ($g->kupon_otomatis_maks_persen ?? 0),
+            $g->max_discount_percent === null ? 0 : (int) $g->max_discount_percent,
+        );
+        if ($persen < 1) $alasan[] = 'diskon usulan 0 persen';
+        elseif ($maksPersen < 1) $alasan[] = 'batas diskon agen pemilik 0 persen';
+        elseif ($persen > $maksPersen) $alasan[] = 'diskon ' . $persen . ' persen melewati pagar pemilik maks. ' . $maksPersen . ' persen';
+
+        $minPagar = max(0, (int) ($g->kupon_otomatis_min_belanja ?? 0));
+        $minBelanja = max($minPagar, (int) ($usulan['min_belanja'] ?? 0));
+        $kuotaPagar = (int) ($g->kupon_otomatis_kuota ?? 0);
+        if ($kuotaPagar < 1) $alasan[] = 'kuota kupon otomatis pemilik belum diatur';
+        $kuotaUsulan = (int) ($usulan['kuota_total'] ?? 0);
+        $kuota = $kuotaUsulan > 0 ? min($kuotaUsulan, max(1, $kuotaPagar)) : max(1, $kuotaPagar);
+        $hariPagar = (int) ($g->kupon_otomatis_hari ?? 0);
+        if ($hariPagar < 1 || $hariPagar > 90) $alasan[] = 'masa berlaku kupon otomatis pemilik belum diatur wajar';
+        $hariUsulan = (int) ($usulan['berlaku_hari'] ?? 0);
+        $hari = $hariUsulan > 0 ? min($hariUsulan, max(1, min(90, $hariPagar))) : max(1, min(90, $hariPagar));
+
+        // Maks. potongan per transaksi diturunkan dari batas pesanan
+        // otomatis pemilik: potongan tidak melewati persen usulan dari
+        // batas itu. Usulan yang lebih kecil dipertahankan, yang lebih
+        // besar dipangkas. Tanpa batas pesanan, tidak ada dasar cap yang
+        // disetujui pemilik, jadi kupon tidak boleh aktif sendiri.
+        $batasPesanan = (int) ($g->auto_order_limit ?? 0);
+        $capPagar = $batasPesanan > 0 && $persen > 0 ? intdiv($batasPesanan * $persen, 100) : 0;
+        if ($capPagar < 1) $alasan[] = 'maks. potongan belum bisa diturunkan dari batas pesanan pemilik';
+        $capUsulan = (int) ($usulan['maks_potongan'] ?? 0);
+        $maksPotongan = $capUsulan > 0 && $capPagar > 0 ? min($capUsulan, $capPagar) : ($capPagar > 0 ? $capPagar : null);
+
+        $peringatan = $persen > 0 ? self::peringatanMargin($store, ['jenis' => 'persen', 'persen' => $persen]) : [];
+        if ($peringatan !== []) {
+            $alasan[] = 'peringatan margin, harga sesudah kupon menembus harga lantai atau modal sebagian produk';
+        }
+
+        return [
+            'boleh_aktif' => $alasan === [],
+            'alasan' => $alasan,
+            'peringatan_margin' => $peringatan,
+            'data' => [
+                'jenis' => 'persen', 'persen' => $persen,
+                'min_belanja' => $minBelanja,
+                'kuota_total' => $kuota, 'kuota_per_pembeli' => 1,
+                'maks_potongan' => $maksPotongan,
+                'berlaku_sampai' => now()->addDays($hari),
+                'target' => 'semua',
+            ],
+        ];
+    }
+
     public static function kodeAcak(Store $store, string $awalan = 'HEMAT'): string {
         $awalan = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $awalan)) ?: 'HEMAT';
         $awalan = substr($awalan, 0, 10);
@@ -275,12 +375,22 @@ class KuponPromo {
     /** Template cepat, isinya tetap harus disetujui penjual saat disimpan. */
     public static function template(): array {
         return [
-            ['nama' => 'Diskon 10 persen', 'jenis' => 'persen', 'persen' => 10, 'min_belanja' => 100000],
-            ['nama' => 'Potongan Rp20.000', 'jenis' => 'nominal', 'nominal' => 20000, 'min_belanja' => 150000],
-            ['nama' => 'Gratis ongkir', 'jenis' => 'gratis_ongkir', 'nominal' => 0, 'min_belanja' => 100000],
-            ['nama' => 'Beli 1 gratis 1', 'jenis' => 'bogo', 'beli_qty' => 1, 'gratis_qty' => 1],
-            ['nama' => 'Paket 3 item', 'jenis' => 'paket', 'paket_qty' => 3, 'paket_harga' => 100000],
-            ['nama' => 'Pembeli baru 15 persen', 'jenis' => 'persen', 'persen' => 15, 'target' => 'baru', 'kuota_per_pembeli' => 1],
+            ['nama' => 'HEMAT10', 'kode' => 'HEMAT10', 'jenis' => 'persen', 'persen' => 10, 'min_belanja' => 100000,
+                'ikon' => 'hemat10', 'keterangan' => 'Diskon 10 persen untuk belanja mulai Rp100.000.', 'lencana' => 'Hemat 10%'],
+            ['nama' => 'Pengguna Baru', 'kode' => 'PENGGUNABARU', 'jenis' => 'persen', 'persen' => 15, 'target' => 'baru', 'kuota_per_pembeli' => 1,
+                'ikon' => 'pengguna-baru', 'keterangan' => 'Khusus pembeli baru, satu kali per akun.', 'lencana' => 'Hemat 15%'],
+            ['nama' => 'Gratis Ongkir', 'kode' => 'GRATISONGKIR', 'jenis' => 'gratis_ongkir', 'nominal' => 0, 'min_belanja' => 100000,
+                'ikon' => 'gratis-ongkir', 'keterangan' => 'Ongkir toko ini ditanggung kupon.', 'lencana' => 'Ongkir Rp0'],
+            ['nama' => 'Akhir Pekan', 'kode' => 'AKHIRPEKAN', 'jenis' => 'persen', 'persen' => 20, 'min_belanja' => 150000, 'maks_potongan' => 50000,
+                'ikon' => 'akhir-pekan', 'keterangan' => 'Diskon akhir pekan, atur jadwalnya di tahap tiga.', 'lencana' => 'Hemat 20%'],
+            ['nama' => 'Promo Kilat', 'kode' => 'PROMOKILAT', 'jenis' => 'persen', 'persen' => 25, 'kuota_total' => 50, 'maks_potongan' => 75000,
+                'ikon' => 'promo-kilat', 'keterangan' => 'Kuota terbatas, pakai jadwal promo kilat 3 jam.', 'lencana' => 'Hemat 25%'],
+            ['nama' => 'Pengikut Toko', 'kode' => 'PENGIKUT', 'jenis' => 'persen', 'persen' => 12, 'target' => 'pengikut',
+                'ikon' => 'pengikut', 'keterangan' => 'Khusus pembeli yang mengikuti toko ini.', 'lencana' => 'Hemat 12%'],
+            ['nama' => 'Ulang Tahun', 'kode' => 'ULANGTAHUN', 'jenis' => 'nominal', 'nominal' => 20000, 'min_belanja' => 150000, 'kuota_per_pembeli' => 1,
+                'ikon' => 'ulang-tahun', 'keterangan' => 'Potongan nominal untuk momen ulang tahun pembeli.', 'lencana' => 'Hemat Rp20 rb'],
+            ['nama' => 'Keranjang Ditinggalkan', 'kode' => 'BALIKLAGI', 'jenis' => 'nominal', 'nominal' => 15000, 'min_belanja' => 100000, 'kuota_per_pembeli' => 1,
+                'ikon' => 'keranjang-ditinggalkan', 'keterangan' => 'Ajak pembeli kembali menyelesaikan keranjangnya.', 'lencana' => 'Hemat Rp15 rb'],
         ];
     }
 }

@@ -180,11 +180,15 @@ class KotakMasukPenjual {
             if (! $pembeli) continue;
             $balas = $grup->first(fn ($m) => $m->id > ($pembeli->id ?? 0)
                 && in_array($m->sender, ['agent', 'owner'], true));
-            if ($balas) $responsPertama[] = max(0, $pembeli->created_at->diffInMinutes($balas->created_at));
+            if ($balas) $responsPertama[] = max(0, (int) round($pembeli->created_at->diffInSeconds($balas->created_at)));
         }
         sort($responsPertama);
-        $median = $responsPertama
-            ? $responsPertama[intdiv(count($responsPertama) - 1, 2)] : null;
+        $jumlahRespons = count($responsPertama);
+        $medianDetik = $jumlahRespons
+            ? ($jumlahRespons % 2
+                ? $responsPertama[intdiv($jumlahRespons, 2)]
+                : (int) round(($responsPertama[$jumlahRespons / 2 - 1] + $responsPertama[$jumlahRespons / 2]) / 2))
+            : null;
         $orders = $ids->isEmpty() ? collect() : Order::where('store_id', $store->id)
             ->whereIn('conversation_id', $ids)->whereNotIn('status', ['cancelled'])->get();
         $chatBerpesanan = $orders->pluck('conversation_id')->unique()->count();
@@ -194,11 +198,11 @@ class KotakMasukPenjual {
             'total_chat' => $total,
             'menunggu_pemilik' => $convs->where('status', 'waiting_human')->count(),
             'diambil_alih' => $convs->whereIn('status', ['human', 'owner'])->count(),
-            'median_respons_menit' => $median,
-            'median_respons_label' => $median === null ? 'belum ada data'
-                : ($median < 60 ? $median . ' menit' : intdiv($median, 60) . ' jam ' . ($median % 60) . ' menit'),
+            'median_respons_detik' => $medianDetik,
+            'median_respons_menit' => $medianDetik === null ? null : round($medianDetik / 60, 2),
+            'median_respons_label' => Durasi::manusia($medianDetik),
             'respons_sejam_persen' => $responsPertama
-                ? (int) round(collect($responsPertama)->filter(fn ($m) => $m <= 60)->count() / count($responsPertama) * 100) : 0,
+                ? (int) round(collect($responsPertama)->filter(fn ($d) => $d <= 3600)->count() / count($responsPertama) * 100) : 0,
             'konversi_persen' => $total ? (int) round($chatBerpesanan / $total * 100) : 0,
             'chat_berpesanan' => $chatBerpesanan,
             'pesanan_dari_chat' => $orders->count(),
