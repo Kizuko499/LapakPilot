@@ -15,7 +15,7 @@
             <a href="/toko/daftar?peran=penjual" class="rounded-full py-2 text-center {{ ($peran ?? 'pembeli') === 'penjual' ? 'bg-white text-lp-deep shadow-sm' : 'text-slate-500' }}">Penjual</a>
         </div>
         @if (($peran ?? 'pembeli') === 'penjual')
-            <p class="mt-3 rounded-xl bg-lp-sky/15 px-3.5 py-2.5 text-[13px] leading-snug text-lp-deep">Daftar sebagai penjual: sesudah akun jadi kamu langsung diarahkan membuka tokomu, lengkap dengan Agen AI dan Pagar Agen bawaan.</p>
+            <p class="mt-3 rounded-xl bg-lp-sky/15 px-3.5 py-2.5 text-[13px] leading-snug text-lp-deep">Daftar sebagai penjual: sesudah akun jadi kamu langsung diarahkan membuka tokomu, lengkap dengan Nara dan Pagar Nara bawaan.</p>
         @endif
 @if ($errors->any())
     <div class="mt-3 rounded-lg border border-lp-deep/40 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep" role="alert">{{ $errors->first() }}</div>

@@ -1,6 +1,35 @@
 @extends('layouts.console')
 @section('content')
-<p class="text-sm text-slate-500">Kelola ulasan pembeli produk tokomu sendiri. Balasan tampil di bawah ulasan di halaman produk. Usulan agen tidak pernah terkirim sebelum kamu setujui atau edit.</p>
+<p class="text-sm text-slate-500">Kelola ulasan pembeli produk tokomu sendiri. Balasan tampil di bawah ulasan di halaman produk. Usulan Nara tidak pernah terkirim sebelum kamu setujui atau edit.</p>
+
+<style>
+.lp-tab-ulasan{display:flex;gap:.5rem;margin-top:1rem;padding:.35rem;border:1px solid #dbeafe;border-radius:1rem;background:#eff6ff;overflow-x:auto}
+.lp-tab-ulasan a{display:inline-flex;align-items:center;gap:.45rem;min-height:2.75rem;padding:.65rem 1rem;border-radius:.8rem;color:#1e40af;font-size:.875rem;font-weight:800;white-space:nowrap}
+.lp-tab-ulasan a.aktif{background:#1d4ed8;color:#fff;box-shadow:0 8px 20px rgb(29 78 216/.22)}
+.lp-tab-ulasan .lp-thumb{top:.35rem;bottom:.35rem;border-radius:.8rem}
+.lp-tab-ulasan.lp-thumb-siap a.aktif-seg{background:transparent;color:#fff}
+.lp-tab-ulasan .jumlah{padding:.1rem .45rem;border-radius:999px;background:rgb(125 211 252/.35);font-size:.72rem}
+.lp-tab-ulasan a.aktif .jumlah{background:rgb(255 255 255/.2)}
+.lp-preset-tanggal{flex:0 0 auto;padding:.55rem .85rem;border:1px solid #cbd5e1;border-radius:999px;color:#475569;font-size:.8rem;font-weight:700;white-space:nowrap}
+.lp-preset-tanggal:hover{border-color:#1d4ed8;color:#1e40af}
+.lp-preset-tanggal.aktif{border-color:#1d4ed8;background:#1d4ed8;color:#fff}
+html.gelap .lp-tab-ulasan{border-color:#24406f;background:#0e1b33}
+html.gelap .lp-tab-ulasan a{color:#bfdbfe}
+html.gelap .lp-tab-ulasan a.aktif{background:#1d4ed8;color:#fff}
+html.gelap .lp-preset-tanggal{border-color:#334a73;color:#cbd5e1;background:#10203d}
+html.gelap .lp-preset-tanggal:hover{border-color:#7dd3fc;color:#e0f2fe}
+html.gelap .lp-preset-tanggal.aktif{border-color:#38bdf8;background:#1d4ed8;color:#fff}
+@media (max-width:640px){.lp-tab-ulasan a{flex:1 0 auto;justify-content:center;padding-inline:.65rem}}
+</style>
+<nav class="lp-tab-ulasan lp-segmented" data-segmented aria-label="Tab ulasan pembeli">
+    <a href="/ulasan" class="{{ $tab === 'ringkasan' ? 'aktif' : '' }}" @if ($tab === 'ringkasan') aria-current="page" @endif>Ringkasan dan kelola</a>
+    <a href="/ulasan?tab=semua" class="{{ $tab === 'semua' ? 'aktif' : '' }}" @if ($tab === 'semua') aria-current="page" @endif>Semua Ulasan <span class="jumlah tnum">{{ $totalSemua }}</span></a>
+</nav>
+@include('partials.nara-pintu', ['perintah' => 'Ulasan dan usulan Nara', 'teks' => 'Status ulasan dan usulan balasan Nara dirangkum di chat, persetujuan tetap satu per satu.'])
+
+@if ($tab === 'semua')
+    @include('ulasan._semua')
+@else
 
 @if ($bintangRendah->count() > 0)
 <div class="mt-4 rounded-2xl border border-lp-deep/40 bg-white p-4" role="alert">
@@ -24,7 +53,7 @@
             <span class="tnum text-4xl font-extrabold text-lp-ink">{{ $rata !== null ? number_format($rata, 1, ',', '.') : '—' }}</span>
             <span class="pb-1 text-sm text-amber-500">★★★★★</span>
         </div>
-        <p class="mt-1 text-xs text-slate-500">Dari {{ $total }} ulasan tampil. {{ $belumDibalas }} belum dibalas, {{ $jumlahTersembunyi }} tersembunyi, {{ $jumlahDilaporkan }} menunggu tinjau, {{ $jumlahUsulan }} usulan agen menunggu.</p>
+        <p class="mt-1 text-xs text-slate-500">Dari {{ $total }} ulasan tampil. {{ $belumDibalas }} belum dibalas, {{ $jumlahTersembunyi }} tersembunyi, {{ $jumlahDilaporkan }} menunggu tinjau, {{ $jumlahUsulan }} usulan Nara menunggu.</p>
         <div class="mt-3 space-y-1.5">
             @foreach ($distribusi as $bintang => $jumlah)
             <div class="flex items-center gap-2 text-xs">
@@ -129,33 +158,27 @@
     </form>
 </section>
 
-<form method="GET" action="/ulasan" class="mt-4 grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
-    <input name="q" value="{{ $q }}" placeholder="Cari pembeli, isi, produk" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm lg:col-span-2">
-    <select name="status" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-        @foreach (['semua' => 'Semua tampil', 'belum' => 'Belum dibalas', 'sudah' => 'Sudah dibalas', 'rendah' => 'Bintang rendah', 'foto' => 'Dengan foto', 'usulan' => 'Usulan agen menunggu', 'lewat' => 'Lewat target', 'dilaporkan' => 'Dilaporkan', 'tersembunyi' => 'Tersembunyi'] as $nilai => $label)
+<form method="GET" action="/ulasan" data-saring-otomatis class="lp-ulasan-filter mt-4 rounded-2xl border border-slate-200 bg-white p-3">
+    <input name="q" value="{{ $q }}" placeholder="Cari pembeli, isi, produk" aria-label="Cari pembeli, isi, atau produk" class="lp-filter-kontrol lp-filter-cari">
+    <select name="status" aria-label="Status ulasan" class="lp-filter-kontrol">
+        @foreach (['semua' => 'Semua tampil', 'belum' => 'Belum dibalas', 'sudah' => 'Sudah dibalas', 'rendah' => 'Bintang rendah', 'foto' => 'Dengan foto', 'usulan' => 'Usulan Nara menunggu', 'lewat' => 'Lewat target', 'dilaporkan' => 'Dilaporkan', 'tersembunyi' => 'Tersembunyi'] as $nilai => $label)
         <option value="{{ $nilai }}" @selected($status === $nilai)>{{ $label }}</option>
         @endforeach
     </select>
-    <select name="rating" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-        <option value="">Semua bintang</option>
-        @for ($b = 5; $b >= 1; $b--)
-        <option value="{{ $b }}" @selected($rating === $b)>{{ $b }} bintang</option>
-        @endfor
-    </select>
-    <select name="produk" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+    @include('partials.rating-bintang', ['nama' => 'rating', 'awalan' => 'filter-rating', 'terpilih' => $rating, 'bolehSemua' => true, 'legenda' => 'Filter bintang', 'ukuran' => 'lp-rating-kecil', 'kelas' => 'lp-rating-filter'])
+    <select name="produk" aria-label="Produk" class="lp-filter-kontrol">
         <option value="">Semua produk</option>
         @foreach ($daftarProduk as $p)
         <option value="{{ $p->id }}" @selected($produkId === $p->id)>{{ $p->name }}</option>
         @endforeach
     </select>
-    <select name="urut" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+    <select name="urut" aria-label="Urutan ulasan" class="lp-filter-kontrol">
         @foreach (['terbaru' => 'Terbaru', 'terlama' => 'Terlama', 'rating-tinggi' => 'Rating tertinggi', 'rating-rendah' => 'Rating terendah', 'membantu' => 'Paling membantu'] as $nilai => $label)
         <option value="{{ $nilai }}" @selected($urut === $nilai)>{{ $label }}</option>
         @endforeach
     </select>
-    <div class="flex gap-2 sm:col-span-2 lg:col-span-6">
-        <button class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Saring</button>
-        <a href="/ulasan" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Atur ulang</a>
+    <div class="lp-ulasan-filter-bawah">
+        <a href="/ulasan" class="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Atur ulang</a>
         <span class="tnum ml-auto self-center text-xs text-slate-500">{{ $ulasan->count() }} ulasan pada saringan ini</span>
     </div>
 </form>
@@ -172,8 +195,8 @@
         </select>
     </div>
     <button name="aksi" value="balas" class="btn-press rounded-xl bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-lp-deep">Balas tercentang</button>
-    <button name="aksi" value="usulan" class="btn-press rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Buat usulan agen</button>
-    <p class="text-xs text-slate-500 sm:col-span-3">Centang ulasan di bawah dulu. Balas tercentang langsung terkirim sebagai balasanmu, usulan agen tetap menunggu persetujuanmu satu per satu.</p>
+    <button name="aksi" value="usulan" class="btn-press rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Buat usulan Nara</button>
+    <p class="text-xs text-slate-500 sm:col-span-3">Centang ulasan di bawah dulu. Balas tercentang langsung terkirim sebagai balasanmu, usulan Nara tetap menunggu persetujuanmu satu per satu.</p>
 </form>
 
 <div class="mt-4 space-y-3">
@@ -183,6 +206,8 @@
     <p class="rounded-2xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">Tidak ada ulasan pada saringan ini. Coba atur ulang saringan atau tunggu ulasan pembeli berikutnya.</p>
 @endforelse
 </div>
+
+@endif
 
 <dialog id="dialog-foto" class="w-[min(92vw,720px)] rounded-3xl border border-slate-200 bg-white p-3">
     <img id="dialog-foto-img" src="" alt="Foto ulasan ukuran besar" class="max-h-[75vh] w-full rounded-2xl object-contain">
@@ -209,6 +234,11 @@ document.querySelectorAll('[data-pakai-template]').forEach(function (el) {
         var target = document.getElementById(el.getAttribute('data-pakai-template'));
         if (target) { target.value = el.getAttribute('data-isi-template'); target.focus(); }
     });
+});
+document.querySelectorAll('[data-saring-otomatis]').forEach(function(form){
+ var timer;
+ form.addEventListener('change',function(e){if(e.target.name!=='q')form.requestSubmit();});
+ form.addEventListener('input',function(e){if(e.target.name!=='q')return;clearTimeout(timer);timer=setTimeout(function(){form.requestSubmit();},550);});
 });
 </script>
 @endsection

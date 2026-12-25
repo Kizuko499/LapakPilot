@@ -8,7 +8,7 @@
     </div>
     <div class="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
 <p class="font-display text-lg font-semibold text-lp-ink">Buka Toko</p>
-<p class="mt-1 text-sm text-slate-500">Halo {{ auth()->user()->name }}, satu langkah lagi jadi penjual. Tokomu langsung dibuatkan Agen AI dengan Pagar Agen bawaan yang aman.</p>
+<p class="mt-1 text-sm text-slate-500">Halo {{ auth()->user()->name }}, satu langkah lagi jadi penjual. Tokomu langsung dibuatkan Nara dengan Pagar Nara bawaan yang aman.</p>
 @if ($errors->any())
     <div class="mt-3 rounded-lg border border-lp-deep/40 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep" role="alert">{{ $errors->first() }}</div>
 @endif
@@ -44,7 +44,7 @@
     </div>
     <button class="btn-press w-full rounded-lg bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-2.5 font-semibold text-white hover:bg-lp-deep">Buka Tokoku</button>
 </form>
-<p class="mt-3 text-xs text-slate-400">Sesudah toko dibuka, akunmu menjadi akun Penjual dan kamu langsung diarahkan ke Konsol. Harga lantai dan aturan agen bisa diubah kapan pun di Pagar Agen.</p>
+<p class="mt-3 text-xs text-slate-400">Sesudah toko dibuka, akunmu menjadi akun Penjual dan kamu langsung diarahkan ke Konsol. Harga lantai dan aturan Nara bisa diubah kapan pun di Pengaturan Nara.</p>
     </div>
 </div>
 @endsection

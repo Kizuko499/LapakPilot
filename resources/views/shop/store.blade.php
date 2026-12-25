@@ -24,7 +24,7 @@ html.gelap #kepala-toko-geser[data-arah="sesudah"] .geser-sesudah,html.gelap #ke
 </style>
 <section id="kepala-toko-geser" tabindex="0" aria-label="Kartu toko {{ $store->name }}. Geser kiri untuk toko berikutnya, geser kanan untuk toko sebelumnya." @if (($tokoSesudah ?? null) && ($tokoSebelum ?? null)) data-toko-sebelum="/toko/{{ $tokoSebelum->slug }}" data-toko-sesudah="/toko/{{ $tokoSesudah->slug }}" @endif class="mt-3 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
     <div class="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
-        <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-xl font-bold text-lp-deep shadow-sm sm:h-16 sm:w-16 sm:text-2xl">{{ substr($store->name, 0, 1) }}</span>
+        @include('partials.avatar-toko', ['toko' => $store, 'class' => 'flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-lp-sky font-display text-xl font-bold text-lp-deep shadow-sm sm:h-16 sm:w-16 sm:text-2xl'])
         <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h1 class="font-display min-w-0 text-lg font-bold leading-tight text-lp-ink sm:text-xl">{{ $store->name }}</h1>
@@ -33,7 +33,7 @@ html.gelap #kepala-toko-geser[data-arah="sesudah"] .geser-sesudah,html.gelap #ke
             <div class="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-600">
                 <span class="rounded-full bg-slate-100 px-2.5 py-1">{{ $store->city }}</span>
                 @if ($store->category)<span class="rounded-full bg-slate-100 px-2.5 py-1">{{ $store->category }}</span>@endif
-                <span class="rounded-full bg-slate-100 px-2.5 py-1">Jam agen {{ substr($store->agent_open_time, 0, 5) }}–{{ substr($store->agent_close_time, 0, 5) }}</span>
+                <span class="rounded-full bg-slate-100 px-2.5 py-1">Jam agen {{ $store->jamKerjaLabel() }}</span>
             </div>
             @if ($store->description)<p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-500">{{ $store->description }}</p>@endif
             <p class="mt-1.5 text-xs font-medium text-lp-deep">Nego di dalam pagar pemilik, harga final dari server.</p>
@@ -44,7 +44,11 @@ html.gelap #kepala-toko-geser[data-arah="sesudah"] .geser-sesudah,html.gelap #ke
             <svg class="h-4 w-4 shrink-0 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
             <span><span class="tnum font-semibold text-slate-600">{{ $pengikut ?? 0 }} pengikut</span><span class="hidden sm:inline"> · kabar produk baru di Notifikasi</span></span>
         </p>
-        @auth
+        @if ($tokoSendiri ?? false)
+        <span class="inline-flex min-h-10 shrink-0 items-center rounded-full border border-lp-green bg-lp-green/10 px-4 py-2 text-sm font-semibold text-lp-deep">Toko kamu</span>
+        @elseif ($akunPenjual ?? false)
+        <span class="inline-flex min-h-10 shrink-0 items-center rounded-full border border-lp-green bg-lp-green/10 px-4 py-2 text-sm font-semibold text-lp-deep">Pratinjau penjual</span>
+        @elseif (auth()->check())
         <form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="shrink-0">@csrf
             <button class="btn-press inline-flex min-h-10 items-center gap-1.5 rounded-full border {{ ($diikuti ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} px-4 py-2 text-sm font-semibold">
                 @if ($diikuti ?? false)
@@ -56,7 +60,7 @@ html.gelap #kepala-toko-geser[data-arah="sesudah"] .geser-sesudah,html.gelap #ke
         </form>
         @else
         <a href="/toko/masuk" class="btn-press inline-flex min-h-10 shrink-0 items-center rounded-full border border-lp-primary bg-white px-4 py-2 text-sm font-semibold text-lp-deep">Masuk untuk mengikuti</a>
-        @endauth
+        @endif
     </div>
     @if (($tokoSebelum ?? null) && ($tokoSesudah ?? null))
     <nav class="geser-toko-nav flex items-center gap-1 border-t border-slate-100 px-3 py-2 text-xs text-slate-500 sm:px-4" aria-label="Pindah toko">

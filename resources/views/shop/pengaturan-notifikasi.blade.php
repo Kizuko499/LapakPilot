@@ -30,6 +30,9 @@
         </div>
     @endforeach
 </div>
+@auth
+@include('partials.panel-push')
+@endauth
 <a href="/toko/notifikasi" class="btn-press mt-4 block rounded-2xl border border-lp-primary px-4 py-3 text-center text-sm font-semibold text-lp-deep">Buka menu Notifikasi</a>
 </div>
 @endsection

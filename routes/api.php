@@ -11,7 +11,19 @@ Route::middleware('throttle:60,1')->prefix('v1')->group(function () {
 });
 
 // Webhook sambungan penjual. Telegram memakai secret header bila diatur,
-// WhatsApp fondasi demo sampai Business API aktif.
+// WhatsApp memakai kredensial Meta per toko, tanda tangan webhook wajib sah.
+Route::post('/webhook/discord', [\App\Http\Controllers\SambunganWebhookController::class, 'discord'])->middleware('throttle:60,1');
 Route::post('/webhook/telegram', [\App\Http\Controllers\SambunganWebhookController::class, 'telegram'])->middleware('throttle:60,1');
 Route::get('/webhook/whatsapp', [\App\Http\Controllers\SambunganWebhookController::class, 'whatsappVerifikasi']);
 Route::post('/webhook/whatsapp', [\App\Http\Controllers\SambunganWebhookController::class, 'whatsapp'])->middleware('throttle:60,1');
+
+// Worker WhatsApp perangkat tertaut. Semua endpoint fail-closed HMAC
+// turunan APP_KEY, QR dan auth state tidak pernah publik.
+Route::middleware('throttle:180,1')->prefix('internal/whatsapp-taut')->group(function () {
+    Route::post('/sinkron', [\App\Http\Controllers\WhatsappTautWorkerController::class, 'sinkron']);
+    Route::post('/sesi/{sesi}/auth', [\App\Http\Controllers\WhatsappTautWorkerController::class, 'auth'])->whereNumber('sesi');
+    Route::post('/sesi/{sesi}/peristiwa', [\App\Http\Controllers\WhatsappTautWorkerController::class, 'peristiwa'])->whereNumber('sesi');
+    Route::post('/sesi/{sesi}/pesan/klaim', [\App\Http\Controllers\WhatsappTautWorkerController::class, 'klaim'])->whereNumber('sesi');
+    Route::post('/pesan/{pesan}/hasil', [\App\Http\Controllers\WhatsappTautWorkerController::class, 'hasil'])->whereNumber('pesan');
+    Route::post('/sesi/{sesi}/masuk', [\App\Http\Controllers\WhatsappTautWorkerController::class, 'masuk'])->whereNumber('sesi');
+});

@@ -33,7 +33,7 @@
                 <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
                 <span class="mt-0.5 block text-[13px] text-slate-500">{{ $sub }}</span>
             </span>
-            <span class="text-slate-300">›</span>
+            <span class="text-slate-300">@include('partials.ikon-dropdown', ['nama' => 'kanan', 'kelas' => 'ikon-chevron-tautan'])</span>
         </a>
     @endforeach
 </div>
@@ -45,7 +45,7 @@
         <span class="block font-semibold text-lp-ink">Buka Toko</span>
         <span class="mt-0.5 block text-[13px] text-slate-500">Jualan sendiri, agen AI melayani pembelimu di dalam pagarmu.</span>
     </span>
-    <span class="text-slate-400">›</span>
+    <span class="text-slate-400">@include('partials.ikon-dropdown', ['nama' => 'kanan', 'kelas' => 'ikon-chevron-tautan'])</span>
 </a>
 {{-- Pengaturan aplikasi --}}
 <p class="font-display mt-4 text-base font-semibold text-lp-ink">Pengaturan aplikasi</p>
@@ -90,7 +90,7 @@
         <a href="{{ $url }}" class="flex items-center gap-4 py-4">
             @include('partials.ikon-pengaturan', ['nama' => $ikon, 'class' => 'h-10 w-10'])
             <span class="min-w-0 flex-1 font-semibold text-lp-ink">{{ $judul }}</span>
-            <span class="text-slate-300">›</span>
+            <span class="text-slate-300">@include('partials.ikon-dropdown', ['nama' => 'kanan', 'kelas' => 'ikon-chevron-tautan'])</span>
         </a>
     @endforeach
 </div>

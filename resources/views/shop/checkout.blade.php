@@ -1,6 +1,7 @@
 @extends('layouts.shop')
 @section('content')
-<p class="font-display text-lg font-semibold text-lp-ink">Checkout satu halaman</p>
+@include('partials.tombol-kembali', ['href' => '/toko/keranjang', 'label' => 'Keranjang'])
+<p class="font-display mt-3 text-lg font-semibold text-lp-ink">Checkout satu halaman</p>
 <ol class="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold text-lp-deep" aria-label="Langkah checkout">
     <li class="rounded-full bg-lp-sky/25 px-2.5 py-1">1 Alamat</li><li class="rounded-full bg-lp-sky/25 px-2.5 py-1">2 Barang dan kupon</li><li class="rounded-full bg-lp-sky/25 px-2.5 py-1">3 Pembayaran</li><li class="rounded-full bg-lp-primary px-2.5 py-1 text-white">Bayar di bar bawah</li>
 </ol>
@@ -19,7 +20,7 @@
             <select name="alamat_id" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                 <option value="">Tulis manual di bawah</option>
                 @foreach ($alamats as $a)
-                <option value="{{ $a->id }}" @selected($a->utama)>{{ $a->label }} · {{ $a->kota }} · {{ $a->alamat }}{{ $a->utama ? ' (utama)' : '' }}</option>
+                <option value="{{ $a->id }}" @selected($a->utama)>{{ $a->label }} · {{ $a->kota }}{{ $a->provinsi ? ', ' . $a->provinsi : '' }} · {{ $a->alamat }}{{ $a->utama ? ' (utama)' : '' }}</option>
                 @endforeach
             </select>
             <span class="mt-1 block text-[11px] text-slate-400">Alamat tersimpan yang dipilih mengisi alamat dan kota ongkir otomatis. Kelola di Pengaturan, Daftar alamat.</span>
@@ -29,6 +30,17 @@
             <span class="text-xs font-medium text-slate-500">Alamat lengkap</span>
             <textarea name="alamat" required rows="2" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">{{ old('alamat', $profil->address ?? '') }}</textarea>
         </label>
+        <div class="mt-3 grid grid-cols-2 gap-3">
+            <label class="block">
+                <span class="text-xs font-medium text-slate-500">Kota tujuan</span>
+                <input name="kota" id="ongkir-kota" maxlength="80" value="{{ old('kota', $alamatUtama->kota ?? $profil->city ?? '') }}" placeholder="Misalnya Rembang" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+            </label>
+            <label class="block">
+                <span class="text-xs font-medium text-slate-500">Provinsi tujuan</span>
+                <input name="provinsi" id="ongkir-provinsi" maxlength="80" value="{{ old('provinsi', $alamatUtama->provinsi ?? '') }}" placeholder="Misalnya Jawa Tengah" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+            </label>
+        </div>
+        <p class="mt-1.5 text-[11px] text-slate-400">Kota dan provinsi menentukan zona ongkir. Alamat tersimpan yang dipilih mengalahkan isian ini.</p>
         @if ($profil ?? null)
             <p class="mt-2 text-xs text-slate-400">Terisi dari profil akunmu ({{ $profil->email }}).@if ($profil->phone) WhatsApp {{ $profil->phone }}.@endif @if ($profil->city) Kotamu {{ $profil->city }}, ongkir terdeteksi otomatis. @else Isi kotamu di menu Akun supaya ongkir terdeteksi otomatis. @endif</p>
         @endif
@@ -47,7 +59,7 @@
         @php $tokoGrup = $grupToko->first()['product']->store; @endphp
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
             <div class="flex items-center gap-2">
-                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky">{{ substr($tokoGrup->name, 0, 1) }}</span>
+                @include('partials.avatar-toko', ['toko' => $tokoGrup, 'class' => 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-lp-sidebar text-[11px] font-bold text-lp-sky'])
                 <span class="text-sm font-semibold text-lp-ink">{{ $tokoGrup->name }}</span>
                 <span class="text-xs text-slate-400">{{ $tokoGrup->city }}</span>
             </div>
@@ -67,6 +79,16 @@
                 </div>
             @endforeach
             </div>
+            @if (\App\Support\OngkirToko::kurirToko($tokoGrup) !== [])
+            <label class="mt-3 block">
+                <span class="text-xs font-medium text-slate-500">Kurir {{ $tokoGrup->name }}</span>
+                <select name="kurir[{{ $tokoGrup->id }}]" data-kurir-toko="{{ $tokoGrup->id }}" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                    @foreach (\App\Support\OngkirToko::kurirToko($tokoGrup) as $kurirPilihan)
+                    <option value="{{ $kurirPilihan['nama'] }}">{{ $kurirPilihan['nama'] }}{{ $kurirPilihan['biaya_dasar'] > 0 ? ' · tambahan Rp' . number_format($kurirPilihan['biaya_dasar'], 0, ',', '.') : ' · tanpa tambahan' }}</option>
+                    @endforeach
+                </select>
+            </label>
+            @endif
         </div>
     @endforeach
     <div class="rounded-2xl border border-slate-200 bg-white p-4">
@@ -89,7 +111,7 @@
                         data-kupon-pilih data-kode="{{ $d['kupon']->kode }}" data-kupon-id="{{ $d['kupon']->id }}" data-diskon="{{ $d['diskon'] }}"
                         aria-pressed="{{ $terpakai ? 'true' : 'false' }}"
                         class="flex w-full items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-left {{ $terpakai ? 'border-lp-green bg-lp-green/10 ring-1 ring-lp-green/50' : 'border-lp-sky' }} {{ $d['bisa'] ? 'btn-press cursor-pointer' : 'cursor-not-allowed opacity-60' }}">
-                        @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-10 w-10 shrink-0'])
+                        @include('partials.ikon-pengaturan', ['nama' => 'kupon', 'class' => 'h-11 w-11 shrink-0'])
                         <span class="min-w-0 flex-1">
                             <span class="block font-display text-sm font-bold tracking-wide text-lp-ink">{{ $d['kupon']->kode }} <span class="font-sans text-xs font-medium text-slate-500">· {{ $d['kupon']->store->name ?? 'Toko' }} · {{ $d['kupon']->jenisLabel() }} · {{ $d['kupon']->syaratTeks() }}</span></span>
                             @if ($d['bisa'])
@@ -127,6 +149,9 @@
             'Bayar di Tempat' => [
                 ['cod', 'COD', 'Bayar di tempat saat barang tiba', 'C'],
             ],
+            'QRIS Manual Toko' => [
+                ['qris_manual', 'QRIS Manual', 'Pindai QRIS toko, bayar nominal persis, unggah bukti bayar untuk diverifikasi penjual', 'QR'],
+            ],
             'E-Wallet' => [
                 ['ewallet_gopay', 'GoPay', 'Saldo e-wallet GoPay', 'G'],
                 ['ewallet_ovo', 'OVO', 'Saldo e-wallet OVO', 'O'],
@@ -161,7 +186,7 @@
                 @endforeach
             </div>
         @endforeach
-        <p class="mt-3 text-[11px] text-slate-400">Pembayaran di LapakPilot masih simulasi demo. Petunjuk e-wallet dan nomor Virtual Account dikirim sesudah pesanan dibuat, tidak ada saldo yang dipotong.</p>
+        <p class="mt-3 text-[11px] text-slate-400">QRIS manual berarti uang masuk langsung ke QRIS toko dan bukti bayarmu diverifikasi penjual, tanpa payment gateway. E-wallet dan Virtual Account masih simulasi demo, tidak ada saldo yang dipotong.</p>
     </div>
     {{-- Ringkasan pembayaran --}}
     <div class="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
@@ -175,20 +200,24 @@
                 <p class="text-slate-500">Potongan kupon <span id="ringkasan-kupon-kode" class="font-semibold text-lp-deep">{{ $kuponTerpilih['kupon']->kode ?? '' }}</span></p>
                 <p id="ringkasan-kupon-diskon" class="tnum font-medium text-lp-deep">-Rp{{ number_format($kuponTerpilih['diskon'] ?? 0, 0, ',', '.') }}</p>
             </div>
+            <div id="baris-ongkir" class="space-y-2">
             @if ($ongkirAuto ?? null)
                 @foreach ($ongkirAuto as $o)
-                    <div class="flex items-center justify-between">
-                        <p class="text-slate-500">Ongkir {{ $o['toko']->name }} <span class="text-xs text-slate-400">({{ $o['label'] }})</span></p>
-                        <p class="tnum font-medium">Rp{{ number_format($o['fee'], 0, ',', '.') }}</p>
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="text-slate-500">Ongkir {{ $o['toko']->name }} <span class="block text-xs text-slate-400">{{ ucfirst($o['label']) }}</span></p>
+                        <p class="tnum shrink-0 font-medium">{{ $o['fee'] === 0 ? 'Gratis' : 'Rp' . number_format($o['fee'], 0, ',', '.') }}</p>
                     </div>
                 @endforeach
+            @endif
+            </div>
+            @if ($ongkirAuto ?? null)
                 <div class="flex items-center justify-between border-t border-slate-100 pt-2">
                     <p class="font-semibold text-lp-ink">Total bayar</p>
                     <p data-total-bayar data-total-dasar="{{ $subtotal + array_sum(array_column($ongkirAuto, 'fee')) }}" class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal + array_sum(array_column($ongkirAuto, 'fee')) - ($kuponTerpilih['diskon'] ?? 0), 0, ',', '.') }}</p>
                 </div>
             @else
                 @foreach ($storesToko ?? [] as $ts)
-                    <p class="text-xs text-slate-400">Ongkir {{ $ts->name }}: dalam kota {{ $ts->city }} Rp{{ number_format($ts->shipping_local_fee, 0, ',', '.') }}, luar kota Rp{{ number_format($ts->shipping_outside_fee, 0, ',', '.') }}. Ditambahkan saat pesanan diproses pemilik.</p>
+                    <p class="text-xs text-slate-400">Ongkir {{ $ts->name }}: {{ \App\Support\OngkirToko::ringkasanTeks($ts) }} Isi kota tujuan di atas supaya rincian ongkir tampil dan masuk total.</p>
                 @endforeach
             @endif
         </div>
@@ -281,6 +310,74 @@
     });
     input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); document.getElementById('kupon-redeem').click(); }
+    });
+})();
+</script>
+<script>
+(function () {
+    var csrf = document.querySelector('input[name="_token"]').value;
+    var baris = document.getElementById('baris-ongkir');
+    if (!baris) return;
+    function rp(n) { return 'Rp' + n.toLocaleString('id-ID'); }
+    var timer = null;
+    function segarkan() {
+        var body = new URLSearchParams();
+        body.append('_token', csrf);
+        var kota = document.getElementById('ongkir-kota');
+        var provinsi = document.getElementById('ongkir-provinsi');
+        var alamat = document.querySelector('select[name="alamat_id"]');
+        var tujuan = document.querySelector('select[name="tujuan"]');
+        var kupon = document.getElementById('input-kupon');
+        if (kota) body.append('kota', kota.value);
+        if (provinsi) body.append('provinsi', provinsi.value);
+        if (alamat && alamat.value) body.append('alamat_id', alamat.value);
+        if (tujuan) body.append('tujuan', tujuan.value);
+        if (kupon && kupon.value.trim()) body.append('kupon', kupon.value.trim());
+        document.querySelectorAll('[data-kurir-toko]').forEach(function (sel) {
+            body.append('kurir[' + sel.dataset.kurirToko + ']', sel.value);
+        });
+        fetch('/toko/checkout/ongkir', { method: 'POST', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, body: body })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                baris.textContent = '';
+                (j.per_toko || []).forEach(function (o) {
+                    var div = document.createElement('div');
+                    div.className = 'flex items-start justify-between gap-3';
+                    var kiri = document.createElement('p');
+                    kiri.className = 'text-slate-500';
+                    kiri.textContent = 'Ongkir ' + o.nama_toko;
+                    var kecil = document.createElement('span');
+                    kecil.className = 'block text-xs text-slate-400';
+                    kecil.textContent = o.label.charAt(0).toUpperCase() + o.label.slice(1);
+                    kiri.appendChild(kecil);
+                    var kanan = document.createElement('p');
+                    kanan.className = 'tnum shrink-0 font-medium';
+                    kanan.textContent = o.fee === 0 ? 'Gratis' : rp(o.fee);
+                    div.appendChild(kiri); div.appendChild(kanan);
+                    baris.appendChild(div);
+                });
+                var diskon = j.diskon_kupon === null || j.diskon_kupon === undefined ? null : j.diskon_kupon;
+                if (diskon !== null) {
+                    var elDiskon = document.getElementById('ringkasan-kupon-diskon');
+                    var elBanner = document.getElementById('kupon-terpakai-diskon');
+                    if (elDiskon) elDiskon.textContent = '-' + rp(diskon);
+                    if (elBanner) elBanner.textContent = rp(diskon);
+                }
+                document.querySelectorAll('[data-total-bayar]').forEach(function (el) {
+                    el.dataset.totalDasar = String(j.subtotal + j.total_ongkir);
+                    var potong = diskon === null ? 0 : diskon;
+                    el.textContent = rp(Math.max(0, j.subtotal + j.total_ongkir - potong));
+                });
+            })
+            .catch(function () { /* Ongkir final tetap dihitung server saat pesanan dibuat. */ });
+    }
+    function jadwal() { clearTimeout(timer); timer = setTimeout(segarkan, 350); }
+    ['ongkir-kota', 'ongkir-provinsi'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', jadwal);
+    });
+    document.querySelectorAll('select[name="alamat_id"], select[name="tujuan"], [data-kurir-toko]').forEach(function (el) {
+        el.addEventListener('change', segarkan);
     });
 })();
 </script>

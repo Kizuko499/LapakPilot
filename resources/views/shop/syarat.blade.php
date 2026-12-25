@@ -21,6 +21,10 @@
         <p class="mt-1">Nama, logo, dan isi LapakPilot adalah karya tim Perkedel Enag untuk Liga GDGoC. Foto dan nama produk adalah milik toko masing-masing. Dilarang menyalin katalog toko lain untuk dijual ulang tanpa izin pemiliknya.</p>
     </div>
     <div>
+        <p class="font-display font-semibold text-lp-ink">Sambungan Google Drive</p>
+        <p class="mt-1">Pemilik toko yang menghubungkan Google Drive memberi LapakPilot akses terbatas drive.file hanya ke berkas yang dibuat LapakPilot atau dibuka lewat LapakPilot. LapakPilot tidak meminta akses seluruh Drive. Tulis, ubah, dan hapus berkas memerlukan persetujuan pemilik toko. Folder bersama yang ditempel ke Nara dipakai atas risiko pemilik, terutama link siapa pun bisa edit. Pemilik toko bertanggung jawab atas berkas yang dipilih dan dapat mencabut akses kapan saja di Pusat Sambungan atau pengaturan akun Google.</p>
+    </div>
+    <div>
         <p class="font-display font-semibold text-lp-ink">Batasan demo</p>
         <p class="mt-1">LapakPilot saat ini adalah produk lomba dengan data demo. Transaksi di dalamnya adalah simulasi dan tidak memindahkan uang sungguhan.</p>
     </div>

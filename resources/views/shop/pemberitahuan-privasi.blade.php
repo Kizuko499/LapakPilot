@@ -17,6 +17,10 @@
         <p class="mt-1">Batas harga terendah, harga modal, dan margin toko tidak pernah dibuka ke pembeli maupun API publik. Isi chat hanya terlihat kamu dan toko terkait. Data pribadi tidak dijual ke pihak ketiga.</p>
     </div>
     <div>
+        <p class="font-display font-semibold text-lp-ink">Google Drive</p>
+        <p class="mt-1">Bila pemilik toko menghubungkan Google Drive, LapakPilot hanya meminta scope drive.file. Scope ini membatasi akses ke berkas yang dibuat LapakPilot atau yang dibuka pengguna lewat LapakPilot, bukan seluruh isi Drive. Data Drive dipakai hanya untuk fitur yang diaktifkan pemilik toko, misalnya ekspor rekap atau invoice dan membaca berkas katalog yang dipilih. Token OAuth disimpan terenkripsi di server, tidak ditampilkan, tidak dijual, dan tidak dipakai untuk iklan. Pemilik toko dapat mencabut sambungan di Pusat Sambungan atau mencabut akses LapakPilot dari pengaturan akun Google. Sesudah dicabut, token di LapakPilot dihapus dan akses berhenti. Bila pemilik menempel link folder bersama ke Nara, folder itu disimpan per toko. Link siapa pun bisa edit berisiko karena pemegang link dapat mengubah isi folder, dan file lama orang lain tidak otomatis terlihat oleh drive.file.</p>
+    </div>
+    <div>
         <p class="font-display font-semibold text-lp-ink">Kendali di tanganmu</p>
         <p class="mt-1">Kamu bisa mengubah profil dan alamat kapan saja, mematikan rekomendasi berdasarkan kota dan personalisasi di Privasi akun, serta mengatur notifikasi di Pengaturan. Menghapus akun demo dilakukan lewat pengaturan ulang data demo oleh pemilik toko demo.</p>
     </div>

@@ -39,7 +39,7 @@
     <div class="mt-3 rounded-2xl border {{ $a->utama ? 'border-lp-primary bg-lp-sky/10' : 'border-slate-200 bg-white' }} p-4">
         <p class="flex items-center gap-2 text-sm font-semibold text-lp-ink">{{ $a->label }}
             @if ($a->utama)<span class="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-lp-deep">Utama</span>@endif</p>
-        <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ $a->alamat }}, {{ $a->kota }}</p>
+        <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ $a->alamat }}, {{ $a->kota }}{{ $a->provinsi ? ', ' . $a->provinsi : '' }}</p>
         <div class="mt-3 flex gap-2">
             @unless ($a->utama)
             <form method="POST" action="/toko/pengaturan/alamat/{{ $a->id }}/utama">@csrf
@@ -58,7 +58,10 @@
                 <input id="label-alamat-baru" name="label" required maxlength="30" placeholder="Rumah, Kos, Kantor" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
             <label class="block"><span class="text-xs font-medium text-slate-500">Kota</span>
                 <input name="kota" required maxlength="60" placeholder="Rembang" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
+            <label class="block"><span class="text-xs font-medium text-slate-500">Provinsi</span>
+                <input name="provinsi" maxlength="80" placeholder="Jawa Tengah" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></label>
         </div>
+        <p class="mt-1.5 text-[11px] text-slate-400">Provinsi dipakai menentukan zona ongkir sepulau atau luar pulau.</p>
         <label class="mt-3 block"><span class="text-xs font-medium text-slate-500">Alamat lengkap</span>
             <textarea name="alamat" required maxlength="300" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></textarea></label>
         <label class="mt-3 flex items-center gap-2 text-sm text-slate-600">

@@ -4,7 +4,7 @@
         <input type="checkbox" name="ids[]" value="{{ $u->id }}" form="bulk-form" class="h-4 w-4 shrink-0 accent-[#1d4ed8]" aria-label="Centang ulasan {{ $u->buyer_name }} untuk bulk">
         <img src="{{ \App\Support\AvatarPreset::bawaanAnonim($u->buyer_name)['gambar'] }}" alt="Avatar anonim {{ $u->buyer_name }}" class="h-8 w-8 shrink-0 rounded-full object-cover" data-avatar-anonim>
         <span class="text-sm font-semibold text-lp-ink">{{ $u->buyer_name }}</span>
-        <span class="text-xs text-slate-400">{{ $u->product?->name }} · {{ $u->created_at->translatedFormat('d M Y') }}</span>
+        <span class="text-xs text-slate-400">{{ $u->product?->name }} · {{ $u->created_at->translatedFormat('l, d F Y · H:i') }} WIB</span>
         <span class="tnum ml-auto text-sm text-amber-500">{{ str_repeat('★', $u->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $u->rating) }}</span></span>
     </div>
     <div class="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
@@ -21,7 +21,7 @@
         <span class="rounded-full bg-lp-deep px-2.5 py-1 text-white">Dilaporkan, menunggu tinjau</span>
         @endif
         @if ($u->usulan_balasan)
-        <span class="rounded-full bg-lp-green/25 px-2.5 py-1 text-lp-positif">Usulan agen menunggu persetujuan</span>
+        <span class="rounded-full bg-lp-green/25 px-2.5 py-1 text-lp-positif">Usulan Nara menunggu persetujuan</span>
         @endif
         <span class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-500">Membantu {{ $u->helpfuls_count ?? 0 }}</span>
     </div>
@@ -61,7 +61,7 @@
     @if ($u->usulan_balasan)
     <form method="POST" action="/ulasan/{{ $u->id }}/usulan/setujui" class="mt-3 rounded-xl border border-lp-deep/40 p-3">
         @csrf
-        <p class="text-xs font-bold text-lp-deep">Usulan balasan agen, belum terkirim</p>
+        <p class="text-xs font-bold text-lp-deep">Usulan balasan Nara, belum terkirim</p>
         <p class="mt-0.5 text-xs text-slate-500">Edit isinya bila perlu, lalu setujui. Tanpa persetujuanmu usulan ini tidak tampil ke pembeli.</p>
         <textarea name="balasan" rows="3" maxlength="500" class="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">{{ $u->usulan_balasan }}</textarea>
         <div class="mt-2 flex flex-wrap gap-2">
@@ -70,7 +70,7 @@
     </form>
     <form method="POST" action="/ulasan/{{ $u->id }}/usulan/tolak" class="mt-2">
         @csrf
-        <button class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Tolak usulan agen</button>
+        <button class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Tolak usulan Nara</button>
     </form>
     @endif
 
@@ -93,7 +93,7 @@
         @if (! $u->usulan_balasan)
         <form method="POST" action="/ulasan/{{ $u->id }}/usulan" class="inline">
             @csrf
-            <button class="btn-press rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Minta usulan agen</button>
+            <button class="btn-press rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Minta usulan Nara</button>
         </form>
         @endif
         @if ($u->disembunyikan_pada)
@@ -137,7 +137,7 @@
         @if ($u->audits->count() > 0)
         <ul class="mt-3 space-y-1 text-xs text-slate-500">
             @foreach ($u->audits as $jejak)
-            <li>{{ $jejak->created_at->translatedFormat('d M Y H:i') }} · {{ $jejak->aksi }}@if ($jejak->catatan) · {{ $jejak->catatan }}@endif @if ($jejak->aktor) · oleh {{ $jejak->aktor }}@endif</li>
+            <li>{{ $jejak->created_at->translatedFormat('d M Y H:i') }} · {{ \App\Support\JejakAgen::labelJurnal($jejak->aksi) }}@if ($jejak->catatan) · {{ \App\Support\JejakAgen::redaksi($jejak->catatan) }}@endif @if ($jejak->aktor) · oleh {{ $jejak->aktor }}@endif</li>
             @endforeach
         </ul>
         @endif

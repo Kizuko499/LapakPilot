@@ -1,9 +1,10 @@
 @extends('layouts.shop')
 @section('content')
 {{-- Kepala chat toko pola marketplace --}}
+<div class="mb-3">@include('partials.tombol-kembali', ['href' => '/toko/' . $store->slug, 'label' => $store->name])</div>
 <div class="flex items-center gap-3">
     <a href="/toko/{{ $store->slug }}" class="flex min-w-0 flex-1 items-center gap-3">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar font-display text-base font-bold text-lp-sky">{{ substr($store->name, 0, 1) }}</span>
+        @include('partials.avatar-toko', ['toko' => $store, 'class' => 'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar font-display text-base font-bold text-lp-sky'])
         <span class="min-w-0 leading-tight">
             <span class="font-display block truncate text-sm font-semibold text-lp-ink">{{ $store->name }}</span>
             @if ($conversation->status === 'waiting_human')
@@ -54,6 +55,14 @@
         <span class="flex gap-1" aria-hidden="true"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-lp-sky"></span><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-lp-primary"></span><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-lp-deep"></span></span>
         Agen sedang mengetik...
     </div>
+    @if ($conversation->channel !== 'penjual' && (auth()->user()?->pemilikToko($conversation->store_id) ?? false))
+        <div class="mb-2 rounded-2xl bg-lp-sky/20 px-3.5 py-3 text-sm font-semibold text-lp-deep">
+            Ini toko kamu sendiri. Nego pembeli tidak bisa dilanjutkan dari akun pemilik.
+            @if ($conversation->product)
+                <a href="/katalog/{{ $conversation->product->id }}/ubah" class="mt-1 block text-xs font-bold underline">Edit produk</a>
+            @endif
+        </div>
+    @else
     @if (! empty($deal))
         @if ($deal->status === 'waiting_approval')
             <div class="mb-2 flex items-center gap-2 rounded-2xl bg-lp-sky/20 px-3.5 py-2.5 text-xs font-semibold text-lp-deep">
@@ -108,6 +117,7 @@
         <input id="pesan-chat" name="body" required autocomplete="off" enterkeyhint="send" placeholder="{{ $conversation->product && $conversation->product->negotiable ? 'Nominal tawaran, contoh 150.000' : 'Tulis pesan untuk toko ini' }}" class="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm text-slate-800 outline-none placeholder:text-slate-400">
         <button type="submit" class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
     </form>
+    @endif
 </div>
 <script>
 (function () {

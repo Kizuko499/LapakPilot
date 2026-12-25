@@ -163,7 +163,8 @@
         @foreach ($chatAktif as $c)
             <div class="flex items-center gap-1 rounded-xl border border-slate-100 px-3 py-2.5 hover:border-lp-sky">
                 <a href="/toko/chat/{{ $c->id }}" class="flex min-w-0 flex-1 items-center justify-between gap-2">
-                    <span class="min-w-0">
+                    @include('partials.avatar-toko', ['toko' => $c->store, 'class' => 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar text-sm font-bold text-lp-sky'])
+                    <span class="min-w-0 flex-1">
                         <span class="block truncate font-medium">{{ $c->product->name ?? 'Chat toko' }}</span>
                         <span class="block text-xs text-slate-400">{{ $c->store->name }} · {{ $c->store->city }} · {{ $c->created_at->translatedFormat('d M Y H:i') }}</span>
                     </span>

@@ -1,7 +1,7 @@
 @extends('layouts.shop')
 @section('content')
 <div class="mx-auto max-w-2xl">
-@include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
+@include('partials.tombol-kembali', ['href' => ($user?->penjual() ? '/konsol' : ($user?->akunPenjual() ? '/buka-toko' : '/toko/pengaturan')), 'label' => ($user?->penjual() ? 'Konsol' : ($user?->akunPenjual() ? 'Buka toko' : 'Pengaturan'))])
 <p class="font-display mt-3 text-xl font-semibold text-lp-ink">Profil</p>
 @auth
 <div class="mt-4">
@@ -18,7 +18,7 @@
         <div class="min-w-0">
             <p class="font-display truncate text-lg font-semibold text-lp-ink">{{ $user->name }}</p>
             <p class="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
-                <span class="rounded-full bg-lp-sky/20 px-2.5 py-0.5 text-xs font-semibold text-lp-deep">{{ $user->penjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</span>
+                <span class="rounded-full bg-lp-sky/20 px-2.5 py-0.5 text-xs font-semibold text-lp-deep">{{ $user->akunPenjual() ? 'Penjual' : 'Pembeli' }} di LapakPilot</span>
                 <span class="truncate">{{ $user->email }}</span>
             </p>
             <button type="button" id="tombol-ganti-foto" class="btn-press mt-2.5 rounded-full bg-lp-sky/15 px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Ganti foto profil</button>
@@ -98,9 +98,102 @@
     })();
     </script>
 
-    <div class="mt-4">@include('partials.lencana-level')</div>
-    <div class="mt-4">@include('partials.statistik-akun')</div>
+    @if ($akunPenjual)
+        @if ($tokoNara && $statistikToko)
+            <div class="mt-4">@include('partials.ringkasan-toko-profil')</div>
+        @else
+            <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
+                <p class="font-display text-base font-semibold text-lp-ink">Ringkasan toko</p>
+                <p class="mt-1 text-[13px] leading-relaxed text-slate-500">Akunmu penjual, tetapi toko belum dibuka. Ringkasan pesanan, omzet, ulasan, dan produk tampil sesudah toko dibuat.</p>
+                <a href="/buka-toko" class="btn-press mt-4 inline-flex rounded-2xl bg-lp-primary px-5 py-3 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Buka toko</a>
+            </div>
+        @endif
+    @else
+        <div class="mt-4">@include('partials.lencana-level')</div>
+        <div class="mt-4">@include('partials.statistik-akun')</div>
+    @endif
+    @if ($user->penjual())
+        <section class="nara-profil-tautan" aria-labelledby="judul-tautan-nara">
+            <div>
+                <p>Pengaturan Nara terpadu</p>
+                <h2 id="judul-tautan-nara" class="font-display">Batasan Nara ada di tab Pengaturan Nara</h2>
+                <span>Status sekarang {{ \App\Support\BatasanNara::status($batasanNara) }}. Preset, saklar kemampuan, jam, nominal, persetujuan, dan pagar harga ada di tab Pengaturan Nara. Audit Margin dan Pemasok tab tersendiri.</span>
+            </div>
+            <a href="/pengaturan-nara?tab=lanjutan">Buka Pengaturan Nara</a>
+        </section>
+    @elseif (! $akunPenjual)
+        @include('partials.batasan-nara-profil')
+    @endif
 
+    @if ($akunPenjual)
+        @if ($tokoNara)
+            {{-- Info toko penjual. Tidak ada alamat checkout pembeli di sini. --}}
+            <form method="POST" action="/profil-toko" class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
+                @csrf
+                <p class="font-display text-base font-semibold text-lp-ink">Info toko</p>
+                <p class="mt-0.5 text-[13px] text-slate-500">Kontak, kota, dan alamat toko untuk pengelolaan tokomu.</p>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    <label class="block">
+                        <span class="text-[13px] font-medium text-slate-600">Nama toko</span>
+                        <input name="name" required maxlength="120" value="{{ old('name', $tokoNara->name) }}" autocomplete="organization"
+                            class="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">
+                    </label>
+                    <label class="block">
+                        <span class="text-[13px] font-medium text-slate-600">Kontak toko</span>
+                        <input name="contact_phone" maxlength="30" value="{{ old('contact_phone', $tokoNara->contact_phone) }}" placeholder="0812xxxxxxx" inputmode="tel" autocomplete="tel"
+                            class="tnum mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">
+                    </label>
+                    <label class="block sm:col-span-2">
+                        <span class="text-[13px] font-medium text-slate-600">Kota toko</span>
+                        <input name="city" required maxlength="80" value="{{ old('city', $tokoNara->city) }}" placeholder="Misalnya: Semarang" autocomplete="address-level2"
+                            class="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">
+                    </label>
+                    <label class="block sm:col-span-2">
+                        <span class="text-[13px] font-medium text-slate-600">Alamat toko</span>
+                        <textarea name="address" rows="2" maxlength="300" placeholder="Jalan, nomor, RT/RW, kelurahan, kecamatan" autocomplete="street-address"
+                            class="mt-1.5 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">{{ old('address', $tokoNara->address) }}</textarea>
+                    </label>
+                </div>
+                <button class="btn-press mt-5 w-full rounded-2xl bg-lp-primary px-4 py-3.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep sm:w-auto sm:px-8">Simpan Info Toko</button>
+            </form>
+
+            {{-- QRIS manual toko: gambar privat, bukti bayar diverifikasi penjual. --}}
+            <form method="POST" action="/profil-toko/qris" enctype="multipart/form-data" class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
+                @csrf
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <p class="font-display text-base font-semibold text-lp-ink">QRIS manual toko</p>
+                        <p class="mt-0.5 max-w-xl text-[13px] leading-relaxed text-slate-500">Unggah gambar QRIS tokomu. Pembeli memindai QR ini, membayar nominal persis termasuk kode unik dari server, lalu mengunggah bukti bayar yang kamu terima atau tolak di detail pesanan. Tanpa payment gateway dan tanpa biaya gateway.</p>
+                    </div>
+                    <span class="rounded-full px-2.5 py-1 text-[11px] font-bold {{ \App\Support\PembayaranQris::qrisSiap($tokoNara) ? 'bg-lp-green/25 text-lp-deep' : 'bg-lp-sky/20 text-lp-deep' }}">{{ \App\Support\PembayaranQris::qrisSiap($tokoNara) ? 'QRIS aktif' : 'QRIS belum aktif' }}</span>
+                </div>
+                <div class="mt-4 grid gap-4 sm:grid-cols-[160px_1fr] sm:items-start">
+                    @if ($tokoNara->qris_image_path)
+                        <img src="/profil-toko/qris/gambar" alt="QRIS {{ $tokoNara->name }}" class="mx-auto w-36 rounded-2xl border border-slate-200 bg-white p-2 sm:mx-0">
+                    @else
+                        <div class="mx-auto flex h-36 w-36 items-center justify-center rounded-2xl border border-dashed border-lp-sky bg-lp-bg px-3 text-center text-xs font-semibold text-lp-deep sm:mx-0">Belum ada gambar QRIS</div>
+                    @endif
+                    <div class="space-y-4">
+                        <label class="block">
+                            <span class="text-[13px] font-medium text-slate-600">Nama penerima QRIS</span>
+                            <input name="qris_receiver_name" maxlength="120" value="{{ old('qris_receiver_name', $tokoNara->qris_receiver_name) }}" placeholder="Persis seperti nama yang muncul saat QR dipindai"
+                                class="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium outline-none transition focus:border-lp-primary focus:bg-white focus:ring-4 focus:ring-lp-sky/25">
+                        </label>
+                        <label class="block">
+                            <span class="text-[13px] font-medium text-slate-600">Gambar QRIS toko <span class="font-normal text-slate-400">(JPG, PNG, WebP, maks 3 MB)</span></span>
+                            <input type="file" name="gambar" accept="image/jpeg,image/png,image/webp" class="mt-1.5 block w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-lp-sky/30 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-lp-deep">
+                        </label>
+                        <label class="flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-700">
+                            <input type="checkbox" name="qris_enabled" value="1" @checked(old('qris_enabled', $tokoNara->qris_enabled)) class="h-4 w-4 accent-lp-primary">
+                            Aktifkan QRIS manual di checkout pembeli
+                        </label>
+                        @error('gambar')<p class="text-sm font-medium text-lp-deep">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+                <button class="btn-press mt-5 w-full rounded-2xl bg-lp-primary px-4 py-3.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep sm:w-auto sm:px-8">Simpan QRIS Toko</button>
+            </form>
+        @endif
+    @else
     {{-- Info profil, label di atas field --}}
     <form method="POST" action="/toko/akun/profil" class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
         @csrf
@@ -133,6 +226,8 @@
 
     <div class="mt-4">@include('partials.alamat-tersimpan')</div>
 
+    @endif
+
     {{-- Info pribadi --}}
     <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-100">
         <p class="font-display text-base font-semibold text-lp-ink">Info pribadi</p>
@@ -149,7 +244,7 @@
                     <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 0114 0"/></svg>
                 </span>
                 <span class="w-24 shrink-0 text-slate-500">Peran</span>
-                <span class="min-w-0 flex-1 font-medium">{{ $user->penjual() ? 'Penjual, mengelola ' . $user->store->name : 'Pembeli' }}</span>
+                <span class="min-w-0 flex-1 font-medium">{{ $user->penjual() ? 'Penjual, mengelola ' . $tokoNara->name : ($user->akunPenjual() ? 'Penjual, toko belum dibuka' : 'Pembeli') }}</span>
             </div>
             <div class="flex items-center gap-3 py-3">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep">
@@ -159,10 +254,29 @@
                 <span class="tnum min-w-0 flex-1 font-medium">{{ $user->created_at->translatedFormat('d M Y') }}</span>
             </div>
         </div>
-        <p class="mt-2 flex items-start gap-2 rounded-2xl bg-lp-sky/10 px-4 py-3 text-xs leading-relaxed text-slate-500">
-            <svg class="mt-0.5 h-4 w-4 shrink-0 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8h.01M11 12h1v4h1m-1-9a9 9 0 100 18 9 9 0 000-18z"/></svg>
-            Kota dan alamatmu terisi otomatis saat checkout, ongkir terdeteksi dari kotamu.
-        </p>
+        @if ($akunPenjual && $tokoNara)
+            <div class="mt-3 divide-y divide-slate-100 text-sm">
+                <div class="flex items-center gap-3 py-3">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep">
+                        <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M5 4h4l2 5-2.5 1.5a12 12 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg>
+                    </span>
+                    <span class="w-24 shrink-0 text-slate-500">Kontak toko</span>
+                    <span class="tnum min-w-0 flex-1 break-words font-medium">{{ $tokoNara->contact_phone ?: 'Belum diisi' }}</span>
+                </div>
+                <div class="flex items-center gap-3 py-3">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep">
+                        <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-5.5 7-11a7 7 0 10-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                    </span>
+                    <span class="w-24 shrink-0 text-slate-500">Alamat toko</span>
+                    <span class="min-w-0 flex-1 break-words font-medium">{{ collect([$tokoNara->address, $tokoNara->city])->filter()->implode(', ') ?: 'Belum diisi' }}</span>
+                </div>
+            </div>
+        @elseif (! $akunPenjual)
+            <p class="mt-2 flex items-start gap-2 rounded-2xl bg-lp-sky/10 px-4 py-3 text-xs leading-relaxed text-slate-500">
+                <svg class="mt-0.5 h-4 w-4 shrink-0 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8h.01M11 12h1v4h1m-1-9a9 9 0 100 18 9 9 0 000-18z"/></svg>
+                Kota dan alamatmu terisi otomatis saat checkout, ongkir terdeteksi dari kotamu.
+            </p>
+        @endif
     </div>
     <div class="h-20 md:h-4"></div>
 </div>

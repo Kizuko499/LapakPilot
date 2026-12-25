@@ -17,7 +17,7 @@
                     <span class="block font-display text-sm font-semibold text-lp-ink">{{ $judul }}</span>
                     <span class="mt-0.5 block text-xs text-slate-500">{{ $ket }}</span>
                 </span>
-                <span aria-hidden="true" class="shrink-0 text-slate-300">›</span>
+                <span aria-hidden="true" class="shrink-0 text-slate-300">@include('partials.ikon-dropdown', ['nama' => 'kanan', 'kelas' => 'ikon-chevron-tautan'])</span>
             </a>
         @endforeach
     </div>

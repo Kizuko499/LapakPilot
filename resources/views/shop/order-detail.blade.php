@@ -1,6 +1,6 @@
 @extends('layouts.shop')
 @section('content')
-@include('partials.tombol-kembali', ['href' => '/toko/pesanan', 'label' => 'Detail pesanan'])
+@include('partials.tombol-kembali', ['href' => '/toko/pesanan', 'label' => 'Pesanan Saya'])
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5 md:p-6">
     <div class="flex items-center justify-between gap-3">
         <p class="font-display text-lg font-bold text-lp-ink">{{ \App\Support\StatusPesanan::labelPesanan($o) }}</p>
@@ -16,7 +16,12 @@
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5">
     <div class="flex items-center justify-between gap-3">
         <p class="font-display font-bold text-lp-ink">Detail produk</p>
-        @if ($o->store)<a href="/toko/{{ $o->store->slug }}" class="text-sm font-semibold text-lp-deep">{{ $o->store->name }}</a>@endif
+        @if ($o->store)
+            <a href="/toko/{{ $o->store->slug }}" class="flex min-w-0 items-center gap-2 text-sm font-semibold text-lp-deep">
+                @include('partials.avatar-toko', ['toko' => $o->store, 'class' => 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-lp-sidebar text-xs font-bold text-lp-sky'])
+                <span class="truncate">{{ $o->store->name }}</span>
+            </a>
+        @endif
     </div>
     <div class="mt-3 flex items-center gap-4">
         @if ($o->product && $o->product->image && \App\Support\MediaProduk::tampil($o->product->image))
@@ -52,9 +57,11 @@
     <div class="mt-2 divide-y divide-slate-100 text-sm">
         @if ($o->product)<a href="/toko/produk/{{ $o->product->id }}" class="flex items-center justify-between py-3 font-medium text-slate-700">Lihat halaman produk <span class="text-slate-400">›</span></a>@endif
         <a href="/toko/asisten" class="flex items-center justify-between py-3 font-medium text-slate-700">Tanya Asisten Belanja <span class="text-slate-400">›</span></a>
+        @if (! (auth()->user()?->pemilikToko($o->store_id) ?? false))
         <form method="POST" action="/toko/pesanan/{{ $o->id }}/chat-penjual">@csrf
             <button class="flex w-full items-center justify-between py-3 text-left font-medium text-slate-700">Chat penjual untuk komplain <span class="text-slate-400">›</span></button></form>
         <p class="pb-3 text-[11px] text-slate-400">Chat penjual langsung ke pemilik toko, terpisah dari chat agen nego.</p>
+        @endif
         <a href="/toko/pesanan/{{ $o->id }}/invoice" class="flex items-center justify-between py-3 font-medium text-slate-700">Unduh invoice PDF <span class="text-slate-400">›</span></a>
         <a href="/cara-pakai" class="flex items-center justify-between py-3 font-medium text-slate-700">Cara pakai LapakPilot <span class="text-slate-400">›</span></a>
     </div>
@@ -67,11 +74,25 @@
         @if (($o->diskon_kupon ?? 0) > 0)
         <div class="flex justify-between gap-4"><dt class="text-slate-500">Diskon kupon {{ $o->kupon_kode }}</dt><dd class="tnum font-medium text-lp-deep">minus Rp{{ number_format($o->diskon_kupon, 0, ',', '.') }}</dd></div>
         @endif
-        <div class="flex justify-between gap-4"><dt class="text-slate-500">Total ongkos kirim</dt><dd class="tnum font-medium text-slate-800">Dihitung saat checkout</dd></div>
-        <div class="flex justify-between gap-4 border-t border-slate-100 pt-3 text-base"><dt class="font-bold text-lp-ink">Total belanja</dt><dd class="tnum font-display font-bold text-lp-ink">Rp{{ number_format($o->final_price, 0, ',', '.') }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Total ongkos kirim</dt><dd class="tnum font-medium text-slate-800">{{ ($o->shipping_fee ?? 0) > 0 || $o->payment_total !== null ? 'Rp' . number_format($o->shipping_fee ?? 0, 0, ',', '.') : 'Dihitung saat checkout' }}</dd></div>
+        @if ($o->payment_unique_code)
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Kode unik QRIS</dt><dd class="tnum font-medium text-slate-800">{{ $o->payment_unique_code }}</dd></div>
+        @endif
     </dl>
-    <p class="mt-2 text-xs text-slate-400">Pembayaran di LapakPilot saat ini simulasi demo, belum ada transaksi uang sungguhan.</p>
+    @include('partials.rincian-ongkir')
+    <dl class="mt-3 space-y-2 text-sm">
+        <div class="flex justify-between gap-4 border-t border-slate-100 pt-3 text-base"><dt class="font-bold text-lp-ink">Total belanja</dt><dd class="tnum font-display font-bold text-lp-ink">Rp{{ number_format(\App\Support\PembayaranQris::totalBayar($o), 0, ',', '.') }}</dd></div>
+    </dl>
+    @if ($o->payment_method === 'qris_manual')
+        <p class="mt-2 text-xs text-slate-400">QRIS manual toko: uang masuk langsung ke QRIS penjual dan bukti bayar diverifikasi penjual, tanpa payment gateway.</p>
+    @elseif ($o->payment_method === 'cod')
+        <p class="mt-2 text-xs text-slate-400">Bayar di tempat saat barang tiba.</p>
+    @else
+        <p class="mt-2 text-xs text-slate-400">Pembayaran metode ini masih simulasi demo, belum ada transaksi uang sungguhan.</p>
+    @endif
 </div>
+
+@include('shop._pembayaran-pengiriman')
 
 
 @if (session('sukses'))<p class="mt-4 rounded-2xl bg-lp-positif/10 px-4 py-3 text-sm font-semibold text-lp-positif">{{ session('sukses') }}</p>@endif
@@ -87,7 +108,7 @@
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5">
     <div class="flex flex-wrap items-start justify-between gap-2">
         <p class="font-display font-bold text-lp-ink">Lacak pengiriman</p>
-        <span class="rounded-full bg-lp-sky/20 px-2.5 py-1 text-[11px] font-bold text-lp-deep">Simulasi demo</span>
+        <span class="rounded-full bg-lp-sky/20 px-2.5 py-1 text-[11px] font-bold text-lp-deep">Perkiraan, bukan data kurir</span>
     </div>
     <p class="mt-1 text-xs leading-relaxed text-slate-500">{{ $lacak['label'] }}</p>
     <p class="tnum mt-2 text-sm font-semibold text-lp-deep">Estimasi tiba {{ $lacak['etaAwal']->translatedFormat('d M Y') }} sampai {{ $lacak['etaAkhir']->translatedFormat('d M Y') }}</p>
@@ -128,13 +149,11 @@
     @if ($ulasanSaya->fotoUrl())<img src="{{ $ulasanSaya->fotoUrl() }}" alt="Foto ulasanmu" class="mt-2.5 aspect-square w-28 rounded-xl border border-slate-200 object-cover">@endif
     <p class="mt-2 text-[11px] text-slate-400">Ulasan hanya bisa dikirim satu kali untuk pesanan yang sudah Selesai.</p>
 </div>
-@elseif ($o->status === 'done' && $o->product)
+@elseif ($o->status === 'done' && $o->product && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
 <div class="mt-4 rounded-3xl border border-slate-200 bg-white p-5">
     <p class="font-display font-bold text-lp-ink">Beri ulasan</p>
     <form method="POST" action="/toko/pesanan/{{ $o->id }}/ulasan" enctype="multipart/form-data" class="mt-3 space-y-3">@csrf
-        <select name="rating" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
-            @for ($i = 5; $i >= 1; $i--)<option value="{{ $i }}">{{ $i }} bintang</option>@endfor
-        </select>
+        @include('partials.rating-bintang', ['nama' => 'rating', 'awalan' => 'rating-ulasan', 'terpilih' => 5, 'legenda' => 'Rating produk'])
         <textarea name="body" required maxlength="500" rows="3" placeholder="Bagaimana produknya?" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></textarea>
         <label class="block text-sm font-semibold text-lp-ink">Foto ulasan <span class="font-normal text-slate-400">(opsional, maks 2 MB)</span>
             <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" capture="environment" data-foto-ulasan class="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-lp-sky/30 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-lp-deep">
@@ -168,22 +187,22 @@
 @endif
 
 <div class="sticky bottom-16 z-10 mt-6 flex gap-3 md:bottom-4">
-    @if ($o->product)
+    @if ($o->product && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
         <form method="POST" action="/toko/chat" class="flex-1">@csrf
             <input type="hidden" name="buyer_name" value="{{ auth()->user()->name }}">
             <input type="hidden" name="product_id" value="{{ $o->product->id }}">
-            <button class="btn-press w-full rounded-2xl border border-lp-primary bg-white py-3.5 font-semibold text-lp-deep">Chat Agen</button>
+            <button class="btn-press w-full rounded-2xl border border-lp-primary bg-white py-3.5 font-semibold text-lp-deep">Chat Nara</button>
         </form>
     @endif
-    @if ($o->status === 'created' && ! $o->deal_checkout_at)
+    @if ($o->status === 'created' && ! $o->deal_checkout_at && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
         <a href="/toko/pesanan/{{ $o->id }}/checkout" class="btn-press flex-1 rounded-2xl bg-lp-primary py-3.5 text-center font-semibold text-white">Bayar Sekarang</a>
-    @elseif (in_array($o->status, ['done', 'cancelled'], true) && $o->product && $o->product->stock > 0)
+    @elseif (in_array($o->status, ['done', 'cancelled'], true) && $o->product && $o->product->stock > 0 && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
         <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" data-keranjang class="flex-1">@csrf
             <button class="btn-press w-full rounded-2xl bg-lp-primary py-3.5 font-semibold text-white">Beli lagi</button>
         </form>
     @endif
 </div>
-@if ($o->status === 'created')
+@if ($o->status === 'created' && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
     <form method="POST" action="/toko/pesanan/{{ $o->id }}/batal" class="mt-3" onsubmit="return confirm('Batalkan pesanan ini? Stok akan dikembalikan.')">@csrf
         <button class="btn-press w-full rounded-2xl border border-slate-300 bg-white py-3 font-semibold text-slate-600">Batalkan pesanan</button>
     </form>

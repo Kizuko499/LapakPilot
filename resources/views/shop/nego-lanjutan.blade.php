@@ -12,7 +12,8 @@
     @forelse ($pengajuan as $n)
         <div class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
+                @include('partials.avatar-toko', ['toko' => $n->store, 'class' => 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar text-base font-bold text-lp-sky'])
+                <div class="min-w-0 flex-1">
                     <p class="font-semibold text-slate-800">{{ $n->product->name ?? 'Produk' }}</p>
                     <p class="mt-0.5 text-xs text-slate-500">{{ $n->store->name ?? 'Toko' }} · harga terakhir <b class="tnum text-lp-deep">Rp{{ number_format($n->harga_terakhir, 0, ',', '.') }}</b></p>
                 </div>
@@ -45,6 +46,7 @@
     <div class="mt-3 space-y-3">
     @forelse ($kandidat as $k)
         <div class="flex flex-wrap items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+            @include('partials.avatar-toko', ['toko' => $k['conv']->store, 'class' => 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar text-base font-bold text-lp-sky'])
             <div class="min-w-0 flex-1">
                 <p class="font-semibold text-slate-800">{{ $k['conv']->product->name }}</p>
                 <p class="mt-0.5 text-xs text-slate-500">{{ $k['conv']->store->name }} · harga terakhir <b class="tnum text-lp-deep">Rp{{ number_format($k['harga'], 0, ',', '.') }}</b></p>

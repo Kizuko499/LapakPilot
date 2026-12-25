@@ -3,7 +3,7 @@
 @php
     $kategoriIkon = [
         ['semua', 'Semua', 'kategori', 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
-        ['nego', 'Bisa Nego', 'nego', 'M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z'],
+        ['nego', (auth()->user()?->akunPenjual() ?? false) ? 'Produk nego' : 'Bisa Nego', 'nego', 'M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z'],
         ['pas', 'Harga Pas', 'nego', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z'],
         ['menipis', 'Stok Menipis', 'keamanan', 'M12 3L2 20h20L12 3zM12 10v4M12 17.5h.01'],
         ['laris', 'Terlaris', 'asisten', 'M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z'],
@@ -288,11 +288,7 @@ berkasFoto.addEventListener('change',function(e){
 });
 })();
 </script>
-<div class="mt-2.5 flex items-center gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden">
-    @include('partials.kategori-menu', ['sheet' => true])
-    <a href="/semua-toko" class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6'])Semua Toko</a>
-    <a href="/?kategori=nego#katalog" class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-sm whitespace-nowrap shadow-sm transition {{ $kategori === 'nego' ? 'border-lp-primary bg-lp-sky/15 font-semibold text-lp-deep' : 'border-slate-200 bg-white font-medium text-slate-600 hover:border-lp-sky hover:text-lp-deep' }}">@include('partials.ikon-menu', ['nama' => 'nego', 'class' => 'h-6 w-6'])Bisa Nego</a>
-</div>
+@include('partials.bar-kategori', ['kelasBar' => 'lp-bar-kat-hp mt-2.5 pb-0.5'])
 <div id="saran-cari" class="absolute inset-x-0 top-full z-30 mt-2 hidden overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl shadow-slate-200/60"></div>
 <div class="mt-2 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 text-[11px] text-slate-400 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><span class="shrink-0">Populer:</span>
     @foreach (($kataPopuler ?? collect()) as $kata)<a href="/?q={{ urlencode($kata) }}" class="shrink-0 rounded-full bg-white px-2.5 py-1 font-medium text-lp-deep shadow-sm">{{ $kata }}</a>@endforeach
@@ -388,7 +384,12 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
     </div>
 </div>
 @php
-    $bannerLain = [
+    $bannerLain = (auth()->user()?->akunPenjual() ?? false) ? [
+        ['PRATINJAU PENJUAL', 'Lihat etalase seperti <span class="text-lp-sky">pembeli</span>.', 'Akun penjual hanya bisa pratinjau beranda, toko, dan produk. Kelola toko dari konsol.', '/konsol', 'Buka konsol', 'Mode pratinjau', 'Nego, follow, wishlist, keranjang, dan checkout tidak tersedia untuk akun penjual.', 'ikuti-toko'],
+        ['KATALOG', 'Kelola produk dari <span class="text-lp-sky">katalog</span>.', 'Ubah harga, stok, foto, dan pagar nego dari konsol penjual.', '/katalog', 'Buka katalog', 'Katalog penjual', 'Perubahan katalog langsung tampil di etalase pratinjau ini.', 'kupon'],
+        ['NARA', 'Tanya <span class="text-lp-sky">Nara</span> di konsol.', 'Rekap, pesanan, kupon, catatan, dan persetujuan lewat satu pintu Nara.', '/konsol', 'Buka konsol', 'Nara Agen Toko', 'Angka final selalu dari server dan pagar pemilik tetap berlaku.', 'asisten-belanja'],
+        ['PESANAN', 'Pantau pesanan toko dari <span class="text-lp-sky">konsol</span>.', 'Pesanan pembeli dikelola di menu Pesanan penjual, bukan menu pembeli.', '/pesanan', 'Lihat pesanan toko', 'Pesanan toko', 'Status dan catatan pesanan tersimpan di konsol.', 'nego-lanjutan'],
+    ] : [
         ['KUPON TOKO', 'Hemat lagi pakai <span class="text-lp-sky">kupon toko</span>.', 'Lihat kupon aktif dari toko peserta, pakai langsung saat checkout, potongannya dihitung server.', '/toko/kupon', 'Lihat kupon', 'HEMAT10', 'Potongan kupon tampil di ringkasan checkout sebelum kamu bayar.', 'kupon'],
         ['NEGO LANJUTAN', 'Deal belum jadi? <span class="text-lp-sky">Lanjut nego</span> lagi.', 'Ajukan nego lanjutan dari harga terakhir. Penjual menyetujui dulu, baru chat nego dibuka kembali.', '/toko/nego-lanjutan', 'Buka Nego Lanjutan', 'Menunggu persetujuan penjual', 'Setuju, chat nego dibuka. Tolak, kamu langsung berkabar.', 'nego-lanjutan'],
         ['IKUTI TOKO', 'Ikuti toko favoritmu, <span class="text-lp-sky">dapat kabar</span> produk baru.', 'Produk baru dari toko yang kamu ikuti muncul di Notifikasi, tanpa perlu cek satu satu.', '/semua-toko', 'Pilih toko favorit', 'Kabar produk baru', 'Muncul di Notifikasi mengikuti saklar promo kamu.', 'ikuti-toko'],
@@ -468,22 +469,9 @@ mulai();
     <span class="text-xs text-slate-400">semua dilayani agen AI</span>
     <a href="/semua-toko" class="ml-auto shrink-0 rounded-full bg-lp-sky/15 px-3 py-1.5 text-xs font-semibold text-lp-deep">Lihat semua</a>
 </div>
-<div class="mt-3 flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+<div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
     @foreach ($stores as $t)
-        <a href="/toko/{{ $t->slug }}" class="flex w-56 shrink-0 snap-start flex-col rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 kartu-tautan">
-            <span class="flex min-w-0 items-start gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-lp-sidebar font-display text-base font-bold text-lp-sky">{{ substr($t->name, 0, 1) }}</span>
-                <span class="min-w-0 flex-1">
-                    <span class="block break-words text-sm font-semibold leading-snug text-lp-ink">{{ $t->name }}</span>
-                    <span class="mt-1 block break-words text-[12px] leading-snug text-slate-500">{{ $t->category }} · {{ $t->city }}</span>
-                </span>
-            </span>
-            <span class="tnum mt-3.5 flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-600">
-                @if ($t->rating ?? null)<span class="rounded-full bg-slate-50 px-2.5 py-1">★ {{ number_format($t->rating, 1, ',', '.') }}</span>@endif
-                <span class="rounded-full bg-slate-50 px-2.5 py-1">{{ $t->jumlah_produk ?? 0 }} produk</span>
-            </span>
-            <span class="mt-3.5 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-[11px] font-medium text-slate-500"><span class="h-2 w-2 shrink-0 rounded-full bg-lp-green"></span>Agen aktif</span>
-        </a>
+        @include('partials.kartu-toko', ['t' => $t, 'diikuti' => $diikuti ?? []])
     @endforeach
 </div>
 {{-- Baris ikon kategori: di posisi atas tampil besar berikon, toolbar pill ringkas hanya saat scroll menempel di bawah header --}}
@@ -523,9 +511,9 @@ html.gelap .bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rg
 <div id="penanda-saringan" aria-hidden="true"></div>
 <div id="bar-saringan" class="bar-saringan sticky top-[57px] z-10 mt-4 flex justify-around gap-1 rounded-3xl border border-slate-200/80 bg-white px-2 py-2.5 shadow-sm shadow-slate-100 md:top-[68px]">
     <span class="pill-ringkas">@include('partials.kategori-menu', ['sheet' => true])</span>
-    <span class="pill-ringkas"><a href="/semua-toko" class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6'])Semua Toko</a></span>
+    <span class="pill-ringkas"><a href="/semua-toko" class="lp-chip-kat">@include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-6 w-6']){{ (auth()->user()?->akunPenjual() ?? false) ? 'Pratinjau toko' : 'Semua Toko' }}</a></span>
     @foreach ($kategoriIkon as [$kunci, $label, $ikon, $path])
-        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}{{ ($urut ?? 'terlaris') !== 'terlaris' ? '&urut=' . $urut : '' }}#katalog" class="group flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 text-center sm:max-w-36 {{ $kategori === $kunci ? 'saringan-aktif bg-lp-sky/15' : '' }}">
+        <a href="/?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}{{ ($urut ?? 'terlaris') !== 'terlaris' ? '&urut=' . $urut : '' }}#katalog" @if ($kategori === $kunci) aria-current="page" @endif class="group flex min-w-0 flex-1 flex-col items-center rounded-2xl px-0.5 py-1.5 text-center sm:max-w-36 {{ $kategori === $kunci ? 'saringan-aktif bg-lp-sky/15' : '' }}">
             <span class="ikon-saringan relative flex h-10 w-10 items-center justify-center">
                 @include('partials.ikon-menu', ['nama' => $ikon, 'class' => 'h-10 w-10 ' . ($kategori === $kunci ? 'ring-2 ring-lp-primary' : 'opacity-80')])
             </span>
@@ -565,7 +553,7 @@ addEventListener('resize',function(){if(!ringkas)tinggiBesar=bar.offsetHeight;el
             </div>
             <div class="mt-3 flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-5 lg:overflow-visible xl:grid-cols-6">
                 @foreach ($daftarGrup as $p)
-                    <div class="w-40 shrink-0 lg:w-auto">@include('partials.kartu-produk', ['p' => $p, 'tampilToko' => true])</div>
+                    <div class="h-full w-40 shrink-0 lg:w-auto">@include('partials.kartu-produk', ['p' => $p, 'tampilToko' => true])</div>
                 @endforeach
             </div>
         @endif
