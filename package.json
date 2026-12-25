@@ -4,7 +4,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "whatsapp:taut": "node worker/whatsapp-taut.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",
@@ -20,6 +21,8 @@
         "@fontsource-variable/jetbrains-mono": "^5.3.1",
         "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
         "@fontsource-variable/sora": "^5.3.1",
-        "@fontsource/poppins": "^5.3.1"
+        "@fontsource/poppins": "^5.3.1",
+        "@whiskeysockets/baileys": "7.3.1",
+        "qrcode": "1.5.4"
     }
 }

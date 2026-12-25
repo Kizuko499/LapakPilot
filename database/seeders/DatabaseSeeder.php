@@ -11,13 +11,32 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 class DatabaseSeeder extends Seeder {
     public function run(): void {
+        // Idempoten: seed ulang tidak menggandakan toko, produk, pesanan, atau akun demo.
+        $sudah = Store::where('slug', 'kickshub-semarang')->first();
+        if ($sudah) {
+            Guardrail::firstOrCreate(['store_id' => $sudah->id], [
+                'max_discount_percent' => 20, 'auto_order_limit' => 500000,
+                'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false,
+                'platform_fee_percent' => 6, 'min_margin_percent' => 15,
+            ]);
+            User::firstOrCreate(['email' => 'pemilik@berkahsneakers.id'], [
+                'name' => 'Pemilik KicksHub', 'password' => 'password', 'store_id' => $sudah->id,
+                'role' => 'seller', 'phone' => '081200001111', 'city' => 'Semarang',
+                'address' => 'Jl. Pandanaran No. 10, Semarang',
+            ]);
+            User::firstOrCreate(['email' => 'pembeli@contoh.id'], [
+                'name' => 'Rani', 'password' => 'password', 'role' => 'buyer',
+                'phone' => '081234567890', 'city' => 'Semarang', 'address' => 'Jl. Kenanga No. 8, Semarang',
+            ]);
+            return;
+        }
         $store = Store::create([
             'name' => 'KicksHub Semarang', 'slug' => 'kickshub-semarang', 'city' => 'Semarang',
             'category' => 'Olahraga', 'description' => 'Toko sepatu lari, court, dan kasual. Semua harga bisa dinego ke Agen AI sampai batas harga terendahnya.',
-            'tone' => 'ramah', 'agent_open_time' => '07:00:00', 'agent_close_time' => '23:00:00',
+            'tone' => 'ramah', 'agent_open_time' => '00:00:00', 'agent_close_time' => '00:00:00',
         ]);
         Guardrail::create([
-            'store_id' => $store->id, 'max_discount_percent' => 20, 'auto_order_limit' => 500000,
+            'store_id' => $store->id, 'nara_limits' => \App\Support\BatasanNara::bawaan($store), 'max_discount_percent' => 20, 'auto_order_limit' => 500000,
             'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false,
             'platform_fee_percent' => 6, 'min_margin_percent' => 15,
         ]);
@@ -156,11 +175,11 @@ class DatabaseSeeder extends Seeder {
             $s = Store::create([
                 'name' => $nama, 'slug' => $slug, 'city' => $kota, 'tone' => 'ramah',
                 'category' => $kategoriToko[$slug][0] ?? null, 'description' => $kategoriToko[$slug][1] ?? null,
-                'agent_open_time' => '07:00:00', 'agent_close_time' => '23:00:00',
+                'agent_open_time' => '00:00:00', 'agent_close_time' => '00:00:00',
                 'shipping_local_fee' => 10000, 'shipping_outside_fee' => 20000,
             ]);
             Guardrail::create([
-                'store_id' => $s->id, 'max_discount_percent' => $diskon, 'auto_order_limit' => $limit,
+                'store_id' => $s->id, 'nara_limits' => \App\Support\BatasanNara::bawaan($s), 'max_discount_percent' => $diskon, 'auto_order_limit' => $limit,
                 'allow_orders' => true, 'allow_restock_proposals' => true, 'allow_refund_approval' => false,
                 'platform_fee_percent' => 6, 'min_margin_percent' => 15,
             ]);

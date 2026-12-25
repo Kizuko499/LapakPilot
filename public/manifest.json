@@ -1,1 +1,108 @@
-{"background_color":"#F6F8FA","description":"Marketplace multi-toko dengan agen AI penjaga margin untuk UMKM.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"/favicon.svg","type":"image/svg+xml"},{"purpose":"any","sizes":"192x192","src":"/images/logo-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"/images/logo.png","type":"image/png"}],"lang":"id","name":"LapakPilot","scope":"/","short_name":"LapakPilot","start_url":"/","theme_color":"#172554"}
+{
+  "background_color": "#f7faff",
+  "categories": [
+    "business",
+    "shopping",
+    "productivity"
+  ],
+  "description": "Marketplace multi-toko dengan agen AI penjaga margin untuk UMKM.",
+  "dir": "ltr",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "192x192",
+      "src": "/icons/icon-maskable-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/icons/icon-maskable-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "/favicon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "/",
+  "lang": "id",
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
+  },
+  "name": "LapakPilot",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "LapakPilot",
+  "shortcuts": [
+    {
+      "icons": [
+        {
+          "sizes": "192x192",
+          "src": "/icons/icon-192.png"
+        }
+      ],
+      "name": "Beranda",
+      "short_name": "Beranda",
+      "url": "/"
+    },
+    {
+      "icons": [
+        {
+          "sizes": "192x192",
+          "src": "/icons/icon-192.png"
+        }
+      ],
+      "name": "Konsol Penjual",
+      "short_name": "Konsol",
+      "url": "/konsol"
+    },
+    {
+      "icons": [
+        {
+          "sizes": "192x192",
+          "src": "/icons/icon-192.png"
+        }
+      ],
+      "name": "Pesanan",
+      "short_name": "Pesanan",
+      "url": "/toko/pesanan"
+    },
+    {
+      "icons": [
+        {
+          "sizes": "192x192",
+          "src": "/icons/icon-192.png"
+        }
+      ],
+      "name": "Asisten",
+      "short_name": "Asisten",
+      "url": "/toko/asisten"
+    }
+  ],
+  "start_url": "/",
+  "theme_color": "#1e40af"
+}
