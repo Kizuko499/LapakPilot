@@ -4,7 +4,7 @@
     <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
         <div class="flex justify-center">@include('partials.logo')</div>
         <p class="font-display mt-3 text-center text-xl font-bold text-lp-ink">Masuk Penjual</p>
-        <p class="mt-1 text-center text-sm text-slate-500">Kelola katalog, Pagar Agen, dan antrean persetujuan tokomu.</p>
+        <p class="mt-1 text-center text-sm text-slate-500">Kelola katalog, Pengaturan Nara, dan antrean persetujuan tokomu.</p>
         {{-- Saklar peran: penjual aktif, pembeli polos --}}
         <div class="mt-5 flex rounded-full bg-lp-bg p-1 text-sm font-semibold">
             <a href="/toko/masuk" class="flex-1 rounded-full py-2 text-center text-slate-500 transition hover:text-lp-deep">Pembeli</a>

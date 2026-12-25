@@ -52,7 +52,7 @@
             <div class="flex justify-between gap-3"><dt class="text-slate-500">Agen AI</dt><dd class="font-bold">{{ $store->agenAktif() ? 'Aktif' : 'Di luar jam kerja' }} <span class="tnum font-medium text-slate-400">{{ $store->jamKerjaLabel() }}</span></dd></div>
         </dl>
         <div class="mt-4 grid grid-cols-2 gap-2">
-            <a href="/rekap" class="rounded-full border border-lp-primary px-3 py-2 text-center text-sm font-bold text-lp-deep hover:bg-lp-sky/15">Lihat Rekap</a>
+            <a href="/rekap-optimasi" class="rounded-full border border-lp-primary px-3 py-2 text-center text-sm font-bold text-lp-deep hover:bg-lp-sky/15">Lihat Rekap</a>
             <a href="/pesanan" class="rounded-full bg-lp-primary px-3 py-2 text-center text-sm font-bold text-white hover:bg-lp-deep">Pesanan</a>
         </div>
     </div>
