@@ -8,50 +8,76 @@
         ['olahraga', 'Olahraga', 'Olahraga', 'M12 21a9 9 0 100-18 9 9 0 000 18zM3.5 9h17M3.5 15h17M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z'],
         ['rumah-tangga', 'Rumah Tangga', 'Rumah Tangga', 'M4 11l8-7 8 7M6 9.5V21h12V9.5M10 21v-6h4v6'],
     ];
-    $jelajahi = [['nego', 'Bisa Nego'], ['pas', 'Harga Pas'], ['menipis', 'Stok Menipis'], ['laris', 'Terlaris']];
+    $penjualKat = auth()->user()?->akunPenjual() ?? false;
+    $jelajahi = [['nego', $penjualKat ? 'Produk bisa nego' : 'Bisa Nego'], ['pas', 'Harga Pas'], ['menipis', 'Stok Menipis'], ['laris', 'Terlaris']];
+    $katTerpilih = collect($kategoriMenu)->firstWhere(0, $katAktif);
+    $labelRingkasanKat = $katTerpilih ? 'Kategori: ' . $katTerpilih[1] : 'Kategori';
 @endphp
-<details class="group relative shrink-0">
-    <summary class="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium whitespace-nowrap text-slate-600 shadow-sm transition hover:border-lp-sky hover:text-lp-deep [&::-webkit-details-marker]:hidden">@include('partials.ikon-menu', ['nama' => 'kategori', 'class' => 'h-6 w-6'])Kategori <span class="text-[10px]">▾</span></summary>
+@once
+<style>.lp-chip-kat{display:flex;min-height:44px;flex:0 0 auto;align-items:center;gap:.375rem;border:1px solid #e2e8f0;border-radius:999px;background:#fff;padding:.25rem .8rem .25rem .45rem;font-size:13.5px;font-weight:550;line-height:1;white-space:nowrap;color:#475569;box-shadow:0 1px 2px rgb(23 37 84/.05);transition:border-color .18s ease,background .18s ease,color .18s ease}.lp-chip-kat:hover{border-color:#7dd3fc;color:#1e40af}.lp-chip-kat:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}.lp-chip-kat.aktif{border-color:#1d4ed8;background:#1d4ed8;color:#fff}html.gelap .lp-chip-kat{background:#182846;border-color:rgb(125 211 252/.18);color:#c7d6f2}html.gelap .lp-chip-kat.aktif{background:#1d4ed8;border-color:#7dd3fc;color:#fff}@media (prefers-reduced-motion:reduce){.lp-chip-kat{transition:none}}</style>
+@endonce
+<details data-kategori-menu class="group relative shrink-0">
+    <summary aria-haspopup="dialog" @if ($katTerpilih) aria-current="page" @endif class="lp-chip-kat cursor-pointer list-none md:h-10 md:min-h-0 [&::-webkit-details-marker]:hidden {{ $katTerpilih ? 'aktif' : '' }}">@include('partials.ikon-menu', ['nama' => 'kategori', 'class' => 'h-6 w-6']){{ $labelRingkasanKat }} @include('partials.ikon-dropdown', ['nama' => 'bawah', 'kelas' => 'ikon-chevron-kategori'])</summary>
     @if ($sheet ?? false)
-        <span data-kategori-latar class="fixed inset-0 z-[60] bg-slate-900/40 md:hidden" aria-hidden="true"></span>
+        <span data-kategori-latar class="lp-kategori-latar fixed inset-0 z-[60] bg-slate-900/40 md:hidden" aria-hidden="true"></span>
     @endif
-    <div @if ($sheet ?? false) data-kategori-panel @endif class="{{ ($sheet ?? false) ? 'fixed inset-x-0 bottom-0 z-[61] max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-[2rem] border-t border-slate-200/80 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl shadow-slate-900/20 will-change-transform md:hidden' : 'fixed inset-x-4 top-[116px] z-30 max-h-[calc(100dvh-140px)] overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xl shadow-slate-200/60 md:absolute md:inset-x-auto md:left-0 md:top-auto md:mt-2 md:max-h-none md:w-[340px]' }}">
+    <div data-kategori-panel role="dialog" aria-label="Menu kategori" class="lp-kategori-panel {{ ($sheet ?? false) ? 'lp-kategori-panel-sheet' : 'lp-kategori-panel-dropdown' }}">
         @if ($sheet ?? false)
             <div data-kategori-geser class="-mx-4 -mt-4 cursor-grab touch-none px-4 pt-4 pb-3 select-none active:cursor-grabbing md:hidden" aria-label="Geser turun untuk menutup panel kategori">
                 <span class="mx-auto mb-4 block h-1.5 w-12 rounded-full bg-slate-300" aria-hidden="true"></span>
                 <div class="flex items-center justify-between gap-3">
                     <p class="font-display text-base font-semibold text-lp-ink">Kategori</p>
-                    <button type="button" data-kategori-tutup aria-label="Tutup panel kategori" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 p-0 text-slate-600" style="display:flex;width:36px;height:36px;align-items:center;justify-content:center;padding:0;line-height:0"><svg class="block h-4 w-4" style="display:block;width:16px;height:16px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                    <button type="button" data-kategori-tutup aria-label="Tutup panel kategori" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 p-0 text-slate-600" style="display:flex;width:36px;height:36px;align-items:center;justify-content:center;padding:0;line-height:0"><svg class="lp-ikon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                 </div>
             </div>
         @endif
         <form method="GET" action="/">
-            <label class="kotak-cari flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-4 pl-1.5 transition">@include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-8 w-8'])<input name="q" value="{{ request()->query('q') }}" placeholder="Cari produk atau toko" class="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none"></label>
+            <label class="lp-kategori-cari kotak-cari flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pr-4 pl-1.5 transition">@include('partials.ikon-menu', ['nama' => 'cari', 'class' => 'h-8 w-8'])<input name="q" value="{{ request()->query('q') }}" placeholder="Cari produk atau toko" class="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none"></label>
         </form>
         <p class="mt-4 text-[11px] font-bold tracking-wide text-slate-400">KATEGORI PRODUK</p>
-        <div class="mt-2 grid grid-cols-2 gap-2">
+        <div class="lp-kategori-grid mt-2 grid grid-cols-2 gap-2">
             @foreach ($kategoriMenu as [$slug, $label, $namaKat, $path])
-                <a href="/?kategori={{ $slug }}#katalog" class="flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 {{ $katAktif === $slug ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-200/80 bg-white text-slate-700 hover:border-lp-sky hover:bg-lp-sky/10' }}">
+                <a href="/?kategori={{ $slug }}#katalog" class="lp-kategori-kartu flex min-w-0 items-center gap-2 rounded-2xl border px-2.5 py-2.5 {{ $katAktif === $slug ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-200/80 bg-white text-slate-700 hover:border-lp-sky hover:bg-lp-sky/10' }}">
                     <svg class="h-5 w-5 shrink-0 {{ $katAktif === $slug ? 'text-white' : 'text-lp-deep' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
-                    <span class="min-w-0 leading-tight"><span class="block truncate text-[13px] font-semibold">{{ $label }}</span>
+                    <span class="min-w-0 leading-tight"><span class="block truncate text-[12.5px] font-semibold">{{ $label }}</span>
                     <span class="tnum block text-[11px] {{ $katAktif === $slug ? 'text-white/80' : 'text-slate-400' }}">{{ $hitungKat[$namaKat] ?? 0 }} produk</span></span>
                 </a>
             @endforeach
         </div>
         <p class="mt-4 text-[11px] font-bold tracking-wide text-slate-400">JELAJAHI</p>
-        <div class="mt-2 grid grid-cols-2 gap-2">
+        <div class="lp-kategori-grid mt-2 grid grid-cols-2 gap-2">
             @foreach ($jelajahi as [$slug, $label])
-                <a href="/?kategori={{ $slug }}#katalog" class="rounded-full border px-3 py-2 text-center text-[13px] font-semibold {{ $katAktif === $slug ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-lp-sky hover:text-lp-deep' }}">{{ $label }}</a>
+                <a href="/?kategori={{ $slug }}#katalog" class="lp-kategori-chip min-w-0 truncate rounded-full border px-3 py-2 text-center text-[13px] font-semibold {{ $katAktif === $slug ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-lp-sky hover:text-lp-deep' }}">{{ $label }}</a>
             @endforeach
         </div>
-        <a href="/semua-toko" class="mt-4 flex items-center gap-3 rounded-2xl bg-lp-sidebar px-4 py-3 text-white">
+        <a href="/semua-toko" class="lp-kategori-semua mt-4 flex min-w-0 items-center gap-3 rounded-2xl bg-lp-sidebar px-4 py-3 text-white">
             @include('partials.ikon-menu', ['nama' => 'buka-toko', 'class' => 'h-9 w-9'])
-            <span class="flex-1 leading-tight"><span class="block text-sm font-semibold">Semua Toko</span>
-            <span class="block text-[11px] text-white/70">Cari toko, saring kategori dan kota</span></span>
-            <span>›</span>
+            <span class="flex-1 leading-tight"><span class="block text-sm font-semibold">{{ $penjualKat ? 'Pratinjau semua toko' : 'Semua Toko' }}</span>
+            <span class="block text-[11px] text-white/70">{{ $penjualKat ? 'Lihat etalase toko lain, tanpa belanja' : 'Cari toko, saring kategori dan kota' }}</span></span>
+            @include('partials.ikon-dropdown', ['nama' => 'kanan', 'kelas' => 'ikon-chevron-tautan'])
         </a>
     </div>
 </details>
+
+@unless ($sheet ?? false)
+<script>
+(function () {
+    var details = document.currentScript.previousElementSibling;
+    if (!details || details.dataset.kategoriDropdownSiap) return;
+    details.dataset.kategoriDropdownSiap = '1';
+    document.addEventListener('pointerdown', function (e) {
+        if (details.open && !details.contains(e.target)) details.removeAttribute('open');
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && details.open) {
+            details.removeAttribute('open');
+            var ringkas = details.querySelector('summary');
+            if (ringkas) ringkas.focus();
+        }
+    });
+})();
+</script>
+@endunless
 
 @if ($sheet ?? false)
 <script>

@@ -1,7 +1,9 @@
 @extends('layouts.console')
 @section('content')
+@include('partials.subtab-nara')
 <div class="rounded-2xl bg-white p-5 shadow-sm sm:p-6">
-    <p class="font-semibold text-lp-deep">{{ $supplier->exists ? 'Ubah ' . $supplier->name : 'Pemasok baru' }}</p>
+    @include('partials.tombol-kembali', ['href' => '/pengaturan-nara?tab=pemasok', 'label' => 'Pemasok'])
+    <p class="mt-3 font-semibold text-lp-deep">{{ $supplier->exists ? 'Ubah ' . $supplier->name : 'Pemasok baru' }}</p>
     <form method="POST" action="{{ $supplier->exists ? '/pemasok/' . $supplier->id : '/pemasok' }}" class="mt-4 space-y-4">
         @csrf
         @if ($supplier->exists) @method('PUT') @endif
@@ -37,7 +39,7 @@
         @endif
         <div class="flex gap-2">
             <button class="btn-press rounded-lg bg-lp-primary px-5 py-2.5 font-semibold text-white hover:bg-lp-deep">Simpan</button>
-            <a href="/pemasok" class="rounded-lg border border-slate-300 px-5 py-2.5 font-medium">Batal</a>
+            <a href="/pengaturan-nara?tab=pemasok" class="rounded-lg border border-slate-300 px-5 py-2.5 font-medium">Batal</a>
         </div>
     </form>
 </div>

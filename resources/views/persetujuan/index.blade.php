@@ -4,10 +4,11 @@
     <div class="flex flex-wrap items-start gap-3">
         <div class="min-w-0 flex-1">
             <p class="font-display text-lg font-bold text-lp-deep">Antrean Persetujuan</p>
-            <p class="mt-1 text-sm text-slate-500">Agen berhenti pada hal sensitif sampai kamu memutuskan. Urutan bawaan prioritas dari umur, batas waktu, jenis, dan nilai, semua dihitung server.</p>
+            <p class="mt-1 text-sm text-slate-500">Nara berhenti pada hal sensitif sampai kamu memutuskan. Urutan bawaan prioritas dari umur, batas waktu, jenis, dan nilai, semua dihitung server.</p>
         </div>
         <a href="/persetujuan?mode=fokus" class="btn-press rounded-lg bg-lp-primary px-4 py-2 text-sm font-semibold text-white">Mode fokus</a>
     </div>
+        @include('partials.nara-pintu', ['perintah' => 'Status persetujuan Nara', 'teks' => 'Nara merangkum antrean dan alasan keputusan di chat. Keputusan sensitif tetap kamu yang menekan setuju atau tolak.'])
     <div class="mt-4 grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-5">
         <div class="rounded-xl bg-slate-50 p-3"><p class="text-slate-400">Menunggu</p><p class="mt-1 text-lg font-bold text-slate-800">{{ $statistik['menunggu'] }}</p></div>
         <div class="rounded-xl bg-slate-50 p-3"><p class="text-slate-400">Mendesak</p><p class="mt-1 text-lg font-bold text-lp-deep">{{ $statistik['mendesak'] }}</p></div>
@@ -77,13 +78,65 @@
 </form>
 @endif
 
-<div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+<div class="antrean-grid mt-4">
     @forelse ($pending as $a)
-        @include('persetujuan._kartu', ['a' => $a, 'pola' => $pola, 'alasanCepat' => $alasanCepat, 'fokusMode' => false])
+        @include('persetujuan._ringkas', ['a' => $a])
     @empty
-        <div class="xl:col-span-2">@include('partials.kosong', ['judul' => 'Tidak ada yang menunggu', 'teks' => 'Semua chat sedang ditangani agen di dalam pagar, atau saringanmu terlalu sempit. Keputusan baru muncul di sini begitu ada hal sensitif.'])</div>
+        @include('partials.kosong', ['judul' => 'Tidak ada yang menunggu', 'teks' => 'Semua chat sedang ditangani agen di dalam pagar, atau saringanmu terlalu sempit. Keputusan baru muncul di sini begitu ada hal sensitif.'])
     @endforelse
 </div>
+
+<div id="latar-detail-antrean" class="antrean-latar" hidden>
+    <div class="antrean-popup-grid" role="presentation">
+        @foreach ($pending as $a)
+            <section class="antrean-popup" id="detail-antrean-{{ $a->id }}" role="dialog" aria-modal="false"
+                aria-label="Detail persetujuan {{ $a->id }}" hidden>
+                <div class="antrean-popup-kepala">
+                    <p>Detail persetujuan #{{ $a->id }}</p>
+                    <button type="button" data-tutup-detail-antrean="{{ $a->id }}" aria-label="Tutup detail"><svg class="lp-ikon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+                <div class="antrean-popup-isi">
+                    @include('persetujuan._kartu', ['a' => $a, 'pola' => $pola, 'alasanCepat' => $alasanCepat, 'fokusMode' => false])
+                </div>
+            </section>
+        @endforeach
+    </div>
+</div>
+<script>
+(function () {
+    var latar = document.getElementById('latar-detail-antrean');
+    if (!latar) return;
+    function segarkan() {
+        var terbuka = latar.querySelectorAll('.antrean-popup:not([hidden])').length;
+        latar.hidden = terbuka === 0;
+        document.body.style.overflow = terbuka ? 'hidden' : '';
+    }
+    document.querySelectorAll('[data-buka-detail-antrean]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var panel = document.getElementById('detail-antrean-' + b.dataset.bukaDetailAntrean);
+            if (panel) { panel.hidden = false; segarkan(); panel.querySelector('[data-tutup-detail-antrean]').focus(); }
+        });
+    });
+    document.querySelectorAll('[data-tutup-detail-antrean]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            document.getElementById('detail-antrean-' + b.dataset.tutupDetailAntrean).hidden = true;
+            segarkan();
+        });
+    });
+    latar.addEventListener('click', function (e) {
+        if (e.target === latar || e.target.classList.contains('antrean-popup-grid')) {
+            latar.querySelectorAll('.antrean-popup').forEach(function (p) { p.hidden = true; });
+            segarkan();
+        }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !latar.hidden) {
+            latar.querySelectorAll('.antrean-popup').forEach(function (p) { p.hidden = true; });
+            segarkan();
+        }
+    });
+})();
+</script>
 
 <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
     <section class="rise rounded-2xl bg-white p-5 shadow-sm">
@@ -131,7 +184,7 @@
 
     <section class="rise rounded-2xl bg-white p-5 shadow-sm">
         <p class="font-semibold text-lp-deep">Pengingat dan eskalasi</p>
-        <p class="mt-1 text-xs text-slate-500">Antrean yang menua dicatat sebagai pengingat lalu eskalasi di jurnal agen dan jurnal sambungan. Kanal luar mengikuti Pusat Sambungan. Fondasi yang belum aktif tidak diklaim terkirim.</p>
+        <p class="mt-1 text-xs text-slate-500">Antrean yang menua dicatat sebagai pengingat lalu eskalasi di jurnal Nara dan jurnal sambungan. Kanal luar mengikuti Pusat Sambungan. Fondasi yang belum aktif tidak diklaim terkirim.</p>
         <form method="POST" action="/persetujuan/pengingat" class="mt-3 grid grid-cols-2 gap-2">
             @csrf
             <label class="text-xs font-semibold text-slate-500">Pengingat sesudah (jam)
@@ -168,22 +221,131 @@
 
 <section class="rise mt-4 rounded-2xl bg-white p-5 shadow-sm sm:p-6">
     <div class="flex flex-wrap items-center gap-3">
-        <p class="font-semibold text-lp-deep">Riwayat keputusan dan hasil</p>
-        <form method="GET" action="/persetujuan" class="ml-auto flex gap-2">
-            <select name="hasil" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                <option value="">Semua hasil</option>
-                <option value="approved" @selected($hasilFilter === 'approved')>Disetujui</option>
-                <option value="rejected" @selected($hasilFilter === 'rejected')>Ditolak</option>
-            </select>
-            <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm">Saring</button>
-        </form>
+        <div>
+            <p class="font-semibold text-lp-deep">Riwayat Keputusan</p>
+            <p class="text-xs text-slate-500">Klik satu baris untuk detail sebelum, sesudah, alasan, dan hasil. Saring berjalan otomatis.</p>
+        </div>
+        <div class="ml-auto flex gap-2">
+            <a href="/persetujuan/riwayat/ekspor.xlsx" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Excel</a>
+            <a href="/persetujuan/riwayat/ekspor.pdf" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">PDF</a>
+        </div>
     </div>
-    <div class="mt-3 space-y-3">
+    <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        @foreach ([['Disetujui', $riwayatStatistik['disetujui']], ['Ditolak', $riwayatStatistik['ditolak']], ['Rata rata diputuskan', $riwayatStatistik['rata_label'] ?? 'belum tercatat'], ['Omzet diselamatkan', 'Rp' . number_format($riwayatStatistik['omzet_diselamatkan'], 0, ',', '.')]] as [$label, $nilai])
+            <div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">{{ $label }}</p><p class="mt-0.5 font-bold text-lp-deep">{{ $nilai }}</p></div>
+        @endforeach
+    </div>
+    <div class="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-5">
+        <input id="riwayat-cari" type="search" placeholder="Cari judul, produk, alasan" class="col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm lg:col-span-1">
+        <select id="riwayat-status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Semua status</option><option value="approved">Disetujui</option><option value="rejected">Ditolak</option></select>
+        <select id="riwayat-jenis" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Semua jenis</option>@foreach ($riwayat->pluck('type')->unique() as $jenisRiwayat)<option value="{{ $jenisRiwayat }}">{{ \App\Support\AntreanPersetujuan::label($jenisRiwayat) }}</option>@endforeach</select>
+        <select id="riwayat-tanggal" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Semua tanggal</option><option value="hari-ini">Hari ini</option><option value="7-hari">7 hari terakhir</option><option value="30-hari">30 hari terakhir</option></select>
+        <select id="riwayat-prioritas" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Semua prioritas</option><option>Mendesak</option><option>Tinggi</option><option>Normal</option><option>Rendah</option></select>
+    </div>
+    @php $kelompokTerakhir = null; @endphp
+    <div class="mt-3 space-y-1.5" id="daftar-riwayat">
         @forelse ($riwayat as $a)
-            @include('persetujuan._kartu', ['a' => $a, 'pola' => $pola, 'alasanCepat' => $alasanCepat, 'fokusMode' => false])
+            @php
+                $dampak = \App\Support\AntreanPersetujuan::dampak($a);
+                $konteks = \App\Support\AntreanPersetujuan::konteks($a);
+                $prioritas = \App\Support\AntreanPersetujuan::prioritas($a);
+                $waktu = $a->decided_at ?? $a->updated_at;
+                $kelompok = $waktu->isToday() ? 'Hari ini' : ($waktu->isYesterday() ? 'Kemarin' : ($waktu->gt(now()->subDays(7)) ? '7 hari terakhir' : 'Lebih lama'));
+                $ikonJenis = ['tawaran_bawah_lantai' => 'percent', 'pesanan_besar' => 'cart', 'refund' => 'refresh', 'komplain' => 'chat', 'kupon_otomatis' => 'ticket', 'restock' => 'box', 'katalog' => 'tag'][$a->type] ?? 'check';
+            @endphp
+            @if ($kelompok !== $kelompokTerakhir)
+                <p class="riwayat-kelompok pt-3 text-xs font-bold uppercase tracking-wide text-slate-400" data-kelompok="{{ $kelompok }}">{{ $kelompok }}</p>
+                @php $kelompokTerakhir = $kelompok; @endphp
+            @endif
+            <button type="button" data-riwayat-baris data-status="{{ $a->status }}" data-jenis="{{ $a->type }}" data-prioritas="{{ $prioritas }}"
+                data-tanggal="{{ $waktu->timestamp }}" data-kelompok="{{ $kelompok }}"
+                data-cari="{{ Str::lower($a->proposal . ' ' . ($konteks['produk'] ?? '') . ' ' . $a->reason . ' ' . $a->reject_reason) }}"
+                data-detail="riwayat-detail-{{ $a->id }}"
+                class="flex w-full items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5 text-left transition hover:border-sky-200 hover:bg-sky-50">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full {{ $a->status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-lp-deep' }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">@if ($a->status === 'approved')<path d="M4 12.5 9.5 18 20 6"/>@else<path d="M6 6l12 12M18 6 6 18"/>@endif</svg></span>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-semibold text-slate-800">{{ $konteks['produk'] ?? $a->proposal }}</span>
+                    <span class="block truncate text-xs text-slate-500">{{ \App\Support\AntreanPersetujuan::label($a->type) }} · {{ $prioritas }} · diputuskan {{ $a->decided_by ?? 'penjual' }}</span>
+                </span>
+                @if ($dampak['omzet'] != 0)<span class="hidden shrink-0 text-xs font-semibold text-lp-deep sm:block">Rp{{ number_format(abs($dampak['omzet']), 0, ',', '.') }}</span>@endif
+                <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold {{ $a->status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-lp-deep' }}">{{ $a->status === 'approved' ? 'Disetujui' : 'Ditolak' }}</span>
+                <span class="hidden shrink-0 text-xs text-slate-400 md:block">{{ $waktu->translatedFormat('d M H.i') }}</span>
+            </button>
         @empty
-            <p class="text-sm text-slate-400">Belum ada keputusan tercatat untuk saringan ini.</p>
+            <p class="text-sm text-slate-400">Belum ada keputusan tercatat.</p>
         @endforelse
+        <p id="riwayat-kosong" class="hidden py-4 text-center text-sm text-slate-400">Tidak ada riwayat yang cocok dengan saringan.</p>
     </div>
 </section>
+
+<div id="latar-riwayat" class="latar-detail-antrean hidden" aria-hidden="true">
+    <div class="antrean-popup-grid">
+        @foreach ($riwayat as $a)
+            <section id="riwayat-detail-{{ $a->id }}" class="detail-antrean hidden" role="dialog" aria-modal="false" aria-label="Detail riwayat keputusan">
+                <div class="sticky top-0 z-10 flex items-center gap-2 rounded-t-2xl bg-white/95 px-4 py-3 backdrop-blur">
+                    <p class="min-w-0 flex-1 truncate font-bold text-lp-deep">{{ \App\Support\AntreanPersetujuan::label($a->type) }} · {{ $a->status === 'approved' ? 'Disetujui' : 'Ditolak' }}</p>
+                    <button type="button" data-tutup-riwayat class="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-lg" aria-label="Tutup detail"><svg class="lp-ikon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+                <div class="px-4 pb-4">
+                    <ol class="mb-3 space-y-2 border-l-2 border-sky-100 pl-4 text-sm">
+                        <li><span class="font-semibold">Diajukan</span> <span class="text-slate-500">{{ $a->created_at->translatedFormat('d M Y H.i') }} WIB</span></li>
+                        @if ($a->escalated_at)<li><span class="font-semibold">Dieskalasi ke penjual</span> <span class="text-slate-500">{{ $a->escalated_at->translatedFormat('d M Y H.i') }} WIB</span></li>@endif
+                        <li><span class="font-semibold">Diputuskan {{ $a->status === 'approved' ? 'disetujui' : 'ditolak' }}</span> <span class="text-slate-500">{{ optional($a->decided_at)->translatedFormat('d M Y H.i') }} WIB oleh {{ $a->decided_by ?? 'penjual' }}</span></li>
+                        @if ($a->outcome)<li><span class="font-semibold">Hasil</span> <span class="text-slate-600">{{ $a->outcome }}</span></li>@endif
+                    </ol>
+                    @include('persetujuan._kartu', ['a' => $a, 'pola' => $pola, 'alasanCepat' => $alasanCepat, 'fokusMode' => false])
+                </div>
+            </section>
+        @endforeach
+    </div>
+</div>
+<script>
+(function () {
+    var latar = document.getElementById('latar-riwayat');
+    function tutupSemua() {
+        latar.querySelectorAll('.detail-antrean').forEach(function (d) { d.classList.add('hidden'); });
+        latar.classList.add('hidden'); latar.setAttribute('aria-hidden', 'true');
+        if (document.getElementById('latar-detail-antrean')?.classList.contains('hidden')) document.body.style.overflow = '';
+    }
+    document.querySelectorAll('[data-riwayat-baris]').forEach(function (baris) {
+        baris.addEventListener('click', function () {
+            var detail = document.getElementById(baris.dataset.detail);
+            detail.classList.remove('hidden');
+            latar.classList.remove('hidden'); latar.setAttribute('aria-hidden', 'false');
+            document.body.style.overflow = 'hidden';
+        });
+    });
+    latar.querySelectorAll('[data-tutup-riwayat]').forEach(function (t) {
+        t.addEventListener('click', function () {
+            t.closest('.detail-antrean').classList.add('hidden');
+            if (!latar.querySelector('.detail-antrean:not(.hidden)')) tutupSemua();
+        });
+    });
+    latar.addEventListener('click', function (e) { if (e.target === latar) tutupSemua(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !latar.classList.contains('hidden')) tutupSemua(); });
+    var saring = ['riwayat-cari', 'riwayat-status', 'riwayat-jenis', 'riwayat-tanggal', 'riwayat-prioritas']
+        .map(function (id) { return document.getElementById(id); });
+    function terapkan() {
+        var cari = saring[0].value.trim().toLowerCase();
+        var batas = saring[3].value === 'hari-ini' ? Date.now() / 1000 - 86400
+            : saring[3].value === '7-hari' ? Date.now() / 1000 - 7 * 86400
+            : saring[3].value === '30-hari' ? Date.now() / 1000 - 30 * 86400 : 0;
+        var tampak = 0, kelompokTampak = {};
+        document.querySelectorAll('[data-riwayat-baris]').forEach(function (baris) {
+            var cocok = (!cari || baris.dataset.cari.indexOf(cari) >= 0)
+                && (!saring[1].value || baris.dataset.status === saring[1].value)
+                && (!saring[2].value || baris.dataset.jenis === saring[2].value)
+                && (!saring[4].value || baris.dataset.prioritas === saring[4].value)
+                && Number(baris.dataset.tanggal) >= batas;
+            baris.classList.toggle('hidden', !cocok);
+            if (cocok) { tampak++; kelompokTampak[baris.dataset.kelompok] = true; }
+        });
+        document.querySelectorAll('.riwayat-kelompok').forEach(function (judul) {
+            judul.classList.toggle('hidden', !kelompokTampak[judul.dataset.kelompok]);
+        });
+        document.getElementById('riwayat-kosong').classList.toggle('hidden', tampak > 0);
+    }
+    saring.forEach(function (el) { el.addEventListener('input', terapkan); el.addEventListener('change', terapkan); });
+})();
+</script>
 @endsection

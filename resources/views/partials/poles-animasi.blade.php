@@ -86,36 +86,167 @@
         if (!bar.closest('[data-metrik]')) requestAnimationFrame(function () { bar.classList.add('siap'); });
     });
 
-    /* 5. Segmented tabs: thumb bergeser 250ms, crossfade isi, panah keyboard. */
+    /* 5. Segmented tabs: pill biru bergeser mengikuti hover, fokus, klik.
+       Tab hash menganimasikan isi tujuan; tab halaman crossfade isi konsol.
+       Nav segrup (mis. tab atas dan bar bawah Optimasi) selalu sinkron. */
+    var pengendaliSegmented = [];
     document.querySelectorAll('[data-segmented]').forEach(function (nav) {
         var tautan = Array.prototype.slice.call(nav.querySelectorAll(':scope > a, :scope > button'));
         if (!tautan.length) return;
-        var aktif = nav.querySelector('[aria-current="page"], .aktif-seg') || tautan[0];
-        aktif.classList.add('aktif-seg');
+        function href(el) { return el.getAttribute('href') || ''; }
+        var dariHash = window.location.hash
+            ? tautan.filter(function (el) { return href(el) === window.location.hash; })[0]
+            : null;
+        var aktif = dariHash || nav.querySelector('[aria-current="page"], [aria-current="true"], .aktif-seg, .aktif') || tautan[0];
+        /* Kunci aktif dari server per route menang atas hash/hover, supaya
+           pill tidak nyangkut di tab pertama sesudah pindah halaman. */
+        if (nav.dataset.aktifKunci) {
+            var cocokKunci = tautan.filter(function (el) { return el.dataset.kunci === nav.dataset.aktifKunci; })[0];
+            if (cocokKunci) aktif = cocokKunci;
+        }
         var thumb = document.createElement('span');
         thumb.className = 'lp-thumb';
         thumb.setAttribute('aria-hidden', 'true');
         nav.prepend(thumb);
         function letakkan(el, animasi) {
+            if (!el) return;
             if (!animasi || !gerak()) thumb.style.transition = 'none';
             thumb.style.width = el.offsetWidth + 'px';
             thumb.style.transform = 'translateX(' + el.offsetLeft + 'px)';
             if (!animasi || !gerak()) requestAnimationFrame(function () { thumb.style.transition = ''; });
         }
         nav.classList.add('lp-thumb-siap');
-        letakkan(aktif, false);
-        window.addEventListener('resize', function () { letakkan(nav.querySelector('.aktif-seg') || aktif, false); });
+        var pilihanTetap = aktif;
+        /* Hover/fokus hanya pratinjau: pill boleh singgah, tetapi aktif-seg
+           tetap di tab aktif supaya teksnya tidak putih tanpa pill saat
+           bar digeser (roda, swipe, kursor diam) dan mouseleave tak terpicu. */
+        var pratinjauEl = null;
+        var pratinjauSumber = '';
+        var geserSampai = 0;
+        function sorot(el, animasi, sumber) {
+            pratinjauEl = (el && el !== pilihanTetap) ? el : null;
+            pratinjauSumber = pratinjauEl ? (sumber || 'mouse') : '';
+            tautan.forEach(function (t) {
+                t.classList.toggle('aktif-seg', t === pilihanTetap);
+                t.classList.toggle('pratinjau-seg', t === pratinjauEl);
+            });
+            nav.classList.toggle('lp-pratinjau', !!pratinjauEl);
+            letakkan(pratinjauEl || pilihanTetap, animasi !== false);
+        }
+        function pulang(animasi) { sorot(pilihanTetap, animasi); }
+        function batalPratinjauGeser() {
+            /* Bar sedang digeser: tab yang lewat di bawah kursor diam tidak
+               boleh mencuri pill. Tahan pratinjau mouse sesaat sesudahnya. */
+            geserSampai = Date.now() + 400;
+            if (pratinjauEl && pratinjauSumber === 'mouse') pulang(true);
+        }
+        function tandaiTetap(el, animasi) {
+            pilihanTetap = el;
+            tautan.forEach(function (t) {
+                if (href(t).charAt(0) === '#') {
+                    if (t === el) t.setAttribute('aria-current', 'true');
+                    else t.removeAttribute('aria-current');
+                }
+            });
+            sorot(el, animasi);
+        }
+        var kendali = {
+            nav: nav,
+            grup: nav.dataset.segmentedGrup || '',
+            pilihHref: function (tujuan, animasi) {
+                var cocok = tautan.filter(function (el) { return href(el) === tujuan; })[0];
+                if (cocok) tandaiTetap(cocok, animasi);
+            }
+        };
+        pengendaliSegmented.push(kendali);
+        function sinkronGrup(el) {
+            if (!kendali.grup) return;
+            pengendaliSegmented.forEach(function (lain) {
+                if (lain !== kendali && lain.grup === kendali.grup) lain.pilihHref(href(el), true);
+            });
+        }
+        tandaiTetap(aktif, false);
+        /* Subtab Nara: pill meluncur dari tab sebelumnya sesudah halaman baru
+           termuat, jadi perpindahan antarhalaman tetap terasa satu gerakan. */
+        if (nav.hasAttribute('data-subtab-nara')) {
+            var dariIndeks = null;
+            try { dariIndeks = sessionStorage.getItem('lp-subtab-dari'); sessionStorage.removeItem('lp-subtab-dari'); } catch (err) {}
+            var asal = dariIndeks !== null ? tautan[parseInt(dariIndeks, 10)] : null;
+            if (asal && asal !== aktif && gerak()) {
+                letakkan(asal, false);
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () { letakkan(aktif, true); });
+                });
+                /* Jaminan posisi akhir pill persis di tab aktif route ini. */
+                window.setTimeout(function () { if (pilihanTetap === aktif) letakkan(aktif, false); }, 380);
+            }
+            /* Geser bar-nya sendiri, bukan halaman, supaya tab aktif utuh terlihat. */
+            nav.scrollTo({ left: Math.max(0, aktif.offsetLeft - 12), behavior: gerak() ? 'smooth' : 'auto' });
+            nav.classList.toggle('bisa-geser', nav.scrollWidth > nav.clientWidth + 4);
+            nav.addEventListener('scroll', function () {
+                nav.classList.toggle('geser-habis', nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4);
+            }, { passive: true });
+        }
+        nav.addEventListener('mouseleave', function () { pulang(true); });
+        nav.addEventListener('focusout', function (e) {
+            if (!nav.contains(e.relatedTarget)) pulang(true);
+        });
+        /* Geser bar (roda, swipe sentuh, scrollbar) membatalkan pratinjau
+           mouse; pill pulang ke tab aktif, tidak nyangkut di tab lain. */
+        nav.addEventListener('scroll', batalPratinjauGeser, { passive: true });
+        nav.addEventListener('wheel', batalPratinjauGeser, { passive: true });
+        nav.addEventListener('pointercancel', function () { pulang(true); });
+        window.addEventListener('blur', function () { pulang(false); });
+        window.addEventListener('resize', function () { letakkan(pratinjauEl || pilihanTetap, false); });
+        if ('ResizeObserver' in window) {
+            new ResizeObserver(function () { letakkan(pratinjauEl || pilihanTetap, false); }).observe(nav);
+        }
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(function () { letakkan(pratinjauEl || pilihanTetap, false); });
+        }
         tautan.forEach(function (el, i) {
+            el.addEventListener('mouseenter', function () {
+                if (Date.now() < geserSampai) return;
+                sorot(el, true, 'mouse');
+            });
+            el.addEventListener('focus', function () { sorot(el, true, 'fokus'); });
+            el.addEventListener('pointerdown', function (e) {
+                /* Sentuh yang berlanjut jadi swipe tidak boleh memindah pill;
+                   ketukan sentuh ditangani klik. */
+                if (e.pointerType === 'touch') return;
+                sorot(el, true, 'mouse');
+            });
             el.addEventListener('click', function (e) {
+                tandaiTetap(el, true);
+                sinkronGrup(el);
+                if (el.hasAttribute('download') || href(el).indexOf('ekspor.') >= 0) return;
                 if (el.tagName !== 'A' || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                tautan.forEach(function (t) { t.classList.remove('aktif-seg'); });
-                el.classList.add('aktif-seg');
-                letakkan(el, true);
-                var isi = document.querySelector('.konsol-isi');
-                if (gerak() && isi && el.getAttribute('href') && el.getAttribute('href').charAt(0) === '/') {
+                if (href(el).charAt(0) === '#') {
+                    var tujuan = document.getElementById(href(el).slice(1));
+                    if (!tujuan) return;
                     e.preventDefault();
+                    try { history.pushState(null, '', href(el)); } catch (err) {}
+                    tujuan.scrollIntoView({ behavior: gerak() ? 'smooth' : 'auto', block: 'start' });
+                    if (gerak()) {
+                        tujuan.classList.remove('lp-tab-isi-masuk');
+                        void tujuan.offsetWidth;
+                        tujuan.classList.add('lp-tab-isi-masuk');
+                        window.setTimeout(function () { tujuan.classList.remove('lp-tab-isi-masuk'); }, 380);
+                    }
+                    return;
+                }
+                var isi = document.querySelector('.konsol-isi');
+                if (gerak() && isi && href(el).charAt(0) === '/') {
+                    e.preventDefault();
+                    try {
+                        sessionStorage.setItem('lp-crossfade', '1');
+                        if (nav.hasAttribute('data-subtab-nara')) {
+                            sessionStorage.setItem('lp-subtab-dari', String(tautan.indexOf(pilihanTetap === el ? aktif : pilihanTetap)));
+                        }
+                    } catch (err) {}
                     isi.classList.add('lp-crossfade-keluar');
-                    window.setTimeout(function () { window.location.href = el.href; }, 160);
+                    /* Subtab Nara ditahan sebentar supaya pill sempat sampai. */
+                    window.setTimeout(function () { window.location.href = el.href; }, nav.hasAttribute('data-subtab-nara') ? 300 : 160);
                 }
             });
             el.addEventListener('keydown', function (e) {
@@ -128,14 +259,14 @@
             });
         });
     });
+    window.addEventListener('hashchange', function () {
+        pengendaliSegmented.forEach(function (kendali) { kendali.pilihHref(window.location.hash, true); });
+    });
     var isiKonsol = document.querySelector('.konsol-isi');
     if (isiKonsol && gerak() && sessionStorage.getItem('lp-crossfade')) {
         sessionStorage.removeItem('lp-crossfade');
         isiKonsol.classList.add('lp-crossfade-masuk');
     }
-    document.querySelectorAll('[data-segmented] > a').forEach(function (a) {
-        a.addEventListener('click', function () { try { sessionStorage.setItem('lp-crossfade', '1'); } catch (e) {} });
-    });
 
     /* 6. Accordion generik: satu terbuka per grup, aria-expanded, keyboard. */
     document.querySelectorAll('[data-accordion-grup]').forEach(function (grup) {
@@ -367,5 +498,73 @@
         });
         latar.querySelector('[data-roda="hari"]').focus();
     }
+    /* Tema sidebar: titik warna, ring aktif menempel pada titik, tersimpan lokal dan akun. */
+    (function () {
+        var sidebar = document.getElementById('sidebar-konsol');
+        var pemilih = document.querySelector('[data-tema-selector]');
+        if (!sidebar || !pemilih) return;
+        var titik = Array.prototype.slice.call(pemilih.querySelectorAll('[data-tema]'));
+        var sah = ['navy', 'langit', 'putih', 'gelap'];
+        function terapkan(tema, simpan) {
+            if (sah.indexOf(tema) < 0) tema = 'navy';
+            sidebar.setAttribute('data-theme', tema);
+            titik.forEach(function (t) {
+                var aktif = t.dataset.tema === tema;
+                t.classList.toggle('aktif', aktif);
+                t.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+            });
+            if (!simpan) return;
+            try { localStorage.setItem('lp-tema-sidebar', tema); } catch (e) {}
+            var token = document.querySelector('input[name="_token"]');
+            if (token) {
+                var badan = new URLSearchParams();
+                badan.set('_token', token.value);
+                badan.set('tema_sidebar', tema);
+                fetch('/toko/pengaturan/saklar', { method: 'POST', body: badan,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(function () {});
+            }
+        }
+        var awal = sidebar.getAttribute('data-theme');
+        try { awal = localStorage.getItem('lp-tema-sidebar') || awal; } catch (e) {}
+        terapkan(awal, false);
+        window.addEventListener('resize', function () { terapkan(sidebar.getAttribute('data-theme'), false); });
+        titik.forEach(function (t) {
+            t.addEventListener('click', function () { terapkan(t.dataset.tema, true); });
+        });
+    })();
+
+    /* Kartu gabungan sidebar: lipat buka animasi, pilihan diingat lokal. */
+    (function () {
+        var kartu = document.getElementById('kartu-sidebar-konsol');
+        var tombol = document.getElementById('lipat-kartu-sidebar');
+        var isi = document.getElementById('isi-kartu-sidebar');
+        if (!kartu || !tombol || !isi) return;
+        var kunci = 'lp-kartu-sidebar-terbuka';
+        var terbuka = !document.documentElement.classList.contains('kartu-sidebar-terlipat');
+        try {
+            var tersimpan = localStorage.getItem(kunci);
+            if (tersimpan === '0') terbuka = false;
+            if (tersimpan === '1') terbuka = true;
+        } catch (e) {}
+        function terapkan(simpan) {
+            kartu.classList.toggle('terlipat', !terbuka);
+            document.documentElement.classList.toggle('kartu-sidebar-terlipat', !terbuka);
+            tombol.setAttribute('aria-expanded', terbuka ? 'true' : 'false');
+            tombol.setAttribute('aria-label', terbuka ? 'Tutup menu profil dan status Nara' : 'Buka menu profil dan status Nara');
+            tombol.title = terbuka ? 'Tutup kartu' : 'Buka kartu';
+            isi.setAttribute('aria-hidden', terbuka ? 'false' : 'true');
+            if ('inert' in isi) isi.inert = !terbuka;
+            if (!terbuka && isi.contains(document.activeElement)) tombol.focus({ preventScroll: true });
+            if (simpan) {
+                try { localStorage.setItem(kunci, terbuka ? '1' : '0'); } catch (e) {}
+            }
+        }
+        terapkan(false);
+        tombol.addEventListener('click', function () {
+            terbuka = !terbuka;
+            terapkan(true);
+        });
+    })();
+
 })();
 </script>

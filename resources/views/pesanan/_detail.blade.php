@@ -4,10 +4,10 @@
     $hematDetail = \App\Support\PesananPenjual::hemat($o);
     $hargaNormal = $o->product ? (int) $o->product->price * (int) $o->qty : (int) $o->final_price;
     $aksiDetail = \App\Support\PesananPenjual::aksiUtama($o);
-    $pesanChat = $o->conversation ? $o->conversation->messages->sortBy('id')->take(-30) : collect();
-    $labelPengirim = ['buyer' => $o->buyer_name, 'agent' => 'Agen AI toko', 'owner' => 'Penjual', 'system' => 'Sistem'];
+    $riwayatNegoData = $o->riwayatNegoData ?? ['saringNego' => ['q' => '', 'status' => 'semua', 'urut' => 'terbaru', 'halaman' => 1], 'riwayatNego' => null];
 @endphp
 <div class="space-y-5">
+    <div>@include('partials.tombol-kembali', ['href' => '/pesanan', 'label' => 'Pesanan'])</div>
     <div>
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -62,8 +62,16 @@
                 <div class="flex justify-between gap-4"><dt class="text-slate-500">Batas checkout deal</dt><dd class="font-medium text-lp-ink">{{ $o->deal_expires_at->translatedFormat('d M Y H:i') }}</dd></div>
             @endif
         </dl>
-        <p class="mt-3 text-xs leading-relaxed text-slate-400">Pembayaran masih simulasi demo, belum ada transaksi uang sungguhan. Ongkir belum tercatat di pesanan ini.</p>
+        @if ($o->payment_method === 'qris_manual')
+            <p class="mt-3 text-xs leading-relaxed text-slate-400">QRIS manual: uang masuk langsung ke QRIS tokomu, kamu memverifikasi bukti bayar pembeli di bawah ini.</p>
+        @elseif ($o->payment_method === 'cod')
+            <p class="mt-3 text-xs leading-relaxed text-slate-400">COD: pembeli membayar di tempat saat barang tiba.</p>
+        @else
+            <p class="mt-3 text-xs leading-relaxed text-slate-400">Metode pembayaran ini masih simulasi demo, belum ada transaksi uang sungguhan.</p>
+        @endif
     </section>
+
+    @include('pesanan._pembayaran-pengiriman')
 
     <section class="rounded-3xl border border-slate-200/80 bg-white p-4">
         <h3 class="font-display text-sm font-bold text-lp-ink">Catatan internal penjual</h3>
@@ -76,12 +84,16 @@
     </section>
 
     <section class="rounded-3xl border border-slate-200/80 bg-white p-4">
-        <div class="flex items-center justify-between gap-3">
-            <h3 class="font-display text-sm font-bold text-lp-ink">Riwayat nego dan chat</h3>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+                @include('partials.tombol-kembali', ['href' => '/pesanan', 'label' => 'Pesanan'])
+                <h3 class="font-display text-sm font-bold text-lp-ink">Riwayat nego dan chat</h3>
+            </div>
             @if ($o->conversation_id)
-                <a href="/kotak-masuk/{{ $o->conversation_id }}" class="text-xs font-semibold text-lp-deep">Buka chat penuh</a>
+                <a href="/kotak-masuk/{{ $o->conversation_id }}" class="shrink-0 text-xs font-semibold text-lp-deep hover:underline">Buka chat penuh</a>
             @endif
         </div>
+        @include('partials.catatan-terkait', ['jenis' => 'pesanan', 'targetId' => $o->id, 'storeId' => $o->store_id])
         @if ($o->conversation_id)
             <p class="mt-1 text-xs text-slate-400">
                 @if ($o->conversation->status === 'human')
@@ -92,16 +104,7 @@
                     Chat dilayani Agen AI di dalam pagar pemilik.
                 @endif
             </p>
-            <div class="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
-                @forelse ($pesanChat as $m)
-                    <div class="rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed {{ $m->sender === 'buyer' ? 'bg-lp-bg text-slate-600' : 'bg-lp-sky/15 text-slate-700' }}">
-                        <p class="text-[11px] font-bold text-lp-deep">{{ $labelPengirim[$m->sender] ?? $m->sender }} · {{ $m->created_at->translatedFormat('d M H:i') }}</p>
-                        <p class="mt-0.5">{{ $m->body }}</p>
-                    </div>
-                @empty
-                    <p class="text-sm text-slate-500">Belum ada pesan pada percakapan ini.</p>
-                @endforelse
-            </div>
+            @include('pesanan._riwayat-chat', $riwayatNegoData)
             @if ($o->conversation->status !== 'human')
                 <form method="POST" action="/kotak-masuk/{{ $o->conversation_id }}/ambil-alih" class="mt-3">@csrf
                     <button class="btn-press w-full rounded-full border border-lp-primary px-4 py-2.5 text-sm font-semibold text-lp-deep">Ambil alih chat dari Agen AI</button>

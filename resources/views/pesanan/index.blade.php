@@ -73,43 +73,51 @@
     @endif
 
     <section class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-100 sm:p-5">
-        <form method="GET" action="/pesanan" class="space-y-3">
-            <div class="flex flex-col gap-2 sm:flex-row">
-                <label class="kotak-cari flex flex-1 items-center gap-2 rounded-full border border-slate-200 bg-lp-bg px-4 py-2.5">
-                    <svg class="h-5 w-5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-                    <input type="search" name="q" value="{{ $saring['q'] }}" placeholder="Cari nomor pesanan, pembeli, atau produk" class="w-full text-sm text-lp-ink" aria-label="Cari nomor pesanan, pembeli, atau produk">
-                </label>
-                <button class="btn-press rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Saring</button>
-                @if ($adaSaring)
-                    <a href="/pesanan" class="rounded-full border border-slate-200 px-5 py-2.5 text-center text-sm font-semibold text-slate-600">Atur ulang</a>
-                @endif
-            </div>
-            <div class="grid grid-cols-2 gap-2 md:grid-cols-5">
-                <label class="text-xs font-medium text-slate-400">Sumber
-                    <select name="sumber" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
+        <form method="GET" action="/pesanan" class="filter-pesanan" aria-label="Saringan pesanan">
+            <label class="filter-pesanan-cari kotak-cari">
+                <svg class="h-5 w-5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                <input type="search" name="q" value="{{ $saring['q'] }}" placeholder="Cari nomor, pembeli, atau produk" aria-label="Cari nomor pesanan, pembeli, atau produk">
+            </label>
+            <div class="filter-pesanan-grid">
+                <label class="filter-pesanan-bidang filter-pesanan-sumber"><span>Sumber</span>
+                    <select name="sumber">
                         <option value="">Semua sumber</option>
                         <option value="agent" @selected($saring['sumber'] === 'agent')>Agen AI</option>
                         <option value="human" @selected($saring['sumber'] === 'human')>Checkout langsung</option>
                     </select>
                 </label>
-                <label class="text-xs font-medium text-slate-400">Dari tanggal
-                    <input type="date" name="dari" data-status-tanggal="Dari" value="{{ $saring['dari'] }}" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
-                </label>
-                <label class="text-xs font-medium text-slate-400">Sampai tanggal
-                    <input type="date" name="sampai" data-status-tanggal="Sampai" value="{{ $saring['sampai'] }}" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
-                </label>
-                <label class="text-xs font-medium text-slate-400">Nilai minimum (Rp)
-                    <input type="number" name="min" min="0" step="1000" value="{{ $saring['min'] }}" placeholder="0" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
-                </label>
-                <label class="text-xs font-medium text-slate-400">Nilai maksimum (Rp)
-                    <input type="number" name="max" min="0" step="1000" value="{{ $saring['max'] }}" placeholder="Tanpa batas" class="mt-1 w-full rounded-full border border-slate-200 bg-lp-bg px-3 py-2 text-sm text-lp-ink">
-                </label>
+                <fieldset class="filter-pesanan-grup filter-pesanan-tanggal">
+                    <legend>Rentang tanggal</legend>
+                    <div class="filter-pesanan-dua">
+                        <label class="filter-pesanan-bidang"><span class="sr-only">Dari tanggal</span>
+                            <input type="date" name="dari" data-status-tanggal="Dari" value="{{ $saring['dari'] }}">
+                        </label>
+                        <label class="filter-pesanan-bidang"><span class="sr-only">Sampai tanggal</span>
+                            <input type="date" name="sampai" data-status-tanggal="Sampai" value="{{ $saring['sampai'] }}">
+                        </label>
+                    </div>
+                </fieldset>
+                <fieldset class="filter-pesanan-grup filter-pesanan-nilai">
+                    <legend>Rentang nilai (Rp)</legend>
+                    <div class="filter-pesanan-dua">
+                        <label class="filter-pesanan-bidang"><span class="sr-only">Nilai minimum (Rp)</span>
+                            <input type="number" name="min" aria-label="Nilai minimum (Rp)" min="0" step="1000" value="{{ $saring['min'] }}" placeholder="Minimum">
+                        </label>
+                        <label class="filter-pesanan-bidang"><span class="sr-only">Nilai maksimum (Rp)</span>
+                            <input type="number" name="max" aria-label="Nilai maksimum (Rp)" min="0" step="1000" value="{{ $saring['max'] }}" placeholder="Maksimum">
+                        </label>
+                    </div>
+                </fieldset>
+            </div>
+            <div class="filter-pesanan-aksi">
+                <a href="/pesanan" class="filter-pesanan-atur {{ $adaSaring ? '' : 'nonaktif' }}" @if (!$adaSaring) aria-disabled="true" tabindex="-1" @endif>Atur ulang</a>
+                <button class="btn-press filter-pesanan-saring">Saring</button>
             </div>
             @if ($saring['status'])
                 <input type="hidden" name="status" value="{{ $saring['status'] }}">
             @endif
         </form>
-        <nav class="lp-segmented mt-4 flex gap-1 overflow-x-auto rounded-full bg-lp-bg p-1" data-segmented aria-label="Saringan status pesanan">
+        <nav class="lp-segmented lp-subtab mt-4" data-segmented aria-label="Saringan status pesanan">
             <a href="{{ $tautanStatus(null) }}" class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap {{ !$status ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}" @if (!$status) aria-current="page" @endif>Semua ({{ $hitung->sum() }})</a>
             @foreach ($label as $k => $v)
                 <a href="{{ $tautanStatus($k) }}" class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap {{ $status === $k ? 'aktif-seg bg-lp-primary text-white' : 'text-lp-deep' }}" @if ($status === $k) aria-current="page" @endif>{{ $v }} ({{ $hitung[$k] ?? 0 }})</a>
@@ -194,7 +202,7 @@
     <div class="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
         <p class="font-display font-bold text-lp-ink">Detail pesanan</p>
         <button type="button" id="tutup-detail-pesanan" aria-label="Tutup detail pesanan"
-            class="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-lg text-slate-500">×</button>
+            class="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-lg text-slate-500"><svg class="lp-ikon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="isi-detail-pesanan" class="flex-1 overflow-y-auto p-4 sm:p-5">
         @if ($detail)
@@ -206,6 +214,14 @@
 </aside>
 <script>
 (function () {
+    function pendekKetik() {
+        document.querySelectorAll('.filter-pesanan .lp-tanggal-fallback-tombol').forEach(function (b) {
+            var teks = b.getAttribute('aria-expanded') === 'true' ? 'Tutup' : 'Ketik';
+            if (b.textContent !== teks) b.textContent = teks;
+        });
+    }
+    new MutationObserver(pendekKetik).observe(document.querySelector('.filter-pesanan'), {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-expanded']});
+    pendekKetik();
     var laci = document.getElementById('laci-detail-pesanan');
     var latar = document.getElementById('latar-detail-pesanan');
     var isi = document.getElementById('isi-detail-pesanan');

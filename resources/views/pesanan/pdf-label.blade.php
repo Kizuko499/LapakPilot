@@ -32,8 +32,11 @@
             </div>
             <div class="isi">
                 Isi: {{ $o->product->name ?? 'Produk' }} x{{ $o->qty }}
+                @if ($o->courier || $o->tracking_number)
+                    <br>Kurir: <strong>{{ $o->courier ?? '-' }}</strong>@if ($o->tracking_number) · Resi: <strong>{{ $o->tracking_number }}</strong>@endif
+                @endif
                 @if ($o->payment_method === 'cod')
-                    <br><strong>COD, tagih Rp{{ number_format($o->final_price, 0, ',', '.') }} saat barang tiba.</strong>
+                    <br><strong>COD, tagih Rp{{ number_format(\App\Support\PembayaranQris::totalBayar($o), 0, ',', '.') }} saat barang tiba.</strong>
                 @endif
             </div>
         </div>

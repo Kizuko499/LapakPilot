@@ -50,7 +50,7 @@
     @if ($a->type === 'agent_reply' && $a->payload)
         <div class="mt-3 space-y-2 text-sm">
             <div class="rounded-xl bg-slate-50 p-3"><p class="font-semibold text-slate-500">Pesan pembeli</p><p class="mt-1 whitespace-pre-line">{{ $a->payload['buyer_text'] ?? '' }}</p></div>
-            <div class="rounded-xl border border-lp-sky/60 bg-lp-bg p-3"><p class="font-semibold text-lp-deep">Draf balasan agen, belum terkirim</p><p class="mt-1 whitespace-pre-line">{{ $a->payload['body'] ?? '' }}</p></div>
+            <div class="rounded-xl border border-lp-sky/60 bg-lp-bg p-3"><p class="font-semibold text-lp-deep">Draf balasan Nara, belum terkirim</p><p class="mt-1 whitespace-pre-line">{{ $a->payload['body'] ?? '' }}</p></div>
         </div>
     @endif
     @if ($a->type === 'margin' && $a->payload)
@@ -59,7 +59,7 @@
     @if ($a->type === 'catalog' && $a->payload)
         <div class="mt-2 grid grid-cols-1 gap-2 text-xs">
             <div class="rounded-xl bg-slate-50 p-3"><p class="font-semibold text-slate-500">Sebelum</p><p class="mt-1 whitespace-pre-line">{{ $a->payload['before'] ?? '(kosong)' }}</p></div>
-            <div class="rounded-xl bg-lp-bg p-3"><p class="font-semibold text-lp-deep">Sesudah (usul agen)</p><p class="mt-1 whitespace-pre-line">{{ $a->payload['after'] ?? '' }}</p></div>
+            <div class="rounded-xl bg-lp-bg p-3"><p class="font-semibold text-lp-deep">Sesudah (usul Nara)</p><p class="mt-1 whitespace-pre-line">{{ $a->payload['after'] ?? '' }}</p></div>
         </div>
     @endif
     @if ($a->type === 'restock' && !empty($a->payload['alternatives']))
@@ -67,7 +67,7 @@
             <p class="font-semibold text-slate-500">Perbandingan pemasok</p>
             <ul class="mt-1 space-y-1">
                 @foreach ($a->payload['alternatives'] as $alt)
-                    <li>{{ $alt['name'] }}: Rp{{ number_format($alt['unit_price'], 0, ',', '.') }}/pcs · MOQ {{ $alt['moq'] }} · total Rp{{ number_format($alt['total'], 0, ',', '.') }}@if (($a->payload['supplier_id'] ?? null) === $alt['supplier_id']) <span class="font-semibold text-lp-deep">(pilihan agen)</span>@endif</li>
+                    <li>{{ $alt['name'] }}: Rp{{ number_format($alt['unit_price'], 0, ',', '.') }}/pcs · MOQ {{ $alt['moq'] }} · total Rp{{ number_format($alt['total'], 0, ',', '.') }}@if (($a->payload['supplier_id'] ?? null) === $alt['supplier_id']) <span class="font-semibold text-lp-deep">(pilihan Nara)</span>@endif</li>
                 @endforeach
             </ul>
         </div>
