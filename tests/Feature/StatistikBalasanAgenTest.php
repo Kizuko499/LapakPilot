@@ -62,6 +62,9 @@ class StatistikBalasanAgenTest extends TestCase
         Order::create(['store_id' => $store->id, 'conversation_id' => $conv->id,
             'product_id' => $produk->id, 'buyer_name' => 'B', 'qty' => 1,
             'final_price' => 80000, 'source' => 'human', 'status' => 'created']);
+        // Pesanan agen tanpa diskon adalah pembanding nego berhasil.
+        Order::create(['store_id' => $store->id, 'product_id' => $produk->id, 'buyer_name' => 'F',
+            'qty' => 1, 'final_price' => 100000, 'source' => 'agent', 'status' => 'done']);
         // Menunggu, batal, dan checkout manusia tanpa chat tidak dihitung.
         Order::create(['store_id' => $store->id, 'product_id' => $produk->id, 'buyer_name' => 'C',
             'qty' => 1, 'final_price' => 50000, 'source' => 'agent', 'status' => 'waiting_approval']);
@@ -82,16 +85,22 @@ class StatistikBalasanAgenTest extends TestCase
         $this->assertSame(2, $statistik['eskalasi']);
         $this->assertSame(1, $statistik['eskalasi_menunggu']);
         $this->assertSame(50000, $statistik['hemat_pembeli']);
+        $this->assertSame(3, $statistik['total_pesanan_agen']);
+        $this->assertSame(66.7, $statistik['nego_berhasil_persen']);
+        $this->assertSame(50.0, $statistik['eskalasi_menunggu_persen']);
+        $this->assertSame(300000, $statistik['total_katalog_nego']);
+        $this->assertSame(16.7, $statistik['hemat_pembeli_persen']);
 
         $penjual = User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail();
         $penjual->update(['store_id' => $store->id]);
         $this->actingAs($penjual->fresh());
-        $this->get('/statistik-agen')->assertOk()
-            ->assertSee('Statistik agen Toko Statistik')
-            ->assertSee('Nego berhasil')->assertSee('17,5%')
-            ->assertSee('Rp50.000')->assertSee('Produk Statistik');
+        $this->get('/statistik-agen')->assertRedirect('/rekap-optimasi?tab=nara&bab=agen');
+        $this->postJson('/agen/panel/tanya', ['pesan' => 'Statistik Nara', 'konteks' => 'Ringkasan'])
+            ->assertOk()->assertSee('nego berhasil 2')->assertSee('17,5 persen')->assertSee('Rp50.000');
         $this->get('/konsol')->assertOk()
-            ->assertSee('Statistik agen')->assertSee('Rp50.000');
+            ->assertSee('Statistik Nara')->assertSee('Rp50.000')->assertDontSee('Statistik Agen')
+            ->assertSee('66,7% dari 3 pesanan agen')->assertSee('16,7% dari harga katalog')
+            ->assertSee('1 menunggu keputusan')->assertSee('lp-stat-kartu', false);
     }
 
     public function test_semua_balasan_agen_menunggu_persetujuan_lalu_terkirim_persis(): void
@@ -111,7 +120,7 @@ class StatistikBalasanAgenTest extends TestCase
 
         $this->sebagaiPenjualDemo();
         $this->get('/persetujuan')->assertOk()
-            ->assertSee('Balasan agen')->assertSee('Draf balasan agen, belum terkirim')
+            ->assertSee('Balasan Nara')->assertSee('Draf balasan Nara, belum terkirim')
             ->assertSee('228.000');
         $this->post('/persetujuan/' . $approval->id . '/setujui')->assertRedirect();
 
@@ -174,15 +183,18 @@ class StatistikBalasanAgenTest extends TestCase
 
     public function test_jam_kerja_melewati_tengah_malam_dan_pesan_luar_jam_tercatat(): void
     {
-        $store = Store::firstOrFail();
+        $store = Store::firstOrFail()->load('guardrail');
         $store->update(['agent_open_time' => '22:00', 'agent_close_time' => '02:00']);
+        $setelanJam = \App\Support\BatasanNara::dariToko($store);
+        $setelanJam['mode_jam'] = 'batas'; $setelanJam['jam_mulai'] = '22:00'; $setelanJam['jam_selesai'] = '02:00';
+        $store->guardrail->update(['nara_limits' => $setelanJam]);
         $conv = $this->percakapanRunner();
         $jumlahOrder = Order::where('store_id', $store->id)->count();
 
         // TestCase membekukan waktu pukul 12.00 WIB, di luar jam 22.00 sampai 02.00.
         $pemberitahuan = app(AgentService::class)->handle($conv, '210rb bisa?');
         $this->assertSame('system', $pemberitahuan->sender);
-        $this->assertStringContainsString('22:00 sampai 02:00 WIB', $pemberitahuan->body);
+        $this->assertStringContainsString('22.00 sampai 02.00 WIB', $pemberitahuan->body);
         $this->assertStringContainsString('sudah tercatat', $pemberitahuan->body);
         $this->assertDatabaseHas('messages', [
             'conversation_id' => $conv->id, 'sender' => 'buyer', 'body' => '210rb bisa?',
@@ -196,6 +208,8 @@ class StatistikBalasanAgenTest extends TestCase
         $this->assertSame('agent', $balasan->sender);
 
         $store->update(['agent_open_time' => '12:00', 'agent_close_time' => '12:00']);
+        $setelanJam['mode_jam'] = 'selalu'; $setelanJam['jam_mulai'] = '12:00'; $setelanJam['jam_selesai'] = '12:00';
+        $store->guardrail->update(['nara_limits' => $setelanJam]);
         $this->assertTrue($store->fresh()->agenAktif(Carbon::today()->setTime(3, 0)));
         $this->assertSame('24 jam', $store->fresh()->jamKerjaLabel());
     }
@@ -203,9 +217,9 @@ class StatistikBalasanAgenTest extends TestCase
     public function test_pagar_menyimpan_saklar_balasan_dan_jam_kerja(): void
     {
         $this->sebagaiPenjualDemo();
-        $this->get('/pagar')->assertOk()
-            ->assertSee('Persetujuan semua balasan agen')
-            ->assertSee('Jam kerja agen mulai (WIB)');
+        $this->followingRedirects()->get('/pagar')->assertOk()
+            ->assertSee('Persetujuan semua balasan Nara')
+            ->assertSee('Selalu aktif 24 jam');
         $this->post('/pagar', [
             'max_discount_percent' => 20,
             'auto_order_limit' => 500000,
@@ -223,6 +237,10 @@ class StatistikBalasanAgenTest extends TestCase
         $this->assertTrue((bool) $store->guardrail->reply_approval);
         $this->assertSame('22:00', substr((string) $store->agent_open_time, 0, 5));
         $this->assertSame('02:00', substr((string) $store->agent_close_time, 0, 5));
+        $setelan = \App\Support\BatasanNara::dariToko($store->load('guardrail'));
+        $this->assertSame('batas', $setelan['mode_jam']);
+        $this->assertSame('22:00', $setelan['jam_mulai']);
+        $this->assertSame('02:00', $setelan['jam_selesai']);
     }
 
     public function test_balasan_cepat_komplain_dipilih_diedit_lalu_dikirim_pemilik(): void

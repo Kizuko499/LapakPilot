@@ -24,7 +24,7 @@ class SambunganPanelTest extends TestCase {
             ->assertSee('Panduan hubungkan Google Drive')->assertSee('Saring jurnal')
             ->assertSee('Jenis notifikasi Telegram')->assertSee('Jenis notifikasi Discord')
             ->assertSee('Jenis notifikasi WhatsApp')->assertSee('Jenis notifikasi Email')
-            ->assertSee('Izin folder Drive')->assertSee('Token tersamar')
+            ->assertSee('Folder bersama Nara')->assertSee('Hubungkan Google')
             ->assertSee('0 dari 5')->assertSee('3 layanan')->assertSee('2 layanan')
             ->assertSee('tidak dihitung terhubung');
         foreach (['telegram', 'discord', 'whatsapp', 'email', 'drive'] as $channel) {
@@ -63,10 +63,10 @@ class SambunganPanelTest extends TestCase {
         $this->assertStringContainsString('Uji semua selesai', $pesan);
         $this->assertStringContainsString('Discord: berhasil', $pesan);
         $this->assertStringContainsString('WhatsApp: belum berhasil', $pesan);
-        $this->assertStringContainsString('WhatsApp Business API belum aktif', $pesan);
+        $this->assertStringContainsString('WhatsApp belum terhubung', $pesan);
         $this->assertStringContainsString('pengirim email belum aktif', $pesan);
-        $this->assertStringContainsString('kredensial OAuth Google belum diatur', $pesan);
-        $this->assertDatabaseHas('jurnal_sambungan', ['channel' => 'whatsapp', 'status' => 'demo']);
+        $this->assertStringContainsString('client ID dan secret OAuth Google di panel', $pesan);
+        $this->assertDatabaseHas('jurnal_sambungan', ['channel' => 'whatsapp', 'status' => 'persiapan']);
         // Kegagalan terakhir tampil sebagai peringatan dengan tombol Coba lagi.
         $discord = SambunganToko::where('channel', 'discord')->firstOrFail();
         JurnalSambungan::create(['store_id' => $discord->store_id, 'sambungan_id' => $discord->id,
@@ -92,13 +92,23 @@ class SambunganPanelTest extends TestCase {
         $this->get('/sambungan?jurnal_channel=ngawur&jurnal_status=ngawur')->assertOk()
             ->assertSee('Catatan telegram unik saring.');
     }
+    public function test_jurnal_kartu_label_manusia_dan_pesan_lebar_penuh(): void {
+        $this->actingAs($this->pemilik)->get('/sambungan');
+        JurnalSambungan::create(['store_id' => $this->pemilik->store_id, 'channel' => 'drive',
+            'aksi' => 'uji_akses', 'status' => 'persiapan',
+            'pesan' => 'Fondasi persiapan: kredensial OAuth Google belum diatur di server, Drive belum terhubung dan belum ada berkas yang dibaca.']);
+        $this->get('/sambungan')->assertOk()
+            ->assertSee('lp-jurnal-kartu', false)->assertSee('lp-jurnal-filter', false)
+            ->assertSee('Uji akses')->assertDontSee('uji_akses')
+            ->assertSee('Fondasi persiapan: kredensial OAuth Google belum diatur di server, Drive belum terhubung dan belum ada berkas yang dibaca.');
+    }
     public function test_token_drive_tersamar_dan_cabut_menghapus_token(): void {
         $this->actingAs($this->pemilik)->get('/sambungan');
         SambunganToko::where('channel', 'drive')->update(['status' => 'terhubung',
             'external_label' => 'pemilik@gmail.com',
             'token_encrypted' => Crypt::encryptString(json_encode(['access_token' => 'token-drive-rahasia']))]);
         $this->get('/sambungan')->assertOk()->assertDontSee('token-drive-rahasia')
-            ->assertSee('Token OAuth •••••••• tersimpan terenkripsi')->assertSee('Cabut token');
+            ->assertSee('Status Google')->assertSee('Cabut token');
         $this->post('/sambungan/drive/putuskan')->assertRedirect();
         $s = SambunganToko::where('channel', 'drive')->firstOrFail();
         $this->assertNull($s->token_encrypted);

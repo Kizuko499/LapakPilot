@@ -5,6 +5,7 @@ use App\Models\Conversation;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -23,7 +24,11 @@ class UjiBugTest extends TestCase
 
     public function test_di_luar_jam_kerja_agen_tidak_memproses(): void
     {
-        Store::first()->update(['agent_open_time' => '13:00', 'agent_close_time' => '14:00']); // jam uji dibekukan 12:00
+        $tokoUji = Store::first()->load('guardrail');
+        $tokoUji->update(['agent_open_time' => '13:00', 'agent_close_time' => '14:00']); // jam uji dibekukan 12:00
+        $setelanUji = \App\Support\BatasanNara::dariToko($tokoUji);
+        $setelanUji['mode_jam'] = 'batas'; $setelanUji['jam_mulai'] = '13:00'; $setelanUji['jam_selesai'] = '14:00';
+        $tokoUji->guardrail->update(['nara_limits' => $setelanUji]);
         $conv = Conversation::create(['store_id' => Store::first()->id, 'buyer_name' => 'Rani',
             'product_id' => Product::where('name', 'Sepatu Runner X')->first()->id, 'status' => 'agent']);
         $balasan = app(\App\Services\Agent\AgentService::class)->handle($conv, '180000 bisa?');
@@ -43,6 +48,7 @@ class UjiBugTest extends TestCase
 
     public function test_produk_nonaktif_tidak_bisa_masuk_keranjang_atau_checkout(): void
     {
+        $this->actingAs(User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $sepatu = Product::where('name', 'Sepatu Runner X')->firstOrFail();
         session(['cart' => [$sepatu->id => 1]]);
         $sepatu->update(['is_active' => false]);
@@ -64,6 +70,7 @@ class UjiBugTest extends TestCase
 
     public function test_chat_tanpa_produk_tidak_error(): void
     {
+        $this->actingAs(User::where('email', 'pembeli@contoh.id')->firstOrFail());
         $this->post('/toko/chat', ['buyer_name' => 'Rani', 'pesan_awal' => 'Halo, ada sepatu lari?'])
             ->assertRedirect();
         $conv = Conversation::where('buyer_name', 'Rani')->latest('id')->firstOrFail();
@@ -87,10 +94,12 @@ class UjiBugTest extends TestCase
         $conv = Conversation::create(['store_id' => Store::first()->id, 'user_id' => auth()->id(), 'buyer_name' => 'Rani', 'status' => 'agent']);
         $produk = Product::firstOrFail();
         foreach (['/', '/kotak-masuk', '/kotak-masuk/' . $conv->id, '/persetujuan', '/katalog', '/katalog/baru',
-            '/katalog/' . $produk->id . '/ubah', '/margin', '/pagar', '/rekap', '/cara-pakai', '/pesanan', '/pemasok',
-            '/pemasok/baru', '/konsol', '/toko/produk/' . $produk->id, '/toko/chat/' . $conv->id, '/toko/keranjang',
-            '/toko/pesanan', '/toko/notifikasi', '/toko/akun'] as $url) {
+            '/katalog/' . $produk->id . '/ubah', '/margin', '/pagar', '/rekap-optimasi', '/cara-pakai', '/pesanan', '/pemasok',
+            '/pemasok/baru', '/konsol', '/toko/produk/' . $produk->id] as $url) {
             $this->get($url)->assertOk();
+        }
+        foreach (['/toko/chat/' . $conv->id, '/toko/keranjang', '/toko/pesanan', '/toko/notifikasi', '/toko/akun'] as $url) {
+            $this->get($url)->assertRedirect('/konsol');
         }
     }
 }

@@ -18,11 +18,10 @@ class SambunganEmailDriveTest extends TestCase {
     public function test_kartu_email_drive_sidebar_tutup_dan_mode(): void {
         $this->actingAs($this->pemilik)->get('/sambungan')->assertOk()
             ->assertSee('Email Otomatis')->assertSee('Google Drive')
-            ->assertSee('Fondasi persiapan')->assertSee('Folder tertentu saja')
-            ->assertSee('Semua folder Drive')->assertSee('Pesanan baru')
+            ->assertSee('Hubungkan Google sekali')->assertSee('semua lewat chat Nara')
+            ->assertDontSee('Semua folder Drive')->assertSee('drive.file')->assertSee('link siapa pun bisa edit berisiko')->assertSee('Pesanan baru')
             ->assertSee('Deal menunggu persetujuan')->assertSee('Rekap harian dan mingguan')
-            ->assertSee('AI membaca katalog')->assertSee('Ekspor invoice')
-            ->assertSee('id="buka-drawer-konsol"', false)
+                        ->assertSee('id="buka-drawer-konsol"', false)
             ->assertSee('konsol-indikator', false)
             ->assertDontSee('saklar-sidebar-konsol', false)
             ->assertDontSee('☀ Terang')->assertDontSee('☾ Gelap')
@@ -50,6 +49,7 @@ class SambunganEmailDriveTest extends TestCase {
         $this->assertSame('22:00', substr($s->jam_tenang_mulai, 0, 5));
         // Pengirim aktif: kode benar-benar dikirim, verifikasi jalan, uji terkirim.
         config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'smtp.contoh.id',
+            'services.sambungan_env_store_id' => $this->pemilik->store_id,
             'mail.mailers.smtp.username' => 'toko', 'mail.mailers.smtp.password' => 'rahasia-uji']);
         Mail::fake();
         $this->post('/sambungan/email', ['email' => 'toko@contoh.id'])->assertSessionHas('sukses');
@@ -80,9 +80,14 @@ class SambunganEmailDriveTest extends TestCase {
         $this->assertTrue($s->saklar('tulis_perlu_persetujuan'));
         // OAuth siap env: redirect scope folder tertentu, callback simpan token terenkripsi.
         config(['services.google_drive.client_id' => 'client-uji', 'services.google_drive.client_secret' => 'secret-uji',
+            'services.sambungan_env_store_id' => $this->pemilik->store_id,
             'services.google_drive.redirect' => 'https://lapakpilot.my.id/sambungan/drive/callback']);
-        $this->get('/sambungan/drive/oauth')->assertRedirectContains('accounts.google.com')
+        $oauth = $this->get('/sambungan/drive/oauth')->assertRedirectContains('accounts.google.com')
             ->assertRedirectContains('drive.file');
+        parse_str(parse_url($oauth->headers->get('Location'), PHP_URL_QUERY), $queryOauth);
+        $this->assertSame('https://www.googleapis.com/auth/drive.file', $queryOauth['scope']);
+        $this->assertSame('https://lapakpilot.my.id/sambungan/drive/callback', $queryOauth['redirect_uri']);
+        $this->post('/sambungan/drive/pilihan', ['lingkup' => 'semua'])->assertSessionHasErrors('lingkup');
         Http::fake([
             'oauth2.googleapis.com/*' => Http::response(['access_token' => 'token-akses-rahasia', 'refresh_token' => 'token-refresh-rahasia'], 200),
             'openidconnect.googleapis.com/*' => Http::response(['email' => 'pemilik@gmail.com'], 200),
@@ -101,10 +106,10 @@ class SambunganEmailDriveTest extends TestCase {
             ->assertRedirect('/sambungan')->assertSessionHas('sukses');
         $s->refresh();
         $this->assertSame('terhubung', $s->status);
-        $this->assertSame('pemilik@gmail.com', $s->external_label);
+        $this->assertSame('Akun Google', $s->external_label);
         $this->assertStringNotContainsString('token-akses-rahasia', (string) $s->token_encrypted);
         $this->get('/sambungan')->assertOk()->assertDontSee('token-akses-rahasia')
-            ->assertDontSee('token-refresh-rahasia')->assertSee('Folder LapakPilot Toko');
+            ->assertDontSee('token-refresh-rahasia')->assertSee('Folder bersama Nara');
         $this->post('/sambungan/drive/uji')->assertSessionHas('sukses');
         $this->post('/sambungan/drive/putuskan')->assertRedirect();
         $s->refresh();
@@ -121,5 +126,11 @@ class SambunganEmailDriveTest extends TestCase {
         $this->assertStringContainsString('Katalog Toko', $jawaban);
         $this->assertStringContainsString('belum ada email terkirim', $jawaban);
         $this->assertStringContainsString('belum membaca berkas Drive', $jawaban);
+    }
+public function test_privacy_terms_publik_menjelaskan_drive_file(): void {
+        $this->get('/privacy')->assertOk()->assertSee('Google Drive')->assertSee('drive.file');
+        $this->get('/terms')->assertOk()->assertSee('Sambungan Google Drive')->assertSee('drive.file');
+        $this->get('/toko/pemberitahuan-privasi')->assertOk();
+        $this->get('/toko/syarat')->assertOk();
     }
 }

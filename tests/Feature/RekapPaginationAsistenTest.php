@@ -14,7 +14,7 @@ class RekapPaginationAsistenTest extends TestCase {
     }
     public function test_pagination_pill_pesanan_dan_katalog(): void {
         $this->actingAs($this->pemilik)->get('/pesanan')->assertOk()
-            ->assertSee('lp-pagination', false)->assertSee('Ke halaman')->assertSee('GO')
+            ->assertSee('lp-pagination', false)->assertSee('Ke halaman')->assertSee('Go')->assertSee('type="number"', false)->assertSee('aria-current="page"', false)
             ->assertSee('aria-label="Halaman berikutnya"', false);
         $this->get('/pesanan?page=2')->assertOk()->assertSee('lp-page-nomor aktif', false);
         $this->get('/katalog')->assertOk();
@@ -29,17 +29,15 @@ class RekapPaginationAsistenTest extends TestCase {
     public function test_rekap_grafik_dari_data_asli(): void {
         Order::where('store_id', $this->pemilik->store_id)->take(3)->get()
             ->each(fn ($o, $i) => $o->update(['payment_method' => ['cod', 'ewallet_dana', 'va_bca'][$i]]));
-        $this->actingAs($this->pemilik)->get('/rekap')->assertOk()
+        $this->actingAs($this->pemilik)->get('/rekap-optimasi?tab=ringkasan')->assertOk()
             ->assertSee('Omzet per produk')->assertSee('Status pesanan')->assertSee('Metode pembayaran')
             ->assertSee('COD')->assertSee('E-Wallet')->assertSee('Virtual Account')->assertSee('Belum tercatat')
             ->assertSee('Hemat dari nego dan kupon per produk')
             ->assertSee('garis biru tua trennya')->assertSee('polyline', false);
     }
-    public function test_asisten_pemilik_dua_kolom_panel_ringkasan(): void {
-        $this->actingAs($this->pemilik)->get('/asisten')->assertOk()
-            ->assertSee('xl:grid-cols-[minmax(0,1fr)_340px]', false)
-            ->assertSee('Ringkasan KicksHub Semarang')->assertSee('Omzet 30 hari')
-            ->assertSee('Stok menipis')->assertSee('Sambungan')->assertSee('Google Drive')
-            ->assertSee('data-komposer-chat', false)->assertDontSee('max-w-2xl', false);
+    public function test_asisten_pemilik_diarahkan_ke_satu_pintu_nara(): void {
+        $this->actingAs($this->pemilik)->get('/asisten')->assertRedirect('/chat-agen?dari=asisten');
+        $this->get('/konsol')->assertOk()->assertSee('Pengaturan Nara')
+            ->assertDontSee('Asisten Pemilik')->assertDontSee('Statistik Agen');
     }
 }

@@ -172,6 +172,86 @@ class UlasanPenjualTest extends TestCase {
         $this->assertNull($u->fresh()->balasan_toko, 'Bulk tidak boleh menyentuh ulasan toko lain');
     }
 
+    public function test_tab_semua_ulasan_saring_tanggal_status_cari_urut_dan_ekspor(): void {
+        $lama = $this->buat(['buyer_name' => 'Pembeli Rentang Lama', 'body' => 'Isi rentang lama unik.']);
+        $lama->forceFill(['created_at' => '2024-02-14 09:30:00', 'updated_at' => '2024-02-14 09:30:00'])->save();
+        $baru = $this->buat(['buyer_name' => 'Pembeli Rentang Baru', 'body' => 'Isi rentang baru unik.',
+            'balasan_toko' => 'Sudah kami balas.', 'dibalas_pada' => now()]);
+        $baru->forceFill(['created_at' => '2025-02-14 09:30:00', 'updated_at' => '2025-02-14 09:30:00'])->save();
+        $hariIni = $this->buat(['buyer_name' => 'Pembeli Hari Ini Unik', 'body' => 'Ulasan masuk hari ini.']);
+        $tersembunyi = $this->buat(['buyer_name' => 'Pembeli Tersembunyi Unik', 'body' => 'Riwayat tersembunyi tetap tercatat.',
+            'disembunyikan_pada' => now(), 'alasan_sembunyi' => 'Catatan internal tab semua']);
+        $lain = Product::where('store_id', '!=', $this->pemilik()->store_id)->firstOrFail();
+        Review::create(['product_id' => $lain->id, 'buyer_name' => 'Pembeli Toko Lain Tab',
+            'rating' => 5, 'body' => 'Tidak boleh masuk tab semua toko ini.']);
+
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua')->assertOk()
+            ->assertSee('Semua Ulasan')->assertSee('Hari ini')->assertSee('Bulan ini')->assertSee('Tahun ini')
+            ->assertSee('Dari tanggal')->assertSee('Sampai tanggal')->assertSee('Semua hari')
+            ->assertSee('Semua bulan')->assertSee('Semua tahun')->assertSee('Terbaru dulu')->assertSee('Terlama dulu')
+            ->assertSee('Pembeli Tersembunyi Unik')->assertSee('Balas tercentang')
+            ->assertSee('Minta usulan Nara')->assertSee('Moderasi internal, laporan, dan jejak')
+            ->assertDontSee('Pembeli Toko Lain Tab');
+
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&periode=hari-ini&q=Pembeli+Hari+Ini+Unik')
+            ->assertOk()->assertSee('Ulasan masuk hari ini')->assertSee('1 hasil');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&periode=bulan-ini&q=Pembeli+Hari+Ini+Unik')
+            ->assertOk()->assertSee('Ulasan masuk hari ini');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&periode=tahun-ini&q=Pembeli+Hari+Ini+Unik')
+            ->assertOk()->assertSee('Ulasan masuk hari ini');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&periode=rentang&dari=2024-02-01&sampai=2024-02-29')
+            ->assertOk()->assertSee('Pembeli Rentang Lama')->assertDontSee('Pembeli Rentang Baru');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&hari=14&bulan=2&tahun=2024')
+            ->assertOk()->assertSee('Pembeli Rentang Lama')->assertDontSee('Pembeli Rentang Baru');
+
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&status=belum&q=rentang+lama+unik')
+            ->assertOk()->assertSee('Pembeli Rentang Lama');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&status=sudah&q=rentang+baru+unik')
+            ->assertOk()->assertSee('Pembeli Rentang Baru');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&status=lewat&q=rentang+lama+unik')
+            ->assertOk()->assertSee('Pembeli Rentang Lama')->assertSee('Lewat target');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&status=tersembunyi')
+            ->assertOk()->assertSee('Pembeli Tersembunyi Unik')->assertSee('Catatan internal tab semua');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&q=' . urlencode('Sepatu Runner X'))
+            ->assertOk()->assertSee('Pembeli Rentang Lama');
+
+        $terbaru = $this->actingAs($this->pemilik())
+            ->get('/ulasan?tab=semua&q=Rentang&urut=terbaru')->assertOk()->getContent();
+        $this->assertLessThan(strpos($terbaru, 'Pembeli Rentang Lama'), strpos($terbaru, 'Pembeli Rentang Baru'));
+        $terlama = $this->actingAs($this->pemilik())
+            ->get('/ulasan?tab=semua&q=Rentang&urut=terlama')->assertOk()->getContent();
+        $this->assertLessThan(strpos($terlama, 'Pembeli Rentang Baru'), strpos($terlama, 'Pembeli Rentang Lama'));
+
+        $csv = $this->actingAs($this->pemilik())
+            ->get('/ulasan/ekspor.csv?status=belum&dari=2024-02-01&sampai=2024-02-29')
+            ->assertOk()->getContent();
+        $this->assertStringContainsString('Pembeli Rentang Lama', $csv);
+        $this->assertStringNotContainsString('Pembeli Rentang Baru', $csv);
+        $this->assertStringNotContainsString('Pembeli Toko Lain Tab', $csv);
+        $this->actingAs($this->pemilik())
+            ->get('/ulasan/ekspor.xlsx?status=belum&dari=2024-02-01&sampai=2024-02-29')->assertOk();
+        $this->assertNotNull($hariIni->fresh());
+        $this->assertNotNull($tersembunyi->fresh());
+    }
+
+    public function test_tab_semua_ulasan_pagination_server_dan_jumlah_hasil(): void {
+        for ($i = 1; $i <= 12; $i++) {
+            $u = $this->buat(['buyer_name' => 'Pagination Ulasan ' . $i,
+                'body' => 'Isi pagination unik nomor ' . $i]);
+            $u->forceFill([
+                'created_at' => now()->subDays(30 - $i),
+                'updated_at' => now()->subDays(30 - $i),
+            ])->save();
+        }
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&q=Pagination+Ulasan&urut=terlama')
+            ->assertOk()->assertSee('12 hasil')->assertSee('Menampilkan 1 sampai 10 dari 12 ulasan')
+            ->assertSee('Pagination Ulasan 1')->assertDontSee('Pagination Ulasan 11');
+        $this->actingAs($this->pemilik())->get('/ulasan?tab=semua&q=Pagination+Ulasan&urut=terlama&page=2')
+            ->assertOk()->assertSee('Menampilkan 11 sampai 12 dari 12 ulasan')
+            ->assertSee('Pagination Ulasan 11')->assertSee('Pagination Ulasan 12')
+            ->assertDontSee('Pagination Ulasan 1<');
+    }
+
     public function test_analisis_hanya_dari_ulasan_asli(): void {
         Review::query()->delete();
         $this->buat(['body' => 'Biasa saja menurut saya.', 'rating' => 3]);

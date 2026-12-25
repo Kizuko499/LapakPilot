@@ -21,25 +21,26 @@ class RekapPenjualTest extends TestCase
         $this->pemilik = User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail();
     }
 
-    public function test_semua_bab_rekap_tampil_dengan_submenu_sidebar(): void
+    public function test_semua_bab_rekap_tampil_di_tab_gabungan(): void
     {
         $bab = ['keseluruhan' => 'Omzet per produk', 'penjualan' => 'Tren omzet harian',
             'produk' => 'Pangsa omzet produk', 'pesanan' => 'Funnel alur pesanan',
             'pembayaran' => 'Omzet per metode', 'nego' => 'Funnel nego',
             'kupon' => 'Funnel kupon', 'pelanggan' => 'Pelanggan teratas',
-            'agen' => 'Funnel kerja agen'];
+            'agen' => 'Funnel kerja Nara'];
         foreach ($bab as $kunci => $teks) {
-            $this->actingAs($this->pemilik)->get('/rekap?bab=' . $kunci)->assertOk()
+            $tabBab = \App\Support\RekapOptimasiTab::tabUntukBab($kunci);
+            $this->actingAs($this->pemilik)->get('/rekap-optimasi?tab=' . $tabBab . '&bab=' . $kunci)->assertOk()
                 ->assertSee($teks)
-                ->assertSee('href="/rekap?bab=' . $kunci . '"', false)
+                ->assertSee('data-label="Rekap dan Optimasi"', false)
                 ->assertSee('Bandingkan periode');
         }
-        // Bab aktif ditandai di sidebar walau ada saringan tanggal.
-        $this->get('/rekap?bab=kupon&dari=' . today()->subDays(6)->toDateString()
+        // Menu gabungan aktif di sidebar walau ada saringan tanggal.
+        $this->get('/rekap-optimasi?tab=nara&bab=kupon&dari=' . today()->subDays(6)->toDateString()
             . '&sampai=' . today()->toDateString())
-            ->assertOk()->assertSee('href="/rekap?bab=kupon" class="aktif"', false);
+            ->assertOk()->assertSee('konsol-menu aktif" data-label="Rekap dan Optimasi"', false);
         // Bab tidak dikenal jatuh ke Keseluruhan, bukan error.
-        $this->get('/rekap?bab=ngawur')->assertOk()->assertSee('Omzet per produk');
+        $this->get('/rekap-optimasi?tab=ngawur&bab=ngawur')->assertOk()->assertSee('Omzet per produk');
     }
 
     public function test_saring_tanggal_dan_banding_periode_sebelumnya(): void
@@ -59,11 +60,11 @@ class RekapPenjualTest extends TestCase
         $buat(10, 100000);  // periode sebelumnya
         $buat(60, 999000);  // di luar keduanya
         $this->actingAs($this->pemilik)
-            ->get('/rekap?bab=penjualan&rentang=7')
+            ->get('/rekap-optimasi?tab=penjualan&bab=penjualan&rentang=7')
             ->assertOk()->assertSee('Rp200.000')->assertSee('100,0% dari periode sebelumnya')
             ->assertDontSee('Rp999.000');
         // Banding dimatikan: delta hilang.
-        $this->get('/rekap?bab=penjualan&rentang=7&banding=0')
+        $this->get('/rekap-optimasi?tab=penjualan&bab=penjualan&rentang=7&banding=0')
             ->assertOk()->assertDontSee('dari periode sebelumnya');
     }
 
@@ -73,7 +74,7 @@ class RekapPenjualTest extends TestCase
         $dari = today()->subDays(400)->toDateString();
         $sampai = today()->subDays(380)->toDateString();
         $this->actingAs($this->pemilik)
-            ->get("/rekap?bab=penjualan&dari=$dari&sampai=$sampai")
+            ->get("/rekap-optimasi?tab=penjualan&bab=penjualan&dari=$dari&sampai=$sampai")
             ->assertOk()->assertSee('Belum ada data pada periode ini')
             ->assertSee('Grafik hanya digambar dari data asli toko')
             ->assertDontSee('polyline', false);
@@ -103,7 +104,7 @@ class RekapPenjualTest extends TestCase
             'buyer_name' => 'Pembeli Sebelah', 'qty' => 1, 'final_price' => 777000,
             'source' => 'manual', 'status' => 'done']);
         foreach (['keseluruhan', 'produk', 'pelanggan', 'penjualan'] as $bab) {
-            $this->actingAs($this->pemilik)->get('/rekap?bab=' . $bab)->assertOk()
+            $this->actingAs($this->pemilik)->get('/rekap-optimasi?tab=' . \App\Support\RekapOptimasiTab::tabUntukBab($bab) . '&bab=' . $bab)->assertOk()
                 ->assertDontSee('Produk Rahasia Sebelah')->assertDontSee('Rp777.000');
         }
     }
@@ -116,7 +117,23 @@ class RekapPenjualTest extends TestCase
         KuponEvent::catat($kupon, 'dilihat');
         KuponEvent::catat($kupon, 'klaim');
         KuponEvent::catat($kupon, 'pakai', null, 15000, 135000);
-        $this->actingAs($this->pemilik)->get('/rekap?bab=kupon')->assertOk()
+        $this->actingAs($this->pemilik)->get('/rekap-optimasi?tab=nara&bab=kupon')->assertOk()
             ->assertSee($kupon->kode)->assertSee('Rp15.000')->assertSee('Rp135.000');
+    }
+
+    public function test_penjualan_heatmap_scatter_tabel_rapi_dan_jujur(): void
+    {
+        $this->actingAs($this->pemilik)
+            ->get('/rekap-optimasi?tab=penjualan&bab=penjualan&rentang=30')
+            ->assertOk()
+            ->assertSee('Jam pesanan masuk')
+            ->assertSee('Paling ramai')
+            ->assertSee('rekap-heatmap-skala', false)
+            ->assertSee('Qty lawan harga final')
+            ->assertSee('titik tampil')
+            ->assertSee('rekap-scatter-titik', false)
+            ->assertSee('Penjualan per hari')
+            ->assertSee('Hari terlaris')
+            ->assertSee('rekap-tabel-bungkus', false);
     }
 }

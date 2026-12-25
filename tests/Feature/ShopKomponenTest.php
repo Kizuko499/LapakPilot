@@ -44,6 +44,36 @@ class ShopKomponenTest extends TestCase
         $this->assertStringContainsString('html { scroll-padding-bottom: 24px; }', $css);
     }
 
+    public function test_bar_bawah_penjual_tiga_item_rata_dan_pembeli_lima_item(): void
+    {
+        $penjual = \App\Models\User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail();
+        $this->actingAs($penjual)->get('/cara-pakai')->assertOk()
+            ->assertSee('data-jumlah-item="3"', false)
+            ->assertSee('--jumlah-bar-bawah: 3', false)
+            ->assertSee('data-label-bar="Beranda"', false)
+            ->assertSee('data-label-bar="Semua Toko"', false)
+            ->assertSee('data-label-bar="Konsol"', false)
+            ->assertSee('data-indeks-aktif="0"', false)
+            ->assertSee('viewport-fit=cover', false);
+        $this->actingAs($penjual)->get('/semua-toko')->assertOk()
+            ->assertSee('data-indeks-aktif="1"', false)
+            ->assertSee('translateX(100%)', false);
+
+        $pembeli = \App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $this->actingAs($pembeli)->get('/toko/akun')->assertOk()
+            ->assertSee('data-jumlah-item="5"', false)
+            ->assertSee('--jumlah-bar-bawah: 5', false)
+            ->assertSee('data-indeks-aktif="4"', false);
+
+        $css = file_get_contents(resource_path('css/app.css'));
+        $this->assertStringContainsString('grid-template-columns: repeat(var(--jumlah-bar-bawah, 5), minmax(0, 1fr));', $css);
+        $this->assertStringContainsString('width: calc((100% - 14px) / var(--jumlah-bar-bawah, 5));', $css);
+        $this->assertStringContainsString('.kaki-ruang-bar-bawah { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }', $css);
+        $blade = file_get_contents(resource_path('views/layouts/shop.blade.php'));
+        $this->assertStringContainsString("'Semua Toko' => '<path d=\"M4 10v10h16V10\"/>", $blade);
+        $this->assertStringContainsString("'Konsol' => '<rect x=\"3.5\"", $blade);
+    }
+
     public function test_avatar_anonim_pilihan_dan_cadangan_tanpa_huruf(): void
     {
         $pembeli = \App\Models\User::where('email', 'pembeli@contoh.id')->firstOrFail();
@@ -168,5 +198,22 @@ class ShopKomponenTest extends TestCase
             ->assertSee('style="display:flex;width:36px;height:36px;align-items:center;justify-content:center;padding:0;line-height:0"', false)
             ->assertSee('style="display:block;width:16px;height:16px;flex:none"', false)
             ->assertSee("prefers-reduced-motion: reduce", false);
+    }
+
+    public function test_dropdown_kategori_pas_layar_dan_bisa_ditutup(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('data-kategori-menu', false)
+            ->assertSee('lp-kategori-panel-sheet', false)
+            ->assertSee('lp-kategori-panel-dropdown', false)
+            ->assertSee('lp-kategori-grid', false)
+            ->assertSee("details.contains(e.target)", false)
+            ->assertSee("e.key === 'Escape'", false);
+
+        $css = file_get_contents(resource_path('css/app.css'));
+        $this->assertStringContainsString('width:min(340px,calc(100vw - 24px))', $css);
+        $this->assertStringContainsString('max-height:min(78dvh,640px)', $css);
+        $this->assertStringContainsString('grid-template-columns:repeat(2,minmax(0,1fr))', $css);
+        $this->assertStringContainsString('html.gelap .lp-kategori-panel', $css);
     }
 }
