@@ -1,7 +1,6 @@
 <?php
 namespace App\Services\Agent;
 
-use Illuminate\Support\Facades\Http;
 
 /**
  * Mesin niat Gemini lewat function calling.
@@ -17,14 +16,13 @@ class GeminiIntentService
     /** @return array{type:string, offer:?int}|null */
     public function detect(string $text): ?array
     {
-        $key = config('services.gemini.key');
+        $key = \App\Support\GeminiApi::kunci();
         if (!$key) {
             return null;
         }
-        $model = config('services.gemini.model', 'gemini-3.5-flash-lite');
+        $model = \App\Support\GeminiApi::model();
         try {
-            $res = Http::timeout(8)
-                ->withHeaders(['x-goog-api-key' => $key])
+            $res = \App\Support\GeminiApi::http(8)
                 ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
                     'systemInstruction' => ['parts' => [['text' =>
                         'Kamu pengklasifikasi niat untuk agen chat toko online Indonesia. '
@@ -48,17 +46,33 @@ class GeminiIntentService
                     'toolConfig' => ['functionCallingConfig' => ['mode' => 'ANY', 'allowedFunctionNames' => ['ambil_keputusan']]],
                 ]);
             if (!$res->successful()) {
+                \Illuminate\Support\Facades\Log::warning('GeminiIntentService ditolak Google, fallback lokal dipakai', [
+                    'http' => $res->status(), 'model' => $model,
+                    'kategori_kunci' => \App\Support\GeminiApi::kategoriKunci(),
+                    'config_cache' => \App\Support\GeminiApi::konfigurasiTercache(),
+                ]);
                 return null;
             }
             foreach ($res->json('candidates.0.content.parts') ?? [] as $part) {
                 $args = $part['functionCall']['args'] ?? null;
                 if ($args && in_array($args['intent'] ?? '', ['negotiate', 'shipping', 'cod', 'product_question', 'accept', 'greeting', 'thanks'], true)) {
-                    return ['type' => $args['intent'], 'offer' => isset($args['offer']) ? (int) $args['offer'] : null];
+                    $offer = isset($args['offer']) ? (int) $args['offer'] : null;
+                    // Nominal Gemini wajib sama dengan nominal yang benar benar
+                    // ditulis pembeli. Beda berarti salah baca, pakai teks server.
+                    $nominalTeks = IntentStub::nominal($text);
+                    if ($args['intent'] === 'negotiate') {
+                        if ($nominalTeks === null || $nominalTeks <= 0) return null;
+                        $offer = $nominalTeks;
+                    }
+                    if ($args['intent'] === 'accept' && ! IntentStub::frasaDeal($text)) {
+                        return ['type' => 'product_question', 'offer' => null];
+                    }
+                    return ['type' => $args['intent'], 'offer' => $offer];
                 }
             }
             return null;
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('GeminiIntentService gagal', ['error' => $e->getMessage()]);
+            \Illuminate\Support\Facades\Log::warning('GeminiIntentService gagal', ['error' => class_basename($e), 'kategori_kunci' => \App\Support\GeminiApi::kategoriKunci()]);
             return null;
         }
     }

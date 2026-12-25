@@ -1,15 +1,17 @@
 <?php
 namespace App\Http\Controllers;
+use App\Models\Product;
 use App\Models\Review;
 use App\Models\ReviewAudit;
 use App\Models\ReviewTemplate;
 use App\Support\UlasanPenjual;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Konsol Ulasan Pembeli penjual. Semua data hanya toko sendiri, IDOR ditolak.
  * Sembunyi tidak menghapus permanen dan alasan internal tidak ke pembeli.
- * Usulan agen wajib disetujui atau diedit penjual sebelum terkirim.
+ * Usulan Nara wajib disetujui atau diedit penjual sebelum terkirim.
  */
 class UlasanController extends Controller {
     private function milik(Review $review): Review {
@@ -27,8 +29,147 @@ class UlasanController extends Controller {
             ->latest()->get();
     }
 
+    private function tanggalSaring(mixed $nilai): ?Carbon {
+        if (! is_string($nilai) || trim($nilai) === '') return null;
+        try {
+            $tanggal = Carbon::createFromFormat('!Y-m-d', trim($nilai));
+        } catch (\Throwable) {
+            return null;
+        }
+        return $tanggal && $tanggal->format('Y-m-d') === trim($nilai) ? $tanggal : null;
+    }
+
+    /**
+     * Query tab Semua Ulasan dan ekspor tersaring. Selalu dibatasi produk toko aktif,
+     * termasuk ulasan tersembunyi agar penjual benar benar melihat seluruh riwayatnya.
+     */
+    private function querySemuaUlasan(Request $request): array {
+        $toko = $this->tokoAktif();
+        $targetJam = max(1, (int) ($toko->ulasan_target_jam ?? 24));
+        $q = trim((string) $request->query('q', ''));
+        $status = in_array($request->query('status'), ['semua', 'belum', 'sudah', 'lewat', 'tersembunyi', 'rendah', 'foto', 'dilaporkan', 'usulan'], true)
+            ? $request->query('status') : 'semua';
+        $rating = in_array((string) $request->query('rating'), ['1', '2', '3', '4', '5'], true)
+            ? (int) $request->query('rating') : null;
+        $produkId = $request->query('produk') ? (int) $request->query('produk') : null;
+        $urut = in_array($request->query('urut'), ['terbaru', 'terlama', 'rating-tinggi', 'rating-rendah', 'membantu'], true)
+            ? $request->query('urut') : 'terbaru';
+        $periode = in_array($request->query('periode'), ['semua', 'hari-ini', 'bulan-ini', 'tahun-ini', 'rentang'], true)
+            ? $request->query('periode') : 'semua';
+        $dari = $this->tanggalSaring($request->query('dari'));
+        $sampai = $this->tanggalSaring($request->query('sampai'));
+        $hari = filter_var($request->query('hari'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 31]]) ?: null;
+        $bulan = filter_var($request->query('bulan'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]) ?: null;
+        $tahun = filter_var($request->query('tahun'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]) ?: null;
+
+        $preset = [
+            'hari-ini' => [now()->startOfDay(), now()->endOfDay()],
+            'bulan-ini' => [now()->startOfMonth(), now()->endOfMonth()],
+            'tahun-ini' => [now()->startOfYear(), now()->endOfYear()],
+        ];
+        if ($dari || $sampai) {
+            if ($dari && $sampai && $dari->gt($sampai)) [$dari, $sampai] = [$sampai, $dari];
+            $cocokPreset = isset($preset[$periode])
+                && $dari?->isSameDay($preset[$periode][0])
+                && $sampai?->isSameDay($preset[$periode][1]);
+            if (! $cocokPreset) $periode = 'rentang';
+        } elseif (isset($preset[$periode])) {
+            [$dari, $sampai] = $preset[$periode];
+        }
+
+        $query = Review::with(['product', 'order', 'audits'])->withCount('helpfuls')
+            ->whereHas('product', fn ($p) => $p->where('store_id', $toko->id))
+            ->when($status === 'belum', fn ($p) => $p->whereNull('balasan_toko'))
+            ->when($status === 'sudah', fn ($p) => $p->whereNotNull('balasan_toko'))
+            ->when($status === 'lewat', fn ($p) => $p->whereNull('balasan_toko')
+                ->whereNull('disembunyikan_pada')
+                ->where('created_at', '<=', now()->subHours($targetJam)))
+            ->when($status === 'tersembunyi', fn ($p) => $p->whereNotNull('disembunyikan_pada'))
+            ->when($status === 'rendah', fn ($p) => $p->where('rating', '<=', 2))
+            ->when($status === 'foto', fn ($p) => $p->whereNotNull('foto')->where('foto', '<>', ''))
+            ->when($status === 'dilaporkan', fn ($p) => $p->whereNotNull('dilaporkan_pada')->whereNull('ditinjau_pada'))
+            ->when($status === 'usulan', fn ($p) => $p->whereNotNull('usulan_balasan'))
+            ->when($rating, fn ($p) => $p->where('rating', $rating))
+            ->when($produkId, fn ($p) => $p->where('product_id', $produkId))
+            ->when($dari, fn ($p) => $p->whereDate('created_at', '>=', $dari->toDateString()))
+            ->when($sampai, fn ($p) => $p->whereDate('created_at', '<=', $sampai->toDateString()))
+            ->when($hari, fn ($p) => $p->whereDay('created_at', $hari))
+            ->when($bulan, fn ($p) => $p->whereMonth('created_at', $bulan))
+            ->when($tahun, fn ($p) => $p->whereYear('created_at', $tahun))
+            ->when($q !== '', function ($p) use ($q) {
+                $pola = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+                $p->where(fn ($cari) => $cari
+                    ->where('buyer_name', 'like', $pola)
+                    ->orWhere('body', 'like', $pola)
+                    ->orWhereHas('product', fn ($produk) => $produk->where('name', 'like', $pola)));
+            });
+
+        match ($urut) {
+            'terlama' => $query->orderBy('created_at')->orderBy('id'),
+            'rating-tinggi' => $query->orderByDesc('rating')->orderByDesc('created_at')->orderByDesc('id'),
+            'rating-rendah' => $query->orderBy('rating')->orderByDesc('created_at')->orderByDesc('id'),
+            'membantu' => $query->orderByDesc('helpfuls_count')->orderByDesc('created_at')->orderByDesc('id'),
+            default => $query->orderByDesc('created_at')->orderByDesc('id'),
+        };
+
+        $filter = [
+            'q' => $q, 'status' => $status, 'rating' => $rating, 'produkId' => $produkId,
+            'urut' => $urut, 'periode' => $periode,
+            'dari' => $dari?->toDateString(), 'sampai' => $sampai?->toDateString(),
+            'hari' => $hari, 'bulan' => $bulan, 'tahun' => $tahun,
+        ];
+        return [$query, $filter, $targetJam];
+    }
+
+    private function daftarProdukUlasan() {
+        return Product::where('store_id', $this->tokoAktif()->id)
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('reviews')
+                ->whereColumn('reviews.product_id', 'products.id'))
+            ->orderBy('name')->get();
+    }
+
+    private function daftarTahunUlasan(): array {
+        $rentang = Review::whereHas('product', fn ($q) => $q->where('store_id', $this->tokoAktif()->id))
+            ->selectRaw('MIN(created_at) as paling_lama, MAX(created_at) as paling_baru')->first();
+        if (! $rentang?->paling_lama || ! $rentang?->paling_baru) return [(int) now()->year];
+        return range((int) Carbon::parse($rentang->paling_baru)->year, (int) Carbon::parse($rentang->paling_lama)->year);
+    }
+
     public function index(Request $request) {
         $toko = $this->tokoAktif();
+        $tab = $request->query('tab') === 'semua' ? 'semua' : 'ringkasan';
+        $targetJam = max(1, (int) ($toko->ulasan_target_jam ?? 24));
+        $template = ReviewTemplate::where('store_id', $toko->id)->latest()->get();
+        $daftarProduk = $this->daftarProdukUlasan();
+        $totalSemua = Review::whereHas('product', fn ($q) => $q->where('store_id', $toko->id))->count();
+
+        if ($tab === 'semua') {
+            [$query, $filter] = $this->querySemuaUlasan($request);
+            $ulasan = $query->paginate(10)->withQueryString();
+            $parameterEkspor = array_filter([
+                'q' => $filter['q'], 'status' => $filter['status'] !== 'semua' ? $filter['status'] : null,
+                'rating' => $filter['rating'], 'produk' => $filter['produkId'],
+                'urut' => $filter['urut'] !== 'terbaru' ? $filter['urut'] : null,
+                'periode' => $filter['periode'] !== 'semua' ? $filter['periode'] : null,
+                'dari' => $filter['dari'], 'sampai' => $filter['sampai'],
+                'hari' => $filter['hari'], 'bulan' => $filter['bulan'], 'tahun' => $filter['tahun'],
+            ], fn ($nilai) => $nilai !== null && $nilai !== '');
+            return view('ulasan.index', [
+                'title' => 'Ulasan Pembeli', 'toko' => $toko, 'tab' => $tab,
+                'ulasan' => $ulasan, 'totalSemua' => $totalSemua,
+                'targetJam' => $targetJam, 'template' => $template,
+                'daftarProduk' => $daftarProduk, 'daftarTahun' => $this->daftarTahunUlasan(),
+                'filter' => $filter, 'queryEkspor' => http_build_query($parameterEkspor),
+                // Nilai aman untuk bagian ringkasan yang tidak dirender pada tab ini.
+                'total' => $totalSemua, 'rata' => null, 'distribusi' => [], 'tren' => [],
+                'belumDibalas' => 0, 'lewatTarget' => collect(), 'bintangRendah' => collect(),
+                'fotoTerbaik' => collect(), 'analisisTema' => [], 'sentimen' => ['positif' => 0, 'netral' => 0, 'negatif' => 0],
+                'q' => $filter['q'], 'rating' => $filter['rating'], 'status' => $filter['status'],
+                'produkId' => $filter['produkId'], 'urut' => $filter['urut'],
+                'jumlahTersembunyi' => 0, 'jumlahDilaporkan' => 0, 'jumlahUsulan' => 0,
+            ]);
+        }
+
         $semua = $this->semuaToko();
         $publik = $semua->whereNull('disembunyikan_pada')->values();
 
@@ -82,8 +223,9 @@ class UlasanController extends Controller {
         };
 
         return view('ulasan.index', [
-            'title' => 'Ulasan Pembeli', 'toko' => $toko, 'ulasan' => $ulasan,
-            'total' => $publik->count(), 'totalSemua' => $semua->count(),
+            'title' => 'Ulasan Pembeli', 'toko' => $toko, 'tab' => $tab, 'ulasan' => $ulasan,
+            'filter' => null, 'daftarTahun' => [], 'queryEkspor' => '',
+            'total' => $publik->count(), 'totalSemua' => $totalSemua,
             'rata' => $publik->count() ? round($publik->avg('rating'), 1) : null,
             'distribusi' => $distribusi, 'tren' => $tren,
             'belumDibalas' => $belumDibalas->count(), 'lewatTarget' => $lewatTarget,
@@ -91,8 +233,8 @@ class UlasanController extends Controller {
             'fotoTerbaik' => $fotoTerbaik,
             'analisisTema' => UlasanPenjual::analisisTema($publik),
             'sentimen' => UlasanPenjual::sentimen($publik),
-            'template' => ReviewTemplate::where('store_id', $toko->id)->latest()->get(),
-            'daftarProduk' => $semua->pluck('product')->unique('id')->sortBy('name')->values(),
+            'template' => $template,
+            'daftarProduk' => $daftarProduk,
             'q' => $q, 'rating' => $rating, 'status' => $status, 'produkId' => $produkId, 'urut' => $urut,
             'jumlahTersembunyi' => $semua->whereNotNull('disembunyikan_pada')->count(),
             'jumlahDilaporkan' => $semua->whereNotNull('dilaporkan_pada')->whereNull('ditinjau_pada')->count(),
@@ -114,8 +256,8 @@ class UlasanController extends Controller {
         $this->milik($review);
         $review->update(['usulan_balasan' => UlasanPenjual::usulanBalasan($review, $this->tokoAktif()->name),
             'usulan_pada' => now()]);
-        $this->jejak($review, 'usulan agen dibuat');
-        return back()->with('sukses', 'Usulan balasan agen siap. Periksa, edit bila perlu, lalu setujui untuk mengirim.');
+        $this->jejak($review, 'usulan Nara dibuat');
+        return back()->with('sukses', 'Usulan balasan Nara siap. Periksa, edit bila perlu, lalu setujui untuk mengirim.');
     }
 
     public function setujuiUsulan(Request $request, Review $review) {
@@ -126,15 +268,15 @@ class UlasanController extends Controller {
         $isi = trim((string) ($data['balasan'] ?? '')) ?: $review->usulan_balasan;
         $review->update(['balasan_toko' => $isi, 'dibalas_pada' => now(),
             'usulan_balasan' => null, 'usulan_pada' => null]);
-        $this->jejak($review, 'usulan agen disetujui penjual');
+        $this->jejak($review, 'usulan Nara disetujui penjual');
         return back()->with('sukses', 'Usulan disetujui dan balasan terkirim ke pembeli.');
     }
 
     public function tolakUsulan(Review $review) {
         $this->milik($review);
         $review->update(['usulan_balasan' => null, 'usulan_pada' => null]);
-        $this->jejak($review, 'usulan agen ditolak penjual');
-        return back()->with('sukses', 'Usulan agen dibuang. Ulasan tetap belum dibalas.');
+        $this->jejak($review, 'usulan Nara ditolak penjual');
+        return back()->with('sukses', 'Usulan Nara dibuang. Ulasan tetap belum dibalas.');
     }
 
     public function simpanTemplate(Request $request) {
@@ -171,7 +313,7 @@ class UlasanController extends Controller {
             if ($aksi === 'usulan') {
                 $review->update(['usulan_balasan' => UlasanPenjual::usulanBalasan($review, $this->tokoAktif()->name),
                     'usulan_pada' => now()]);
-                $this->jejak($review, 'usulan agen dibuat (bulk)');
+                $this->jejak($review, 'usulan Nara dibuat (bulk)');
             } else {
                 $review->update(['balasan_toko' => $isi, 'dibalas_pada' => now(),
                     'usulan_balasan' => null, 'usulan_pada' => null]);
@@ -179,7 +321,7 @@ class UlasanController extends Controller {
             }
         }
         $pesan = $aksi === 'usulan'
-            ? 'Usulan agen dibuat untuk ' . $daftar->count() . ' ulasan. Setujui satu per satu sebelum terkirim.'
+            ? 'Usulan Nara dibuat untuk ' . $daftar->count() . ' ulasan. Setujui satu per satu sebelum terkirim.'
             : 'Balasan terkirim ke ' . $daftar->count() . ' ulasan.';
         return back()->with('sukses', $pesan);
     }
@@ -232,7 +374,7 @@ class UlasanController extends Controller {
         return back()->with('sukses', 'Target respons ulasan disimpan: balas dalam ' . $data['target_jam'] . ' jam.');
     }
 
-    private function dataEkspor(): array {
+    private function dataEkspor(Request $request): array {
         $kolom = [
             ['label' => 'ID Ulasan', 'jenis' => 'angka'],
             ['label' => 'Tanggal', 'jenis' => 'tanggal_jam'],
@@ -247,7 +389,8 @@ class UlasanController extends Controller {
             ['label' => 'Membantu', 'jenis' => 'angka'],
             ['label' => 'ID Pesanan', 'jenis' => 'angka'],
         ];
-        $baris = $this->semuaToko()->map(fn ($u) => [
+        [$query] = $this->querySemuaUlasan($request);
+        $baris = $query->get()->map(fn ($u) => [
             $u->id, $u->created_at, $u->buyer_name, $u->product?->name,
             (int) $u->rating, $u->body, $u->balasan_toko, $u->dibalas_pada,
             $u->disembunyikan_pada ? 'Tersembunyi' : 'Tampil',
@@ -257,12 +400,12 @@ class UlasanController extends Controller {
     }
 
     public function eksporXlsx(Request $request) {
-        [$kolom, $baris] = $this->dataEkspor();
+        [$kolom, $baris] = $this->dataEkspor($request);
         return \App\Support\EksporSpreadsheet::xlsx('ulasan-pembeli.xlsx', 'Ulasan Pembeli', $kolom, $baris);
     }
 
     public function eksporCsv(Request $request) {
-        [$kolom, $baris] = $this->dataEkspor();
+        [$kolom, $baris] = $this->dataEkspor($request);
         return \App\Support\EksporSpreadsheet::csv('ulasan-pembeli.csv', $kolom, $baris);
     }
 }

@@ -42,6 +42,7 @@ class Kupon extends Model {
             'baru' => 'khusus pembeli baru di toko ini',
             'pernah_beli' => 'khusus yang pernah beli di toko ini',
             'langganan' => 'khusus pelanggan setia (min. 2 pesanan selesai)',
+            'pengikut' => 'khusus pengikut toko ini',
             default => 'untuk semua pembeli',
         };
     }

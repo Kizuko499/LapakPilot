@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Konsol hanya untuk penjual yang masuk dan punya toko.
+ * Konsol hanya untuk pemilik toko dan staf undangan yang aksesnya hidup.
  * Tamu dan pembeli diarahkan ke halaman masuk penjual.
  */
 class PastikanPenjual
@@ -15,9 +15,9 @@ class PastikanPenjual
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if (! $user || ! $user->penjual()) {
+        if (! $user || ! $user->bisaKonsol()) {
             return redirect('/konsol/login')
-                ->with('gagal', 'Konsol hanya untuk pemilik toko. Masuk dulu sebagai penjual, atau pakai tombol Masuk sebagai Demo Pemilik.');
+                ->with('gagal', 'Konsol hanya untuk pemilik dan staf toko. Masuk dulu, atau pakai tombol Masuk sebagai Demo Pemilik.');
         }
         return $next($request);
     }

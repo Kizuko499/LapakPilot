@@ -25,9 +25,11 @@ class BuatPesanan {
             return ['ok' => false, 'needs_approval' => true, 'order' => null, 'total' => $total,
                 'reason' => 'Pagar toko mematikan izin agen membuat pesanan sendiri.'];
         }
-        if ($total > $g->auto_order_limit) {
+        $batasNominal = \App\Support\BatasanNara::dariToko($store)['batas_nominal_persetujuan'];
+        $batasMandiri = min((int) $g->auto_order_limit, $batasNominal);
+        if ($total > $batasMandiri) {
             return ['ok' => false, 'needs_approval' => true, 'order' => null, 'total' => $total,
-                'reason' => 'Nilai pesanan Rp' . number_format($total, 0, ',', '.') . ' melewati batas mandiri Rp' . number_format($g->auto_order_limit, 0, ',', '.') . '.'];
+                'reason' => 'Nilai pesanan Rp' . number_format($total, 0, ',', '.') . ' melewati batas nominal persetujuan Rp' . number_format($batasMandiri, 0, ',', '.') . '.'];
         }
         return $this->tulis($store, $conv, $p, $qty, $unitPrice, $source, $total, (! empty($g->deal_approval) || ! empty($g->reply_approval)), $kuponData);
     }

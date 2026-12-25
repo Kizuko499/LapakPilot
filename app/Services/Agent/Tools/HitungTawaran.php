@@ -9,13 +9,18 @@ use App\Models\Product;
 class HitungTawaran {
     /** @return array{decision:string, agent_price:int, effective_min:int, reason:string, proposal:?string} */
     public function hitung(Product $p, Guardrail $g, int $offer, int $round, ?int $lastAgentPrice, int $maksRonde = 3): array {
-        $asking = $lastAgentPrice ?? $p->price;
+        $capMin = (int) round($p->price * (100 - $g->max_discount_percent) / 100, -3);
+        $effMin = max($p->floor_price ?? $p->price, $capMin);
         if (!$p->negotiable) {
+            if ($offer >= $p->price) {
+                return ['decision' => 'accept', 'agent_price' => $p->price, 'effective_min' => $p->price,
+                    'reason' => 'Produk harga pas dan tawaran mencapai harga katalog.', 'proposal' => null];
+            }
             return ['decision' => 'counter', 'agent_price' => $p->price, 'effective_min' => $p->price,
                 'reason' => 'Produk harga pas, negosiasi tidak diizinkan pagar.', 'proposal' => null];
         }
-        $capMin = (int) round($p->price * (100 - $g->max_discount_percent) / 100, -3);
-        $effMin = max($p->floor_price ?? $p->price, $capMin);
+        // Counter lama tidak boleh menembus lantai terbaru pemilik.
+        $asking = max($lastAgentPrice ?? $p->price, $effMin);
         if ($offer >= $asking) {
             return ['decision' => 'accept', 'agent_price' => $asking, 'effective_min' => $effMin,
                 'reason' => 'Tawaran pembeli mencapai harga yang sedang ditawarkan agen.', 'proposal' => null];
@@ -26,6 +31,8 @@ class HitungTawaran {
         }
         if ($round <= max(1, $maksRonde)) {
             $counter = max($effMin, (int) round($asking - ($asking - $effMin) * 0.45, -3));
+            // Jangan membuka lantai efektif persis bila masih ada ruang turun.
+            if ($counter <= $effMin && $asking > $effMin + 1000) $counter = $effMin + 1000;
             return ['decision' => 'counter', 'agent_price' => $counter, 'effective_min' => $effMin,
                 'reason' => 'Tawaran di bawah lantai, agen turun satu langkah tetapi tidak melewati lantai.', 'proposal' => null];
         }

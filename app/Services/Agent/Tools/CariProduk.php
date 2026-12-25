@@ -8,7 +8,7 @@ class CariProduk {
         $q = strtolower(trim($query));
         $product = null;
         $skorTerbaik = 0;
-        foreach ($store->products()->where('is_active', true)->get() as $p) {
+        foreach ($store->products()->where('is_active', true)->orderBy('id')->get() as $p) {
             // Nama lengkap disebut: langsung menang. Selain itu nilai dari jumlah
             // panjang kata nama yang muncul di pertanyaan, supaya kata generik
             // seperti "sepatu" tidak mengalahkan kata pembeda (court, kanvas, dst).
@@ -27,7 +27,7 @@ class CariProduk {
                 if (str_contains($q, $frasa)) { $mintaDaftar = true; break; }
             }
             if ($mintaDaftar) {
-                $names = $store->products()->where('is_active', true)->pluck('name');
+                $names = $store->products()->where('is_active', true)->orderBy('id')->pluck('name');
                 $daftar = $names->take(8)->implode(', ');
                 if ($names->count() > 8) $daftar .= ', dan lainnya di halaman toko';
                 return ['found' => false, 'product' => null, 'answer' => "Produk yang tersedia: {$daftar}. Sebutkan nama produknya, nanti saya bantu cek harga dan stoknya, Kak."];

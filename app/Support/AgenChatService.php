@@ -52,6 +52,14 @@ class AgenChatService {
 
     public static function baru(Store $store, ?string $konteks = null, ?int $catatanId = null): ?AgenChat {
         if (! self::tersedia()) return null;
+        // Klik + berulang pada obrolan kosong memakai obrolan yang sama.
+        // Tanpa ini daftar Chats dipenuhi "Obrolan baru" kosong dan obrolan lama
+        // terdorong ke bawah sampai terlihat hilang.
+        $aktif = self::aktif($store);
+        if ($aktif && ! $aktif->arsip && $aktif->pesan()->count() === 0) {
+            $aktif->update(['konteks' => $konteks, 'catatan_id' => $catatanId]);
+            return $aktif->fresh();
+        }
         $chat = AgenChat::create([
             'store_id' => $store->id, 'user_id' => auth()->id(),
             'judul' => 'Obrolan baru', 'konteks' => $konteks, 'catatan_id' => $catatanId,
@@ -83,6 +91,7 @@ class AgenChatService {
             'agen_berkas_id' => $extra['berkas']['id'] ?? null,
             'catatan_id' => $extra['catatan_id'] ?? $chat->catatan_id,
             'meta' => $extra['meta'] ?? null,
+            'balas_id' => $extra['balas_id'] ?? null,
         ]);
         $ubah = ['updated_at' => now()];
         if ($peran === 'kamu' && in_array($chat->judul, ['Obrolan baru', 'Obrolan sebelumnya'], true)) {
@@ -94,7 +103,8 @@ class AgenChatService {
 
     public static function pesanArray(?AgenChat $chat): array {
         if (! $chat) return [];
-        return $chat->pesan()->with('berkas')->limit(200)->get()->map(function ($p) {
+        // Ambil 200 pesan terakhir, bukan 200 pertama, lalu kembalikan urutan kronologis.
+        return $chat->pesan()->with('berkas')->reorder('id', 'desc')->limit(200)->get()->reverse()->values()->map(function ($p) {
             return [
                 'id' => $p->id,
                 'dari' => $p->peran === 'kamu' || $p->peran === 'pemilik' ? 'kamu' : 'agen',
@@ -103,6 +113,9 @@ class AgenChatService {
                 'konteks' => $p->konteks,
                 'mesin' => $p->mesin,
                 'catatan_id' => $p->catatan_id,
+                'meta' => $p->meta,
+                'balas_id' => $p->balas_id,
+                'reaksi' => $p->reaksi ?? [],
                 'berkas' => $p->berkas && ! $p->berkas->kedaluwarsa()
                     ? BerkasAgen::kartu($p->berkas) : null,
             ];
@@ -114,13 +127,13 @@ class AgenChatService {
             ->map(fn ($p) => ['dari' => $p['dari'], 'teks' => $p['teks']])->values()->all();
     }
 
-    /** Impor satu kali riwayat sesi panel dan Chat Agen lama agar tidak hilang. */
+    /** Impor satu kali riwayat sesi panel lama agar tidak hilang. */
     public static function imporSesiLama(Store $store): void {
         if (! self::tersedia() || session('agen_chat_impor_sesi')) return;
         session(['agen_chat_impor_sesi' => true]);
         $sumber = [
             ['agen_panel_riwayat', 'Panel agen'],
-            ['chat_agen_riwayat', 'Chat Agen'],
+            ['chat_agen_riwayat', 'Nara'],
         ];
         foreach ($sumber as [$kunci, $konteks]) {
             $riwayat = session($kunci, []);

@@ -5,23 +5,25 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 class Store extends Model {
-    protected $fillable = ['name','slug','city','category','description','tone','agent_open_time','agent_close_time','is_active','shipping_local_fee','shipping_outside_fee','ulasan_target_jam'];
-    protected $casts = ['is_active' => 'boolean', 'ulasan_target_jam' => 'integer'];
-    /** Jam kerja agen dalam WIB. Jam buka sama dengan jam tutup berarti aktif 24 jam; tutup lebih awal dari buka berarti melewati tengah malam. */
+    protected $fillable = ['name','slug','city','category','description','tone','agent_open_time','agent_close_time','is_active','shipping_local_fee','shipping_outside_fee','ulasan_target_jam','contact_phone','address','qris_image_path','qris_receiver_name','qris_enabled','shipping_mode','province','shipping_free_threshold','shipping_couriers'];
+    protected $casts = ['is_active' => 'boolean', 'ulasan_target_jam' => 'integer', 'qris_enabled' => 'boolean', 'shipping_free_threshold' => 'integer', 'shipping_couriers' => 'array'];
+    /**
+     * Jam kerja Nara satu sumber dari Pengaturan Nara. Kolom jam toko hanya
+     * cermin tersinkron, jadi toko lama yang belum memilih tetap 24 jam dan
+     * pilihan eksplisit pemilik tidak berubah oleh nilai cermin lama.
+     */
     public function agenAktif(?Carbon $waktu = null): bool {
-        $jam = ($waktu ?? now('Asia/Jakarta'))->copy()->setTimezone('Asia/Jakarta')->format('H:i');
-        $buka = substr((string) ($this->agent_open_time ?: '07:00'), 0, 5);
-        $tutup = substr((string) ($this->agent_close_time ?: '23:00'), 0, 5);
-        if ($buka === $tutup) return true;
-        return $buka < $tutup
-            ? ($jam >= $buka && $jam < $tutup)
-            : ($jam >= $buka || $jam < $tutup);
+        $setelan = \App\Support\BatasanNara::dariToko($this);
+        return $setelan['aktif']
+            && \App\Support\BatasanNara::dalamJam($setelan, $waktu);
     }
     public function jamKerjaLabel(): string {
-        $buka = substr((string) ($this->agent_open_time ?: '07:00'), 0, 5);
-        $tutup = substr((string) ($this->agent_close_time ?: '23:00'), 0, 5);
-        return $buka === $tutup ? '24 jam' : $buka . ' sampai ' . $tutup . ' WIB';
+        $label = \App\Support\BatasanNara::labelJam(\App\Support\BatasanNara::dariToko($this));
+        return $label === 'Selalu aktif 24 jam' ? '24 jam' : $label;
     }
+    /** Pemilik toko adalah sumber avatar profil toko, bukan staf. */
+    public function pemilik(): HasOne { return $this->hasOne(User::class, 'store_id')->where('role', 'seller')->select(['id', 'store_id', 'name', 'avatar', 'role']); }
+    public function zonaOngkir(): HasMany { return $this->hasMany(ZonaOngkir::class)->orderBy('urutan')->orderBy('id'); }
     public function products(): HasMany { return $this->hasMany(Product::class); }
     public function suppliers(): HasMany { return $this->hasMany(Supplier::class); }
     public function purchaseOrders(): HasMany { return $this->hasMany(PurchaseOrder::class); }

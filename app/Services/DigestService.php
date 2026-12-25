@@ -22,7 +22,7 @@ class DigestService
 
         $orders = Order::where('store_id', $store->id)
             ->where('created_at', '>=', $mulai)->where('created_at', '<', $akhir)->get();
-        $omzet = (int) $orders->sum('final_price');
+        $omzet = (int) $orders->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)->sum('final_price');
         $olehAgen = $orders->where('source', 'agent')->count();
         $eskalasi = Approval::where('store_id', $store->id)
             ->where('created_at', '>=', $mulai)->where('created_at', '<', $akhir)->count();
@@ -35,7 +35,7 @@ class DigestService
 
         $rp = fn (int $n) => 'Rp' . number_format($n, 0, ',', '.');
         $ringkasan = "Minggu {$mulai->translatedFormat('d M')} sampai {$akhir->copy()->subDay()->translatedFormat('d M Y')}, "
-            . "{$store->name} mencatat {$orders->count()} pesanan dengan omzet {$rp($omzet)}. "
+            . "{$store->name} mencatat {$orders->count()} pesanan dengan omzet sah {$rp($omzet)}. "
             . ($orders->count() > 0
                 ? "Agen membuat {$olehAgen} pesanan sendiri di dalam pagar, dan {$eskalasi} hal naik ke persetujuanmu. "
                 : 'Belum ada pesanan minggu ini. ')

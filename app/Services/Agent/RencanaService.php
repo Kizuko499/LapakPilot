@@ -7,7 +7,7 @@ use App\Services\Agent\Tools\UsulPesananUlang;
 /**
  * Mode Rencana: perintah tingkat tinggi dari pemilik dipecah menjadi
  * sub-tugas yang tampil, lalu dijalankan satu per satu lewat jalur yang aman.
- * Setiap langkah tercatat di jurnal agen.
+ * Setiap langkah tercatat di jurnal Nara.
  */
 class RencanaService {
     public function __construct(private UsulPesananUlang $usul = new UsulPesananUlang()) {}
@@ -37,7 +37,7 @@ class RencanaService {
         foreach ($langkah as $l) {
             AgentLog::create(['store_id' => $store->id, 'action' => 'rencana:langkah',
                 'context' => json_encode(['perintah' => $perintah, 'langkah' => $l['judul']]),
-                'reason' => 'Mode Rencana dari pemilik: ' . $perintah, 'result' => $l['judul'] . ' (' . $l['status'] . '): ' . $l['detail']]);
+                'reason' => 'Perintah Nara dari pemilik: ' . $perintah, 'result' => $l['judul'] . ' (' . $l['status'] . '): ' . $l['detail']]);
         }
         return $langkah;
     }
@@ -59,23 +59,24 @@ class RencanaService {
     }
     private function ubahHarga(Store $store, Product $p, string $t, bool $naik): array {
         $lama = $p->price;
-        if (preg_match('/(\d+)\s*%/', $t, $m)) {
-            $baru = (int) round($lama * ($naik ? (100 + (int) $m[1]) : (100 - (int) $m[1])) / 100, -3);
-            $ket = $m[1] . '%';
-        } elseif (preg_match('/(\d{4,})/', str_replace('.', '', $t), $m)) {
-            $baru = $naik ? $lama + (int) $m[1] : $lama - (int) $m[1];
-            $ket = 'Rp' . number_format((int) $m[1], 0, ',', '.');
+        if (preg_match('/(\d{1,3})\s*%/', $t, $m)) {
+            $persen = (int) $m[1];
+            if ($persen < 1 || $persen > 90) return $this->gagal('Ubah harga ' . $p->name, 'Persen perubahan harus 1 sampai 90 persen.');
+            $baru = (int) round($lama * ($naik ? (100 + $persen) : (100 - $persen)) / 100, -3);
+            $ket = $persen . '%';
+        } elseif (preg_match('/(?:sebesar|rp)\s*([\d.]{4,})/', $t, $m) || preg_match('/\s([\d.]{4,})\s*$/', trim($t), $m)) {
+            $nominal = (int) str_replace('.', '', $m[1]);
+            $baru = $naik ? $lama + $nominal : $lama - $nominal;
+            $ket = 'Rp' . number_format($nominal, 0, ',', '.');
         } else {
             return $this->gagal('Ubah harga ' . $p->name, 'Nominal perubahannya tidak terbaca. Tulis misalnya 5000 atau 10%.');
         }
         if ($baru < 1000) return $this->gagal('Ubah harga ' . $p->name, 'Harga baru terlalu kecil, tidak dijalankan.');
-        $catatan = '';
-        $data = ['price' => $baru];
-        if ($p->floor_price && $p->floor_price > $baru) {
-            $data['floor_price'] = $baru;
-            $catatan = ' Harga lantai ikut diturunkan ke harga baru supaya pagar tetap konsisten.';
+        if ($p->floor_price && $baru < $p->floor_price) {
+            return $this->gagal('Ubah harga ' . $p->name, 'Harga baru di bawah pagar harga lantai pemilik. Turunkan pagarnya sendiri di Pengaturan Nara dulu bila memang disengaja, Nara tidak mengubah lantai diam diam.');
         }
-        $p->update($data);
+        $catatan = '';
+        $p->update(['price' => $baru]);
         return ['judul' => 'Ubah harga ' . $p->name, 'status' => 'selesai',
             'detail' => 'Harga ' . ($naik ? 'naik' : 'turun') . ' ' . $ket . ': Rp' . number_format($lama, 0, ',', '.') . ' menjadi Rp' . number_format($baru, 0, ',', '.') . '.' . $catatan];
     }

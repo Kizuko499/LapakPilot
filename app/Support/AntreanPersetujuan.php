@@ -18,7 +18,7 @@ class AntreanPersetujuan {
         'refund' => 'Refund', 'complaint' => 'Komplain',
         'restock' => 'Pesanan ulang stok', 'margin' => 'Audit margin',
         'catalog' => 'Rapikan katalog', 'deal_approval' => 'Persetujuan deal',
-        'agent_reply' => 'Balasan agen',
+        'agent_reply' => 'Balasan Nara',
     ];
     /** Tidak pernah boleh diputuskan aturan otomatis atau bulk setujui. */
     public const SENSITIF = ['below_floor', 'over_limit', 'refund', 'complaint'];

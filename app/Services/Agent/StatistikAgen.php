@@ -18,7 +18,7 @@ class StatistikAgen
 {
     public function untukToko(Store $store): array
     {
-        $pesananNego = Order::with('product')
+        $semuaPesananAgen = Order::with('product')
             ->where('store_id', $store->id)
             ->whereIn('status', ['created', 'paid', 'packed', 'shipped', 'done'])
             ->where(function ($query) {
@@ -39,6 +39,9 @@ class StatistikAgen
                     'diskon_persen' => $totalKatalog > 0 ? ($hemat / $totalKatalog) * 100 : 0.0,
                 ];
             })
+            ->values();
+
+        $pesananNego = $semuaPesananAgen
             ->filter(fn (array $baris) => $baris['hemat'] > 0)
             ->values();
 
@@ -51,14 +54,28 @@ class StatistikAgen
             ->where('status', 'pending')
             ->count();
 
+        $totalKatalogNego = (int) $pesananNego->sum('total_katalog');
+        $hematPembeli = (int) $pesananNego->sum('hemat');
+
         return [
             'nego_berhasil' => $pesananNego->count(),
+            'total_pesanan_agen' => $semuaPesananAgen->count(),
+            'nego_berhasil_persen' => $semuaPesananAgen->isEmpty()
+                ? 0.0
+                : round(($pesananNego->count() / $semuaPesananAgen->count()) * 100, 1),
             'rata_rata_diskon_persen' => $pesananNego->isEmpty()
                 ? 0.0
                 : round((float) $pesananNego->avg('diskon_persen'), 1),
             'eskalasi' => $eskalasi,
             'eskalasi_menunggu' => $eskalasiMenunggu,
-            'hemat_pembeli' => (int) $pesananNego->sum('hemat'),
+            'eskalasi_menunggu_persen' => $eskalasi > 0
+                ? round(($eskalasiMenunggu / $eskalasi) * 100, 1)
+                : 0.0,
+            'hemat_pembeli' => $hematPembeli,
+            'total_katalog_nego' => $totalKatalogNego,
+            'hemat_pembeli_persen' => $totalKatalogNego > 0
+                ? round(($hematPembeli / $totalKatalogNego) * 100, 1)
+                : 0.0,
             'pesanan_nego_terbaru' => $pesananNego->take(8),
         ];
     }

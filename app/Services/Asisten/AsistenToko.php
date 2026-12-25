@@ -14,6 +14,8 @@ use App\Models\Store;
 class AsistenToko {
     /** Persetujuan sekali jalan dari tombol Setuju di chat, untuk aksi yang meminta izin. */
     public bool $izinDisetujui = false;
+    /** Diagnosis aman mesin jawaban terakhir, tanpa nilai kunci. */
+    public ?string $statusGemini = null;
     private ?array $izinCache = null;
     private function izin(): array {
         return $this->izinCache ??= \App\Support\IzinAsisten::untukPengguna();
@@ -50,25 +52,80 @@ class AsistenToko {
         }
         $p = strtolower($pesan);
         $sejak = now()->subYear(); $label = 'setahun terakhir';
-        if (str_contains($p, 'bulan')) { $sejak = now()->subDays(30); $label = '30 hari terakhir'; }
+        if (str_contains($p, 'bulan') || str_contains($p, '30 hari')) { $sejak = now()->subDays(30); $label = '30 hari'; }
         if (str_contains($p, 'minggu')) { $sejak = now()->subDays(7); $label = '7 hari terakhir'; }
         if (str_contains($p, 'hari ini')) { $sejak = now()->startOfDay(); $label = 'hari ini'; }
 
-        if (preg_match('/sambungan|google drive|\bdrive\b|folder|email otomatis|notifikasi email/', $p)) {
+        // Satu pintu Nara penjual: perintah rencana dan status semua pekerjaan agen
+        // dijawab di chat ini, bukan menu agen terpisah.
+        if (preg_match('/(naikkan|naikan|turunkan).{0,80}harga|cek stok kritis|buatkan promo bundel|audit margin/', $p)) {
+            $langkah = app(\App\Services\Agent\RencanaService::class)->jalankan($store, $pesan);
+            return "Siap, saya Nara yang menjalankan perintah itu di dalam pagar server:\n" . collect($langkah)
+                ->map(fn ($l, $i) => ($i + 1) . '. **' . $l['judul'] . '** (' . $l['status'] . '): ' . $l['detail'])->implode("\n");
+        }
+        if (preg_match('/persetujuan|antrean keputusan|keputusan menunggu|status keputusan/', $p)) {
+            $antrean = \App\Models\Approval::where('store_id', $store->id)->where('status', 'pending')
+                ->orderBy('created_at')->get();
+            if ($antrean->isEmpty()) return 'Status persetujuan Nara: tidak ada keputusan yang menunggu. Semua pekerjaan rutin berjalan di dalam pagar server.';
+            $label = ['below_floor' => 'tawaran di bawah batas harga terendah', 'over_limit' => 'pesanan besar',
+                'refund' => 'refund', 'complaint' => 'komplain', 'restock' => 'pesanan ulang stok',
+                'margin' => 'audit margin', 'catalog' => 'rapian katalog', 'deal_approval' => 'persetujuan deal',
+                'agent_reply' => 'draf balasan Nara', 'coupon_rescue' => 'kupon penyelamat'];
+            $rincian = $antrean->groupBy('type')->map(fn ($g, $jenis) => ($label[$jenis] ?? 'keputusan lain') . ' ' . $g->count())->implode(', ');
+            return 'Status persetujuan Nara: ' . $antrean->count() . ' keputusan menunggu (' . $rincian
+                . '). Yang paling lama: ' . $antrean->first()->proposal . '. Buka Antrean Persetujuan untuk memutuskan, refund dan nilai di atas Rp500.000 tetap keputusanmu.';
+        }
+        if (preg_match('/ulasan|review pembeli|usulan balasan/', $p)) {
+            $ulasan = \App\Models\Review::whereHas('product', fn ($q) => $q->where('store_id', $store->id));
+            $total = (clone $ulasan)->count();
+            $belum = (clone $ulasan)->whereNull('balasan_toko')->whereNull('disembunyikan_pada')->count();
+            $usulan = (clone $ulasan)->whereNotNull('usulan_balasan')->count();
+            $rata = $total ? number_format((float) (clone $ulasan)->avg('rating'), 1, ',', '.') : '0';
+            return "Status ulasan lewat Nara: {$total} ulasan, rata rata {$rata} bintang, {$belum} belum dibalas, {$usulan} usulan balasan Nara menunggu persetujuanmu. Usulan tidak terkirim sebelum kamu setujui atau edit di tab Ulasan Pembeli.";
+        }
+        if (preg_match('/catatan ai|bantuan catatan|status catatan|ringkas catatan|rapikan catatan/', $p)) {
+            $jumlah = \App\Models\Catatan::where('store_id', $store->id)->where('is_template', false)->count();
+            return "Catatan juga lewat saya, Nara. Ada {$jumlah} catatan toko. Sebut judulnya atau buka catatan lalu tekan Tanya Nara, saya bisa ringkas, rapikan, usul judul dan label, buat tabel atau grafik. Hasilnya usulan dan baru diterapkan sesudah persetujuanmu.";
+        }
+        if (preg_match('/kupon otomatis|status kupon|kupon penyelamat/', $p)) {
+            $store->loadMissing('guardrail');
+            $aktif = \App\Models\Kupon::where('store_id', $store->id)->where('aktif', true)->count();
+            $drafNara = \App\Models\Kupon::where('store_id', $store->id)->where('sumber', 'nara')->where('aktif', false)->count();
+            $saklar = $store->guardrail?->kupon_otomatis ? 'aktif' : 'mati';
+            return "Status kupon lewat Nara: kupon otomatis {$saklar}, {$aktif} kupon aktif, {$drafNara} draf kupon Nara menunggu kamu aktifkan. Saya hanya membuat kupon di dalam pagar persen dan kuota pemilik, tercatat di jurnal Nara.";
+        }
+        if (preg_match('/rapikan katalog|rapian katalog|katalog rapi/', $p)) {
+            $menunggu = \App\Models\Approval::where('store_id', $store->id)->where('type', 'catalog')->where('status', 'pending')->count();
+            return $menunggu
+                ? "Rapian katalog lewat Nara: {$menunggu} usulan menunggu persetujuanmu di Antrean Persetujuan. Belum ada yang diterapkan diam diam."
+                : 'Rapian katalog lewat Nara: belum ada usulan yang menunggu. Sebut produknya, misalnya rapikan katalog Sepatu Runner X, nanti usulannya masuk persetujuan dulu.';
+        }
+        if (preg_match('/statistik nara|statistik agen|rekap nara|rekap agen|kinerja nara|kinerja agen/', $p)) {
+            $stat = app(\App\Services\Agent\StatistikAgen::class)->untukToko($store);
+            return 'Rekap dan statistik Nara dari data server: nego berhasil ' . number_format($stat['nego_berhasil'], 0, ',', '.')
+                . ', rata rata diskon ' . number_format($stat['rata_rata_diskon_persen'], 1, ',', '.') . ' persen, eskalasi '
+                . number_format($stat['eskalasi'], 0, ',', '.') . ' (' . number_format($stat['eskalasi_menunggu'], 0, ',', '.')
+                . ' menunggu), hemat pembeli ' . $this->rp((int) $stat['hemat_pembeli']) . '.';
+        }
+        if (preg_match('/sambungan|google drive|\\bdrive\\b|telegram|whatsapp|email otomatis|notifikasi email|\\bemail\\b/', $p)) {
             $semua = \App\Models\SambunganToko::where('store_id', $store->id)->get()->keyBy('channel');
             $email = $semua->get('email'); $drive = $semua->get('drive');
             $teksEmail = $email
                 ? 'Email ' . $email->labelStatus() . ($email->external_label ? ' (' . $email->external_label . ')' : '')
                 : 'Email fondasi persiapan, belum ada alamat tercatat';
             if ($email && $email->status !== 'terhubung') $teksEmail .= ', pengirim email dan verifikasi belum tuntas jadi belum ada email terkirim';
-            $lingkup = $drive?->lingkup === 'semua' ? 'semua folder Drive'
-                : ($drive?->folder_nama ? 'folder pilihan ' . $drive->folder_nama : 'folder pilihan belum ditentukan');
+            $lingkup = $drive?->folder_nama ? 'berkas LapakPilot di folder ' . $drive->folder_nama : 'berkas yang dibuat atau dibuka LapakPilot';
             $teksDrive = $drive
                 ? 'Google Drive ' . $drive->labelStatus() . ', akses ' . $lingkup
                 : 'Google Drive fondasi persiapan, akses folder pilihan belum ditentukan';
             if (! $drive || $drive->status !== 'terhubung') $teksDrive .= ', OAuth belum tuntas jadi AI belum membaca berkas Drive';
-            return 'Status sambungan ' . $store->name . ': ' . $teksEmail . '. ' . $teksDrive
-                . '. Atur di menu Sambungan. Token akses tidak pernah saya tampilkan, dan menulis, mengubah, atau menghapus berkas Drive selalu wajib persetujuanmu dulu.';
+            $labelKanal = ['telegram' => 'Telegram', 'whatsapp' => 'WhatsApp', 'discord' => 'Discord'];
+            $kanalLain = collect($labelKanal)->map(function ($label, $channel) use ($semua) {
+                $item = $semua->get($channel);
+                return $label . ' ' . ($item ? $item->labelStatus() : 'belum terhubung');
+            })->implode(', ');
+            return 'Status sambungan lewat Nara untuk ' . $store->name . ': ' . $kanalLain . '. ' . $teksEmail . '. ' . $teksDrive
+                . '. Hubungkan sekali di menu Sambungan, sesudah itu perintah dan statusnya lewat saya. Token akses tidak pernah saya tampilkan, dan menulis, mengubah, atau menghapus berkas Drive selalu wajib persetujuanmu dulu.';
         }
         if (str_contains($p, 'stok') || str_contains($p, 'restock') || str_contains($p, 'habis')) {
             $kritis = $store->products()->where('is_active', true)->where('stock', '<=', 3)->orderBy('stock')->get();
@@ -88,30 +145,41 @@ class AsistenToko {
         }
         if (str_contains($p, 'laba') || str_contains($p, 'untung') || str_contains($p, 'omzet') || str_contains($p, 'pendapatan') || str_contains($p, 'ringkas')) {
             $orders = Order::with('product')->where('store_id', $store->id)
-                ->where('created_at', '>=', $sejak)->whereNotIn('status', ['cancelled'])->get();
+                ->where('created_at', '>=', $sejak)
+                ->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)->get();
             $omzet = (int) $orders->sum('final_price');
-            $modal = (int) $orders->sum(fn ($o) => (int) ($o->product->cost_price ?? 0) * $o->qty);
+            $modal = (int) $orders->sum(fn ($o) => \App\Support\RekapPenjual::modalPesanan($o));
             $laba = $omzet - $modal;
             $agen = $orders->where('source', 'agent')->count();
-            return 'Ringkasan ' . $store->name . ' ' . $label . ': ' . $orders->count() . ' pesanan (' . $agen
-                . ' dari agen), omzet ' . $this->rp($omzet) . ', perkiraan modal barang ' . $this->rp($modal)
+            return 'Ringkasan ' . $store->name . ' ' . $label . ': ' . $orders->count() . ' pesanan sah (' . $agen
+                . ' dari Nara). Omzet ' . $label . ' ' . $this->rp($omzet) . ', perkiraan modal barang ' . $this->rp($modal)
                 . ', perkiraan laba kotor ' . $this->rp($laba) . '. Angka modal memakai harga modal katalog saat ini.';
         }
-        return 'Saya asisten pengelola ' . $store->name . '. Coba tanya: ringkas laba setahun, omzet bulan ini, stok apa yang menipis, produk terlaris, atau berapa pesanan yang menunggu. Di luar pengelolaan tokomu saya tidak bisa membantu.';
+        return 'Saya Nara, satu pintu pengelola ' . $store->name . '. Coba tanya: status persetujuan, status sambungan, ulasan, kupon otomatis, rapikan katalog, rekap Nara, ringkas laba, stok menipis, atau produk terlaris. Di luar pengelolaan tokomu saya tidak bisa membantu.';
     }
 
     /** @return array{teks:string, produk:\Illuminate\Support\Collection} */
     public function jawabPembeli(string $pesan): array {
+        $this->pakaiGemini = false;
+        $this->statusGemini = null;
+        // Sapaan, identitas, dan kemampuan dijawab lokal dengan sengaja:
+        // cepat, pasti benar, dan tidak membakar kuota Gemini. Ini bukan
+        // tanda kunci tidak terbaca. Penjual tetap boleh menerima jawaban
+        // pengantar ini, tetapi aksi belanja tetap ditutup untuk penjual.
+        $umumAwal = $this->jawabUmumPembeli($pesan, true);
+        if ($umumAwal !== null) {
+            $this->statusGemini = 'lokal-sengaja';
+            if (auth()->user()?->akunPenjual()) {
+                $umumAwal .= ' Akunmu akun penjual, jadi di sini hanya pratinjau. Kelola toko lewat Nara di konsol ya.';
+            }
+            return ['teks' => $umumAwal, 'produk' => collect()];
+        }
+        if (auth()->user()?->akunPenjual()) return ['teks' => 'Akun penjual hanya bisa pratinjau beranda dan produk, jadi Asisten Belanja tidak saya jalankan. Kelola toko lewat Nara di konsol.', 'produk' => collect()];
         if ($this->ditolak($pesan)) {
             return ['teks' => 'Maaf, itu di luar batas saya. Saya hanya membantu mencarikan barang di katalog LapakPilot sesuai permintaan dan anggaranmu. '
                 . 'Saya tidak bisa membuka data toko, harga modal, kredensial, atau membantu pembobolan dan serangan siber.',
                 'produk' => collect()];
         }
-        // Identitas, sapaan, terima kasih, dan pertanyaan umum yang jelas
-        // dijawab langsung. Pesan seperti "siapa ini" tidak boleh jatuh ke
-        // pencarian produk hanya karena kata "ini" muncul di deskripsi barang.
-        $umumAwal = $this->jawabUmumPembeli($pesan, true);
-        if ($umumAwal !== null) return ['teks' => $umumAwal, 'produk' => collect()];
         if ($this->gibberish($pesan)) {
             return ['teks' => 'Maaf, saya belum paham maksud pesan itu. Sebut barang yang kamu cari dan anggarannya ya, misalnya: cari sepatu lari sekitar 200 ribu.',
                 'produk' => collect()];
@@ -153,6 +221,10 @@ class AsistenToko {
             if ($namaProduk) {
                 $produk = Product::with('store')->where('name', $namaProduk)->first();
                 if ($produk) {
+                    if (preg_match('/masukkan|beli/', strtolower($pesan)) && auth()->user()?->pemilikToko($produk->store_id)) {
+                        return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi tidak saya masukkan ke keranjang.',
+                            'produk' => collect([$produk])];
+                    }
                     if (preg_match('/masukkan|beli/', strtolower($pesan))) {
                         $cart = session('cart', []);
                         $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, max($produk->stock, 1));
@@ -457,7 +529,7 @@ class AsistenToko {
             if ($mauSiapkan) {
                 $cart = session('cart', []);
                 foreach ($perProduk->take(4) as $x) {
-                    if ($x['produk']->stock < 1) continue;
+                    if ($x['produk']->stock < 1 || $user->pemilikToko($x['produk']->store_id)) continue;
                     $cart[$x['produk']->id] = min(($cart[$x['produk']->id] ?? 0) + 1, $x['produk']->stock);
                     $disiapkan->push($x['produk']);
                 }
@@ -478,8 +550,13 @@ class AsistenToko {
         // semua isi wishlist, kabar tampil di Notifikasi.
         if (preg_match('/(pantau|awasi|kabari|ingatkan).*(wishlist|daftar keinginan|daftar favorit)|(wishlist|daftar keinginan|daftar favorit).*(pantau|harga turun|stok kembali|turun harga)/', $p)) {
             if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa memantau wishlist akunmu.', 'produk' => collect()];
-            $isi = \App\Models\Wishlist::with('product.store')->where('user_id', $user->id)->get()
+            $semuaWishlist = \App\Models\Wishlist::with('product.store')->where('user_id', $user->id)->get()
                 ->filter(fn ($w) => $w->product)->values();
+            $semuaWishlist->filter(fn ($w) => $user->pemilikToko($w->product->store_id))->each(function ($w) use ($user) {
+                \App\Models\PeringatanProduk::where('user_id', $user->id)->where('product_id', $w->product_id)->delete();
+                $w->delete();
+            });
+            $isi = $semuaWishlist->reject(fn ($w) => $user->pemilikToko($w->product->store_id))->values();
             if ($isi->isEmpty()) return ['teks' => 'Wishlistmu masih kosong, jadi belum ada yang bisa saya pantau. Tambahkan produk ke wishlist dulu, lalu perintah saya: pantau wishlistku.',
                 'produk' => collect()];
             foreach ($isi as $w) {
@@ -623,6 +700,10 @@ class AsistenToko {
                 return ['teks' => 'Sebut nama barangnya dan anggarannya ya, misalnya: nego pintar Sepatu Runner X anggaran 200 ribu. Nanti saya susunkan tawaran wajar dari harga katalog lalu saya mulai nego ke agen tokonya sesudah izinmu.',
                     'produk' => collect()];
             }
+            if ($user && $user->pemilikToko($produk->store_id)) {
+                return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi nego tidak saya mulai. Kelola harga dan pagar nego dari katalog penjual.',
+                    'produk' => collect([$produk])];
+            }
             if (! $produk->negotiable) {
                 return ['teks' => $produk->name . ' di ' . $produk->store->name . ' harganya pas ' . $this->rp($produk->price)
                     . ', jadi tidak bisa ditawar. Mau saya carikan barang mirip yang bisa nego?', 'produk' => collect([$produk])];
@@ -714,6 +795,10 @@ class AsistenToko {
             if (! $target) {
                 return ['teks' => 'Tidak ada pesanan Menunggu pembayaran di akunmu yang bisa dibatalkan. Pesanan yang sudah dibayar tidak bisa dibatalkan lewat saya, hubungi toko lewat chat komplain di Detail pesanan ya.', 'produk' => collect()];
             }
+            if ($user->pemilikToko($target->store_id)) {
+                return ['teks' => 'Pesanan #' . $target->id . ' berasal dari toko kamu sendiri, jadi tidak saya batalkan lewat Asisten Belanja.',
+                    'produk' => collect()];
+            }
             if ($target->status !== 'created') {
                 return ['teks' => 'Pesanan #' . $target->id . ' (' . ($target->product->name ?? 'Produk') . ') statusnya '
                     . \App\Support\StatusPesanan::labelPesanan($target)
@@ -737,6 +822,11 @@ class AsistenToko {
                 $produk = $cariProdukLonggar();
                 if (! $produk) return ['teks' => 'Sebut nama produknya yang persis seperti di katalog ya, misalnya: '
                     . ($mauHapus ? 'hapus Sepatu Runner X dari wishlist.' : 'tambah Sepatu Runner X ke wishlist.'), 'produk' => collect()];
+                if ($user->pemilikToko($produk->store_id)) {
+                    \App\Models\Wishlist::where('user_id', $user->id)->where('product_id', $produk->id)->delete();
+                    return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi tidak saya masukkan ke wishlist.',
+                        'produk' => collect([$produk])];
+                }
                 if ($mauHapus) {
                     $terhapus = \App\Models\Wishlist::where('user_id', $user->id)->where('product_id', $produk->id)->delete();
                     return ['teks' => $terhapus
@@ -749,7 +839,7 @@ class AsistenToko {
                     'produk' => collect([$produk])];
             }
             $isi = \App\Models\Wishlist::with('product.store')->where('user_id', $user->id)->latest()->get()
-                ->filter(fn ($w) => $w->product)->values();
+                ->filter(fn ($w) => $w->product && ! $user->pemilikToko($w->product->store_id))->values();
             if ($isi->isEmpty()) return ['teks' => 'Wishlistmu masih kosong. Perintah saya misalnya: tambah Sepatu Runner X ke wishlist.', 'produk' => collect()];
             $baris = $isi->map(fn ($w) => $w->product->name . ' ' . $this->rp($w->product->price)
                 . ' di ' . ($w->product->store->name ?? 'toko'))->implode('. ');
@@ -783,8 +873,10 @@ class AsistenToko {
                 ->whereIn('store_id', $tokoDiKeranjang)->get()
                 ->map(function ($k) use ($itemsKupon, $user) {
                     $toko = $k->store;
-                    $ongkir = $user?->city && strtolower(trim($user->city)) !== strtolower(trim($toko->city))
-                        ? (int) $toko->shipping_outside_fee : (int) $toko->shipping_local_fee;
+                    $utama = $user ? \App\Models\Alamat::where('user_id', $user->id)->orderByDesc('utama')->first() : null;
+                    $ongkir = \App\Support\OngkirToko::hitung($toko,
+                        collect($itemsKupon)->filter(fn ($it) => (int) $it['product']->store_id === (int) $toko->id)->values()->all(),
+                        $utama?->kota ?? $user?->city, $utama?->provinsi)['fee'];
                     $cek = \App\Support\KuponPromo::evaluasi($k, $itemsKupon, $user?->id, $ongkir);
                     return ['kupon' => $k, 'diskon' => $cek['diskon'], 'ok' => $cek['ok']];
                 })
@@ -894,6 +986,11 @@ class AsistenToko {
                     . ($mirip ? ' Yang namanya mirip: ' . $mirip . '.' : ''),
                     'produk' => collect()];
             }
+            if ($user->pemilikToko($produk->store_id)) {
+                \App\Models\PeringatanProduk::where('user_id', $user->id)->where('product_id', $produk->id)->delete();
+                return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi peringatan pembeli tidak saya simpan. Pantau stok dan harga dari katalog penjual.',
+                    'produk' => collect([$produk])];
+            }
             $jenis = [];
             if (preg_match('/stok|restock|tersedia lagi|ready lagi|kembali tersedia|barang.*kembali/', $p)) $jenis[] = 'stok';
             if (preg_match('/turun harga|harga turun|harga.*turun|lebih murah|diskon|promo/', $p)) $jenis[] = 'harga';
@@ -996,9 +1093,14 @@ class AsistenToko {
                 $totalOngkir = 0; $baris = [];
                 foreach ($tokoOngkir as $toko) {
                     $samaKota = $normalKota($kotaTujuan) === $normalKota($toko->city);
-                    $fee = (int) ($samaKota ? $toko->shipping_local_fee : $toko->shipping_outside_fee);
+                    $itemsToko = $produkOngkir->filter(fn ($pr) => (int) $pr->store_id === (int) $toko->id)
+                        ->map(fn ($pr) => ['product' => $pr, 'qty' => 1, 'total' => (int) $pr->price])->values()->all();
+                    $utama = $user ? \App\Models\Alamat::where('user_id', $user->id)->orderByDesc('utama')->first() : null;
+                    $hitung = \App\Support\OngkirToko::hitung($toko, $itemsToko, $kotaTujuan, $utama?->provinsi);
+                    $fee = (int) $hitung['fee'];
                     $totalOngkir += $fee;
                     $baris[] = 'dari ' . $toko->name . ' di ' . $toko->city . ' ke ' . $kotaTujuan . ' sekitar ' . $this->rp($fee)
+                        . ' (' . $hitung['label'] . ')'
                         . ', estimasi tiba ' . ($samaKota ? '1 sampai 2 hari karena sama kota' : '2 sampai 4 hari karena beda kota');
                 }
                 return ['teks' => 'Perkiraan demo, ongkirnya ' . implode('. Ongkir ', $baris) . '.'
@@ -1007,9 +1109,9 @@ class AsistenToko {
                     . '. Angka finalnya dihitung saat checkout dari kota toko ke alamatmu, pembayaran tetap kamu selesaikan sendiri.',
                     'produk' => $produkOngkir];
             }
-            $baris = $tokoOngkir->map(fn ($toko) => 'dari ' . $toko->name . ' di ' . $toko->city
-                . ' sekitar ' . $this->rp((int) $toko->shipping_local_fee) . ' dengan estimasi tiba 1 sampai 2 hari bila tujuanmu sama kota, atau '
-                . $this->rp((int) $toko->shipping_outside_fee) . ' dengan estimasi tiba 2 sampai 4 hari bila beda kota')->implode('. Ongkir ');
+            $baris = $tokoOngkir->map(fn ($toko) => 'dari ' . $toko->name . ' di ' . $toko->city . ': '
+                . lcfirst(\App\Support\OngkirToko::ringkasanTeks($toko))
+                . ' Estimasi tiba 1 sampai 2 hari bila tujuanmu sama kota, atau 2 sampai 4 hari bila beda kota')->implode(' Ongkir ');
             return ['teks' => 'Perkiraan demo, ongkirnya ' . $baris
                 . '. Saya belum tahu kota tujuanmu, sebut saja misalnya: ongkir ke Rembang berapa sampai kapan, atau lengkapi kota alamatmu di menu Akun. Angka finalnya dihitung saat checkout.',
                 'produk' => $produkOngkir];
@@ -1084,6 +1186,8 @@ class AsistenToko {
             $terakhir = Order::with('product.store')->where('user_id', $user->id)->where('status', '!=', 'cancelled')->latest()->first();
             $produk = $cariProduk() ?? $terakhir?->product;
             if (! $produk || $produk->stock < 1) return ['teks' => 'Barang terakhir yang kamu beli sedang habis atau tidak dijual lagi. Mau saya carikan yang mirip?', 'produk' => collect()];
+            if ($user->pemilikToko($produk->store_id)) return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi tidak saya masukkan lagi ke keranjang.',
+                'produk' => collect([$produk])];
             $cart = session('cart', []);
             $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, $produk->stock);
             session(['cart' => $cart]);
@@ -1092,6 +1196,8 @@ class AsistenToko {
         }
         if (preg_match('/\b(tawar|nego)\b/', $p)) {
             $produk = $cariProduk();
+            if ($produk && $user && $user->pemilikToko($produk->store_id)) return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi tidak bisa kamu tawar. Kelola dari Edit produk di katalog.',
+                'produk' => collect([$produk])];
             if ($produk) return ['teks' => 'Siap, ' . $produk->name . ' di ' . $produk->store->name . ' seharga ' . $this->rp($produk->price)
                 . ($produk->negotiable ? '. Ketuk kartunya lalu tombol Nego, agen toko akan menanggapi tawaranmu di dalam pagar pemilik.' : ', harganya pas jadi tidak bisa ditawar. Mau saya carikan yang bisa nego?'),
                 'produk' => collect([$produk])];
@@ -1140,7 +1246,7 @@ class AsistenToko {
             if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya cek pesanan yang belum kamu ulas.', 'produk' => collect()];
             $selesai = Order::with('product')->where('user_id', $user->id)->where('status', 'done')->latest()->get();
             $sudah = \App\Models\Review::where('user_id', $user->id)->pluck('product_id')->all();
-            $belum = $selesai->reject(fn ($o) => in_array($o->product_id, $sudah, true));
+            $belum = $selesai->reject(fn ($o) => in_array($o->product_id, $sudah, true) || $user->pemilikToko($o->store_id));
             if ($belum->isEmpty()) return ['teks' => 'Semua pesanan Selesaimu sudah diulas. Terima kasih.', 'produk' => collect()];
             return ['teks' => 'Ada ' . $belum->count() . ' pesanan Selesai yang belum diulas: '
                 . $belum->map(fn ($o) => $o->product->name ?? 'Produk')->implode(', ')
@@ -1216,13 +1322,13 @@ class AsistenToko {
         if (preg_match('/\b(siapa ini|ini siapa|siapa kamu|siapa kmau|kamu siapa|siapa anda|namamu siapa|nama kamu siapa|perkenalkan dirimu|perkenalkan diri|kamu itu siapa|ini asisten apa|asisten apa ini|kamu apa|apa ini|ini apa)\b/', $p)) {
             return 'Saya Asisten Belanja LapakPilot. Saya membantu mencarikan produk dari semua toko sesuai anggaranmu, membandingkan opsi, dan memasukkan pilihanmu ke keranjang. Untuk menawar harga, saya arahkan ke agen AI tiap toko yang bernegosiasi di dalam pagar pemiliknya.';
         }
-        if (preg_match('/^(halo|hai|hei|hello|selamat pagi|selamat siang|selamat sore|selamat malam|assalamualaikum)( kak| min| admin)?$/', $p)) {
+        if (preg_match('/^(halo|hai|hei|hello|hi|permisi|pagi|siang|sore|malam|selamat pagi|selamat siang|selamat sore|selamat malam|assalamualaikum)( kak| min| admin| asisten| lapakpilot)?$/', $p)) {
             return 'Halo! Mau cari barang apa hari ini? Sebut jenis barang dan anggarannya, misalnya: cari sepatu lari sekitar 200 ribu.';
         }
         if (preg_match('/^(oke |ok |baik |siap )?(terima kasih|makasih|thanks)( banyak| kak| ya)?$/', $p)) {
             return 'Sama sama, senang bisa membantu. Kalau mau lanjut cari barang lain atau menawar harga, tinggal bilang.';
         }
-        if (preg_match('/\b(kamu bisa apa|bisa apa saja|bisa apa aja|fiturmu apa|fiturnya apa saja|apa saja yang bisa kamu|apa yang bisa kamu)\b/', $p)) {
+        if (preg_match('/\b(apa yang kamu bisa|apa yang bisa kamu|kamu bisa apa|kamu bisa bantu apa|bisa bantu apa|bisa apa saja|bisa apa aja|fiturmu apa|fiturnya apa saja|fitur apa saja|apa saja yang bisa kamu|kemampuanmu apa|apa kemampuanmu|kemampuan kamu apa|layananmu apa|tugasmu apa|kamu ngapain|kamu bisa ngapain|bantu apa saja)\b/', $p)) {
             return 'Saya Asisten Belanja LapakPilot. Saya bisa mencarikan produk sesuai anggaran, membandingkan opsi, membaca riwayat dan status pesanan akunmu, mengelola wishlist dan kupon, menyiapkan ringkasan checkout, nego pintar ke agen AI tiap toko, memantau wishlist, paket lintas toko, ringkasan ulasan, pengingat beli ulang, cari dari warna foto, tanya jawab pesanan, dan mode hemat. Mau mulai dari cari barang apa?';
         }
         if (preg_match('/\b(apa itu lapakpilot|lapakpilot itu apa|lapakpilot apa)\b/', $p)) {
@@ -1258,14 +1364,25 @@ class AsistenToko {
         return null;
     }
 
+    /** Kegagalan Gemini dicatat aman: status saja, tidak ada kunci atau isi pesan. */
+    private function catatGagalGemini(string $sebab, ?\Throwable $e = null): void {
+        $this->statusGemini = $sebab;
+        \Illuminate\Support\Facades\Log::warning('Gemini Asisten Belanja gagal, fallback lokal dipakai', [
+            'sebab' => $sebab,
+            'model' => \App\Support\GeminiApi::model(),
+            'kategori_kunci' => \App\Support\GeminiApi::kategoriKunci(),
+            'config_cache' => \App\Support\GeminiApi::konfigurasiTercache(),
+            'error' => $e ? class_basename($e) : null,
+        ]);
+    }
+
     /** Gemini memahami maksud pertanyaan: cari barang, tanya barang, atau umum. */
     private function maksudGemini(string $pesan, string $peran): ?array {
-        $kunci = (string) config('services.gemini.key', '');
+        $kunci = \App\Support\GeminiApi::kunci();
         if ($kunci === '') return null;
         try {
-            $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
-                ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
-                    . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent', [
+            $respon = \App\Support\GeminiApi::http(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
+                    . \App\Support\GeminiApi::model() . ':generateContent', [
                     'contents' => [['parts' => [['text' =>
                         'Kamu otak Asisten ' . ($peran === 'penjual' ? 'Pemilik toko' : 'Belanja') . ' LapakPilot, marketplace UMKM dengan agen nego berpagar. '
                         . 'Pahami maksud pesan pengguna, termasuk typo dan bahasa santai, lalu balas JSON saja tanpa markdown: '
@@ -1275,57 +1392,68 @@ class AsistenToko {
                         . 'jangan menyebut harga lantai, modal, data toko lain, atau hal di luar toko.' . $this->teksMemori() . ' Pesan: ' . $pesan]]]],
                     'generationConfig' => ['responseMimeType' => 'application/json'],
                 ]);
-            if (! $respon->ok()) return null;
+            if (! $respon->ok()) { $this->catatGagalGemini('http-' . $respon->status()); return null; }
             $teks = $respon->json('candidates.0.content.parts.0.text');
             $data = is_string($teks) ? json_decode($teks, true) : null;
+            if (is_array($data) && isset($data['jawaban']) && ! $this->jawabanGeminiUmumAman((string) $data['jawaban'])) {
+                $data['jawaban'] = '';
+                if (($data['jenis'] ?? '') === 'umum') return null;
+            }
             if (is_array($data)) $this->pakaiGemini = true;
             return is_array($data) ? $data : null;
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            $this->catatGagalGemini('koneksi', $e);
             return null;
         }
     }
 
     /** Gemini menjawab pertanyaan umum di dalam pagar LapakPilot. Gagal berarti cadangan lokal. */
     private function jawabGeminiUmum(string $pesan, string $peran): ?string {
-        $kunci = (string) config('services.gemini.key', '');
+        $kunci = \App\Support\GeminiApi::kunci();
         if ($kunci === '') return null;
         try {
-            $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
-                ->timeout(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
-                    . config('services.gemini.model', 'gemini-3.5-flash-lite') . ':generateContent', [
+            $respon = \App\Support\GeminiApi::http(10)->post('https://generativelanguage.googleapis.com/v1beta/models/'
+                    . \App\Support\GeminiApi::model() . ':generateContent', [
                     'contents' => [['parts' => [['text' =>
                         'Kamu Asisten ' . ($peran === 'penjual' ? 'Pemilik toko' : 'Belanja') . ' LapakPilot, marketplace UMKM Indonesia dengan agen AI nego di dalam pagar pemilik. '
                         . 'Jawab singkat maksimal 3 kalimat Bahasa Indonesia, hanya seputar LapakPilot, belanja, nego, pembayaran, ongkir, retur. '
                         . 'Jangan menyebut harga lantai, modal, data toko lain, atau hal di luar toko. Pertanyaan: ' . $pesan]]]],
                 ]);
-            if (! $respon->ok()) return null;
+            if (! $respon->ok()) { $this->catatGagalGemini('http-' . $respon->status()); return null; }
             $teks = trim((string) $respon->json('candidates.0.content.parts.0.text'));
-            if ($teks !== '') $this->pakaiGemini = true;
-            return $teks !== '' ? $teks : null;
-        } catch (\Throwable) {
+            if ($teks === '' || ! $this->jawabanGeminiUmumAman($teks)) return null;
+            $this->pakaiGemini = true;
+            return $teks;
+        } catch (\Throwable $e) {
+            $this->catatGagalGemini('koneksi', $e);
             return null;
         }
     }
 
+    /** Jawaban umum Gemini tidak boleh mengarang nominal atau membuka pagar pemilik. */
+    private function jawabanGeminiUmumAman(string $teks): bool {
+        return ! preg_match('/Rp\s*[0-9]|harga\s+lantai|harga\s+modal|\bmodal\b|floor[_ ]?price/i', $teks);
+    }
+
     /** Gemini hanya memahami permintaan jadi kata kunci, kategori, anggaran. Pencarian dan harga tetap dari katalog server. */
     private function pahamGemini(string $pesan): ?array {
-        $kunci = (string) config('services.gemini.key', env('GEMINI_API_KEY', ''));
+        $kunci = \App\Support\GeminiApi::kunci();
         if ($kunci === '') return null;
         try {
-            $respon = \Illuminate\Support\Facades\Http::withHeaders(['x-goog-api-key' => $kunci])
-                ->timeout(8)->post('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', [
+            $respon = \App\Support\GeminiApi::http(8)->post('https://generativelanguage.googleapis.com/v1beta/models/' . \App\Support\GeminiApi::model() . ':generateContent', [
                     'contents' => [['parts' => [['text' =>
                         'Ubah permintaan belanja ini jadi JSON saja tanpa markdown: '
                         . '{"kata_kunci":["..."],"kategori":"Elektronik|Fashion|Olahraga|Rumah Tangga|null","anggaran":angka rupiah atau null,"urut_murah":true/false}. '
                         . 'Permintaan: ' . $pesan]]]],
                     'generationConfig' => ['responseMimeType' => 'application/json'],
                 ]);
-            if (! $respon->ok()) return null;
+            if (! $respon->ok()) { $this->catatGagalGemini('http-' . $respon->status()); return null; }
             $teks = $respon->json('candidates.0.content.parts.0.text');
             $data = is_string($teks) ? json_decode($teks, true) : null;
             if (is_array($data)) $this->pakaiGemini = true;
             return is_array($data) ? $data : null;
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            $this->catatGagalGemini('koneksi', $e);
             return null;
         }
     }

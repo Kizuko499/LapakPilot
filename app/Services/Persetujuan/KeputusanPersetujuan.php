@@ -26,7 +26,7 @@ class KeputusanPersetujuan {
      */
     public function setujui(Approval $approval, array $opsi = []): array {
         $via = $opsi['via'] ?? 'manual';
-        if ($via === 'otomatis' && AntreanPersetujuan::sensitif($approval)) {
+        if (in_array($via, ['otomatis','nara'], true) && empty($opsi['delegasi_terverifikasi']) && AntreanPersetujuan::sensitif($approval)) {
             return ['ok' => false, 'pesan' => 'Jenis sensitif wajib keputusan manusia.'];
         }
         if (! $this->klaim($approval, 'approved', $opsi)) {
@@ -49,7 +49,7 @@ class KeputusanPersetujuan {
                 . ($produk ? ' untuk ' . $produk->name : '') . ', Kak.'
                 . ($syarat !== '' ? ' Syaratnya: ' . $syarat : '')
                 . ' Kalau setuju, balas deal ya.';
-            $this->pesanAgen($conv, $pesan, $approval, 'counter pemilik terkirim');
+            $this->pesanAgen($conv, $pesan, $approval, 'counter pemilik terkirim', ['decision' => 'counter', 'agent_price' => $counter, 'product_id' => $produk?->id]);
             return $this->selesai($approval, 'Counter Rp' . number_format($counter, 0, ',', '.') . ' terkirim ke pembeli, menunggu jawaban.');
         }
 
@@ -102,16 +102,19 @@ class KeputusanPersetujuan {
                 'meta' => array_merge($meta, ['dari_persetujuan' => $approval->id])]);
             AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
                 'action' => 'approval:approved', 'context' => json_encode(['approval_id' => $approval->id, 'type' => 'agent_reply', 'order_id' => $order?->id]),
-                'reason' => 'Pemilik menyetujui draf balasan agen.', 'result' => 'balasan agen terkirim ke pembeli']);
+                'reason' => 'Pemilik menyetujui draf balasan Nara.', 'result' => 'balasan Nara terkirim ke pembeli']);
             if (! in_array($conv->status, ['human', 'owner'], true)) $conv->update(['status' => 'agent']);
-            return $this->selesai($approval, 'Balasan agen terkirim ke pembeli' . ($order ? ', pesanan #' . $order->id . ' dilepas.' : '.'));
+            return $this->selesai($approval, 'Balasan Nara terkirim ke pembeli' . ($order ? ', pesanan #' . $order->id . ' dilepas.' : '.'));
         }
         if ($conv) {
             $produk = AntreanPersetujuan::produk($approval);
             $tambahanSyarat = $syarat !== '' ? ' Syaratnya: ' . $syarat : '';
             if ($approval->type === 'below_floor' && $produk) {
                 $harga = (int) ($opsi['edit_harga'] ?? $payload['floor_price'] ?? 0);
-                $qty = max(1, (int) ($opsi['edit_qty'] ?? 1));
+                if ($harga <= 0) {
+                    return $this->selesai($approval, 'Harga tidak valid (harus di atas Rp0), pesanan tidak dibuat.');
+                }
+                $qty = max(1, (int) ($opsi['edit_qty'] ?? $payload['qty'] ?? 1));
                 $hasil = $this->buatPesanan->buatDisetujui($approval->store, $conv, $produk, $qty, $harga, 'human');
                 $pesan = $hasil['ok']
                     ? 'Kabar baik, Kak. Pemilik menyetujui harga spesial Rp' . number_format($harga, 0, ',', '.') . ' untuk ' . $produk->name . '. Pesanan #' . $hasil['order']->id . ' sudah saya buat ya.' . $tambahanSyarat
@@ -165,13 +168,13 @@ class KeputusanPersetujuan {
             if ($approval->type === 'agent_reply') {
                 $order = $this->transisiOrder($approval, $payload['order_id'] ?? null, 'waiting_approval', 'cancelled', true);
                 Message::create(['conversation_id' => $conv->id, 'sender' => 'system',
-                    'body' => 'Maaf Kak, pemilik belum menyetujui balasan agen untuk pesan terakhir, jadi balasan itu tidak dikirim. Kakak bisa mengirim pesan lagi atau menunggu pemilik membalas langsung.',
+                    'body' => 'Maaf Kak, pemilik belum menyetujui balasan Nara untuk pesan terakhir, jadi balasan itu tidak dikirim. Kakak bisa mengirim pesan lagi atau menunggu pemilik membalas langsung.',
                     'meta' => ['jenis' => 'balasan_agen_ditolak', 'approval_id' => $approval->id]]);
                 AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
                     'action' => 'approval:rejected', 'context' => json_encode(['approval_id' => $approval->id, 'type' => 'agent_reply', 'order_id' => $order?->id]),
-                    'reason' => 'Pemilik menolak draf balasan agen.', 'result' => 'draf tidak terkirim']);
+                    'reason' => 'Pemilik menolak draf balasan Nara.', 'result' => 'draf tidak terkirim']);
                 if (! in_array($conv->status, ['human', 'owner'], true)) $conv->update(['status' => 'agent']);
-                return $this->selesai($approval, 'Draf balasan agen ditolak dan tidak dikirim.');
+                return $this->selesai($approval, 'Draf balasan Nara ditolak dan tidak dikirim.');
             }
             $pesan = $approval->type === 'deal_approval'
                 ? 'Maaf Kak, toko belum bisa menyetujui deal ini, jadi pesanannya dibatalkan dan stoknya dikembalikan. Kalau mau, kita bisa nego lagi dari awal.'
@@ -240,9 +243,9 @@ class KeputusanPersetujuan {
             return $order;
         });
     }
-    private function pesanAgen($conv, string $body, Approval $approval, string $hasil): void {
+    private function pesanAgen($conv, string $body, Approval $approval, string $hasil, array $metaTambahan = []): void {
         Message::create(['conversation_id' => $conv->id, 'sender' => 'agent', 'body' => $body,
-            'meta' => ['dari_persetujuan' => $approval->id]]);
+            'meta' => array_merge(['dari_persetujuan' => $approval->id], $metaTambahan)]);
         AgentLog::create(['store_id' => $conv->store_id, 'conversation_id' => $conv->id,
             'action' => 'approval:' . $approval->status, 'context' => json_encode(['approval_id' => $approval->id, 'type' => $approval->type, 'via' => $approval->decided_via]),
             'reason' => 'Keputusan pemilik pada Antrean Persetujuan.', 'result' => $hasil]);

@@ -27,7 +27,7 @@ class RapikanKatalog
         $garis[] = $p->negotiable
             ? 'Harga bisa dinegosiasikan lewat Chat Agen di etalase ini.'
             : 'Harga pas, tidak dapat ditawar.';
-        $garis[] = 'Pengiriman: ongkir flat Rp' . number_format($p->store->shipping_local_fee, 0, ',', '.') . ' (' . $p->store->city . ') dan Rp' . number_format($p->store->shipping_outside_fee, 0, ',', '.') . ' (luar kota), COD tersedia.';
+        $garis[] = 'Pengiriman: ' . lcfirst(\App\Support\OngkirToko::ringkasanTeks($p->store)) . ' COD tersedia.';
         $garis[] = 'Tanya jawab: stok dan harga selalu dijawab agen dari data katalog ini.';
         return implode("\n", $garis);
     }
@@ -51,8 +51,9 @@ class RapikanKatalog
             'store_id' => $store->id, 'action' => 'tool:rapikan_katalog',
             'context' => json_encode(['product_id' => $p->id]),
             'reason' => 'Usul deskripsi terstruktur untuk ' . $p->name . ' dari fakta katalog.',
-            'result' => 'menunggu persetujuan pemilik',
+            'result' => 'usul katalog dibuat untuk keputusan sesuai Pengaturan Nara',
         ]);
-        return ['created' => true, 'approval' => $approval, 'after' => $after];
+        \App\Support\PengaturanPersetujuanAgen::terapkan($approval);
+        return ['created' => true, 'approval' => $approval->fresh(), 'after' => $after];
     }
 }

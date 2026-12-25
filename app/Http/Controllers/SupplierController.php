@@ -27,7 +27,7 @@ class SupplierController extends Controller
     {
         $store = $this->tokoAktif();
         $store->suppliers()->create($this->validasi($request));
-        return redirect('/pemasok')->with('sukses', 'Pemasok ditambahkan.');
+        return redirect('/pengaturan-nara?tab=pemasok')->with('sukses', 'Pemasok ditambahkan.');
     }
 
     public function edit(Supplier $supplier)
@@ -42,7 +42,7 @@ class SupplierController extends Controller
     {
         $this->pastikanMilikToko($supplier);
         $supplier->update($this->validasi($request));
-        return redirect('/pemasok')->with('sukses', 'Pemasok diperbarui.');
+        return redirect('/pengaturan-nara?tab=pemasok')->with('sukses', 'Pemasok diperbarui.');
     }
 
     public function destroy(Supplier $supplier)
@@ -50,7 +50,7 @@ class SupplierController extends Controller
         $this->pastikanMilikToko($supplier);
         $supplier->purchaseOrders()->update(['supplier_id' => null]);
         $supplier->delete();
-        return redirect('/pemasok')->with('sukses', 'Pemasok dihapus. Purchase Order lama tetap tercatat tanpa nama pemasok.');
+        return redirect('/pengaturan-nara?tab=pemasok')->with('sukses', 'Pemasok dihapus. Purchase Order lama tetap tercatat tanpa nama pemasok.');
     }
 
     private function validasi(Request $request): array
