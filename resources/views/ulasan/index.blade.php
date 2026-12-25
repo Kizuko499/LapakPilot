@@ -3,9 +3,9 @@
 <p class="text-sm text-slate-500">Kelola ulasan pembeli produk tokomu sendiri. Balasan tampil di bawah ulasan di halaman produk. Usulan Nara tidak pernah terkirim sebelum kamu setujui atau edit.</p>
 
 <style>
-.lp-tab-ulasan{display:flex;gap:.5rem;margin-top:1rem;padding:.35rem;border:1px solid #dbeafe;border-radius:1rem;background:#eff6ff;overflow-x:auto}
-.lp-tab-ulasan a{display:inline-flex;align-items:center;gap:.45rem;min-height:2.75rem;padding:.65rem 1rem;border-radius:.8rem;color:#1e40af;font-size:.875rem;font-weight:800;white-space:nowrap}
-.lp-tab-ulasan a.aktif{background:#1d4ed8;color:#fff;box-shadow:0 8px 20px rgb(29 78 216/.22)}
+.lp-tab-ulasan{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-top:1rem;padding:.65rem;border:1px solid #bfdbfe;border-radius:1.5rem;background:linear-gradient(135deg,#eff6ff,#fff);box-shadow:0 12px 32px rgb(30 64 175/.08);overflow:hidden}
+.lp-tab-ulasan a{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:4.25rem;padding:1rem;border:1px solid #dbeafe;border-radius:1.15rem;background:#fff;color:#1e40af;font-size:1rem;font-weight:850;text-align:center;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.lp-tab-ulasan a.aktif{background:linear-gradient(135deg,#1e40af,#1d4ed8);border-color:#1d4ed8;color:#fff;box-shadow:0 12px 26px rgb(29 78 216/.28);transform:translateY(-1px)}
 .lp-tab-ulasan .lp-thumb{top:.35rem;bottom:.35rem;border-radius:.8rem}
 .lp-tab-ulasan.lp-thumb-siap a.aktif-seg{background:transparent;color:#fff}
 .lp-tab-ulasan .jumlah{padding:.1rem .45rem;border-radius:999px;background:rgb(125 211 252/.35);font-size:.72rem}
@@ -13,13 +13,13 @@
 .lp-preset-tanggal{flex:0 0 auto;padding:.55rem .85rem;border:1px solid #cbd5e1;border-radius:999px;color:#475569;font-size:.8rem;font-weight:700;white-space:nowrap}
 .lp-preset-tanggal:hover{border-color:#1d4ed8;color:#1e40af}
 .lp-preset-tanggal.aktif{border-color:#1d4ed8;background:#1d4ed8;color:#fff}
-html.gelap .lp-tab-ulasan{border-color:#24406f;background:#0e1b33}
+html.gelap .lp-tab-ulasan{border-color:#24406f;background:linear-gradient(135deg,#0e1b33,#10203d)}html.gelap .lp-tab-ulasan a{background:#0b1730;border-color:#24406f}
 html.gelap .lp-tab-ulasan a{color:#bfdbfe}
 html.gelap .lp-tab-ulasan a.aktif{background:#1d4ed8;color:#fff}
 html.gelap .lp-preset-tanggal{border-color:#334a73;color:#cbd5e1;background:#10203d}
 html.gelap .lp-preset-tanggal:hover{border-color:#7dd3fc;color:#e0f2fe}
 html.gelap .lp-preset-tanggal.aktif{border-color:#38bdf8;background:#1d4ed8;color:#fff}
-@media (max-width:640px){.lp-tab-ulasan a{flex:1 0 auto;justify-content:center;padding-inline:.65rem}}
+@media (max-width:640px){.lp-tab-ulasan{gap:.5rem;padding:.5rem;border-radius:1.25rem}.lp-tab-ulasan a{min-height:3.75rem;padding:.8rem .45rem;font-size:.9rem}}@media(prefers-reduced-motion:reduce){.lp-tab-ulasan a{transition:none}}
 </style>
 <nav class="lp-tab-ulasan lp-segmented" data-segmented aria-label="Tab ulasan pembeli">
     <a href="/ulasan" class="{{ $tab === 'ringkasan' ? 'aktif' : '' }}" @if ($tab === 'ringkasan') aria-current="page" @endif>Ringkasan dan kelola</a>

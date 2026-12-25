@@ -85,6 +85,7 @@ class SuaraNaraTts
         $utama = trim((string) config('services.gemini.tts_model', ''), " \t\n\r\0\x0B\"'");
         $daftar = array_filter([
             $utama,
+            'gemini-3.8-flash-lite-tts',
             'gemini-3.1-flash-tts-preview',
             'gemini-2.5-flash-preview-tts',
         ]);

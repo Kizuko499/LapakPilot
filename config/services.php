@@ -32,7 +32,7 @@ return [
         'ca_bundle' => trim((string) env('GEMINI_CA_BUNDLE', ''), " \t\n\r\0\x0B\"'"),
         // TTS perempuan Nara. Model dan suara boleh diganti server tanpa
         // mengubah kode, kunci tetap GEMINI_API_KEY yang sama.
-        'tts_model' => trim((string) env('GEMINI_TTS_MODEL', 'gemini-3.1-flash-tts-preview'), " \t\n\r\0\x0B\"'") ?: 'gemini-3.1-flash-tts-preview',
+        'tts_model' => trim((string) env('GEMINI_TTS_MODEL', 'gemini-3.8-flash-lite-tts'), " \t\n\r\0\x0B\"'") ?: 'gemini-3.8-flash-lite-tts',
         'tts_voice' => trim((string) env('GEMINI_TTS_VOICE', 'Aoede'), " \t\n\r\0\x0B\"'") ?: 'Aoede',
     ],
 
