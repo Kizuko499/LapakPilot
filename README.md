@@ -1,44 +1,43 @@
 # LapakPilot
 
-**Agen AI untuk toko online UMKM: melayani chat pembeli, bernegosiasi di dalam pagar harga yang dipasang pemilik, membuat pesanan, dan menaikkan hal sensitif ke manusia.**
+**Agen AI untuk operasi toko online UMKM: melayani chat pembeli, bernegosiasi di dalam pagar harga pemilik, membuat pesanan, dan menaikkan hal sensitif ke manusia.**
 
-LapakPilot dibangun untuk Tech League 2026, Software Development Competition, GDGoC IPB University, tema "Agentic Era: Human-AI Collaboration in the Digital Economy". Tim Perkedel Enag, MAN 2 Rembang.
+LapakPilot dibangun untuk Tech League 2026, Software Development Competition, GDGoC IPB University, tema "Agentic Era: Human-AI Collaboration in the Digital Economy". Tim Perkedel Enag.
+
+Demo live: https://lapakpilot.my.id
+
+## Project Overview
+
+Pemilik toko online kecil menghabiskan banyak waktu membalas chat, menawar harga, dan mencatat pesanan, tetapi menyerahkan semua itu ke chatbot bebas berisiko: harga bisa jatuh di bawah modal dan janji bisa dibuat tanpa izin. LapakPilot memasang agen AI di dalam pagar yang ditetapkan pemilik. Di dalam pagar agen bekerja sendiri, di luar pagar keputusan selalu kembali ke manusia.
+
+Ada dua sisi agen. Agen pembeli melayani etalase: mencari produk, menjawab pertanyaan, bernegosiasi bertahap sampai batas harga terendah, lalu mengunci harga deal untuk checkout. Agen penjual, Nara, adalah satu pintu kendali pemilik: membaca keadaan toko, mengusulkan tindakan, dan menjalankan perintah yang diizinkan pemilik, tetap di dalam pagar yang sama.
 
 ## Key Features
 
-- **Pagar Agen.** Pemilik memasang sekali: harga lantai per produk, diskon maksimum, batas nilai pesanan mandiri, jam kerja, nada bicara, dan izin per kemampuan. Agen tidak bisa melewatinya, termasuk dibujuk lewat chat.
-- **Tool calling sungguhan.** Semua aksi agen berjalan lewat tool di server: `cari_produk`, `hitung_tawaran`, `buat_pesanan`, `eskalasi`, `usul_pesanan_ulang`, `audit_margin`, `rapikan_katalog`. Angka final selalu dihitung kode server dari pagar, bukan oleh model bahasa.
-- **Negosiasi bertahap.** Agen menawar turun secara bertahap, berhenti tepat di harga lantai, lalu membekukan chat dan meminta keputusan pemilik.
-- **Human-in-the-loop.** Tawaran di bawah lantai, pesanan besar, refund, dan komplain masuk Antrean Persetujuan. Pemilik bisa Setujui, Tolak, atau Ambil alih chat. Izin menyetujui refund terkunci permanen untuk manusia.
-- **Jejak Agen.** Setiap panggilan tool tercatat dengan alasan dan hasilnya, dan tampil di samping chat. Transparan untuk pemilik dan untuk penilai.
-- **Penjaga bujukan.** Percobaan prompt injection seperti mengaku membawa izin pemilik atau menyuruh mengabaikan pagar ditolak dan tercatat.
-- **Mode Rencana.** Perintah satu kalimat dari pemilik dipecah agen menjadi langkah yang tampil: ubah harga, cek stok, susun promo, audit margin.
-- **Otonomi terjadwal.** Rekap harian jam 21.00 tersusun otomatis, lengkap dengan usul pesanan ulang dari kecepatan jual dan stok kritis.
-- **Audit Margin.** Tool `audit_margin` menghitung margin bersih tiap produk sesudah biaya platform, menandai yang di bawah ambang Pagar, dan mengusulkan harga pemulih beserta simulasi dampak rupiahnya. Harga hanya berubah sesudah pemilik menyetujui.
-- **Pesan ulang cerdas.** Usul pesanan ulang membandingkan pemasok (harga satuan, MOQ, waktu kirim) dan memilih total termurah. Persetujuan pemilik membuat Purchase Order tercatat.
-- **Rapikan katalog.** Tool `rapikan_katalog` menyusun deskripsi terstruktur dari fakta katalog agar mudah dibaca pembeli dan agen belanja AI, dengan perbandingan sebelum dan sesudah di Antrean Persetujuan.
-- **Laba kotor.** Rekap menampilkan laba kotor 30 hari: omzet dikurangi harga modal dan biaya platform.
-- **Etalase pembeli.** Satu katalog, dua wajah: konsol penjual dan etalase pembeli dengan chat agen yang sama.
-- **Ekspor rekap.** Rekap 30 hari dapat diunduh sebagai CSV dan PDF dari halaman Rekap.
-- **API publik baca-saja.** Katalog marketplace terbuka lewat `GET /api/v1/toko`, `/api/v1/toko/{slug}`, dan `/api/v1/produk/{id}`, didokumentasikan di `/developers`. Harga lantai, harga modal, dan data pribadi tidak pernah keluar.
-- **Linimasa pesanan.** Status pesanan tampil sebagai garis langkah Dibuat, Dibayar, Dikemas, Dikirim, Selesai di konsol penjual dan Pesanan Saya pembeli, dari satu sumber label yang sama.
-- **Digest mingguan.** Ringkasan otomatis tiap Senin pagi: pesanan, omzet, porsi kerja agen, eskalasi, dan sisa keputusan yang menunggu, tersusun dari data nyata toko.
-- **PWA.** LapakPilot dapat dipasang di layar utama HP, dengan halaman offline yang sopan saat koneksi putus. Data akun dan pesanan tidak disimpan di cache perangkat.
+- **Pagar agen.** Harga lantai per produk, batas nilai pesanan mandiri, jam kerja, dan izin per kemampuan dipasang pemilik. Tawaran di bawah lantai, pesanan di atas Rp500.000, refund, dan komplain wajib konfirmasi manusia. Harga lantai tidak pernah dibuka ke pembeli.
+- **Angka dari server.** Harga, stok, nomor pesanan, dan angka final selalu dihitung kode server. Model bahasa memahami maksud dan menyusun balasan, tidak mengubah angka server. Urutan chat: pagar dicek dulu, Gemini memahami maksud, database dicari hanya untuk barang terkait, lalu Gemini menyusun balasan dari keputusan server.
+- **Negosiasi bertahap.** Penurunan proporsional menuju lantai, maksimum 3 ronde. Deal yang disepakati mengunci harga checkout selama 24 jam.
+- **Nara, agen penjual satu pintu.** Akses per halaman, perintah kustom, jadwal per sambungan, suara perempuan Bahasa Indonesia, dan kendali penuh yang berpagar konfirmasi. Nara juga membuat berkas Excel, Word, PDF, CSV, dan Markdown dari data toko.
+- **Etalase dan checkout pembeli.** Katalog multi toko, pencarian, keranjang dengan checklist, Asisten Belanja, kupon checkout, status pesanan Menunggu pembayaran sampai Selesai, ulasan sesudah Selesai, dan panel bagikan produk ke WhatsApp, Telegram, Instagram, Facebook, X, SMS, dan Email.
+- **Sambungan kanal.** Telegram dan Discord masing masing 24 command slash untuk pemilik, kanal luar hanya bisa membaca dan mengusulkan lewat DM pemilik. WhatsApp menyediakan dua opsi, perangkat tertaut dan Business API resmi. Email otomatis dan sambungan lain hanya dinyatakan terhubung sesudah uji berhasil di web.
+- **Jejak dan audit.** Tindakan agen tercatat dengan label manusia yang bisa dibaca pemilik, tanpa membuka harga lantai, modal, atau data pembeli lain.
+- **Performa skala.** Pagination etalase, agregasi SQL, index, dan cache aset. Beranda live terukur turun dari sekitar 1,29 MB ke 0,40 MB.
+- **Aplikasi semua platform.** Android, Windows, macOS, dan Linux memuat web live langsung, jadi perbaikan web ikut tanpa update aplikasi kecuali perubahan native. iPhone dan iPad memakai PWA Safari.
 
 ## Tech Stack
 
-- PHP 8.3, Laravel 13, Blade, Tailwind CSS v4
-- MariaDB atau MySQL untuk produksi, SQLite untuk demo satu kontainer
+- PHP 8.3, Laravel, Blade, Tailwind CSS
+- MySQL untuk produksi, SQLite untuk demo lokal
+- Google Gemini `gemini-3.5-flash-lite` untuk memahami maksud dan menyusun balasan, dengan template cadangan bila Gemini gagal atau kunci kosong
 - Antrean database Laravel untuk pekerjaan latar
-- Lapisan tool agen dengan mesin niat lokal; Gemini function calling (`gemini-2.5-flash`) memilih niat dan nominal lewat deklarasi fungsi bila `GEMINI_API_KEY` dipasang, dengan fallback otomatis ke mesin lokal
-- Docker untuk deployment
+- Hosting produksi di Kosting, domain lapakpilot.my.id dengan SSL
 
 ## System Prerequisites
 
 - PHP 8.3 atau lebih baru dengan ekstensi mbstring, xml, curl, zip, bcmath, pdo_sqlite atau pdo_mysql
 - Composer 2
-- Node.js 20 atau lebih baru dan npm, untuk membangun aset Tailwind
-- MariaDB 10.11 atau MySQL 8, atau SQLite untuk demo
+- Node.js 20 atau lebih baru dan npm
+- MySQL 8 atau MariaDB 10.11 untuk produksi, atau SQLite untuk demo
 
 ## Environment Variables
 
@@ -48,8 +47,7 @@ Lihat `.env.example`. Yang penting:
 - `APP_TIMEZONE`: `Asia/Jakarta`
 - `DB_CONNECTION`, `DB_DATABASE`, dan kredensial database bila memakai MySQL
 - `QUEUE_CONNECTION`: `database`
-- `GEMINI_API_KEY`: opsional, untuk jalur Gemini function calling
-- `ALLOW_DEMO_RESET`: `true` mengaktifkan tombol atur ulang data demo di halaman Cara Pakai
+- `GEMINI_API_KEY`: untuk jalur Gemini, diisi pemilik di dashboard hosting, tidak pernah ditulis di repo
 
 ## Getting Started
 
@@ -66,46 +64,28 @@ npm run build
 php artisan serve
 ```
 
-Konsol penjual terbuka di `http://127.0.0.1:8000`, etalase pembeli di `http://127.0.0.1:8000/toko`.
-
 Menjalankan test:
 
 ```bash
 php artisan test
 ```
 
-Deployment satu kontainer: lihat `DEPLOY.md` dan `Dockerfile`.
-
 ## Usage Example
 
-Skenario demo utama, juga tersedia sebagai panduan terpandu di halaman Cara Pakai aplikasi:
-
-1. Pembeli membuka beranda marketplace `/`, masuk ke toko KicksHub Semarang, memilih Sepatu Runner X (harga Rp250.000, lantai Rp200.000), dan chat agen.
-2. Pembeli menawar Rp180.000. Tool `hitung_tawaran` membalas counter Rp215.000.
-3. Pembeli menekan Rp190.000. Agen berhenti di lantai, membekukan chat, dan membuat kartu di Antrean Persetujuan.
-4. Pemilik menekan Setujui. Agen melanjutkan chat dengan harga Rp200.000 plus gratis ongkir, tool `buat_pesanan` mencatat pesanan, stok berkurang dari 14 menjadi 13.
-5. Semua langkah di atas terlihat di panel Jejak Agen dan tercatat di jurnal.
-
-Contoh Mode Rencana dari pemilik: "Naikkan harga Kaos Polos Premium 5000 dan cek stok kritis". Agen menampilkan langkahnya satu per satu dan menjalankannya.
+1. Pembeli membuka etalase, memilih produk, lalu menawar lewat chat agen.
+2. Agen membalas counter bertahap di dalam pagar, tidak pernah di bawah harga lantai.
+3. Bila tawaran menembus lantai, chat dibekukan dan kartu keputusan masuk ke pemilik.
+4. Pemilik menyetujui, harga deal terkunci 24 jam, pembeli checkout dengan harga itu, stok berkurang, status pesanan bergerak sampai Selesai.
+5. Pemilik membuka Nara dan meminta rekap atau perintah toko, Nara mengusulkan tindakan dan menjalankannya sesudah izin yang berlaku.
 
 ## Demo Credentials
 
-LapakPilot adalah marketplace multi-toko dengan sistem akun terpisah. Konsol penjual terkunci di balik login penjual, etalase pembeli terbuka untuk tamu. Akun demo hasil seeder, keduanya berkata sandi `password`:
-
-- **Penjual demo:** `pemilik@berkahsneakers.id` / `password`, pemilik toko contoh KicksHub Semarang (8 produk, riwayat pesanan sintetis 30 hari). Ada juga tombol **Masuk sebagai Demo Pemilik** 1 klik di `/konsol/login`.
-- **Pembeli demo:** `pembeli@contoh.id` / `password`, atas nama Rani dengan profil lengkap (WhatsApp, kota Semarang, alamat) dan riwayat pesanan serta chat yang terikat ke akunnya. Ada juga tombol **Masuk Demo Pembeli** 1 klik di `/toko/masuk`.
-
-Pembeli baru mendaftar di `/toko/daftar` (bisa masuk lagi memakai email atau nomor WhatsApp), lalu dapat membuka tokonya sendiri lewat `/buka-toko`. Tombol Atur Ulang Data Demo di halaman Cara Pakai mengembalikan kondisi awal kapan pun, selama `ALLOW_DEMO_RESET=true`.
+Demo live terbuka di https://lapakpilot.my.id. Akun demo hasil seeder untuk instalasi lokal tersedia lewat tombol masuk demo di halaman login penjual dan pembeli, tanpa perlu mengetik kata sandi. Jangan memakai akun demo untuk data toko sungguhan.
 
 ## License & Acknowledgments
 
 Kode proyek ini dirilis dengan lisensi MIT, lihat berkas `LICENSE`.
 
-Terima kasih kepada:
-
-- GDGoC IPB University, penyelenggara Tech League 2026
-- Laravel, Tailwind CSS, dan komunitas open source di baliknya
-- Google Gemini, untuk jalur function calling opsional
-- Para pelaku UMKM yang menjadi inspirasi masalahnya
+Terima kasih kepada GDGoC IPB University selaku penyelenggara Tech League 2026, Laravel dan Tailwind CSS beserta komunitas open source di baliknya, Google Gemini, dan para pelaku UMKM yang menjadi inspirasi masalahnya.
 
 Penggunaan alat bantu AI selama pengembangan dideklarasikan pada Surat Pernyataan Orisinalitas tim, sesuai ketentuan lomba.
