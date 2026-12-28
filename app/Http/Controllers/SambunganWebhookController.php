@@ -34,7 +34,59 @@ class SambunganWebhookController extends Controller {
                 return response()->json(['ok' => true]);
             }
             $s = SambunganToko::with('store')->where('channel', 'telegram')->whereIn('id', $idsSah)->where('status', 'terhubung')->where('external_id', $chatId)->first();
-            if (! $s || ! preg_match('/^(setuju|tolak):(\d+)$/', $data, $m)) return response()->json(['ok' => true]);
+            if (! $s) return response()->json(['ok' => true]);
+            $callbackId = (string) ($callback['id'] ?? '');
+            // Menu inline dan tombol lanjutan, hanya chat pribadi pemilik
+            // terhubung yang sudah diverifikasi di atas.
+            if (preg_match('/^(menu|rekap|file|detail|pesanan):([a-z0-9:_-]+)$/', $data, $cb)) {
+                if ($penolakan = \App\Support\BatasanNara::penolakan($s->store, 'sambungan')) {
+                    $svc->jawabCallbackTelegram($s, $callbackId, 'Ditahan Batasan Nara pemilik.');
+                    $svc->kirimBalasanTelegram($s, $penolakan);
+                    return response()->json(['ok' => true]);
+                }
+                $svc->jawabCallbackTelegram($s, $callbackId, 'Membuka menu LapakPilot.');
+                $perintahCb = null; $argumenCb = '';
+                if ($cb[1] === 'menu') {
+                    if ($cb[2] === 'utama') {
+                        $svc->kirimBalasanTelegram($s,
+                            app(PerintahPemilik::class)->menuTeks($s->store),
+                            $svc->telegramPengaturan($s)['menu_inline'] ? $svc->keyboardMenuTelegram() : null);
+                        return response()->json(['ok' => true]);
+                    }
+                    $perintahCb = $cb[2] === 'file' ? 'file' : $cb[2];
+                } elseif ($cb[1] === 'rekap') {
+                    $perintahCb = 'rekap'; $argumenCb = $cb[2];
+                } elseif ($cb[1] === 'file') {
+                    $perintahCb = 'file';
+                    $argumenCb = str_replace(':', ' ', $cb[2]);
+                } elseif ($cb[1] === 'pesanan') {
+                    $perintahCb = 'pesanan'; $argumenCb = $cb[2];
+                } elseif ($cb[1] === 'detail') {
+                    $approvalDetail = Approval::where('store_id', $s->store_id)->find((int) $cb[2]);
+                    if (! $approvalDetail || $approvalDetail->status !== 'pending') {
+                        $svc->kirimBalasanTelegram($s, 'Antrean tidak ditemukan atau sudah diputuskan.');
+                        return response()->json(['ok' => true]);
+                    }
+                    $svc->kirimBalasanTelegram($s,
+                        'Detail antrean #' . $approvalDetail->id . "\n"
+                        . \Illuminate\Support\Str::limit(\App\Support\JejakAgen::redaksi((string) $approvalDetail->proposal), 1200)
+                        . "\nKeputusan tetap di tangan pemilik. Harga lantai dan modal tidak ditampilkan.",
+                        $svc->keyboardTelegram($s, 'deal', $approvalDetail));
+                    return response()->json(['ok' => true]);
+                }
+                if ($perintahCb && in_array($perintahCb, ['status','ringkasan','pesanan','stok','nego','persetujuan','rekap','file','jadwal'], true)) {
+                    $hasilCb = app(PerintahPemilik::class)->jalankan($s->store, $perintahCb, $argumenCb);
+                    $svc->jurnal($s, 'perintah_telegram', 'ok', 'Tombol menu diterima: /' . $perintahCb);
+                    $svc->kirimBalasanTelegram($s, $hasilCb['teks'],
+                        $svc->keyboardTelegram($s, null, null, $hasilCb['tombol'] ?? []));
+                    if ($hasilCb['file']) {
+                        $fileCb = $svc->kirimFilePemilik($s, $hasilCb['file'], true);
+                        if (! $fileCb['ok']) $svc->kirimBalasanTelegram($s, $fileCb['pesan']);
+                    }
+                }
+                return response()->json(['ok' => true]);
+            }
+            if (! preg_match('/^(setuju|tolak):(\d+)$/', $data, $m)) return response()->json(['ok' => true]);
             $approval = Approval::where('store_id', $s->store_id)->find((int) $m[2]);
             if (! $approval || $approval->status !== 'pending') {
                 $svc->jurnal($s, 'keputusan_telegram', 'ditolak', 'Antrean tidak ditemukan atau sudah diputuskan.');
@@ -50,10 +102,10 @@ class SambunganWebhookController extends Controller {
                 else $keputusan->tolak($approval, ['via' => 'telegram']);
             } finally { Auth::logout(); }
             $svc->jurnal($s, 'keputusan_telegram', 'ok', 'Pemilik menekan ' . $m[1] . ' untuk antrean #' . $approval->id . ' dari Telegram.');
-            if (! empty($callback['id']) && ($tokenBot = $svc->tokenTelegram($s))) {
-                try { \Illuminate\Support\Facades\Http::timeout(5)->post('https://api.telegram.org/bot' . $tokenBot . '/answerCallbackQuery', ['callback_query_id' => $callback['id'], 'text' => 'Keputusan tercatat.']); } catch (\Throwable) {}
-            }
-            $svc->kirim($s, 'Keputusan tercatat: antrean #' . $approval->id . ' ' . ($m[1] === 'setuju' ? 'disetujui' : 'ditolak') . ' oleh pemilik.');
+            $svc->jawabCallbackTelegram($s, (string) ($callback['id'] ?? ''), 'Keputusan tercatat.');
+            $svc->bersihkanTombolTelegram($s, (int) data_get($callback, 'message.message_id', 0) ?: null);
+            $svc->kirimBalasanTelegram($s, 'Keputusan tercatat: antrean #' . $approval->id . ' ' . ($m[1] === 'setuju' ? 'disetujui' : 'ditolak') . ' oleh pemilik.',
+                $svc->keyboardTelegram($s, 'deal'));
             return response()->json(['ok' => true]);
         }
         $chatId = (string) $request->input('message.chat.id', '');
@@ -75,8 +127,17 @@ class SambunganWebhookController extends Controller {
                 $svc->jurnal($calon, 'terhubung', 'ditahan', 'Pemasangan Telegram ditahan Batasan Nara pemilik.');
                 return response()->json(['ok' => true, 'terhubung' => false]);
             }
-            $s = $svc->pakaiKode('telegram', $m[1], $chatId, (string) $request->input('message.chat.username', 'Telegram pemilik'), $kandidat->count() === 1 ? $kandidat->first()->id : null);
-            if ($s) $svc->kirim($s, "Telegram terhubung ke {$s->store->name}.\n" . app(PerintahPemilik::class)->bantuan($s->store));
+            // Kode hanya sah untuk toko pemilik bot yang secret-nya cocok,
+            // bukan kode toko lain yang kebetulan diketahui pengirim.
+            $s = $svc->pakaiKode('telegram', $m[1], $chatId, (string) $request->input('message.chat.username', 'Telegram pemilik'), $idsSah->all());
+            if ($s) {
+                $svc->sinkronkanMenuTelegram($s->fresh());
+                $svc->kirimBalasanTelegram($s->fresh(),
+                    "Telegram terhubung ke {$s->store->name}.\n"
+                    . "Ketik / untuk melihat daftar command lengkap, atau pilih menu di bawah.\n"
+                    . app(PerintahPemilik::class)->bantuan($s->store),
+                    $svc->telegramPengaturan($s)['menu_inline'] ? $svc->keyboardMenuTelegram() : null);
+            }
             return response()->json(['ok' => true, 'terhubung' => (bool) $s]);
         }
         $s = SambunganToko::with('store')->where('channel', 'telegram')->whereIn('id', $idsSah)->where('status', 'terhubung')->where('external_id', $chatId)->first();
@@ -88,7 +149,7 @@ class SambunganWebhookController extends Controller {
         }
         if (str_starts_with($teks, '/')) {
             $bagian = preg_split('/\s+/', $teks, 2);
-            $perintah = strtolower(trim($bagian[0], '/'));
+            $perintah = strtolower(explode('@', trim($bagian[0], '/'))[0]);
             $argumen = trim($bagian[1] ?? '');
         } else {
             // Chat bebas adalah chat Nara pemilik, tetap baca dan usul saja.
@@ -100,12 +161,32 @@ class SambunganWebhookController extends Controller {
             $svc->kirim($s, $penolakanChat);
             return response()->json(['ok' => true]);
         }
+        // /setujui ID dan /tolak ID tidak langsung memutuskan: detail
+        // dan tombol konfirmasi dikirim dulu, keputusan tetap tombol pemilik.
+        if (in_array($perintah, ['setujui', 'tolak'], true) && preg_match('/^#?(\d+)$/', $argumen, $mm)) {
+            $approvalTeks = Approval::where('store_id', $s->store_id)->find((int) $mm[1]);
+            $svc->jurnal($s, 'perintah_telegram', 'ok', 'Perintah diterima: /' . $perintah);
+            if (! $approvalTeks || $approvalTeks->status !== 'pending') {
+                $svc->kirimBalasanTelegram($s, 'Antrean tidak ditemukan atau sudah diputuskan.');
+            } else {
+                $svc->kirimBalasanTelegram($s,
+                    'Konfirmasi ' . $perintah . ' antrean #' . $approvalTeks->id . "\n"
+                    . \Illuminate\Support\Str::limit(\App\Support\JejakAgen::redaksi((string) $approvalTeks->proposal), 1200)
+                    . "\nTekan tombol di bawah untuk memutuskan.",
+                    $svc->keyboardTelegram($s, 'deal', $approvalTeks));
+            }
+            return response()->json(['ok' => true]);
+        }
         $hasil = app(PerintahPemilik::class)->jalankan($s->store, $perintah, $argumen);
         $svc->jurnal($s, 'perintah_telegram', 'ok', 'Perintah diterima: /' . $perintah);
-        $svc->kirim($s, $hasil['teks']);
+        $keyboardHasil = in_array($perintah, ['menu', 'start', 'bantuan', 'help'], true)
+            && $svc->telegramPengaturan($s)['menu_inline']
+            ? $svc->keyboardMenuTelegram()
+            : $svc->keyboardTelegram($s, null, null, $hasil['tombol'] ?? []);
+        $svc->kirimBalasanTelegram($s, $hasil['teks'], $keyboardHasil);
         if ($hasil['file']) {
             $file = $svc->kirimFilePemilik($s, $hasil['file'], true);
-            if (! $file['ok']) $svc->kirim($s, $file['pesan']);
+            if (! $file['ok']) $svc->kirimBalasanTelegram($s, $file['pesan']);
         }
         return response()->json(['ok' => true]);
     }
@@ -121,24 +202,48 @@ class SambunganWebhookController extends Controller {
         }
         $tipe = (int) ($data['type'] ?? 0);
         if ($tipe === 1) return response()->json(['type' => 1]);
-        $balas = fn (string $teks) => response()->json([
+        $balas = fn (string $teks, array $komponen = []) => response()->json([
             'type' => 4,
             'data' => ['content' => mb_substr($teks, 0, 1900), 'flags' => 64,
-                'allowed_mentions' => ['parse' => []]],
+                'allowed_mentions' => ['parse' => []],
+                'components' => $komponen],
         ]);
+        $komponenMenu = fn () => collect([
+            [['Ringkasan','cmd:ringkasan'],['Pesanan','cmd:pesanan'],['Stok','cmd:stok']],
+            [['Persetujuan','cmd:persetujuan'],['Rekap','cmd:rekap'],['Omzet','cmd:omzet']],
+            [['File rekap','cmd:file'],['Jadwal','cmd:jadwal'],['Bantuan','cmd:bantuan']],
+        ])->map(fn ($baris) => ['type' => 1, 'components' => collect($baris)
+            ->map(fn ($b) => ['type' => 2, 'style' => 1, 'label' => $b[0],
+                'custom_id' => $b[1]])->all()])->all();
         // Semua command dan tombol hanya DM bot. Server atau channel
         // bersama tidak pernah menerima data toko pemilik.
         if (! empty($data['guild_id'])) {
-            return $balas('Command LapakPilot hanya lewat DM bot untuk pemilik terhubung.');
+            return $balas('Server ini hanya untuk notifikasi LapakPilot. Command dan data toko hanya lewat DM bot untuk pemilik terhubung, buka DM bot lalu ketik /.');
         }
         $userId = (string) data_get($data, 'user.id', data_get($data, 'member.user.id', ''));
         $username = (string) data_get($data, 'user.username', data_get($data, 'member.user.username', 'Discord pemilik'));
         if ($userId === '') return $balas('Akun Discord tidak terbaca.');
 
-        if ($tipe === 2) {
+        if ($tipe === 3) {
             $custom = (string) data_get($data, 'data.custom_id', '');
-            if ($s->status !== 'terhubung' || (string) $s->external_id !== $userId
-                || ! preg_match('/^(setuju|tolak):(\d+)$/', $custom, $m)) {
+            if ($s->status !== 'terhubung' || (string) $s->external_id !== $userId) {
+                return $balas('Tombol hanya sah untuk pemilik Discord terhubung.');
+            }
+            if (preg_match('/^cmd:([a-z]+)$/', $custom, $cm)
+                && in_array($cm[1], array_keys(PerintahPemilik::DAFTAR), true)) {
+                if ($penolakan = \App\Support\BatasanNara::penolakan($s->store, 'sambungan')) {
+                    return $balas($penolakan);
+                }
+                $hasil = app(PerintahPemilik::class)->jalankan($s->store, $cm[1],
+                    $cm[1] === 'file' ? 'rekap minggu' : '', 'discord');
+                $svc->jurnal($s, 'perintah_discord', 'ok', 'Tombol menu diterima: /' . $cm[1]);
+                if ($hasil['file']) {
+                    $file = $svc->kirimFilePemilik($s, $hasil['file'], true);
+                    return $balas($hasil['teks'] . "\n" . $file['pesan'], $komponenMenu());
+                }
+                return $balas($hasil['teks'], $komponenMenu());
+            }
+            if (! preg_match('/^(setuju|tolak):(\d+)$/', $custom, $m)) {
                 return $balas('Tombol hanya sah untuk pemilik Discord terhubung.');
             }
             $approval = Approval::where('store_id', $s->store_id)->find((int) $m[2]);
@@ -162,7 +267,7 @@ class SambunganWebhookController extends Controller {
             ]]);
         }
 
-        if ($tipe !== 3) return $balas('Interaksi Discord belum didukung.');
+        if ($tipe !== 2) return $balas('Interaksi Discord belum didukung.');
         $perintah = strtolower((string) data_get($data, 'data.name', ''));
         $opsi = collect(data_get($data, 'data.options', []))
             ->mapWithKeys(fn ($o) => [(string) ($o['name'] ?? '') => $o['value'] ?? null])->all();
@@ -190,15 +295,16 @@ class SambunganWebhookController extends Controller {
             $svc->jurnal($s, 'perintah_discord', 'ditahan', 'Chat Nara Discord ditahan Batasan Nara pemilik.');
             return $balas($penolakanChat);
         }
-        $argumen = (string) ($opsi['pertanyaan'] ?? $opsi['nama'] ?? $opsi['periode']
-            ?? $opsi['id'] ?? '');
-        $hasil = app(PerintahPemilik::class)->jalankan($s->store, $perintah, $argumen);
+        $argumen = (string) ($opsi['pertanyaan'] ?? $opsi['nama'] ?? $opsi['jenis']
+            ?? $opsi['periode'] ?? $opsi['id'] ?? '');
+        $hasil = app(PerintahPemilik::class)->jalankan($s->store, $perintah, $argumen, 'discord');
         $svc->jurnal($s, 'perintah_discord', 'ok', 'Perintah diterima: /' . $perintah);
         if ($hasil['file']) {
             $file = $svc->kirimFilePemilik($s, $hasil['file'], true);
-            return $balas($hasil['teks'] . "\n" . $file['pesan']);
+            return $balas($hasil['teks'] . "\n" . $file['pesan'], $komponenMenu());
         }
-        return $balas($hasil['teks']);
+        return $balas($hasil['teks'],
+            in_array($perintah, ['menu', 'bantuan', 'start'], true) ? $komponenMenu() : []);
     }
 
     public function whatsappVerifikasi(Request $request, SambunganService $svc) {
@@ -242,6 +348,11 @@ class SambunganWebhookController extends Controller {
         }
         if (! $s) return response()->json(['ok' => true]);
         $s->loadMissing('store');
+        // Satu payload bisa memuat beberapa nomor bisnis. Hanya value
+        // untuk phone number ID yang tanda tangannya diverifikasi yang
+        // diproses, value nomor lain tidak ikut atas nama toko ini.
+        $values = $values->filter(fn ($v) =>
+            (string) data_get($v, 'metadata.phone_number_id', '') === $phoneId);
         foreach ($values as $value) {
             foreach (($value['messages'] ?? []) as $pesan) {
                 $dari = preg_replace('/\D+/', '', (string) ($pesan['from'] ?? ''));
@@ -292,7 +403,7 @@ class SambunganWebhookController extends Controller {
                 }
                 if (str_starts_with($teks, '/')) {
                     $bagian = preg_split('/\s+/', $teks, 2);
-                    $perintah = strtolower(trim($bagian[0], '/'));
+                    $perintah = strtolower(explode('@', trim($bagian[0], '/'))[0]);
                     $argumen = trim($bagian[1] ?? '');
                 } else {
                     $perintah = 'nara';

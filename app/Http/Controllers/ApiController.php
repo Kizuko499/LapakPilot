@@ -49,7 +49,7 @@ class ApiController extends Controller
             'kota' => $s->city,
             'kategori' => $s->category,
             'deskripsi' => $s->description,
-            'jumlah_produk' => $s->products()->where('is_active', true)->count(),
+            'jumlah_produk' => (int) ($s->products_count ?? $s->products()->where('is_active', true)->count()),
             'url' => url('/toko/' . $s->slug),
         ];
     }
@@ -81,8 +81,9 @@ class ApiController extends Controller
     {
         [$page, $perPage] = $this->halaman($request);
         $payload = Cache::remember("api:toko:{$page}:{$perPage}", 60, function () use ($page, $perPage) {
-            $total = Store::count();
-            $data = Store::orderBy('name')->forPage($page, $perPage)->get()
+            $total = Store::where('is_active', true)->count();
+            $data = Store::where('is_active', true)->withCount(['products' => fn ($q) => $q->where('is_active', true)->whereNull('archived_at')])
+                ->orderBy('name')->forPage($page, $perPage)->get()
                 ->map(fn ($s) => $this->formatToko($s))->all();
             return ['data' => $data, 'meta' => $this->meta($total, $page, $perPage)];
         });
@@ -93,7 +94,9 @@ class ApiController extends Controller
     {
         [$page, $perPage] = $this->halaman($request);
         $payload = Cache::remember("api:toko:{$store->slug}:{$page}:{$perPage}", 60, function () use ($store, $page, $perPage) {
-            $query = $store->products()->where('is_active', true)->with('store')->orderBy('name');
+            abort_unless($store->is_active, 404);
+            $store->loadCount(['products' => fn ($q) => $q->where('is_active', true)->whereNull('archived_at')]);
+            $query = $store->products()->where('is_active', true)->whereNull('archived_at')->with('store')->orderBy('name');
             $total = (clone $query)->count();
             $produk = $query->forPage($page, $perPage)->get()
                 ->map(fn ($p) => $this->formatProduk($p))->all();
@@ -107,7 +110,7 @@ class ApiController extends Controller
 
     public function produk(Product $product): JsonResponse
     {
-        abort_unless($product->is_active, 404);
+        abort_unless($product->is_active && ! $product->archived_at && $product->store?->is_active, 404);
         $payload = Cache::remember("api:produk:{$product->id}", 60, fn () => [
             'data' => $this->formatProduk($product->load('store')),
         ]);

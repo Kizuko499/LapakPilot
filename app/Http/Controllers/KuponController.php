@@ -52,6 +52,12 @@ class KuponController extends Controller {
 
     private function validasi(Request $request, ?Kupon $kupon = null): array {
         $toko = $this->tokoAktif();
+        // Normalisasi sebelum unique: kode disimpan uppercase, jadi cek
+        // unik juga harus uppercase agar abc tidak lolos menabrak ABC
+        // di database yang unique-nya peka huruf besar kecil.
+        if (is_string($request->input('kode'))) {
+            $request->merge(['kode' => strtoupper(trim($request->input('kode')))]);
+        }
         $data = $request->validate([
             'kode' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]+$/',
                 Rule::unique('kupons', 'kode')->where('store_id', $toko->id)->ignore($kupon?->id)],
@@ -121,7 +127,7 @@ class KuponController extends Controller {
     /** Peringatan margin wajib dikonfirmasi penjual sebelum kupon hidup. */
     private function perluKonfirmasiMargin(Request $request, array $data) {
         if ($request->boolean('konfirmasi_margin')) return null;
-        if (($data['status'] ?? 'aktif') === 'draft') return null;
+        if (in_array($data['status'] ?? 'aktif', ['draft', 'nonaktif'], true)) return null;
         $peringatan = KuponPromo::peringatanMargin($this->tokoAktif(), $data);
         if ($peringatan === []) return null;
         return back()->withInput()->with('peringatan_margin', $peringatan)
@@ -145,9 +151,30 @@ class KuponController extends Controller {
         return redirect('/kupon')->with('sukses', 'Kupon ' . $kupon->kode . ' diperbarui: ' . $kupon->jenisLabel() . ', status ' . $kupon->statusLabel() . '.');
     }
 
-    public function toggle(Kupon $kupon) {
+    public function toggle(Request $request, Kupon $kupon) {
         abort_unless($kupon->store_id === $this->tokoAktif()->id, 403);
-        $hidup = ! $kupon->berlaku();
+        // Kupon yang sedang berlaku dimatikan. Selain itu toggle berarti
+        // menghidupkan, dan itu wajib melewati pagar yang sama dengan
+        // simpan aktif: kedaluwarsa, kuota habis, dan peringatan margin.
+        $sedangHidup = $kupon->aktif && in_array($kupon->status ?? 'aktif', ['aktif', 'terjadwal'], true);
+        if (! $sedangHidup) {
+            if ($kupon->kedaluwarsa()) {
+                return back()->with('gagal', 'Kupon ' . $kupon->kode . ' sudah kedaluwarsa, tidak diaktifkan. Perpanjang masa berlakunya dulu.');
+            }
+            if ($kupon->kuotaHabis()) {
+                return back()->with('gagal', 'Kuota kupon ' . $kupon->kode . ' sudah habis, tidak diaktifkan. Naikkan kuotanya dulu.');
+            }
+            if (! $request->boolean('konfirmasi_margin')) {
+                $peringatan = KuponPromo::peringatanMargin($this->tokoAktif(), $kupon->only([
+                    'jenis', 'persen', 'nominal', 'maks_potongan', 'product_id', 'kategori',
+                    'min_belanja', 'beli_qty', 'gratis_qty', 'paket_qty', 'paket_harga']));
+                if ($peringatan !== []) {
+                    return back()->with('peringatan_margin', $peringatan)
+                        ->with('gagal', 'Kupon ' . $kupon->kode . ' belum diaktifkan. Periksa peringatan margin, lalu aktifkan dengan konfirmasi margin bila memang disengaja.');
+                }
+            }
+        }
+        $hidup = ! $sedangHidup;
         $kupon->update(['aktif' => $hidup,
             'status' => $hidup ? ($kupon->belumMulai() ? 'terjadwal' : 'aktif') : 'nonaktif']);
         return back()->with('sukses', 'Kupon ' . $kupon->kode . ($hidup ? ' diaktifkan.' : ' dimatikan.'));
@@ -234,7 +261,25 @@ class KuponController extends Controller {
         $catatan = 'Disetujui pemilik: maks. ' . $data['kupon_otomatis_maks_persen'] . ' persen, min. belanja '
             . KuponPromo::rp((int) ($data['kupon_otomatis_min_belanja'] ?? 0)) . ', kuota '
             . $data['kupon_otomatis_kuota'] . ', berlaku ' . $data['kupon_otomatis_hari'] . ' hari.';
-        $kupon = Kupon::create([
+        // Simpan ulang pagar yang sama tidak membuat kupon baru berkuota
+        // penuh. Kupon agen yang masih hidup atau draf dengan pagar persis
+        // sama dipakai ulang, kupon baru hanya lahir bila yang lama sudah
+        // kedaluwarsa, kuotanya habis, atau pagarnya berubah.
+        $cariSama = function (string $target, ?string $catatanPersis, ?string $catatanMengandung) use ($toko, $persen, $data, $maksPotongan) {
+            return Kupon::where('store_id', $toko->id)->where('sumber', 'agen')
+                ->where('jenis', 'persen')->where('persen', $persen)
+                ->where('min_belanja', (int) ($data['kupon_otomatis_min_belanja'] ?? 0))
+                ->where('maks_potongan', $maksPotongan)
+                ->where('kuota_total', (int) $data['kupon_otomatis_kuota'])
+                ->where('target', $target)
+                ->whereIn('status', ['aktif', 'terjadwal', 'draft'])
+                ->where(fn ($q) => $q->whereNull('berlaku_sampai')->orWhere('berlaku_sampai', '>', now()))
+                ->whereColumn('terpakai_count', '<', 'kuota_total')
+                ->when($catatanPersis !== null, fn ($q) => $q->where('catatan_pagar', $catatanPersis))
+                ->when($catatanMengandung !== null, fn ($q) => $q->where('catatan_pagar', 'like', '%' . addcslashes($catatanMengandung, '%_\\') . '%'))
+                ->latest('id')->first();
+        };
+        $kupon = $cariSama('semua', $catatan, null) ?? Kupon::create([
             'store_id' => $toko->id, 'kode' => KuponPromo::kodeAcak($toko, 'AGEN'),
             'jenis' => 'persen', 'persen' => $persen,
             'aktif' => $aktifKupon, 'status' => $aktifKupon ? 'aktif' : 'draft',
@@ -253,7 +298,7 @@ class KuponController extends Controller {
                 'keranjang_ditinggalkan' => 'pernah_beli',
                 default => 'semua',
             };
-            $kp = Kupon::create([
+            $kp = $cariSama($targetPemicu, null, 'Kupon otomatis Nara pemicu ' . KuponPromo::PEMICU[$p] . '. ' . $catatan) ?? Kupon::create([
                 'store_id' => $toko->id, 'kode' => KuponPromo::kodeAcak($toko, 'NARA'),
                 'jenis' => 'persen', 'persen' => $persen,
                 'aktif' => $aktifKupon, 'status' => $aktifKupon ? 'aktif' : 'draft',

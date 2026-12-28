@@ -4,4 +4,3 @@ vendor
 database/database.sqlite
 .env
 storage/logs/*
-tests

@@ -27,6 +27,8 @@ class RekapController extends Controller
             if (is_string($nilai) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $nilai)) {
                 try {
                     $tanggal = Carbon::createFromFormat('Y-m-d', $nilai)->startOfDay();
+                    // Tanggal overflow seperti 31 Februari diabaikan.
+                    if ($tanggal->format('Y-m-d') !== $nilai) continue;
                     if ($kunci === 'dari') $dari = $tanggal; else $sampai = $tanggal;
                 } catch (\Throwable $e) {
                     // Tanggal tidak sah diabaikan, pakai bawaan.
@@ -36,6 +38,7 @@ class RekapController extends Controller
         if ($sampai->lt($dari)) [$dari, $sampai] = [$sampai, $dari];
         if ($dari->diffInDays($sampai) > 365) $dari = $sampai->copy()->subDays(365);
         if ($sampai->gt(today())) $sampai = today();
+        if ($dari->gt($sampai)) $dari = $sampai->copy();
         $banding = $request->query('saring') ? $request->boolean('banding') : $request->query('banding', '1') !== '0';
         return [$bab, $dari, $sampai, $banding];
     }
@@ -62,7 +65,7 @@ class RekapController extends Controller
         $isi = $mesin->bab($bab);
         $hariIni = Order::where('store_id', $store->id)->whereDate('created_at', today());
         $totalHariIni = (clone $hariIni)->count();
-        $agenHariIni = (clone $hariIni)->where('source', 'agent')->count();
+        $agenHariIni = (clone $hariIni)->whereIn('source', ['agent', 'nara_manual'])->count();
         // Laba kotor dari mesin rekap yang sama dengan KPI Penjualan,
         // supaya angka Ringkasan dan Penjualan tidak pernah beda definisi.
         $labaKotor = $mesin->labaKotorPeriode();
@@ -81,7 +84,7 @@ class RekapController extends Controller
             'kpi' => $isi['kpi'], 'blok' => $isi['blok'], 'tabel' => $isi['tabel'],
             'queryEkspor' => $queryEkspor,
             'totalHariIni' => $totalHariIni,
-            'omzetHariIni' => (int) (clone $hariIni)->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)->sum('final_price'),
+            'omzetHariIni' => \App\Support\OmzetSah::totalQuery(clone $hariIni),
             'labaKotor' => $labaKotor,
             'persenAgenHariIni' => $totalHariIni > 0 ? (int) round($agenHariIni / $totalHariIni * 100) : 0,
             'eskalasiHariIni' => Approval::where('store_id', $store->id)->whereDate('created_at', today())->count(),

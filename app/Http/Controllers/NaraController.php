@@ -31,7 +31,8 @@ class NaraController extends Controller {
         $jenisPagar = $periksa['jenis'] ?? (is_string($request->input('jenis')) ? $request->input('jenis') : '');
         $kemampuanBatas = str_starts_with($jenisPagar, 'drive_') ? 'drive'
             : (in_array($jenisPagar, ['catatan','tugas'], true) ? 'catatan'
-            : ($jenisPagar === 'kupon' ? 'kupon' : 'katalog'));
+            : ($jenisPagar === 'kupon' ? 'kupon'
+            : ($jenisPagar === 'pesanan' ? 'nego' : 'katalog')));
         $tolak = \App\Support\BatasanNara::tolakSalahSatu($toko, ['chat', $kemampuanBatas]);
         if ($penolakan = $tolak[0] ?? null) {
             if ($request->expectsJson()) return response()->json(['pesan' => $penolakan, 'batasan_nara' => true], 403);
@@ -41,9 +42,23 @@ class NaraController extends Controller {
             if ($request->expectsJson()) return response()->json(['pesan' => $periksa['pesan']], 422);
             return back()->with('galat', $periksa['pesan']);
         }
+        // Akses halaman dicek ulang saat eksekusi, bukan hanya saat chat.
+        // Token berumur 30 menit, pemilik bisa menurunkan aktivitas
+        // halaman sesudah usulan terbit. Token belum diklaim di sini.
+        $halamanAksi = match (true) {
+            str_starts_with($periksa['jenis'], 'drive_') => 'sambungan',
+            in_array($periksa['jenis'], ['catatan', 'tugas'], true) => 'catatan',
+            $periksa['jenis'] === 'kupon' => 'kupon',
+            $periksa['jenis'] === 'pesanan' => 'pesanan',
+            default => 'katalog',
+        };
+        if ($penolakan = \App\Support\BatasanNara::penolakanAksiHalaman($toko, $halamanAksi)) {
+            if ($request->expectsJson()) return response()->json(['pesan' => $penolakan, 'batasan_nara' => true], 403);
+            return back()->with('galat', $penolakan);
+        }
         // Payload server tetap divalidasi ulang sebelum token diklaim.
         $data = \Illuminate\Support\Facades\Validator::make($periksa['payload'], [
-            'jenis' => 'required|in:catatan,tugas,kupon,produk,drive_buat,drive_upload,drive_rename,drive_pindah,drive_hapus',
+            'jenis' => 'required|in:catatan,tugas,kupon,produk,pesanan,drive_buat,drive_upload,drive_rename,drive_pindah,drive_hapus',
             'judul' => 'nullable|string|max:200',
             'isi' => 'nullable|string|max:20000',
             'tugas' => 'nullable|array|max:12',
@@ -64,6 +79,8 @@ class NaraController extends Controller {
             'format' => 'nullable|in:dokumen,spreadsheet,presentasi,teks',
             'lampiran_ids' => 'nullable|array|max:5',
             'lampiran_ids.*' => 'integer',
+            'product_id' => 'nullable|integer',
+            'qty' => 'nullable|integer|min:1|max:999',
         ], [
             'kode.max' => 'Kode kupon maksimal 30 karakter. Pendekkan kodenya, lalu minta Nara membuat usulan baru.',
             'persen.min' => 'Diskon kupon wajib minimal 1 persen, kupon 0 persen tidak dibuat.',
@@ -176,6 +193,25 @@ class NaraController extends Controller {
                     : 'Draf kupon ' . $kupon->kode . ' dibuat nonaktif menunggu persetujuanmu (' . implode('; ', $alasanDraf) . '). Aktifkan sendiri di menu Kupon bila setuju.';
                 $url = '/kupon';
             }
+        } elseif ($data['jenis'] === 'pesanan') {
+            $hasilPesanan = \Illuminate\Support\Facades\DB::transaction(function () use ($toko, $data) {
+                $produk = Product::whereKey($data['product_id'] ?? 0)->where('store_id', $toko->id)
+                    ->where('is_active', true)->whereNull('archived_at')->lockForUpdate()->first();
+                $qty = (int) ($data['qty'] ?? 1);
+                if (! $produk) return [null, 'Produk usulan tidak ditemukan atau tidak aktif, pesanan tidak dibuat.'];
+                if ($produk->stock < $qty) return [null, 'Stok ' . $produk->name . ' tidak cukup, sisa ' . $produk->stock . ' pcs. Pesanan tidak dibuat.'];
+                if ((int) $produk->price < (int) $produk->floor_price) return [null, 'Harga katalog di bawah harga lantai, pesanan ditahan server. Perbaiki harga di Katalog dulu.'];
+                $order = \App\Models\Order::create(['store_id' => $toko->id, 'product_id' => $produk->id,
+                    'buyer_name' => mb_substr($data['nama'] ?? 'Pembeli manual', 0, 120), 'qty' => $qty,
+                    'final_price' => (int) $produk->price * $qty, 'source' => 'nara_manual', 'status' => 'created']);
+                $produk->decrement('stock', $qty); $produk->increment('sold_count', $qty);
+                return [$order, 'Pesanan manual #' . $order->id . ' dibuat sesudah persetujuanmu, total Rp' . number_format($order->final_price, 0, ',', '.') . '.'];
+            });
+            $pesan = $hasilPesanan[1];
+            $url = $hasilPesanan[0] ? '/pesanan?detail=' . $hasilPesanan[0]->id : '/pesanan';
+            \App\Models\AgentLog::create(['store_id' => $toko->id, 'action' => 'nara:pesanan_manual',
+                'context' => json_encode(['order_id' => $hasilPesanan[0]?->id]),
+                'reason' => 'Pesanan manual disetujui pemilik lewat token usulan server.', 'result' => $pesan]);
         } else {
             $produk = Product::create([
                 'store_id' => $toko->id, 'name' => $data['nama'] ?? 'Produk baru dari Nara',
@@ -201,6 +237,9 @@ class NaraController extends Controller {
         $toko = $this->tokoAktif();
         $tolak = \App\Support\BatasanNara::tolakSalahSatu($toko, ['chat', 'catatan']);
         if ($penolakan = $tolak[0] ?? null) {
+            return response()->json(['pesan' => $penolakan, 'batasan_nara' => true], 403);
+        }
+        if ($penolakan = \App\Support\BatasanNara::penolakanAksiHalaman($toko, 'catatan')) {
             return response()->json(['pesan' => $penolakan, 'batasan_nara' => true], 403);
         }
         $data = $request->validate([
@@ -231,8 +270,15 @@ class NaraController extends Controller {
             ]);
         }
         if ($data['format'] === 'pdf') {
-            $pdf = NaraDiagram::pdf(['judul' => $data['judul'],
-                'langkah' => array_slice(array_filter(array_map('trim', preg_split('/\n+/', $data['isi']) ?: [])), 0, 10)]);
+            // PDF dokumen memuat seluruh isi kanvas, bukan 10 baris pertama
+            // ala PDF diagram. Semua teks di-escape sebelum masuk HTML.
+            $paragraf = collect(preg_split('/\n+/', $data['isi']) ?: [])
+                ->map(fn ($b) => '<p>' . e(trim($b, "# \t")) . '</p>')->implode('');
+            $html = '<html><head><meta charset="utf-8"><style>'
+                . 'body{font-family:sans-serif;color:#1E293B;line-height:1.55}'
+                . 'h1{color:#172554;font-size:22px}p{margin:0 0 10px}</style></head><body>'
+                . '<h1>' . e($data['judul']) . '</h1>' . $paragraf . '</body></html>';
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4')->output();
             return response($pdf, 200, ['Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'attachment; filename="' . $nama . '.pdf"']);
         }
@@ -284,7 +330,7 @@ class NaraController extends Controller {
         foreach ($files as $file) {
             if (! \App\Support\NaraBerkasBaca::aman($file->getClientOriginalName(), $file->getMimeType())) {
                 return response()->json(['pesan' => 'Berkas ' . self::namaLampiranAman($file->getClientOriginalName())
-                    . ' ditolak. Format yang diterima PDF, Word, Excel, CSV, teks, Markdown, JSON, dan gambar. Berkas berbahaya tidak diterima.'], 422);
+                    . ' ditolak. Format yang diterima PDF, Word, Excel, CSV, teks, Markdown, JSON, gambar, dan rekaman suara. Berkas berbahaya tidak diterima.'], 422);
             }
         }
         $toko = $this->tokoAktif();
@@ -313,7 +359,7 @@ class NaraController extends Controller {
             'meta' => $kutipan ? ['kutipan' => $kutipan] : null,
         ]);
 
-        $bagian = []; $meta = ['aksi' => []];
+        $bagian = []; $meta = ['aksi' => []]; $ocrDipakai = false;
         $lampiranModel = [];
         foreach ($files as $file) {
             $nama = self::namaLampiranAman($file->getClientOriginalName());
@@ -324,8 +370,17 @@ class NaraController extends Controller {
                 'mime' => $file->getMimeType(), 'ukuran' => $file->getSize(),
                 'kedaluwarsa_at' => now()->addDays(7),
             ]);
+            if (in_array($ext, ['webm', 'm4a', 'ogg', 'mp3', 'wav'], true)) {
+                // Rekaman mic fallback browser disimpan sebagai lampiran.
+                // Server belum mentranskrip audio, jadi jangan mengarang isi.
+                $bagian[] = "**Rekaman suara {$nama} diterima** dan tersimpan untuk toko kamu selama 7 hari. Server belum bisa mentranskrip audio ini, jadi saya tidak mengarang isinya. Ketik ringkasannya atau pakai mic browser yang mendukung transkrip bila mau saya tindak lanjuti.";
+                continue;
+            }
             if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-                $ocr = trim((string) $request->input('teks_ocr', ''));
+                // OCR browser hanya membaca satu gambar. Terapkan ke gambar
+                // pertama saja agar ringkasan yang sama tidak diulang.
+                $ocr = $ocrDipakai ? '' : trim((string) $request->input('teks_ocr', ''));
+                if ($ocr !== '') $ocrDipakai = true;
                 if ($ocr === '') {
                     $bagian[] = "**Foto {$nama} diterima.** Saya belum bisa membaca isi foto di server ini, jadi saya tidak mengarang isinya. Bila OCR browser aktif, teksnya diringkas. Lampiran tersimpan untuk toko kamu dan bisa diunduh lagi selama 7 hari.";
                     continue;

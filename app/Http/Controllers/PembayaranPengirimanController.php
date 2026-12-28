@@ -204,11 +204,18 @@ class PembayaranPengirimanController extends Controller
         $path = $request->hasFile('bukti')
             ? $request->file('bukti')->store('bukti-refund/' . $order->store_id . '/' . $order->id, 'local')
             : null;
-        $pengajuan = PengajuanRefund::create([
-            'order_id' => $order->id, 'store_id' => $order->store_id, 'user_id' => auth()->id(),
-            'jenis' => $data['jenis'], 'alasan' => trim($data['alasan']), 'bukti_path' => $path,
-            'nominal' => $nominal, 'status' => 'diajukan',
-        ]);
+        $pengajuan = DB::transaction(function () use ($order, $data, $nominal, $path) {
+            $o = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $o || ! PembayaranQris::bolehRefund($o)) return null;
+            if (PengajuanRefund::where('order_id', $o->id)->whereIn('status', ['diajukan', 'disetujui'])->exists()) return null;
+            if ($nominal > PembayaranQris::sisaRefund($o)) return null;
+            return PengajuanRefund::create([
+                'order_id' => $o->id, 'store_id' => $o->store_id, 'user_id' => auth()->id(),
+                'jenis' => $data['jenis'], 'alasan' => trim($data['alasan']), 'bukti_path' => $path,
+                'nominal' => $nominal, 'status' => 'diajukan',
+            ]);
+        });
+        if (! $pengajuan) return back()->with('gagal', 'Pengajuan refund tidak bisa dibuat: masih ada pengajuan berjalan atau nominal melebihi sisa yang bisa dikembalikan.');
         PembayaranQris::audit($order, 'refund:diajukan',
             'Pembeli mengajukan ' . $data['jenis'] . ' Rp' . number_format($nominal, 0, ',', '.')
             . '. Keputusan wajib manusia pemilik toko.');
@@ -240,6 +247,12 @@ class PembayaranPengirimanController extends Controller
         $hasil = DB::transaction(function () use ($pengajuan, $data) {
             $p = PengajuanRefund::whereKey($pengajuan->id)->lockForUpdate()->first();
             if (! $p || $p->status !== 'diajukan') return null;
+            $o = Order::whereKey($p->order_id)->lockForUpdate()->first();
+            if ($data['keputusan'] === 'setujui' && $o) {
+                $lain = (int) PengajuanRefund::where('order_id', $o->id)->where('id', '!=', $p->id)
+                    ->whereIn('status', ['disetujui', 'selesai_manual'])->sum('nominal');
+                if ($lain + (int) $p->nominal > PembayaranQris::totalBayar($o)) return null;
+            }
             $p->update([
                 'status' => $data['keputusan'] === 'setujui' ? 'disetujui' : 'ditolak',
                 'catatan_penjual' => trim((string) ($data['catatan'] ?? '')) ?: null,

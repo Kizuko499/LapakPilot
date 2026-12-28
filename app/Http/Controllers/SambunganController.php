@@ -31,6 +31,7 @@ class SambunganController extends Controller {
             'whatsappWebhookUrl' => $svc->webhookWhatsappUrl(),
             'discordBotSiap' => $svc->discordBotSiap($svc->semua($toko)['discord']),
             'discordEndpoint' => $svc->endpointDiscord(),
+            'discordUndang' => $svc->tautanUndangDiscord($svc->semua($toko)['discord']),
             // Verify token memang harus tampil untuk dipasang pemilik di
             // Meta, hanya untuk toko pemilik kredensial itu. Kredensial
             // env toko lain tidak pernah tampil di sini. Access token dan
@@ -76,6 +77,11 @@ class SambunganController extends Controller {
         ]);
         $hasil = $svc->hubungkanTelegram($svc->satu($this->tokoAktif(), 'telegram'),
             $data['bot_token'], $data['webhook_secret'] ?? null);
+        return back()->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
+    }
+    public function telegramMenu(SambunganService $svc) {
+        if ($tolak = $this->tolakBatasan()) return $tolak;
+        $hasil = $svc->sinkronkanMenuTelegram($svc->satu($this->tokoAktif(), 'telegram'));
         return back()->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
     }
     public function whatsapp(Request $request, SambunganService $svc) {
@@ -163,6 +169,12 @@ class SambunganController extends Controller {
         return back()->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
     }
 
+    public function discordMenu(SambunganService $svc) {
+        if ($tolak = $this->tolakBatasan()) return $tolak;
+        $hasil = $svc->sinkronCommandDiscord($svc->satu($this->tokoAktif(), 'discord'));
+        return back()->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
+    }
+
     public function putuskan(string $channel, SambunganService $svc) {
         // Memutuskan sambungan adalah kendali pemilik, bukan aksi Nara:
         // selalu boleh walau saklar Sambungan atau Drive mati dan walau
@@ -180,6 +192,9 @@ class SambunganController extends Controller {
             'jam_tenang_selesai' => ['nullable', 'date_format:H:i'],
             'throttle_jeda_menit' => ['nullable', 'integer', 'in:' . implode(',', SambunganService::THROTTLE_JEDA_MENIT)],
             'throttle_maks_per_jam' => ['nullable', 'integer', 'in:' . implode(',', SambunganService::THROTTLE_MAKS_PER_JAM)],
+            'jadwal_jenis' => ['nullable', 'in:' . implode(',', array_keys(SambunganService::JADWAL_JENIS))],
+            'jadwal_jam' => ['nullable', 'date_format:H:i'],
+            'jadwal_hari' => ['nullable', 'integer', 'min:1', 'max:7'],
         ], [
             'throttle_jeda_menit.in' => 'Jeda throttle pilih dari opsi yang tersedia.',
             'throttle_maks_per_jam.in' => 'Batas throttle per jam pilih dari opsi yang tersedia.',
@@ -193,6 +208,16 @@ class SambunganController extends Controller {
             $pengaturan['throttle_jeda_menit'] = (int) ($data['throttle_jeda_menit'] ?? 0);
             $pengaturan['throttle_maks_per_jam'] = (int) ($data['throttle_maks_per_jam'] ?? 0);
             $pengaturan['jam_tenang_pengecualian'] = $request->boolean('jam_tenang_pengecualian');
+            $pengaturan['jadwal_aktif'] = $request->boolean('jadwal_aktif');
+            $pengaturan['jadwal_jenis'] = $data['jadwal_jenis'] ?? 'rekap_harian';
+            $pengaturan['jadwal_jam'] = $data['jadwal_jam'] ?? '21:00';
+            $pengaturan['jadwal_hari'] = (int) ($data['jadwal_hari'] ?? 1);
+            if ($channel === 'telegram') {
+                $pengaturan['telegram_menu_inline'] = $request->boolean('telegram_menu_inline');
+                $pengaturan['telegram_notifikasi_kaya'] = $request->boolean('telegram_notifikasi_kaya');
+                $pengaturan['telegram_file_jadwal'] = $request->boolean('telegram_file_jadwal');
+                $pengaturan['telegram_tombol_persetujuan'] = $request->boolean('telegram_tombol_persetujuan');
+            }
         }
         if (in_array($channel, SambunganService::CHANNEL_NOTIFIKASI, true)) {
             foreach (array_keys(SambunganService::JENIS_NOTIFIKASI) as $jenis) {

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 class PembeliLanjutanController extends Controller {
     /** Chat penjual langsung dari detail produk, terpisah dari agen nego. */
     public function chatPenjualProduk(Product $product) {
-        abort_unless($product->is_active && $product->store?->is_active, 404);
+        abort_unless($product->is_active && ! $product->archived_at && $product->store?->is_active, 404);
         abort_if(auth()->user()?->akunPenjual(), 403, 'Akun penjual tidak bisa chat sebagai pembeli.');
         $conv = Conversation::firstOrCreate(
             ['store_id' => $product->store_id, 'user_id' => auth()->id(), 'channel' => 'penjual', 'product_id' => $product->id],
@@ -79,12 +79,21 @@ class PembeliLanjutanController extends Controller {
     public function ajukanNegoLanjutan(Conversation $conversation) {
         abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
         abort_if(auth()->user()?->akunPenjual(), 403, 'Akun penjual tidak bisa menawar sebagai pembeli.');
-        abort_unless($conversation->product && $conversation->product->negotiable, 403);
+        abort_if($conversation->channel === 'penjual', 403, 'Chat penjual bukan chat nego agen.');
+        abort_unless($conversation->product && $conversation->product->negotiable
+            && $conversation->product->is_active && ! $conversation->product->archived_at
+            && $conversation->store?->is_active, 403);
         $aktif = Order::where('conversation_id', $conversation->id)
             ->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed', 'shipped'])->exists();
         if ($aktif) return back()->with('gagal', 'Masih ada pesanan aktif dari nego ini, selesaikan dulu sebelum mengajukan lanjut nego.');
         $pending = NegoLanjutan::where('conversation_id', $conversation->id)->where('status', 'pending')->exists();
         if ($pending) return back()->with('gagal', 'Pengajuan lanjut nego ini masih menunggu persetujuan penjual.');
+        $ditolakBaru = NegoLanjutan::where('conversation_id', $conversation->id)->where('status', 'rejected')
+            ->where('decided_at', '>', now()->subHours(24))->exists();
+        if ($ditolakBaru) return back()->with('gagal', 'Penjual baru saja menolak lanjut nego ini. Coba lagi besok, atau beli di harga katalog.');
+        if (NegoLanjutan::where('user_id', auth()->id())->where('created_at', '>', now()->subDay())->count() >= 5) {
+            return back()->with('gagal', 'Batas pengajuan lanjut nego hari ini tercapai. Coba lagi besok.');
+        }
         $conversation->loadMissing(['store.guardrail', 'product']);
         $guardrail = $conversation->store?->guardrail;
         $stub = new \App\Services\Agent\IntentStub();
@@ -168,8 +177,21 @@ class PembeliLanjutanController extends Controller {
         $hasil = DB::transaction(function () use ($data) {
             $user = \App\Models\User::whereKey(auth()->id())->lockForUpdate()->first();
             if (! $user) return ['ok' => false, 'pesan' => 'Akun tidak ditemukan.'];
-            $kupon = Kupon::with('store')->whereKey($data['kupon_id'])->berlaku()->first();
+            $kupon = Kupon::with('store')->whereKey($data['kupon_id'])->berlaku()
+                ->whereHas('store', fn ($t) => $t->where('is_active', true))->first();
             if (! $kupon) return ['ok' => false, 'pesan' => 'Kupon toko peserta itu sudah tidak aktif.'];
+            // Poin tidak boleh hangus untuk kupon yang targetnya bukan
+            // pembeli ini dan pasti ditolak saat checkout.
+            [$cocokTarget, $alasanTarget] = \App\Support\KuponPromo::targetCocok($kupon, $user->id);
+            if (! $cocokTarget) return ['ok' => false, 'pesan' => $alasanTarget . ' Poinmu tidak dipotong.'];
+            if ($kupon->kuotaHabis()) return ['ok' => false, 'pesan' => 'Kuota kupon ' . $kupon->kode . ' sudah habis. Poinmu tidak dipotong.'];
+            if ($kupon->kuota_per_pembeli !== null
+                && \App\Support\KuponPromo::pakaiOleh($kupon, $user->id) >= $kupon->kuota_per_pembeli) {
+                return ['ok' => false, 'pesan' => 'Kupon ' . $kupon->kode . ' sudah mencapai batas pemakaianmu. Poinmu tidak dipotong.'];
+            }
+            if ($kupon->product_id && (! $kupon->product || ! $kupon->product->is_active || $kupon->product->archived_at)) {
+                return ['ok' => false, 'pesan' => 'Produk kupon ' . $kupon->kode . ' sudah tidak dijual. Poinmu tidak dipotong.'];
+            }
             $ringkas = PoinHemat::ringkasan($user->id);
             if ($ringkas['saldo'] < PoinHemat::POIN_TUKAR) {
                 return ['ok' => false, 'pesan' => 'Poinmu belum cukup. Butuh ' . PoinHemat::POIN_TUKAR . ' poin, saldomu ' . $ringkas['saldo'] . ' poin.'];

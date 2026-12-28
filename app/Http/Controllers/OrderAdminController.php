@@ -71,7 +71,8 @@ class OrderAdminController extends Controller
     {
         $order->load(['product', 'user', 'conversation:id,store_id,status', 'pengajuanRefund', 'peristiwaPengiriman']);
         $order->auditPembayaran = \App\Models\AgentLog::where('store_id', $order->store_id)
-            ->where('context', 'like', '%"order_id":' . (int) $order->id . ',%')
+            ->where(fn ($q) => $q->where('context', 'like', '%"order_id":' . (int) $order->id . ',%')
+                ->orWhere('context', 'like', '%"order_id":' . (int) $order->id . '}%'))
             ->latest('id')->limit(20)->get();
         $saringNego = $request
             ? RiwayatNegoChat::saring($request)
@@ -90,10 +91,19 @@ class OrderAdminController extends Controller
         $data = $request->validate(['status' => ['required', 'in:created,paid,packed,shipped,done,cancelled']]);
         $hasil = $this->transisi($order->id, $data['status']);
         if ($hasil === 'akhir') {
-            return back()->with('sukses', 'Pesanan #' . $order->id . ' sudah berstatus akhir, tidak diubah.');
+            return back()->with('gagal', 'Pesanan #' . $order->id . ' sudah berstatus akhir, tidak diubah.');
+        }
+        if ($hasil === 'terkirim') {
+            return back()->with('gagal', 'Pesanan #' . $order->id . ' sudah dikirim, tidak bisa dibatalkan dan stok tidak dikembalikan. Selesaikan atau tangani retur lewat persetujuan pemilik.');
+        }
+        if ($hasil === 'belum_checkout') {
+            return back()->with('gagal', 'Pesanan #' . $order->id . ' adalah deal nego yang belum checkout, pembeli belum memberi alamat dan pembayaran. Tunggu checkout pembeli dulu.');
+        }
+        if ($hasil === 'refund') {
+            return back()->with('gagal', 'Pesanan #' . $order->id . ' sudah dibayar, tidak bisa dibatalkan sepihak. Tangani lewat pengajuan refund pembeli supaya dana tercatat kembali.');
         }
         if ($hasil !== 'ok') {
-            return back()->with('sukses', 'Status pesanan #' . $order->id . ' hanya bisa maju satu langkah ke ' . self::LABEL[$hasil] . ' atau dibatalkan.');
+            return back()->with('gagal', 'Status pesanan #' . $order->id . ' hanya bisa maju satu langkah ke ' . self::LABEL[$hasil] . ' atau dibatalkan sebelum dikirim.');
         }
         $pesan = 'Pesanan #' . $order->id . ' sekarang ' . self::LABEL[$data['status']] . '.';
         $order->refresh()->load('product');
@@ -146,6 +156,17 @@ class OrderAdminController extends Controller
             $o = Order::whereKey($orderId)->lockForUpdate()->first();
             if (! $o || $o->status === 'cancelled' || $o->status === 'done' || $o->status === 'waiting_approval') return 'akhir';
             $idx = array_search($o->status, self::ALUR, true);
+            if ($idx === false) return 'akhir';
+            if ($statusBaru === 'cancelled' && $o->status === 'shipped') return 'terkirim';
+            // Deal nego belum checkout belum punya alamat/pembayaran: tidak boleh dimajukan.
+            if ($statusBaru !== 'cancelled' && ! $o->deal_checkout_at && ! $o->payment_method && $o->source !== 'nara_manual') return 'belum_checkout';
+            // Pesanan terbayar tidak dibatalkan sepihak tanpa jalur refund.
+            if ($statusBaru === 'cancelled' && in_array($o->status, ['paid', 'packed'], true)
+                && $o->payment_method && $o->payment_method !== 'cod') return 'refund';
+            // QRIS berbukti menunggu verifikasi masih created: uang mungkin
+            // sudah masuk, batal sepihak melewati jalur refund.
+            if ($statusBaru === 'cancelled' && $o->payment_method === 'qris_manual'
+                && ($o->payment_proof_path || in_array($o->payment_status, ['menunggu_verifikasi', 'terverifikasi'], true))) return 'refund';
             $berikut = self::ALUR[$idx + 1] ?? null;
             if ($statusBaru !== 'cancelled' && $statusBaru !== $berikut) return $berikut ?? 'akhir';
             // QRIS manual hanya menjadi Dibayar lewat verifikasi bukti bayar.
@@ -159,6 +180,7 @@ class OrderAdminController extends Controller
                 }
             }
             $o->update(['status' => $statusBaru]);
+            if ($statusBaru === 'cancelled') \App\Support\KuponPromo::pulihkanKuota($o);
             return 'ok';
         });
     }
@@ -252,7 +274,7 @@ class OrderAdminController extends Controller
         return [
             'q' => trim((string) $request->query('q', '')),
             'status' => array_key_exists((string) $status, self::LABEL) ? $status : null,
-            'sumber' => in_array($sumber, ['agent', 'human'], true) ? $sumber : null,
+            'sumber' => in_array($sumber, ['agent', 'human', 'nara_manual'], true) ? $sumber : null,
             'dari' => $dari?->format('Y-m-d'),
             'sampai' => $sampai?->format('Y-m-d'),
             'min' => $min ?: null,
@@ -264,7 +286,9 @@ class OrderAdminController extends Controller
     {
         if (! is_string($nilai) || trim($nilai) === '') return null;
         try {
-            return Carbon::createFromFormat('Y-m-d', trim($nilai))->startOfDay();
+            $tanggal = Carbon::createFromFormat('Y-m-d', trim($nilai))->startOfDay();
+            // Tanggal overflow seperti 31 Februari ditolak, bukan digeser.
+            return $tanggal->format('Y-m-d') === trim($nilai) ? $tanggal : null;
         } catch (\Throwable) {
             return null;
         }
@@ -283,8 +307,9 @@ class OrderAdminController extends Controller
                 $qari = $s['q'];
                 $nomor = ltrim($qari, '#');
                 $q->where(function ($w) use ($qari, $nomor) {
-                    $w->where('buyer_name', 'like', '%' . $qari . '%')
-                        ->orWhereHas('product', fn ($p) => $p->where('name', 'like', '%' . $qari . '%'));
+                    $pola = '%' . addcslashes($qari, '%_\\') . '%';
+                    $w->where('buyer_name', 'like', $pola)
+                        ->orWhereHas('product', fn ($p) => $p->where('name', 'like', $pola));
                     if (ctype_digit($nomor)) $w->orWhere('id', (int) $nomor);
                 });
             });
@@ -293,8 +318,8 @@ class OrderAdminController extends Controller
     /** Ringkasan atas dari data server toko sendiri. */
     private function ringkasan($store): array
     {
-        $hariIni = $store->orders()->whereIn('status', self::STATUS_OMZET)
-            ->whereBetween('created_at', [today()->startOfDay(), today()->endOfDay()]);
+        $hariIni = \App\Support\OmzetSah::query($store->orders())
+            ->whereBetween('orders.created_at', [today()->startOfDay(), today()->endOfDay()]);
         $tigaPuluh = $store->orders()->with('product')
             ->whereNotIn('status', ['cancelled', 'waiting_approval'])
             ->where('created_at', '>=', now()->subDays(30))->get();
@@ -304,13 +329,11 @@ class OrderAdminController extends Controller
             $grafik[] = [
                 'label' => $hari->translatedFormat('D'),
                 'tanggal' => $hari->translatedFormat('d M'),
-                'omzet' => (int) $store->orders()->whereIn('status', self::STATUS_OMZET)
-                    ->whereBetween('created_at', [$hari->copy()->startOfDay(), $hari->copy()->endOfDay()])
-                    ->sum('final_price'),
+                'omzet' => \App\Support\OmzetSah::totalQuery($store->orders()->whereBetween('orders.created_at', [$hari->copy()->startOfDay(), $hari->copy()->endOfDay()])),
             ];
         }
         return [
-            'omzet_hari_ini' => (int) (clone $hariIni)->sum('final_price'),
+            'omzet_hari_ini' => \App\Support\OmzetSah::totalQuery(clone $hariIni),
             'pesanan_hari_ini' => (int) (clone $hariIni)->count(),
             'perlu_proses' => (int) $store->orders()
                 ->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed'])->count(),

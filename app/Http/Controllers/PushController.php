@@ -61,6 +61,13 @@ class PushController extends Controller
         $pengguna = $request->user();
         $hash = hash('sha256', $data['endpoint']);
         $pertama = ! WebPushLangganan::where('user_id', $pengguna->id)->exists();
+        // Batas perangkat per akun: endpoint palsu tak terbatas bisa
+        // memenuhi database dan memperbesar kiriman uji ke layanan push.
+        $sudahMilik = WebPushLangganan::where('user_id', $pengguna->id)
+            ->where('endpoint_hash', $hash)->exists();
+        abort_if(! $sudahMilik
+            && WebPushLangganan::where('user_id', $pengguna->id)->count() >= 20,
+            422, 'Batas 20 perangkat notifikasi tercapai. Matikan notifikasi di perangkat lama dulu.');
 
         // Endpoint yang sama di perangkat yang berganti akun berpindah ke
         // akun yang sedang masuk, supaya push tidak nyasar ke pemilik lama.

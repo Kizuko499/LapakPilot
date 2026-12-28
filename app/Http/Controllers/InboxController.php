@@ -121,16 +121,13 @@ class InboxController extends Controller {
             return back()->with('hasil_simulasi', $hasil)
                 ->with('sukses', 'Simulasi selesai. Tidak ada pesanan, persetujuan, atau kiriman nyata yang dibuat.');
         }
-        if (in_array($conversation->status, ['human', 'owner'], true)) {
-            Message::create(['conversation_id' => $conversation->id, 'sender' => 'buyer', 'body' => $data['body']]);
-            return back()->with('sukses', 'Pesan pembeli tercatat. Agen sedang diam karena chat kamu ambil alih.');
-        }
-        if ($conversation->status === 'waiting_human') {
-            Message::create(['conversation_id' => $conversation->id, 'sender' => 'buyer', 'body' => $data['body']]);
-            return back()->with('sukses', 'Pesan pembeli tercatat. Chat sedang menunggu keputusan pemilik di Antrean Persetujuan.');
-        }
-        $agent->handle($conversation, $data['body']);
-        return back();
+        // Di chat nyata endpoint ini hanya simulasi pagar seperti label
+        // UI-nya. Penjual tidak boleh menyuntikkan pesan atas nama pembeli
+        // atau memicu agen, deal, dan pesanan dari chat pembeli asli.
+        $hasil = KotakMasukPenjual::evaluasiSimulasi(
+            $this->tokoAktif(), $conversation->product, $data['body']);
+        return back()->with('hasil_simulasi', $hasil)
+            ->with('sukses', 'Simulasi selesai. Tidak ada pesan pembeli, pesanan, persetujuan, atau kiriman nyata yang dibuat.');
     }
 
     /** Jalankan skenario pagar sebagai simulasi murni tanpa efek nyata. */
@@ -204,6 +201,9 @@ class InboxController extends Controller {
 
     public function returnToAgent(Conversation $conversation) {
         $this->pastikanMilikToko($conversation);
+        if ($conversation->approvals()->where('status', 'pending')->exists()) {
+            return back()->with('gagal', 'Chat belum diserahkan ke agen karena masih ada persetujuan menunggu keputusan pemilik. Putuskan dulu di Antrean Persetujuan.');
+        }
         $conversation->update(['status' => 'agent']);
         AgentLog::create(['store_id' => $conversation->store_id, 'conversation_id' => $conversation->id,
             'action' => 'serahkan_ke_agen', 'context' => json_encode(['status' => 'agent']),
@@ -234,17 +234,24 @@ class InboxController extends Controller {
         // dan tidak pernah diubah.
         $convs = Conversation::where('store_id', $this->tokoAktif()->id)
             ->whereIn('id', $data['ids'])->get();
+        $diterapkan = 0; $dilewati = 0;
         foreach ($convs as $conv) {
             if ($data['aksi'] === 'ambil_alih') {
                 if ($conv->status !== 'human') $conv->update(['status' => 'human']);
+                $diterapkan++;
             } elseif ($data['aksi'] === 'serahkan_agen') {
+                if ($conv->approvals()->where('status', 'pending')->exists()) { $dilewati++; continue; }
                 $conv->update(['status' => 'agent']);
+                $diterapkan++;
             } else {
                 $this->terapkanAksi($conv, $data);
+                $diterapkan++;
             }
         }
-        return back()->with('sukses', 'Aksi massal diterapkan ke ' . $convs->count()
-            . ' chat toko kamu. Tidak ada chat yang dihapus permanen.');
+        return back()->with('sukses', 'Aksi massal diterapkan ke ' . $diterapkan
+            . ' chat toko kamu.'
+            . ($dilewati ? ' ' . $dilewati . ' chat dilewati karena persetujuannya masih menunggu keputusan pemilik.' : '')
+            . ' Tidak ada chat yang dihapus permanen.');
     }
 
     private function terapkanAksi(Conversation $c, array $data): string {
@@ -296,7 +303,7 @@ class InboxController extends Controller {
         }
         $meta = ['kartu' => $data['jenis']];
         if ($data['jenis'] === 'produk') {
-            $produk = $this->produkSendiri($data['product_id'] ?? $conversation->product_id);
+            $produk = $this->produkSendiri($data['product_id'] ?? $conversation->product_id, true);
             abort_unless($produk, 422);
             $body = 'Kartu produk: ' . $produk->name . ' · ' . Uang::penuh((int) $produk->price)
                 . ' · stok ' . (int) $produk->stock . ' pcs. Buka produknya di /toko/produk/' . $produk->id;
@@ -311,7 +318,7 @@ class InboxController extends Controller {
             $order = $this->pesananSendiri($conversation, $data['order_id'] ?? null);
             if ($order && in_array($order->status, ['waiting_approval', 'created'], true)) {
                 $body = 'Kartu checkout: pesanan #' . $order->id . ' senilai '
-                    . Uang::penuh((int) $order->final_price * max(1, (int) $order->qty))
+                    . Uang::penuh((int) $order->final_price)
                     . ' menunggu checkout di /toko/pesanan/' . $order->id . '/checkout'
                     . ($order->deal_expires_at ? '. Harga deal berlaku s.d. ' . $order->deal_expires_at->translatedFormat('d M Y H.i') . ' WIB.' : '.');
                 $meta += ['order_id' => $order->id];
@@ -328,7 +335,7 @@ class InboxController extends Controller {
             if (! $order) return back()->with('gagal', 'Pembeli ini belum punya pesanan di toko kamu.');
             $body = 'Kartu status pesanan #' . $order->id . ': ' . StatusPesanan::labelPesanan($order)
                 . ' · ' . ($order->product?->name ?? 'produk') . ' x' . max(1, (int) $order->qty)
-                . ' · ' . Uang::penuh((int) $order->final_price * max(1, (int) $order->qty)) . '.';
+                . ' · ' . Uang::penuh((int) $order->final_price) . '.';
             $meta += ['order_id' => $order->id, 'status' => $order->status];
         }
         Message::create(['conversation_id' => $conversation->id, 'sender' => 'system',
@@ -365,9 +372,11 @@ class InboxController extends Controller {
             . ' ' . ($data['aktif'] ? 'diaktifkan' : 'dimatikan') . '. ' . $jujur);
     }
 
-    private function produkSendiri(?int $id): ?Product {
+    private function produkSendiri(?int $id, bool $wajibTampilPembeli = false): ?Product {
         if (! $id) return null;
-        return Product::where('store_id', $this->tokoAktif()->id)->findOrFail($id);
+        return Product::where('store_id', $this->tokoAktif()->id)
+            ->when($wajibTampilPembeli, fn ($q) => $q->where('is_active', true)->whereNull('archived_at'))
+            ->findOrFail($id);
     }
 
     private function pesananSendiri(Conversation $c, ?int $id): ?Order {

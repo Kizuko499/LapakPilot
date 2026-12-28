@@ -59,11 +59,24 @@ class AuthController extends Controller
     {
         return \Illuminate\Support\Facades\RateLimiter::tooManyAttempts($this->kunciMasuk($identitas, $request), 5);
     }
+    /**
+     * Cari akun dari email atau nomor. Nomor hanya dicocokkan bila
+     * bentuknya valid: normalisasi identitas bukan nomor bisa kosong,
+     * dan where('phone', null) berubah jadi whereNull yang menunjuk
+     * akun tanpa nomor mana pun.
+     */
+    private function cariPenggunaMasuk(string $identitas): ?User
+    {
+        $nomor = \App\Support\NomorIndonesia::normalisasi($identitas);
+        return User::where('email', strtolower(trim($identitas)))
+            ->when(\App\Support\NomorIndonesia::valid($nomor),
+                fn ($q) => $q->orWhere('phone', $nomor))
+            ->first();
+    }
     private function catatGagalMasuk(string $identitas, Request $request): void
     {
         \Illuminate\Support\Facades\RateLimiter::hit($this->kunciMasuk($identitas, $request), 900);
-        $user = User::where('email', strtolower(trim($identitas)))
-            ->orWhere('phone', \App\Support\NomorIndonesia::normalisasi($identitas))->first();
+        $user = $this->cariPenggunaMasuk($identitas);
         if ($user) \App\Models\AktivitasKeamanan::catat($user, 'Percobaan masuk gagal', $request);
     }
     private function pesanTerkunci(string $identitas, Request $request): string
@@ -89,6 +102,10 @@ class AuthController extends Controller
         }
         \Illuminate\Support\Facades\RateLimiter::clear($this->kunciMasuk($data['email'], $request));
         $request->session()->regenerate();
+        if (auth()->user()->dibatasi()) {
+            Auth::logout();
+            return back()->withErrors(['email' => 'Akunmu sedang dibatasi admin platform. Hubungi bantuan LapakPilot bila ini keliru.'])->onlyInput('email');
+        }
         if (! auth()->user()->bisaKonsol()) {
             $nama = auth()->user()->name;
             Auth::logout();
@@ -106,6 +123,9 @@ class AuthController extends Controller
         $demo = User::where('email', self::EMAIL_PENJUAL_DEMO)->first();
         if (! $demo) {
             return back()->withErrors(['email' => 'Akun demo penjual belum tersedia. Jalankan Atur Ulang Data Demo dulu.']);
+        }
+        if ($demo->two_factor_secret) {
+            return back()->withErrors(['email' => 'Akun demo sedang dilindungi verifikasi dua langkah, masuk demo dimatikan demi keamanan.']);
         }
         Auth::login($demo);
         $request->session()->regenerate();
@@ -132,16 +152,26 @@ class AuthController extends Controller
         if ($this->terlaluBanyakGagal($identitas, $request)) {
             return back()->withErrors(['identitas' => $this->pesanTerkunci($identitas, $request)])->onlyInput('identitas');
         }
-        $user = User::where('email', strtolower($identitas))
-            ->orWhere('phone', \App\Support\NomorIndonesia::normalisasi($identitas))->first();
+        $user = $this->cariPenggunaMasuk($identitas);
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             $this->catatGagalMasuk($identitas, $request);
             return back()->withErrors(['identitas' => 'Email, nomor WhatsApp, atau kata sandi salah.'])->onlyInput('identitas');
         }
+        if ($user->dibatasi()) {
+            return back()->withErrors(['identitas' => 'Akunmu sedang dibatasi admin platform. Hubungi bantuan LapakPilot bila ini keliru.'])->onlyInput('identitas');
+        }
+        if ($user->adminPlatform()) {
+            return redirect('/admin/masuk')->with('gagal', 'Akun admin platform masuk lewat halaman khusus admin.');
+        }
         \Illuminate\Support\Facades\RateLimiter::clear($this->kunciMasuk($identitas, $request));
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
-        $tujuanAwal = $user->bisaKonsol() ? '/konsol' : '/';
+        // Tujuan semula (misalnya checkout) dipertahankan melewati 2FA,
+        // kecuali tujuan konsol untuk akun yang bukan penjual.
+        $tujuanAwal = redirect()->intended($user->bisaKonsol() ? '/konsol' : '/')->getTargetUrl();
+        if (! $user->bisaKonsol() && str_starts_with((string) parse_url($tujuanAwal, PHP_URL_PATH), '/konsol')) {
+            $tujuanAwal = '/';
+        }
         if ($tantangan = $this->tantanganDuaFaktor($request, $user, $tujuanAwal, 'Selamat datang kembali, ' . $user->name . '.')) return $tantangan;
         \App\Models\AktivitasKeamanan::catat($user, 'Masuk ke akun', $request);
         if ($user->bisaKonsol()) {
@@ -158,6 +188,9 @@ class AuthController extends Controller
         $demo = User::where('email', self::EMAIL_PEMBELI_DEMO)->first();
         if (! $demo) {
             return back()->withErrors(['identitas' => 'Akun demo pembeli belum tersedia. Jalankan Atur Ulang Data Demo dulu.']);
+        }
+        if ($demo->two_factor_secret) {
+            return back()->withErrors(['identitas' => 'Akun demo sedang dilindungi verifikasi dua langkah, masuk demo dimatikan demi keamanan.']);
         }
         Auth::login($demo);
         $request->session()->regenerate();
@@ -233,11 +266,14 @@ class AuthController extends Controller
             'shipping_outside_fee' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ]);
         $slug = Str::slug($data['store_name']);
+        $cadangan = ['masuk','daftar','keranjang','checkout','pesanan','kupon','akun','notifikasi','wishlist','bandingkan','asisten','bantuan','pengaturan','produk','toko','chat','syarat','nego-lanjutan'];
+        if (in_array($slug, $cadangan, true)) $slug .= '-toko';
         if ($slug === '' || Store::where('slug', $slug)->exists()) {
             $slug .= '-' . Str::lower(Str::random(4));
         }
-        $user = auth()->user();
-        DB::transaction(function () use ($data, $slug, $user) {
+        $user = auth()->user()->fresh();
+        $avatarPenjual = 'preset:' . \App\Support\AvatarPreset::penjualAcakId();
+        DB::transaction(function () use ($data, $slug, $user, $avatarPenjual) {
             $store = Store::create([
                 'name' => $data['store_name'],
                 'slug' => $slug,
@@ -249,9 +285,14 @@ class AuthController extends Controller
                 'is_active' => true,
                 'shipping_local_fee' => $data['shipping_local_fee'] ?? 10000,
                 'shipping_outside_fee' => $data['shipping_outside_fee'] ?? 20000,
+                'avatar' => $avatarPenjual,
             ]);
             Guardrail::create(['store_id' => $store->id, 'nara_limits' => \App\Support\BatasanNara::bawaan($store)] + self::PAGAR_BAWAAN);
-            $user->update(['store_id' => $store->id, 'role' => 'seller']);
+            $ubahanPengguna = ['store_id' => $store->id, 'role' => 'seller'];
+            if (trim((string) $user->avatar) === '') {
+                $ubahanPengguna['avatar'] = $avatarPenjual;
+            }
+            $user->update($ubahanPengguna);
         });
         return redirect('/konsol')
             ->with('sukses', 'Toko ' . $data['store_name'] . ' berhasil dibuka. Tambahkan produk pertamamu di Katalog & Stok, agen siap melayani sesudahnya.');

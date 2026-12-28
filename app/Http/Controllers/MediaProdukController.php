@@ -19,7 +19,7 @@ class MediaProdukController extends Controller {
         $disk = Storage::disk('public');
         abort_unless($disk->exists($media->path), 404);
         return $disk->response($media->path, null, [
-            'Cache-Control' => 'public, max-age=86400',
+            'Cache-Control' => $publik ? 'public, max-age=86400, stale-while-revalidate=604800' : 'private, no-store',
             'Content-Type' => $media->mime ?: $disk->mimeType($media->path),
         ]);
     }

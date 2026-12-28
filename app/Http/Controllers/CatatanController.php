@@ -257,20 +257,32 @@ class CatatanController extends Controller {
     public function kalender(Request $request) {
         $toko = $this->tokoAktif();
         $bulan = now()->startOfMonth();
-        if ($request->filled('bulan') && strtotime($request->input('bulan') . '-01')) $bulan = \Carbon\Carbon::parse($request->input('bulan') . '-01')->startOfMonth();
+        if ($request->filled('bulan') && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->input('bulan'))) {
+            $bulan = \Carbon\Carbon::createFromFormat('Y-m-d', $request->input('bulan') . '-01')->startOfMonth();
+        }
         $acara = collect();
         foreach (Catatan::where('store_id', $toko->id)->where('is_template', false)->whereNotNull('pengingat_at')->get() as $c) {
             $tanggal = $c->pengingat_at->copy();
-            // Pengingat berulang diproyeksikan ke bulan tampil, data asli tidak diubah.
-            if ($c->pengingat_ulang === 'harian') $tanggal = $bulan->copy()->setTimeFrom($tanggal);
+            $mulai = $c->pengingat_at->copy()->startOfDay();
+            // Pengingat berulang diproyeksikan ke bulan tampil, data asli
+            // tidak diubah, dan tidak pernah tampil sebelum tanggal mulai.
+            if ($c->pengingat_ulang === 'harian') {
+                $tanggal = $bulan->copy()->setTimeFrom($tanggal);
+                if ($tanggal->lt($mulai)) $tanggal = $mulai->copy()->setTimeFrom($c->pengingat_at);
+            }
             elseif ($c->pengingat_ulang === 'mingguan') { while ($tanggal->lt($bulan)) $tanggal->addWeek(); }
-            elseif ($c->pengingat_ulang === 'bulanan') $tanggal = $bulan->copy()->day(min($tanggal->day, $bulan->daysInMonth))->setTimeFrom($c->pengingat_at);
+            elseif ($c->pengingat_ulang === 'bulanan') {
+                $tanggal = $bulan->copy()->day(min($tanggal->day, $bulan->daysInMonth))->setTimeFrom($c->pengingat_at);
+                if ($tanggal->lt($mulai)) $tanggal = $mulai->copy()->setTimeFrom($c->pengingat_at);
+            }
             if ($tanggal->between($bulan, $bulan->copy()->endOfMonth())) $acara->push(['tanggal' => $tanggal->toDateString(),
                 'judul' => $c->judul, 'jenis' => 'Pengingat' . ($c->pengingat_ulang !== 'tidak' ? ' ' . $c->pengingat_ulang : ''),
                 'url' => '/catatan/' . $c->id]);
-            if ($c->pengingat_ulang === 'harian') for ($d = 2; $d <= $bulan->daysInMonth; $d++)
-                $acara->push(['tanggal' => $bulan->copy()->day($d)->toDateString(), 'judul' => $c->judul,
-                    'jenis' => 'Pengingat harian', 'url' => '/catatan/' . $c->id]);
+            if ($c->pengingat_ulang === 'harian' && $tanggal->between($bulan, $bulan->copy()->endOfMonth())) {
+                for ($d = $tanggal->day + 1; $d <= $bulan->daysInMonth; $d++)
+                    $acara->push(['tanggal' => $bulan->copy()->day($d)->toDateString(), 'judul' => $c->judul,
+                        'jenis' => 'Pengingat harian', 'url' => '/catatan/' . $c->id]);
+            }
             if ($c->pengingat_ulang === 'mingguan') { $t = $tanggal->copy()->addWeek();
                 while ($t->lte($bulan->copy()->endOfMonth())) { $acara->push(['tanggal' => $t->toDateString(), 'judul' => $c->judul,
                     'jenis' => 'Pengingat mingguan', 'url' => '/catatan/' . $c->id]); $t->addWeek(); } }

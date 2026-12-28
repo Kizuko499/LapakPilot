@@ -194,6 +194,13 @@ class ApprovalController extends Controller {
                 $dilewati++; $alasanLewat[] = '#' . $a->id . ' sensitif wajib manusia';
                 continue;
             }
+            // Alasan bulk diteruskan ke pembeli, jadi pagar harga lantai
+            // yang sama dengan tolak manual wajib berlaku per item.
+            if ($data['aksi'] === 'tolak' && trim((string) ($data['alasan'] ?? '')) !== ''
+                && AntreanPersetujuan::memuatHargaLantai($a, trim((string) $data['alasan']))) {
+                $dilewati++; $alasanLewat[] = '#' . $a->id . ' alasan memuat harga lantai';
+                continue;
+            }
             $hasil = $data['aksi'] === 'setujui'
                 ? $this->keputusan->setujui($a, ['via' => 'bulk'])
                 : $this->keputusan->tolak($a, ['via' => 'bulk', 'alasan' => trim((string) ($data['alasan'] ?? ''))]);

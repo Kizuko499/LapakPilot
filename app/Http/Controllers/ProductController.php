@@ -21,26 +21,31 @@ class ProductController extends Controller {
         // Tautan lama Stok menipis dari sidebar tetap bekerja.
         if ($saring['stok'] === 'menipis' && $saring['status'] === 'semua') $saring['status'] = 'aktif';
 
-        $semua = $this->kueriKatalog($toko->id, $saring)->get()
-            ->each(fn ($p) => $p->kesehatan = \App\Support\KatalogPenjual::kesehatan($p));
-        if ($saring['kesehatan'] === 'sehat') $semua = $semua->filter(fn ($p) => $p->kesehatan['skor'] >= 85);
-        if ($saring['kesehatan'] === 'perlu') $semua = $semua->filter(fn ($p) => $p->kesehatan['skor'] < 85);
-        $semua = match ($saring['urut']) {
-            'terbaru' => $semua->sortByDesc('id'),
-            'harga-rendah' => $semua->sortBy('price'),
-            'harga-tinggi' => $semua->sortByDesc('price'),
-            'stok-sedikit' => $semua->sortBy('stock'),
-            'stok-banyak' => $semua->sortByDesc('stock'),
-            'terjual' => $semua->sortByDesc('sold_count'),
-            'kesehatan' => $semua->sortBy(fn ($p) => $p->kesehatan['skor']),
-            default => $semua->sortBy(fn ($p) => mb_strtolower($p->name)),
+        $panjang = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'mysql'
+            ? 'CHAR_LENGTH(TRIM(COALESCE(description, \'\')))' : 'LENGTH(TRIM(COALESCE(description, \'\')))';
+        $skor = "(CASE WHEN (SELECT COUNT(*) FROM product_media WHERE product_media.product_id = products.id AND product_media.type = 'foto') >= 1 THEN 20 ELSE 0 END"
+            . " + CASE WHEN (SELECT COUNT(*) FROM product_media WHERE product_media.product_id = products.id AND product_media.type = 'foto') >= 3"
+            . " OR (SELECT COUNT(*) FROM product_media WHERE product_media.product_id = products.id) > (SELECT COUNT(*) FROM product_media WHERE product_media.product_id = products.id AND product_media.type = 'foto') THEN 10 ELSE 0 END"
+            . " + CASE WHEN {$panjang} >= 50 THEN 20 ELSE 0 END"
+            . " + CASE WHEN category IS NOT NULL AND category <> '' THEN 15 ELSE 0 END"
+            . " + CASE WHEN cost_price IS NOT NULL AND cost_price <> 0 THEN 10 ELSE 0 END"
+            . " + CASE WHEN (panduan IS NOT NULL AND panduan <> '') OR (info_penting IS NOT NULL AND info_penting <> '') THEN 10 ELSE 0 END"
+            . " + CASE WHEN stock > 0 THEN 15 ELSE 0 END)";
+        $query = $this->kueriKatalog($toko->id, $saring)->select('products.*')->selectRaw("{$skor} as skor_kesehatan")
+            ->when($saring['kesehatan'] === 'sehat', fn ($q) => $q->whereRaw("{$skor} >= 85"))
+            ->when($saring['kesehatan'] === 'perlu', fn ($q) => $q->whereRaw("{$skor} < 85"));
+        match ($saring['urut']) {
+            'terbaru' => $query->orderByDesc('id'),
+            'harga-rendah' => $query->orderBy('price'),
+            'harga-tinggi' => $query->orderByDesc('price'),
+            'stok-sedikit' => $query->orderBy('stock'),
+            'stok-banyak' => $query->orderByDesc('stock'),
+            'terjual' => $query->orderByDesc('sold_count'),
+            'kesehatan' => $query->orderBy('skor_kesehatan'),
+            default => $query->orderByRaw('LOWER(name)'),
         };
-        $semua = $semua->values();
-        $perHalaman = 12;
-        $halaman = max(1, (int) $request->query('page', 1));
-        $products = new \Illuminate\Pagination\LengthAwarePaginator(
-            $semua->forPage($halaman, $perHalaman)->values(), $semua->count(), $perHalaman, $halaman,
-            ['path' => $request->url(), 'query' => $request->query()]);
+        $products = $query->paginate(12)->withQueryString();
+        collect($products->items())->each(fn ($p) => $p->kesehatan = \App\Support\KatalogPenjual::kesehatan($p));
 
         $basis = Product::where('store_id', $toko->id);
         $ringkasan = [
@@ -50,7 +55,7 @@ class ProductController extends Controller {
             'kritis' => (clone $basis)->where('is_active', true)->whereNull('archived_at')->where('stock', '<=', 3)->count(),
         ];
         $restock = Product::where('store_id', $toko->id)->where('is_active', true)
-            ->whereNull('archived_at')->where('stock', '<=', 3)->orderBy('stock')->get()
+            ->whereNull('archived_at')->where('stock', '<=', 3)->orderBy('stock')->limit(20)->get()
             ->map(fn ($p) => ['produk' => $p, 'usul' => \App\Support\KatalogPenjual::usulRestock($p)])
             ->filter(fn ($r) => $r['usul'] !== null)->values();
         $kategoriAda = Product::where('store_id', $toko->id)->whereNotNull('category')
@@ -70,9 +75,9 @@ class ProductController extends Controller {
             ->withCount(['media', 'foto', 'reviews'])
             ->withAvg('reviews', 'rating')
             ->when($saring['q'] !== '', fn ($query) => $query->where(fn ($w) => $w
-                ->where('name', 'like', '%' . $saring['q'] . '%')
-                ->orWhere('description', 'like', '%' . $saring['q'] . '%')
-                ->orWhere('category', 'like', '%' . $saring['q'] . '%')))
+                ->where('name', 'like', '%' . addcslashes($saring['q'], '\\%_') . '%')
+                ->orWhere('description', 'like', '%' . addcslashes($saring['q'], '\\%_') . '%')
+                ->orWhere('category', 'like', '%' . addcslashes($saring['q'], '\\%_') . '%')))
             ->when($saring['status'] === 'aktif', fn ($query) => $query->where('is_active', true)->whereNull('archived_at'))
             ->when($saring['status'] === 'nonaktif', fn ($query) => $query->where('is_active', false)->whereNull('archived_at'))
             ->when($saring['status'] === 'arsip', fn ($query) => $query->whereNotNull('archived_at'))
@@ -169,6 +174,9 @@ class ProductController extends Controller {
     }
     public function pulihkan(Product $product) {
         $this->pastikanMilikToko($product);
+        if ($product->disembunyikan_admin_pada) {
+            return back()->with('gagal', $product->name . ' disembunyikan admin platform. Hanya admin yang bisa memulihkannya.');
+        }
         $sebelum = \App\Support\KatalogPenjual::potret($product);
         $product->update(['is_active' => true, 'archived_at' => null]);
         \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'form');
@@ -218,6 +226,9 @@ class ProductController extends Controller {
         ]);
         $sebelum = \App\Support\KatalogPenjual::potret($product);
         if ($data['jenis'] === 'aktif') {
+            if ($data['nilai'] && $product->disembunyikan_admin_pada) {
+                return back()->with('gagal', $product->name . ' disembunyikan admin platform. Hanya admin yang bisa memulihkannya.');
+            }
             if ($data['nilai'] && $product->archived_at) {
                 return back()->with('gagal', $product->name . ' masih di arsip. Pulihkan dulu dari saringan Arsip.');
             }
@@ -289,10 +300,10 @@ class ProductController extends Controller {
         foreach ($produk as $p) {
             $sebelum = \App\Support\KatalogPenjual::potret($p);
             match ($data['aksi']) {
-                'aktif' => $p->archived_at ? null : $p->update(['is_active' => true]),
+                'aktif' => ($p->archived_at || $p->disembunyikan_admin_pada) ? null : $p->update(['is_active' => true]),
                 'nonaktif' => $p->update(['is_active' => false]),
                 'arsip' => $p->update(['is_active' => false, 'archived_at' => now()]),
-                'pulihkan' => $p->update(['is_active' => true, 'archived_at' => null]),
+                'pulihkan' => $p->disembunyikan_admin_pada ? null : $p->update(['is_active' => true, 'archived_at' => null]),
                 'kategori' => $p->update(['category' => trim($data['kategori'])]),
             };
             \App\Support\KatalogPenjual::catatRiwayat($p->fresh(), $sebelum, 'bulk');
@@ -516,6 +527,9 @@ class ProductController extends Controller {
             $data['negotiable'] = $request->boolean('negotiable') && !empty($data['floor_price']);
         }
         $data['is_active'] = $request->boolean('is_active', true);
+        if ($produkLama && $produkLama->disembunyikan_admin_pada) {
+            $data['is_active'] = false;
+        }
         return $data;
     }
 }

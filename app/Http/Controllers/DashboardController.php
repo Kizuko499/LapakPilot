@@ -27,7 +27,7 @@ class DashboardController extends Controller {
             'toko' => $toko,
             'produk' => Product::where('store_id', $toko->id)->where('is_active', true)->count(),
             'pesanan' => Order::where('store_id', $toko->id)->count(),
-            'omzet' => (int) Order::where('store_id', $toko->id)->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)->sum('final_price'),
+            'omzet' => \App\Support\OmzetSah::totalQuery(Order::where('store_id', $toko->id)),
             // Daftar ala menu utama RuteAman: antrean keputusan, pesanan terbaru, stok kritis, aktivitas agen.
             'menunggu' => Approval::with('conversation.product')->where('store_id', $toko->id)->where('status', 'pending')->latest()->take(5)->get(),
             'menungguCount' => Approval::where('store_id', $toko->id)->where('status', 'pending')->count(),

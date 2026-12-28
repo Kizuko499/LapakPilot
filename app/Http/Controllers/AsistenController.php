@@ -92,11 +92,17 @@ class AsistenController extends Controller {
     public function pembeli() {
         return view('shop.asisten', ['riwayat' => $this->aktif('pembeli')['riwayat'] ?? [],
             'chats' => $this->chats('pembeli'), 'aktifId' => session('asisten_pembeli_aktif'),
-            'izinPending' => session('asisten_izin_pending')]);
+            'izinPending' => session('asisten_izin_pending'),
+            'pantauAktif' => \App\Support\PantauHarga::daftarAktif(auth()->user())]);
     }
     /** Persetujuan Izin Asisten AI di chat: Setuju menjalankan aksi tertunda sekali, Batal membatalkannya. */
     public function izinPembeli(Request $request, AsistenToko $asisten) {
         $dataIzin = $request->validate(['keputusan' => ['required', 'in:setuju,batal'], 'chat_id' => ['nullable', 'string', 'max:64']]);
+        // Aksi tertunda tidak boleh jalan bila Asisten sudah dimatikan
+        // atau jam aktifnya lewat sesudah izin diminta. Membatalkan
+        // tetap selalu boleh.
+        if ($dataIzin['keputusan'] === 'setuju'
+            && ($tolak = $this->tolakBatasanPembeli($request))) return $tolak;
         $keputusan = $dataIzin['keputusan'];
         $this->pilihChat('pembeli', $dataIzin['chat_id'] ?? null);
         $pending = session('asisten_izin_pending');
@@ -114,7 +120,7 @@ class AsistenController extends Controller {
         }
         return $this->prosesPembeli($pending['pesan'], $asisten, true, false, $request);
     }
-    public function tanyaPembeli(Request $request, AsistenToko $asisten) {
+    private function tolakBatasanPembeli(Request $request) {
         $pref = auth()->user()?->preferences ?? [];
         $setelanJam = \App\Support\BatasanNara::normalisasi(array_filter([
             'preset' => $pref['nara_preset'] ?? null,
@@ -132,6 +138,10 @@ class AsistenController extends Controller {
             if ($request->expectsJson()) return response()->json(['pesan' => ['dari' => 'agen', 'teks' => $pesanTolak, 'produk' => []], 'batasan_nara' => true], 403);
             return redirect('/toko/pengaturan/profil')->with('gagal', $pesanTolak);
         }
+        return null;
+    }
+    public function tanyaPembeli(Request $request, AsistenToko $asisten) {
+        if ($tolak = $this->tolakBatasanPembeli($request)) return $tolak;
         $data = $request->validate(['pesan' => ['required', 'string', 'max:500'], 'chat_id' => ['nullable', 'string', 'max:64']]);
         $this->pilihChat('pembeli', $data['chat_id'] ?? null);
         $pesan = trim((string) $data['pesan']);
@@ -159,7 +169,8 @@ class AsistenController extends Controller {
             $hasil = ['teks' => \App\Support\IzinAsisten::pesanMinta('ai_keranjang'), 'produk' => collect(),
                 'minta_izin' => ['kemampuan' => 'ai_keranjang', 'pesan' => $pesan]];
         } elseif (preg_match('/(masukkan|tambah|taruh).*(keranjang)/i', $pesan)) {
-            $produk = \App\Models\Product::where('is_active', true)->where('stock', '>', 0)->get()
+            $produk = \App\Models\Product::with('store')->where('is_active', true)->whereNull('archived_at')
+                ->whereHas('store', fn ($t) => $t->where('is_active', true))->where('stock', '>', 0)->get()
                 ->first(fn ($x) => str_contains(strtolower($pesan), strtolower($x->name))
                     || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
                         ->every(fn ($w) => str_contains(strtolower($pesan), $w)));

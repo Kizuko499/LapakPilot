@@ -19,7 +19,7 @@ class RekapHarian extends Command {
             // Semua angka dibatasi toko ini saja, tidak pernah lintas toko.
             $orders = Order::where('store_id', $store->id)->whereDate('created_at', $hariIni);
             $total = (clone $orders)->count();
-            $revenue = (int) (clone $orders)->whereIn('status', StatusPesanan::OMZET_SAH)->sum('final_price');
+            $revenue = \App\Support\OmzetSah::totalQuery(clone $orders);
             $agentOrders = (clone $orders)->where('source', 'agent')->count();
             $eskalasi = Approval::where('store_id', $store->id)->whereDate('created_at', $hariIni)->count();
             $persen = $total > 0 ? round($agentOrders / $total * 100) : 0;
