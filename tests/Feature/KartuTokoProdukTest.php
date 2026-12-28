@@ -48,8 +48,9 @@ class KartuTokoProdukTest extends TestCase
         $this->assertStringContainsString('aspect-ratio:4/3', $css);
         $this->assertStringContainsString('.lp-kartu-produk-aksi{display:flex;gap:7px;margin-top:auto', $css);
         $this->assertStringContainsString('html.gelap .lp-kartu-toko', $css);
-        $this->assertStringContainsString('.lp-tombol-nego,.lp-tombol-keranjang{display:inline-flex;height:36px;align-items:center;justify-content:center;gap:6px', $css);
-        $this->assertStringContainsString('padding:0 10px', $css);
+        $this->assertStringContainsString('.lp-tombol-nego,.lp-tombol-keranjang{display:inline-flex;height:36px;align-items:center;justify-content:center;gap:4px', $css);
+        $this->assertStringContainsString('.lp-kartu-produk-aksi form{display:flex;flex:1 1 0;min-width:0}', $css);
+        $this->assertStringContainsString('.lp-tombol-nego,.lp-tombol-keranjang{padding:0 2px;font-size:10.5px}', $css);
         $this->assertStringNotContainsString('.lp-tombol-nego{border:1px solid transparent;background:var(--kartu-soft);color:#1d4ed8;padding-left:2px', $css);
     }
 }

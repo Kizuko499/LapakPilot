@@ -48,11 +48,11 @@ class KelengkapanTest extends TestCase
     public function test_kelola_pemasok_crud_dan_daftar_po_tampil(): void
     {
         $this->post('/pemasok', ['name' => 'Grosir Uji', 'product_id' => null, 'unit_price' => 90000, 'moq' => 4, 'lead_days' => 2])
-            ->assertRedirect('/pemasok');
+            ->assertRedirect('/pengaturan-nara?tab=pemasok');
         $s = Supplier::where('name', 'Grosir Uji')->firstOrFail();
         $this->put('/pemasok/' . $s->id, ['name' => 'Grosir Uji', 'product_id' => null, 'unit_price' => 88000, 'moq' => 4, 'lead_days' => 2]);
         $this->assertSame(88000, (int) $s->fresh()->unit_price);
-        $this->get('/pemasok')->assertOk()->assertSee('Grosir Uji')->assertSee('Purchase Order');
+        $this->followingRedirects()->get('/pemasok')->assertOk()->assertSee('Grosir Uji')->assertSee('Purchase Order');
         $this->delete('/pemasok/' . $s->id);
         $this->assertDatabaseMissing('suppliers', ['name' => 'Grosir Uji']);
     }

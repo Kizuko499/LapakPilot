@@ -17,7 +17,7 @@
             @csrf
             <label class="block">
                 <span class="text-sm font-medium text-lp-ink">Email atau nomor WhatsApp</span>
-                <input name="identitas" required value="{{ old('identitas') }}" placeholder="nama@email.com atau 0812xxxxxxx" autocomplete="username" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+                <input name="identitas" required value="{{ old('identitas') }}" placeholder="nama@email.com atau 0812xxxxxxx" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
             </label>
             <label class="block">
                 <span class="text-sm font-medium text-lp-ink">Kata sandi</span>

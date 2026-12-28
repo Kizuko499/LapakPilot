@@ -12,7 +12,7 @@
                 <span>Ikuti toko untuk kabar produk baru di Notifikasi.</span>
             </p>
         </div>
-        <span class="tnum shrink-0 rounded-full bg-lp-sky/15 px-3 py-1.5 text-xs font-semibold text-lp-deep">{{ $toko->count() }} toko ditemukan</span>
+        <span class="tnum shrink-0 rounded-full bg-lp-sky/15 px-3 py-1.5 text-xs font-semibold text-lp-deep">{{ method_exists($toko, 'total') ? $toko->total() : $toko->count() }} toko ditemukan</span>
     </div>
 
     <form method="GET" action="/semua-toko" class="mt-5 rounded-[1.75rem] border border-slate-200/80 bg-white p-3.5 shadow-sm shadow-slate-100 sm:p-4">
@@ -67,4 +67,5 @@
             </div>
         @endforelse
     </div>
+    @if ($toko->hasPages())<div class="mt-5">@include('partials.pagination', ['paginator' => $toko])</div>@endif
 @endsection

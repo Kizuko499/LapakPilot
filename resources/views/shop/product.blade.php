@@ -40,9 +40,13 @@
         <button class="btn-press flex items-center gap-1.5 rounded-full border {{ ($diWishlist ?? false) ? 'border-lp-primary bg-lp-sky/20 text-lp-deep' : 'border-slate-300 bg-white text-slate-600' }} px-3.5 py-2 text-sm font-semibold">
             <svg class="h-4 w-4" fill="{{ ($diWishlist ?? false) ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7.5-4.6-9.8-9C.7 8.9 2.6 5 6.1 5c2 0 3.4 1.1 4.2 2.4h3.4C14.5 6.1 15.9 5 17.9 5c3.5 0 5.4 3.9 3.9 7-2.3 4.4-9.8 9-9.8 9z" transform="scale(0.92) translate(1 0)"/></svg>
             {{ ($diWishlist ?? false) ? 'Di wishlist' : 'Wishlist' }}</button></form>
+    @if ($product->stock < 1)
     <form method="POST" action="/toko/produk/{{ $product->id }}/kabari">@csrf
-        <button class="btn-press rounded-full border {{ ($peringatanAktif ?? false) ? 'border-lp-primary bg-lp-sky/20 text-lp-deep' : 'border-slate-300 bg-white text-slate-600' }} px-3.5 py-2 text-sm font-semibold">
-            {{ ($peringatanAktif ?? false) ? 'Peringatan aktif' : ($product->stock < 1 ? 'Kabari saya saat stok kembali' : 'Kabari saya saat harga turun') }}</button></form>
+        <button class="btn-press rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600">Kabari saya saat stok kembali</button></form>
+    @else
+    <a href="#pantau-harga-produk-{{ $product->id }}" class="btn-press rounded-full border {{ ($pantauHarga?->pantauHargaAktif() ?? false) ? 'border-lp-primary bg-lp-sky/20 text-lp-deep' : 'border-slate-300 bg-white text-slate-600' }} px-3.5 py-2 text-sm font-semibold">
+        {{ ($pantauHarga?->pantauHargaAktif() ?? false) ? 'Pantauan aktif' : 'Pantau Harga' }}</a>
+    @endif
     @else
     <a href="/toko/masuk" class="rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600">Masuk untuk wishlist dan kabari saya</a>
     @endauth
@@ -55,15 +59,21 @@
     @endauth
 </div>
 @endif
+@if (! ($akunPenjual ?? false))
+    @auth
+        @include('partials.pantau-harga', ['product' => $product, 'pantauHarga' => $pantauHarga ?? null, 'konteks' => 'produk'])
+    @endauth
+@endif
+@include('partials.lapor-moderasi', ['jenis' => 'produk', 'targetId' => $product->id])
 <h1 class="mt-1 text-base leading-snug text-slate-800">{{ $product->name }}</h1>
 <p class="tnum mt-1.5 text-xs text-slate-500">Terjual {{ $product->sold_count }} · {{ $product->stock > 0 ? 'Stok ' . $product->stock . ' pcs' : 'Stok habis' }} · Dikirim dari {{ $store->city }}</p>
 <div class="mt-2 flex flex-wrap gap-1.5">
     @if ($product->negotiable)
-        <span class="rounded-md bg-lp-sky/20 px-2 py-1 text-[11px] font-semibold text-lp-deep">Bisa Nego ke Agen</span>
+        <span class="lp-chip-produk">Bisa Nego ke Agen</span>
     @else
-        <span class="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-500">Harga Pas</span>
+        <span class="lp-chip-produk">Harga Pas</span>
     @endif
-    <span class="rounded-md bg-lp-bg px-2 py-1 text-[11px] font-semibold text-lp-deep">COD tersedia</span>
+    <span class="lp-chip-produk">COD tersedia</span>
     @if (($store->shipping_mode ?? 'flat') === 'berat')
         <span class="rounded-md bg-lp-bg px-2 py-1 text-[11px] font-semibold text-lp-deep">Ongkir dari berat {{ number_format($product->weight_gram ?? 1000, 0, ',', '.') }} gram dan zona tujuan</span>
     @else
@@ -77,7 +87,7 @@
     <p class="mt-1 text-[13px] leading-snug text-slate-600">Akun penjual tidak bisa nego, chat pembeli, wishlist, follow, keranjang, atau checkout. Masuk akun pembeli untuk belanja.</p>
 </div>
 @elseif ($product->negotiable)
-<div id="nego" class="mt-4 rounded-2xl border border-lp-sky bg-lp-sky/10 p-4">
+<div id="nego" class="lp-kartu-agen mt-4">
     <p class="font-display text-sm font-semibold text-lp-sidebar">Harga ini bisa turun. Tawar ke agen toko.</p>
     <p class="mt-1 text-[13px] leading-snug text-slate-600">Agen membalas langsung dan menurunkan harga bertahap sampai batas terendah yang diizinkan pemilik. Di bawah batas itu agen berhenti dan meminta keputusan pemilik, jadi tidak ada harga yang dijanjikan sepihak.</p>
     <form method="POST" action="/toko/chat" class="mt-3 flex gap-2">
@@ -104,7 +114,7 @@
     @endif
 </div>
 @else
-<div id="nego" class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+<div id="nego" class="lp-kartu-agen mt-4">
     <p class="font-display text-sm font-semibold text-lp-sidebar">Harga pas, tetap bisa tanya agen.</p>
     <p class="mt-1 text-[13px] leading-snug text-slate-600">Produk ini tidak bisa ditawar, tetapi agen toko tetap menjawab pertanyaan stok, ongkir, dan COD saat itu juga.</p>
     <form method="POST" action="/toko/chat" class="mt-3 flex gap-2">
@@ -252,48 +262,54 @@
 </aside>
 </div>
 {{-- Kartu toko pola marketplace --}}
-<a href="/toko/{{ $store->slug }}" class="mt-4 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:shadow-md">
-    @include('partials.avatar-toko', ['toko' => $store, 'class' => 'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lp-sky font-display text-lg font-bold text-lp-deep'])
-    <span class="min-w-0 flex-1 leading-tight">
-        <span class="font-display block truncate text-sm font-semibold text-lp-ink">{{ $store->name }}</span>
-        <span class="mt-0.5 block text-xs text-slate-500">{{ $store->city }}@if ($store->category) · {{ $store->category }}@endif</span>
-        <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI aktif, nego di dalam pagar pemilik</span>
+<div class="lp-kartu-toko-detail mt-4 flex flex-wrap items-center gap-3">
+    <a href="/toko/{{ $store->slug }}" class="flex min-w-0 flex-1 basis-56 items-center gap-3">
+        @include('partials.avatar-toko', ['toko' => $store, 'class' => 'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-lp-sky font-display text-lg font-bold text-lp-deep'])
+        <span class="min-w-0 flex-1 leading-tight">
+            <span class="font-display block truncate text-sm font-semibold text-lp-ink">{{ $store->name }}</span>
+            <span class="mt-0.5 block text-xs text-slate-500">{{ $store->city }}@if ($store->category) · {{ $store->category }}@endif</span>
+            <span class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-lp-deep"><span class="h-1.5 w-1.5 rounded-full bg-lp-green"></span>Agen AI aktif, nego di dalam pagar pemilik</span>
+        </span>
+    </a>
+    <span class="ml-auto flex basis-full shrink-0 items-center justify-end gap-2 sm:basis-auto">
+        <a href="/toko/{{ $store->slug }}" class="btn-press whitespace-nowrap rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Kunjungi toko</a>
+        @if (auth()->check())
+            @if ($akunPenjual ?? false)
+            <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-lp-green bg-lp-green/10 px-3.5 py-1.5 text-xs font-semibold text-lp-deep">{{ ($tokoSendiri ?? false) ? 'Toko kamu' : 'Pratinjau penjual' }}</span>
+            @else
+            <form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="shrink-0">@csrf
+                <button class="btn-press inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border {{ ($diikutiToko ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} px-3.5 py-1.5 text-xs font-semibold">
+                    @if ($diikutiToko ?? false)
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Mengikuti
+                    @else
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Ikuti toko
+                    @endif
+                </button>
+            </form>
+            @endif
+        @endif
     </span>
-    <span class="shrink-0 rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Kunjungi toko</span>
-</a>
+</div>
 @if (auth()->check())
-<div class="mt-2.5 flex items-center justify-between gap-3 px-1">
+<div class="mt-2.5 px-1">
     <p class="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-slate-500" title="Kabar produk baru toko ini muncul di Notifikasi">
         <svg class="h-4 w-4 shrink-0 text-lp-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
         <span>{{ ($tokoSendiri ?? false) ? 'Ini toko kamu' : (($akunPenjual ?? false) ? 'Pratinjau penjual, follow tidak tersedia' : 'Kabar produk baru toko ini di Notifikasi') }}</span>
     </p>
-    @if ($akunPenjual ?? false)
-    <span class="inline-flex shrink-0 items-center rounded-full border border-lp-green bg-lp-green/10 px-4 py-2 text-sm font-semibold text-lp-deep">{{ ($tokoSendiri ?? false) ? 'Toko kamu' : 'Pratinjau penjual' }}</span>
-    @else
-    <form method="POST" action="/toko/toko/{{ $store->id }}/ikuti" class="shrink-0">@csrf
-        <button class="btn-press inline-flex items-center gap-1.5 rounded-full border {{ ($diikutiToko ?? false) ? 'border-lp-green bg-lp-green/10 text-lp-deep' : 'border-lp-primary bg-white text-lp-deep' }} px-4 py-2 text-sm font-semibold">
-            @if ($diikutiToko ?? false)
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Mengikuti
-            @else
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Ikuti toko
-            @endif
-        </button>
-    </form>
-    @endif
 </div>
 @endif
 {{-- Bandingkan di detail produk --}}
 @if (($bandingDetail ?? collect())->isNotEmpty())
-<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
+<div class="mt-4 max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
     <p class="font-display text-base font-semibold text-lp-ink">Bandingkan produk mirip</p>
     <p class="mt-1 text-xs text-slate-500">Harga, rating, stok, dan nego berdampingan tanpa kembali ke katalog.</p>
     <div class="mt-3 overflow-x-auto">
-    <table class="w-full min-w-[520px] text-left text-sm">
-        <thead><tr class="border-b border-slate-100 text-xs text-slate-400"><th class="py-2 pr-3">Produk</th><th class="py-2 pr-3">Harga</th><th class="py-2 pr-3">Rating</th><th class="py-2 pr-3">Stok</th><th class="py-2 pr-3">Nego</th><th class="py-2"></th></tr></thead>
+    <table class="w-full min-w-[560px] text-left text-sm">
+        <thead><tr class="border-b border-slate-100 text-xs text-slate-400"><th class="min-w-[220px] py-2 pr-8">Produk</th><th class="py-2 pr-6">Harga</th><th class="py-2 pr-6">Rating</th><th class="py-2 pr-6">Stok</th><th class="py-2 pr-6">Nego</th><th class="py-2"></th></tr></thead>
         <tbody>
-        <tr class="border-b border-lp-sky/40 bg-lp-sky/10 font-semibold"><td class="py-2.5 pr-3">{{ $product->name }} <span class="text-[11px] text-lp-deep">(ini)</span></td><td class="tnum py-2.5 pr-3">Rp{{ number_format($product->price, 0, ',', '.') }}</td><td class="tnum py-2.5 pr-3">{{ $product->rating_rata ? number_format($product->rating_rata, 1, ',', '.') : 'Belum ada' }}</td><td class="tnum py-2.5 pr-3">{{ $product->stock }}</td><td class="py-2.5 pr-3">{{ $product->negotiable ? 'Bisa' : 'Harga pas' }}</td><td></td></tr>
+        <tr class="border-b border-lp-sky/40 bg-lp-sky/10 font-semibold"><td class="py-2.5 pr-6">{{ $product->name }} <span class="text-[11px] text-lp-deep">(ini)</span></td><td class="tnum py-2.5 pr-6">Rp{{ number_format($product->price, 0, ',', '.') }}</td><td class="tnum py-2.5 pr-6">{{ $product->rating_rata ? number_format($product->rating_rata, 1, ',', '.') : 'Belum ada' }}</td><td class="tnum py-2.5 pr-6">{{ $product->stock }}</td><td class="py-2.5 pr-6">{{ $product->negotiable ? 'Bisa' : 'Harga pas' }}</td><td></td></tr>
         @foreach ($bandingDetail as $b)
-        <tr class="border-b border-slate-50"><td class="py-2.5 pr-3"><a class="font-medium text-slate-800 hover:text-lp-deep" href="/toko/produk/{{ $b->id }}">{{ $b->name }}</a><span class="block text-[11px] text-slate-400">{{ $b->store->name }}</span></td><td class="tnum py-2.5 pr-3">Rp{{ number_format($b->price, 0, ',', '.') }}</td><td class="tnum py-2.5 pr-3">{{ $b->rating_rata ? number_format($b->rating_rata, 1, ',', '.') : 'Belum ada' }}</td><td class="tnum py-2.5 pr-3">{{ $b->stock }}</td><td class="py-2.5 pr-3">{{ $b->negotiable ? 'Bisa' : 'Harga pas' }}</td><td class="py-2.5">@if ($akunPenjual ?? false)<a href="/toko/produk/{{ $b->id }}" class="btn-press whitespace-nowrap rounded-full border border-lp-primary px-3 py-1.5 text-xs font-semibold text-lp-deep">Lihat detail</a>@else<a href="/toko/bandingkan?ids[]={{ $product->id }}&ids[]={{ $b->id }}" class="btn-press whitespace-nowrap rounded-full border border-lp-primary px-3 py-1.5 text-xs font-semibold text-lp-deep">Bandingkan</a>@endif</td></tr>
+        <tr class="border-b border-slate-50"><td class="py-2.5 pr-6"><a class="font-medium text-slate-800 hover:text-lp-deep" href="/toko/produk/{{ $b->id }}">{{ $b->name }}</a><span class="block text-[11px] text-slate-400">{{ $b->store->name }}</span></td><td class="tnum py-2.5 pr-6">Rp{{ number_format($b->price, 0, ',', '.') }}</td><td class="tnum py-2.5 pr-6">{{ $b->rating_rata ? number_format($b->rating_rata, 1, ',', '.') : 'Belum ada' }}</td><td class="tnum py-2.5 pr-6">{{ $b->stock }}</td><td class="py-2.5 pr-6">{{ $b->negotiable ? 'Bisa' : 'Harga pas' }}</td><td class="py-2.5">@if ($akunPenjual ?? false)<a href="/toko/produk/{{ $b->id }}" class="btn-press whitespace-nowrap rounded-full border border-lp-primary px-3 py-1.5 text-xs font-semibold text-lp-deep">Lihat detail</a>@else<a href="/toko/bandingkan?ids[]={{ $product->id }}&ids[]={{ $b->id }}" class="btn-press whitespace-nowrap rounded-full border border-lp-primary px-3 py-1.5 text-xs font-semibold text-lp-deep">Bandingkan</a>@endif</td></tr>
         @endforeach
         </tbody>
     </table>
@@ -323,7 +339,7 @@
             @if (! empty($chipUlasan))
             <div class="mt-3 flex flex-wrap gap-1.5">
                 @foreach (array_slice($chipUlasan, 0, 6) as $chip)
-                <a href="/toko/produk/{{ $product->id }}/ulasan?kata={{ urlencode($chip['label']) }}" class="btn-press tnum rounded-lg bg-lp-sky/25 px-2.5 py-1.5 text-xs font-semibold text-lp-deep transition hover:bg-lp-sky/45">{{ $chip['label'] }} ({{ $chip['jumlah'] }})</a>
+                <a href="/toko/produk/{{ $product->id }}/ulasan?kata={{ urlencode($chip['label']) }}" class="btn-press tnum lp-chip-ulasan">{{ $chip['label'] }} ({{ $chip['jumlah'] }})</a>
                 @endforeach
             </div>
             @endif

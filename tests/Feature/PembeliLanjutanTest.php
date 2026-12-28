@@ -36,14 +36,26 @@ class PembeliLanjutanTest extends TestCase {
         $p = $this->runner();
         $this->get('/toko/produk/' . $p->id)->assertOk()
             ->assertSee('Bagikan')->assertSee('data-bagikan', false)->assertSee('navigator.share', false)
-            ->assertSee('Tautan tersalin', false)->assertSee('og:title', false)
+            ->assertSee('Tautan tersalin', false)->assertSee('Bagikan ke teman kamu')->assertSee('WhatsApp')->assertSee('Telegram')->assertSee('Instagram')->assertSee('Facebook')->assertSee('Salin link')->assertSee('SMS')->assertSee('Email')->assertSee('Lainnya')->assertSee('og:title', false)
             ->assertSee('Rp' . number_format($p->price, 0, ',', '.'))
             ->assertSee('Bandingkan produk mirip')->assertSee('/toko/bandingkan?ids[]=' . $p->id, false)
             ->assertSee('Masuk untuk chat penjual');
         $this->actingAs($this->pembeli())->post('/toko/produk/' . $p->id . '/chat-penjual')->assertRedirect();
         $conv = Conversation::where('channel', 'penjual')->where('product_id', $p->id)->firstOrFail();
         $this->assertSame('owner', $conv->status);
-        $this->get('/')->assertOk()->assertSee('data-bagikan', false);
+        $this->get('/')->assertOk()->assertSee('data-bagikan', false)
+            ->assertSee('document.body.appendChild(latar)', false)
+            ->assertSee('preventScroll: true', false)
+            ->assertSee('data-bagikan-versi="3"', false)
+            ->assertSee('data-bagikan-seret', false)
+            ->assertSee('tutupOtomatis(180)', false)
+            ->assertSee('pointerdown', false)
+            ->assertSee('lp-bagikan-petunjuk', false)
+            ->assertSee("matchMedia('(min-width: 768px)')", false)
+            ->assertSee('/sw.js?v=12', false);
+        $htmlBeranda = $this->get('/')->getContent();
+        $this->assertSame(1, substr_count($htmlBeranda, 'data-bagikan-latar'));
+        $this->assertGreaterThan(strpos($htmlBeranda, '</main>'), strpos($htmlBeranda, 'data-bagikan-latar'));
     }
 
     public function test_ulasan_foto_unggah_validasi_dan_pratinjau(): void {
@@ -199,7 +211,7 @@ class PembeliLanjutanTest extends TestCase {
             ->assertSee('data-banner-gambar="nego-lanjutan"', false)
             ->assertSee('data-banner-gambar="ikuti-toko"', false)
             ->assertSee('data-banner-gambar="asisten-belanja"', false)
-            ->assertSee('data:image/webp;base64,', false)
+            ->assertSee('/images/banner-', false)
             ->assertSee('banner-utama', false)->assertSee('banner-kartu', false)
             ->assertSee('@media (max-width:767px)', false)
             ->assertSee('@media (max-width:380px)', false)

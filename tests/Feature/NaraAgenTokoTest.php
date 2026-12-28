@@ -176,7 +176,7 @@ class NaraAgenTokoTest extends TestCase {
             ->assertSee('panel-pesanan-scroll', false)->assertSee('Pesanan Terbaru')
             ->assertSee('/pesanan?cari=', false);
         $this->assertFileExists(public_path('images/ikon-dropdown/bawah.webp'));
-        $this->assertStringContainsString('data:image/webp', \App\Support\IkonDropdownGambar::get('bawah'));
+        $this->assertStringContainsString('/images/ikon-dropdown/bawah.webp', \App\Support\IkonDropdownGambar::get('bawah'));
         $diagram = NaraDiagram::buat('timeline promo: hari 1 persiapan, hari 2 katalog, hari 3 promo');
         $this->assertSame('timeline', $diagram['jenis']);
         $this->assertStringStartsWith('%PDF', NaraDiagram::pdf($diagram));

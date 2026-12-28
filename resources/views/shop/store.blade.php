@@ -2,11 +2,11 @@
 @section('content')
 @php
     $kategoriIkon = [
-        ['semua', 'Semua', 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
-        ['nego', 'Bisa Nego', 'M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z'],
-        ['pas', 'Harga Pas', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z'],
-        ['menipis', 'Stok Menipis', 'M12 3L2 20h20L12 3zM12 10v4M12 17.5h.01'],
-        ['laris', 'Terlaris', 'M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z'],
+        ['semua', 'Semua', 'kategori'],
+        ['nego', 'Bisa Nego', 'nego'],
+        ['pas', 'Harga Pas', 'nego'],
+        ['menipis', 'Stok Menipis', 'keamanan'],
+        ['laris', 'Terlaris', 'asisten'],
     ];
     $dasar = '/toko/' . $store->slug;
 @endphp
@@ -75,6 +75,7 @@ html.gelap #kepala-toko-geser[data-arah="sesudah"] .geser-sesudah,html.gelap #ke
         </a>
     </nav>
     @endif
+    <div class="px-4 pb-4 sm:px-5">@include('partials.lapor-moderasi', ['jenis' => 'toko', 'targetId' => $store->id])</div>
 </section>
 <script>
 (function(){
@@ -129,10 +130,10 @@ kartu.addEventListener('keydown',function(e){
         <button class="btn-press min-h-11 shrink-0 rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Cari</button>
     </form>
     <nav aria-label="Saringan produk toko" class="mt-3 grid grid-cols-5 gap-1 border-t border-slate-100 pt-3 sm:gap-2">
-        @foreach ($kategoriIkon as [$kunci, $label, $path])
+        @foreach ($kategoriIkon as [$kunci, $label, $ikon])
             <a href="{{ $dasar }}?kategori={{ $kunci }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}" @if ($kategori === $kunci) aria-current="page" @endif class="group min-w-0 rounded-2xl px-1 py-1.5 text-center transition hover:bg-slate-50">
-                <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full {{ $kategori === $kunci ? 'bg-lp-primary text-white shadow-sm shadow-blue-600/20' : 'bg-lp-sky/20 text-lp-deep group-hover:bg-lp-sky/40' }} sm:h-11 sm:w-11">
-                    <svg class="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+                <span class="mx-auto flex h-10 w-10 items-center justify-center sm:h-11 sm:w-11">
+                    @include('partials.ikon-menu', ['nama' => $ikon, 'class' => 'h-10 w-10 sm:h-11 sm:w-11 ' . ($kategori === $kunci ? 'ring-2 ring-lp-primary' : 'opacity-80')])
                 </span>
                 <span class="mt-1 block text-[11px] font-medium leading-tight {{ $kategori === $kunci ? 'text-lp-deep' : 'text-slate-600' }}">{{ $label }}</span>
             </a>

@@ -21,31 +21,36 @@
         'ai_beli_ulang' => 'M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2M20 4v4h-4M4 20v-4h4',
         'ai_cari_foto' => 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
     ];
+    $penjualIzin = $user?->penjual();
     $mode = [
-        ['tertentu', 'Minta izin untuk aksi tertentu', 'Asisten meminta persetujuan di chat sebelum aksi yang mengubah data, seperti memasukkan ke keranjang, mengelola wishlist, memakai kupon, memulai nego, menyimpan peringatan harga, dan membatalkan pesanan.'],
-        ['selalu', 'Selalu minta izin', 'Asisten meminta persetujuan di chat sebelum setiap aksi, termasuk mencari produk dan membaca riwayat pesananmu.'],
+        ['tertentu', 'Minta izin untuk aksi tertentu', 'Bila meminta persetujuan di chat sebelum aksi yang mengubah data, seperti memasukkan ke keranjang, mengelola wishlist, memakai kupon, memulai nego, menyimpan peringatan harga, dan membatalkan pesanan.'],
+        ['selalu', 'Selalu minta izin', 'Bila meminta persetujuan di chat sebelum setiap aksi, termasuk mencari produk dan membaca riwayat pesananmu.'],
     ];
 @endphp
 <div class="mx-auto max-w-2xl">
 @include('partials.tombol-kembali', ['href' => '/toko/pengaturan', 'label' => 'Pengaturan'])
 <p class="font-display mt-2 text-xl font-semibold text-lp-ink">Izin Asisten AI</p>
-<p class="mt-1 text-sm leading-relaxed text-slate-500">Atur yang boleh dilakukan Asisten Belanja untuk akunmu. Saklar yang mati membuat asisten menolak sopan dan tidak menjalankan kemampuan itu. Asisten hanya memakai data akunmu sendiri, harga dan stok selalu dari server, dan batas harga terendah toko tidak pernah dibuka.</p>
+<p class="mt-1 text-sm leading-relaxed text-slate-500">{{ $penjualIzin
+    ? 'Satu tempat untuk semua izin Asisten Nara di tokomu. Saklar yang mati ditegakkan server, bukan hanya disembunyikan di layar.'
+    : 'Satu tempat untuk Asisten Bila dan semua izin kemampuan belanja akunmu. Saklar yang mati membuat Bila menolak sopan dan tidak menjalankan kemampuan itu. Harga dan stok selalu dari server, batas harga terendah toko tidak pernah dibuka.' }}</p>
 
-<p class="font-display mt-6 text-base font-semibold text-lp-ink">Cara asisten meminta izin</p>
+<form method="POST" action="{{ $penjualIzin ? '/toko/pengaturan/profil/nara' : '/toko/pengaturan/izin-ai/simpan' }}" data-izin-asisten-form>
+@csrf
+@include('partials.batasan-nara-profil', ['konteksNara' => 'izin-ai'])
+
+@unless ($penjualIzin)
+<style>.lp-mode-izin:has(input:checked){background:rgb(125 211 252/.12)}.lp-mode-izin .lp-mode-cek{display:none}.lp-mode-izin:has(input:checked) .lp-mode-cek{display:flex}</style>
+<p class="font-display mt-6 text-base font-semibold text-lp-ink">Cara Bila meminta izin</p>
 <div class="mt-2 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm shadow-slate-100">
     @foreach ($mode as [$nilai, $judul, $sub])
-        <form method="POST" action="/toko/pengaturan/saklar" class="{{ $loop->first ? '' : 'border-t border-slate-100' }}">@csrf
-            <input type="hidden" name="ai_mode_izin" value="{{ $nilai }}">
-            <button class="flex w-full items-start gap-4 px-5 py-4 text-left {{ $pref['ai_mode_izin'] === $nilai ? 'bg-lp-sky/10' : '' }}" aria-pressed="{{ $pref['ai_mode_izin'] === $nilai ? 'true' : 'false' }}">
-                <span class="min-w-0 flex-1 leading-tight">
-                    <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
-                    <span class="mt-0.5 block text-[13px] leading-relaxed text-slate-500">{{ $sub }}</span>
-                </span>
-                @if ($pref['ai_mode_izin'] === $nilai)
-                    <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-lp-primary text-sm font-bold text-white" aria-hidden="true">✓</span>
-                @endif
-            </button>
-        </form>
+        <label class="lp-mode-izin flex cursor-pointer items-start gap-4 px-5 py-4 {{ $loop->first ? '' : 'border-t border-slate-100' }}">
+            <input type="radio" name="ai_mode_izin" value="{{ $nilai }}" class="peer sr-only" @checked($pref['ai_mode_izin'] === $nilai)>
+            <span class="min-w-0 flex-1 leading-tight">
+                <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
+                <span class="mt-0.5 block text-[13px] leading-relaxed text-slate-500">{{ $sub }}</span>
+            </span>
+            <span class="lp-mode-cek mt-0.5 h-6 w-6 shrink-0 items-center justify-center rounded-full bg-lp-primary text-sm font-bold text-white" aria-hidden="true">✓</span>
+        </label>
     @endforeach
 </div>
 
@@ -54,7 +59,7 @@
     <div class="mt-2 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-5 shadow-sm shadow-slate-100">
         @foreach ($kemampuan as $kunci => [$judul, $sub, $ubahData])
             @if ($ubahData == $mengubah)
-                <div class="flex items-center gap-4 py-4">
+                <label class="flex cursor-pointer items-center gap-4 py-4">
                     <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lp-sky/15">
                         <svg class="h-5 w-5 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $ikon[$kunci] ?? $ikon['ai_cari_produk'] }}"/></svg>
                     </span>
@@ -62,19 +67,26 @@
                         <span class="block font-semibold text-lp-ink">{{ $judul }}</span>
                         <span class="mt-0.5 block text-[13px] leading-relaxed text-slate-500">{{ $sub }}</span>
                     </span>
-                    <form method="POST" action="/toko/pengaturan/saklar">@csrf
-                        <input type="hidden" name="{{ $kunci }}" value="{{ $pref[$kunci] ? 0 : 1 }}">
-                        <button role="switch" aria-checked="{{ $pref[$kunci] ? 'true' : 'false' }}" aria-label="{{ $judul }}" class="relative h-8 w-14 shrink-0 rounded-full transition {{ $pref[$kunci] ? 'bg-lp-primary shadow-sm shadow-blue-600/20 hover:bg-lp-deep' : 'bg-slate-300' }}">
-                            <span class="absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all {{ $pref[$kunci] ? 'left-7' : 'left-1' }}"></span>
-                        </button>
-                    </form>
-                </div>
+                    <input type="hidden" name="{{ $kunci }}" value="0">
+                    <input type="checkbox" name="{{ $kunci }}" value="1" role="switch" aria-label="{{ $judul }}"
+                        class="nara-batas-saklar" @checked($pref[$kunci])>
+                </label>
             @endif
         @endforeach
     </div>
 @endforeach
+@endunless
 
-<a href="/toko/asisten" class="btn-press mt-5 block rounded-2xl bg-lp-primary px-4 py-3 text-center text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Buka Asisten Belanja</a>
-<p class="mt-3 pb-2 text-center text-xs leading-relaxed text-slate-400">Pilihan tersimpan di akunmu dan langsung berlaku di chat berikutnya.</p>
+<button class="btn-press mt-5 block w-full rounded-2xl bg-lp-primary px-4 py-3 text-center text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">
+    {{ $penjualIzin ? 'Simpan Asisten Nara' : 'Simpan Izin Asisten AI' }}
+</button>
+</form>
+
+@if ($penjualIzin)
+<a href="/pengaturan-nara?tab=lanjutan" class="btn-press mt-3 block rounded-2xl border border-lp-primary/40 bg-lp-sky/10 px-4 py-3 text-center text-sm font-semibold text-lp-deep">Buka Pengaturan Nara terpadu, pagar, margin, dan pemasok</a>
+@else
+<a href="/toko/asisten" class="btn-press mt-3 block rounded-2xl border border-lp-primary/40 bg-lp-sky/10 px-4 py-3 text-center text-sm font-semibold text-lp-deep">Buka Asisten Bila</a>
+@endif
+<p class="mt-3 pb-2 text-center text-xs leading-relaxed text-slate-400">Semua pilihan di halaman ini tersimpan sekali dan langsung berlaku berikutnya.</p>
 </div>
 @endsection

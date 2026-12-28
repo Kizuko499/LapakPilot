@@ -47,8 +47,8 @@ class BatasanNaraProfilTest extends TestCase
     public function test_profil_penjual_detail_preset_dan_pratinjau_dampak(): void
     {
         $this->actingAs($this->penjual())->get('/toko/pengaturan/profil')->assertOk()
-            ->assertSee('Batasan Nara ada di tab Pengaturan Nara')
-            ->assertSee('href="/pengaturan-nara?tab=lanjutan"', false)
+            ->assertSee('Asisten Nara')
+            ->assertSee('href="/toko/pengaturan/izin-ai"', false)
             ->assertDontSee('Preset cepat');
         $this->actingAs($this->penjual())->get('/pengaturan-nara?tab=lanjutan')->assertOk()
             ->assertSee('Batasan dan jam aktif Nara')
@@ -204,9 +204,14 @@ class BatasanNaraProfilTest extends TestCase
     public function test_profil_pembeli_master_mati_menyembunyikan_asisten_dan_server_menolak(): void
     {
         $this->actingAs($this->pembeli())->get('/toko/pengaturan/profil')->assertOk()
-            ->assertSee('Batasan Asisten Belanja')
-            ->assertSee('Suara mic')->assertSee('Bacakan jawaban')->assertSee('Notifikasi Nara')
-            ->assertSee('Atur 18 Izin Asisten AI pembeli');
+            ->assertSee('Asisten Bila')
+            ->assertSee('href="/toko/pengaturan/izin-ai"', false)
+            ->assertDontSee('Preset cepat');
+        $this->actingAs($this->pembeli())->get('/toko/pengaturan/izin-ai')->assertOk()
+            ->assertSee('Izin Asisten AI')->assertSee('Asisten Bila')
+            ->assertSee('Suara mic')->assertSee('Bacakan jawaban')->assertSee('Notifikasi Bila')
+            ->assertSee('Jam aktif Bila')->assertDontSee('Jam aktif Nara')->assertDontSee('Notifikasi Nara')
+            ->assertSee('Cara Bila meminta izin')->assertSee('Simpan Izin Asisten AI');
         $this->actingAs($this->pembeli())->post('/toko/pengaturan/profil/nara', [
             'preset' => 'mati', 'jam_mulai' => '07:00', 'jam_selesai' => '23:00',
             'batas_nominal_persetujuan' => 500000, 'paham_dampak' => 1,
@@ -217,12 +222,59 @@ class BatasanNaraProfilTest extends TestCase
             ->assertForbidden()->assertJsonPath('batasan_nara', true);
     }
 
+    public function test_klik_preset_pembeli_langsung_terapkan_semua_ke_server_dan_audit(): void
+    {
+        // Payload klik preset membawa nilai lama yang basi, server wajib
+        // mengganti semuanya dari definisi preset Aman, tanpa centang manual.
+        $this->actingAs($this->pembeli())->post('/toko/pengaturan/profil/nara', [
+            'preset' => 'aman', 'terapkan_preset' => 1, 'aktif' => 0,
+            'kemampuan' => ['mic' => 1, 'bacakan' => 0, 'notifikasi' => 0],
+            'mode_jam' => 'selalu', 'jam_mulai' => '00:00', 'jam_selesai' => '00:00',
+            'batas_nominal_persetujuan' => 500000,
+        ])->assertRedirect()->assertSessionHas('sukses');
+        $pref = $this->pembeli()->fresh()->preferences;
+        $this->assertSame('aman', $pref['nara_preset']);
+        $this->assertTrue($pref['nara_aktif']);
+        $this->assertFalse($pref['nara_mic']);
+        $this->assertTrue($pref['nara_bacakan']);
+        $this->assertTrue($pref['nara_notifikasi']);
+        $this->assertSame('batas', $pref['nara_mode_jam']);
+        $this->assertSame('07:00', $pref['nara_jam_mulai']);
+        $this->assertSame('21:00', $pref['nara_jam_selesai']);
+        $this->assertSame(100000, $pref['nara_batas_nominal']);
+        $this->assertDatabaseHas('aktivitas_keamanan', ['user_id' => $this->pembeli()->id,
+            'jenis' => 'Preset Bila Aman diterapkan, jam 07:00 sampai 21:00, batas nominal Rp100.000']);
+        // Simpan manual Custom tetap wajib centang paham dampak.
+        $this->actingAs($this->pembeli())->post('/toko/pengaturan/profil/nara', [
+            'preset' => 'custom', 'terapkan_preset' => 1, 'aktif' => 1,
+            'mode_jam' => 'selalu', 'jam_mulai' => '07:00', 'jam_selesai' => '23:00',
+            'batas_nominal_persetujuan' => 500000,
+        ])->assertSessionHasErrors('paham_dampak');
+    }
+
+    public function test_klik_preset_penjual_langsung_terapkan_semua_ke_server_dan_audit(): void
+    {
+        $this->actingAs($this->penjual())->post('/toko/pengaturan/profil/nara', [
+            'preset' => 'cepat', 'terapkan_preset' => 1, 'aktif' => 0,
+            'mode_jam' => 'batas', 'jam_mulai' => '07:00', 'jam_selesai' => '21:00',
+            'batas_nominal_persetujuan' => 100000, 'sumber' => 'pengaturan-nara',
+        ])->assertRedirect()->assertSessionHas('sukses');
+        $toko = $this->penjual()->store()->with('guardrail')->firstOrFail();
+        $setelan = BatasanNara::dariToko($toko);
+        $this->assertSame('cepat', $setelan['preset']);
+        $this->assertTrue($setelan['aktif']);
+        $this->assertTrue($setelan['kemampuan']['drive']);
+        $this->assertSame('selalu', $setelan['mode_jam']);
+        $this->assertSame(500000, $setelan['batas_nominal_persetujuan']);
+        $this->assertDatabaseHas('agent_logs', ['store_id' => $toko->id, 'action' => 'nara:batasan_disimpan']);
+    }
+
     public function test_klik_avatar_profil_penjual_ke_profil_bukan_pagar(): void
     {
         // Header konsol, menu kaki sidebar, dan header toko penjual semua ke Profil pengguna.
         $this->actingAs($this->penjual())->get('/konsol')->assertOk()
             ->assertSee('href="/toko/pengaturan/profil" class="hidden shrink-0 sm:block" aria-label="Profil pengguna', false)
-            ->assertSee('href="/toko/pengaturan/profil" role="menuitem">Profil pengguna</a>', false)
+            ->assertSee('href="/toko/pengaturan/profil"><span>Profil pengguna</span></a>', false)
             ->assertDontSee('href="/pagar" class="hidden shrink-0 sm:block"', false);
         $this->actingAs($this->penjual())->get('/')->assertOk()
             ->assertSee('aria-label="Profil pengguna', false);
@@ -273,8 +325,8 @@ class BatasanNaraProfilTest extends TestCase
         $this->actingAs($this->penjual())->postJson('/agen/panel/tanya', ['pesan' => 'Buatkan kupon penyelamat'])
             ->assertForbidden()->assertJsonPath('batasan_nara', true)->assertSee('Kupon');
         $this->actingAs($this->penjual())->get('/toko/pengaturan/profil')->assertOk()
-            ->assertSee('Batasan Nara ada di tab Pengaturan Nara')
-            ->assertSee('href="/pengaturan-nara?tab=lanjutan"', false);
+            ->assertSee('Asisten Nara')
+            ->assertSee('href="/toko/pengaturan/izin-ai"', false);
         $this->actingAs($this->penjual())->get('/pagar')->assertRedirect('/pengaturan-nara?tab=lanjutan#pagar-harga');
         foreach (['/margin' => 'margin', '/pemasok' => 'pemasok'] as $lama => $tab) {
             $this->actingAs($this->penjual())->get($lama)->assertRedirect('/pengaturan-nara?tab=' . $tab);

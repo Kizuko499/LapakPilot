@@ -19,7 +19,7 @@ class IzinAsistenTest extends TestCase {
 
     public function test_halaman_izin_ai_dan_saklar_tersimpan_di_akun(): void {
         $this->actingAs($this->pembeli())->get('/toko/pengaturan/izin-ai')->assertOk()
-            ->assertSee('Izin Asisten AI')->assertSee('Minta izin untuk aksi tertentu')
+            ->assertSee('Izin Asisten AI')->assertSee('Asisten Bila')->assertSee('Minta izin untuk aksi tertentu')
             ->assertSee('Selalu minta izin')->assertSee('Memasukkan ke keranjang')
             ->assertSee('Memakai alamat tersimpan untuk ongkir');
         $this->actingAs($this->pembeli())->post('/toko/pengaturan/saklar', ['ai_keranjang' => 0, 'ai_mode_izin' => 'selalu']);
@@ -139,5 +139,42 @@ class IzinAsistenTest extends TestCase {
         $this->aturIzin(['ai_alamat_ongkir' => false]);
         $this->actingAs($this->pembeli())->post('/toko/asisten', ['pesan' => 'ongkir Sepatu Runner X berapa']);
         $this->actingAs($this->pembeli())->get('/toko/asisten')->assertSee('belum tahu kota tujuanmu');
+    }
+
+    public function test_satu_halaman_satu_simpan_bila_dan_18_izin_pembeli(): void
+    {
+        $payload = [
+            'preset' => 'custom', 'aktif' => 1,
+            'kemampuan' => ['mic' => 0, 'bacakan' => 1, 'notifikasi' => 0],
+            'mode_jam' => 'batas', 'jam_mulai' => '08:00', 'jam_selesai' => '20:00',
+            'batas_nominal_persetujuan' => 250000, 'paham_dampak' => 1,
+            'ai_mode_izin' => 'selalu', 'ai_keranjang' => 0, 'ai_cari_produk' => 1,
+        ];
+        foreach (array_keys(\App\Support\IzinAsisten::KEMAMPUAN) as $kunci) {
+            $payload[$kunci] ??= 1;
+        }
+        $this->actingAs($this->pembeli())->post('/toko/pengaturan/izin-ai/simpan', $payload)
+            ->assertRedirect()->assertSessionHas('sukses');
+        $pref = $this->pembeli()->fresh()->preferences;
+        $this->assertFalse($pref['nara_mic']);
+        $this->assertFalse($pref['nara_notifikasi']);
+        $this->assertSame('08:00', $pref['nara_jam_mulai']);
+        $this->assertSame(250000, $pref['nara_batas_nominal']);
+        $this->assertFalse($pref['ai_keranjang']);
+        $this->assertTrue($pref['ai_cari_produk']);
+        $this->assertSame('selalu', $pref['ai_mode_izin']);
+    }
+
+    public function test_penjual_melihat_asisten_nara_tanpa_izin_pembeli(): void
+    {
+        $penjual = User::where('email', 'pemilik@berkahsneakers.id')->firstOrFail();
+        $this->actingAs($penjual)->get('/toko/pengaturan')->assertOk()
+            ->assertSee('Asisten Nara')->assertSee('Semua izin Asisten Nara');
+        $this->actingAs($penjual)->get('/toko/pengaturan/izin-ai')->assertOk()
+            ->assertSee('Izin Asisten AI')->assertSee('Asisten Nara')
+            ->assertSee('Preset cepat')->assertSee('Akses halaman dan aktivitas Nara')
+            ->assertSee('Simpan Asisten Nara')
+            ->assertDontSee('Cara Bila meminta izin')
+            ->assertDontSee('Memasukkan ke keranjang');
     }
 }

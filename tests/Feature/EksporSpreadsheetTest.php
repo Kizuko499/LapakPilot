@@ -54,10 +54,10 @@ class EksporSpreadsheetTest extends TestCase
             $this->assertStringStartsWith("\xEF\xBB\xBF", $isi, "CSV $halaman wajib BOM UTF-8");
             $this->assertStringNotContainsString('sep=', $isi, "CSV $halaman tidak boleh ada baris sep=");
             $baris = array_values(array_filter(preg_split('/\r\n/', trim($isi))));
-            $kepala = str_getcsv($baris[0], ',');
+            $kepala = str_getcsv(ltrim($baris[0], "\xEF\xBB\xBF"), ';');
             $this->assertGreaterThan(3, count($kepala), "Kepala CSV $halaman harus terpisah kolom");
             foreach ($baris as $b) {
-                $this->assertCount(count($kepala), str_getcsv($b, ','),
+                $this->assertCount(count($kepala), str_getcsv($b, ';'),
                     "Semua baris CSV $halaman harus sama jumlah kolomnya: $b");
             }
         }
@@ -88,6 +88,38 @@ class EksporSpreadsheetTest extends TestCase
         $this->assertStringNotContainsString('<f>', $sheet, 'Tidak boleh ada rumus di ekspor');
     }
 
+    public function test_xlsx_urutan_elemen_sesuai_skema_ooxml_agar_excel_tidak_menyatakan_corrupt(): void
+    {
+        // Regresi 28 Des 2026: definedNames sebelum sheets dan
+        // pageSetup/pageMargins/printOptions tertukar membuat Excel
+        // menyatakan rekap penjualan corrupt, walau LibreOffice membuka.
+        $isi = EksporSpreadsheet::buatXlsx("Rekap Toko's Penjualan",
+            [['label' => 'Tanggal', 'jenis' => 'tanggal'], ['label' => 'Produk', 'jenis' => 'teks'],
+             ['label' => 'Harga Final (Rp)', 'jenis' => 'rp']],
+            [['2026-12-28', 'Sepatu Runner X', 250000]],
+            [null, 'Total', 250000]);
+        $workbook = $this->bagianXlsx($isi, 'xl/workbook.xml');
+        $sheet = $this->bagianXlsx($isi, 'xl/worksheets/sheet1.xml');
+        $this->assertLessThan(strpos($workbook, '<definedNames>'), strpos($workbook, '<sheets>'),
+            'sheets wajib sebelum definedNames (CT_Workbook)');
+        $this->assertStringContainsString("'Rekap Toko''s Penjualan'!\$1:\$1", $workbook,
+            'Apostrof judul sheet wajib digandakan di definedName');
+        $this->assertLessThan(strpos($sheet, '<pageMargins'), strpos($sheet, '<printOptions'),
+            'printOptions wajib sebelum pageMargins (CT_Worksheet)');
+        $this->assertLessThan(strpos($sheet, '<pageSetup'), strpos($sheet, '<pageMargins'),
+            'pageMargins wajib sebelum pageSetup (CT_Worksheet)');
+        foreach (['xl/workbook.xml', 'xl/worksheets/sheet1.xml', 'xl/styles.xml',
+                  '[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels'] as $bagian) {
+            $xml = $this->bagianXlsx($isi, $bagian);
+            $this->assertNotFalse(simplexml_load_string($xml), "$bagian wajib XML sah");
+        }
+        // Kolom kosong dan judul hanya apostrof tidak menghasilkan ref rusak.
+        $kosong = EksporSpreadsheet::buatXlsx("'''", [], []);
+        $this->assertStringContainsString('name="Ekspor"', $this->bagianXlsx($kosong, 'xl/workbook.xml'));
+        $this->assertStringContainsString('<dimension ref="A1:A1"/>',
+            $this->bagianXlsx($kosong, 'xl/worksheets/sheet1.xml'));
+    }
+
     public function test_xlsx_kupon_persen_dan_rupiah_numerik(): void
     {
         Kupon::create(['store_id' => $this->pemilik->store_id, 'kode' => 'PERSEN25', 'jenis' => 'persen',
@@ -100,7 +132,7 @@ class EksporSpreadsheetTest extends TestCase
         $this->assertMatchesRegularExpression('/<c r="E2" s="8"><v>50000<\/v><\/c>/', $sheet);
         $csv = $this->get('/kupon/ekspor.csv')->getContent();
         $this->assertStringContainsString('Diskon (%)', $csv);
-        $this->assertMatchesRegularExpression('/PERSEN25,[^,]*,25,/', $csv);
+        $this->assertMatchesRegularExpression('/PERSEN25;[^;]*;25;/', $csv);
     }
 
     public function test_teks_rumus_disanitasi_di_xlsx_dan_csv(): void
@@ -146,10 +178,27 @@ class EksporSpreadsheetTest extends TestCase
     public function test_csv_katalog_tetap_bisa_diimpor_dan_template_bom(): void
     {
         $template = $this->actingAs($this->pemilik)->get('/katalog/template-impor.csv')->assertOk()->getContent();
-        $this->assertStringStartsWith("\xEF\xBB\xBF" . 'nama,kategori,deskripsi,harga_jual', $template);
+        $this->assertStringStartsWith("\xEF\xBB\xBF" . 'nama;kategori;deskripsi;harga_jual', $template);
         $ekspor = $this->get('/katalog/ekspor.csv')->getContent();
-        $kepala = str_getcsv(trim(explode("\r\n", $ekspor)[0], "\xEF\xBB\xBF"), ',');
+        $kepala = str_getcsv(trim(explode("\r\n", $ekspor)[0], "\xEF\xBB\xBF"), ';');
         $this->assertSame(['nama', 'kategori', 'deskripsi', 'harga_jual', 'harga_lantai',
             'harga_modal', 'stok', 'bisa_nego', 'aktif', 'berat_gram'], $kepala);
+    }
+
+    public function test_csv_locale_indonesia_titik_koma_desimal_tanggal_dan_teks_aman(): void
+    {
+        $csv = EksporSpreadsheet::buatCsv(
+            [['label' => 'Tanggal', 'jenis' => 'tanggal'], ['label' => 'Jam', 'jenis' => 'jam'],
+             ['label' => 'Produk', 'jenis' => 'teks'], ['label' => 'Harga Final (Rp)', 'jenis' => 'rp'],
+             ['label' => 'Konversi (%)', 'jenis' => 'persen'], ['label' => 'Rata-rata', 'jenis' => 'desimal']],
+            [['2026-12-26', '01:37', 'Sepatu; Runner, X', 200000, 12.5, 4.75],
+             ['2026-12-22', '19:02', '=SUM(A1:A9)', 500000, 0, 0]]);
+        $this->assertStringStartsWith("\xEF\xBB\xBF" . 'Tanggal;Jam;Produk;Harga Final (Rp);Konversi (%);Rata-rata', $csv);
+        $this->assertStringContainsString('26/12/2026;01:37;"Sepatu; Runner, X";200000;12,5;4,75', $csv);
+        $this->assertStringContainsString("'=SUM(A1:A9)", $csv);
+        $baris = array_values(array_filter(preg_split('/\r\n/', trim($csv))));
+        foreach ($baris as $b) $this->assertCount(6, str_getcsv(ltrim($b, "\xEF\xBB\xBF"), ';'));
+        $mentah = EksporSpreadsheet::buatCsvBaris([['Tanggal', 'Jam'], ['26/12/2026', '01:37']]);
+        $this->assertStringStartsWith("\xEF\xBB\xBF" . "Tanggal;Jam\r\n26/12/2026;01:37", $mentah);
     }
 }

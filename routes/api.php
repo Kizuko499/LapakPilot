@@ -27,3 +27,12 @@ Route::middleware('throttle:180,1')->prefix('internal/whatsapp-taut')->group(fun
     Route::post('/pesan/{pesan}/hasil', [\App\Http\Controllers\WhatsappTautWorkerController::class, 'hasil'])->whereNumber('pesan');
     Route::post('/sesi/{sesi}/masuk', [\App\Http\Controllers\WhatsappTautWorkerController::class, 'masuk'])->whereNumber('sesi');
 });
+
+// API admin platform, token Bearer per admin, hanya baca dan simulasi.
+Route::middleware('throttle:60,1')->prefix('admin/v1')->group(function () {
+    Route::get('/ringkasan', [\App\Http\Controllers\ApiAdminController::class, 'ringkasan']);
+    Route::get('/laporan', [\App\Http\Controllers\ApiAdminController::class, 'laporan']);
+    Route::get('/sengketa', [\App\Http\Controllers\ApiAdminController::class, 'sengketa']);
+    Route::get('/pantau', [\App\Http\Controllers\ApiAdminController::class, 'pantau']);
+    Route::post('/simulasi', [\App\Http\Controllers\ApiAdminController::class, 'simulasi']);
+});

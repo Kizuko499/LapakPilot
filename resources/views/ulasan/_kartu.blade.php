@@ -2,7 +2,7 @@
 <div class="rounded-2xl border border-slate-200 bg-white p-4">
     <div class="flex flex-wrap items-center gap-2">
         <input type="checkbox" name="ids[]" value="{{ $u->id }}" form="bulk-form" class="h-4 w-4 shrink-0 accent-[#1d4ed8]" aria-label="Centang ulasan {{ $u->buyer_name }} untuk bulk">
-        <img src="{{ \App\Support\AvatarPreset::bawaanAnonim($u->buyer_name)['gambar'] }}" alt="Avatar anonim {{ $u->buyer_name }}" class="h-8 w-8 shrink-0 rounded-full object-cover" data-avatar-anonim>
+        <img src="{{ \App\Support\AvatarPreset::bawaanAnonim($u->buyer_name)['gambar'] }}" alt="Avatar anonim {{ $u->buyer_name }}" class="h-8 w-8 shrink-0 lp-avatar-gambar lp-avatar-gambar-utuh rounded-full object-cover" data-avatar-anonim>
         <span class="text-sm font-semibold text-lp-ink">{{ $u->buyer_name }}</span>
         <span class="text-xs text-slate-400">{{ $u->product?->name }} · {{ $u->created_at->translatedFormat('l, d F Y · H:i') }} WIB</span>
         <span class="tnum ml-auto text-sm text-amber-500">{{ str_repeat('★', $u->rating) }}<span class="text-slate-300">{{ str_repeat('★', 5 - $u->rating) }}</span></span>
@@ -104,8 +104,8 @@
         @endif
     </div>
 
-    <details class="mt-3 rounded-xl bg-lp-bg px-3.5 py-2.5">
-        <summary class="cursor-pointer text-xs font-bold text-lp-deep">Moderasi internal, laporan, dan jejak</summary>
+    <details class="lp-moderasi mt-3">
+        <summary class="lp-moderasi-kepala"><span>Moderasi internal, laporan, dan jejak</span><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></summary>
         <p class="mt-1 text-xs text-slate-500">Sembunyi tidak menghapus data permanen. Alasan internal di sini tidak pernah ditampilkan ke pembeli.</p>
         @if ($u->alasan_sembunyi)
         <p class="mt-1 text-xs text-slate-600">Alasan sembunyi internal: {{ $u->alasan_sembunyi }}</p>
@@ -115,23 +115,23 @@
         @endif
         <div class="mt-2 grid gap-2 sm:grid-cols-2">
             @if (! $u->disembunyikan_pada)
-            <form method="POST" action="/ulasan/{{ $u->id }}/sembunyi" class="flex gap-2">
+            <form method="POST" action="/ulasan/{{ $u->id }}/sembunyi" class="lp-moderasi-form">
                 @csrf
-                <input name="alasan" required maxlength="200" placeholder="Alasan sembunyi internal" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs">
-                <button class="btn-press shrink-0 rounded-xl bg-lp-deep px-3 py-2 text-xs font-semibold text-white">Sembunyikan</button>
+                <input name="alasan" required maxlength="200" placeholder="Alasan sembunyi internal" aria-label="Alasan sembunyi internal" class="lp-moderasi-input">
+                <button class="btn-press lp-danger-lembut">Sembunyikan</button>
             </form>
             @endif
-            <form method="POST" action="/ulasan/{{ $u->id }}/lapor" class="flex gap-2">
+            <form method="POST" action="/ulasan/{{ $u->id }}/lapor" class="lp-moderasi-form">
                 @csrf
-                <input name="alasan" required maxlength="200" placeholder="Alasan laporan tidak pantas" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs">
-                <button class="btn-press shrink-0 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Laporkan</button>
+                <input name="alasan" required maxlength="200" placeholder="Alasan laporan tidak pantas" aria-label="Alasan laporan" class="lp-moderasi-input">
+                <button class="btn-press lp-danger-tint">Laporkan</button>
             </form>
         </div>
         @if ($u->dilaporkan_pada && ! $u->ditinjau_pada)
         <form method="POST" action="/ulasan/{{ $u->id }}/tinjau" class="mt-2 flex flex-wrap gap-2">
             @csrf
-            <button name="hasil" value="sembunyi" class="btn-press rounded-xl bg-lp-deep px-3 py-2 text-xs font-semibold text-white">Tinjau: sembunyikan</button>
-            <button name="hasil" value="tetap" class="btn-press rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Tinjau: tetap tampil</button>
+            <button name="hasil" value="sembunyi" class="btn-press lp-danger-lembut">Tinjau: sembunyikan</button>
+            <button name="hasil" value="tetap" class="btn-press lp-danger-tint">Tinjau: tetap tampil</button>
         </form>
         @endif
         @if ($u->audits->count() > 0)

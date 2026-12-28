@@ -186,12 +186,32 @@
     </div>
 @endif
 
-<div class="sticky bottom-16 z-10 mt-6 flex gap-3 md:bottom-4">
+<div class="sticky bottom-[calc(92px+env(safe-area-inset-bottom))] z-10 mt-6 flex gap-3 md:bottom-4">
     @if ($o->product && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
         <form method="POST" action="/toko/chat" class="flex-1">@csrf
             <input type="hidden" name="buyer_name" value="{{ auth()->user()->name }}">
             <input type="hidden" name="product_id" value="{{ $o->product->id }}">
-            <button class="btn-press w-full rounded-2xl border border-lp-primary bg-white py-3.5 font-semibold text-lp-deep">Chat Nara</button>
+            @once
+            <style>
+            .lp-chat-bila{position:relative;width:100%;border:0;cursor:pointer;text-align:left;display:flex;align-items:center;gap:14px;overflow:hidden;border-radius:24px;padding:12px 16px 12px 12px;color:#fff;background:linear-gradient(100deg,#172554 0%,#1e40af 38%,#1d4ed8 68%,#38bdf8 115%);box-shadow:0 18px 36px rgb(29 78 216/.42),inset 0 1px 0 rgb(255 255 255/.45)}
+            .lp-chat-bila::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgb(255 255 255/.28) 47%,transparent 62%);pointer-events:none}
+            .lp-chat-bila .bila-avatar{border:3px solid rgb(255 255 255/.9);box-shadow:0 8px 18px rgb(2 6 23/.35)}
+            .lp-chat-bila-teks{flex:1;min-width:0}
+            .lp-chat-bila-judul{display:block;font-size:18px;font-weight:900;letter-spacing:-.01em;line-height:1.15}
+            .lp-chat-bila-ket{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12.5px;font-weight:700;opacity:.92}
+            .lp-chat-bila-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgb(74 222 128/.35);flex:none}
+            .lp-chat-bila-aksi{width:46px;height:46px;border-radius:50%;background:rgb(255 255 255/.20);border:1px solid rgb(255 255 255/.55);display:grid;place-items:center;color:#fff;flex:none;backdrop-filter:blur(4px)}
+            @media(max-width:520px){.lp-chat-bila-judul{font-size:17px}.lp-chat-bila .bila-avatar{width:52px!important;height:52px!important}}
+            </style>
+            @endonce
+            <button class="btn-press lp-chat-bila" aria-label="Chat Bila, Teman Belanja">
+                @include('partials.bila-avatar', ['ukuran' => 58])
+                <span class="lp-chat-bila-teks">
+                    <span class="lp-chat-bila-judul">Chat Bila</span>
+                    <span class="lp-chat-bila-ket"><span class="lp-chat-bila-dot"></span>Teman Belanja, tanya pesanan ini</span>
+                </span>
+                <span class="lp-chat-bila-aksi" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg></span>
+            </button>
         </form>
     @endif
     @if ($o->status === 'created' && ! $o->deal_checkout_at && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))

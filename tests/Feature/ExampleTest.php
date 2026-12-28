@@ -9,7 +9,7 @@ class ExampleTest extends TestCase {
         $this->seed(DatabaseSeeder::class);
         $this->sebagaiPenjualDemo();
         $this->get('/')->assertOk();
-        $this->get('/pagar')->assertOk()->assertSee('Sepatu Runner X');
+        $this->followingRedirects()->get('/pagar')->assertOk()->assertSee('Sepatu Runner X');
         $this->get('/kotak-masuk')->assertOk();
     }
 }

@@ -86,11 +86,11 @@ html.gelap .lp-preset-tanggal.aktif{border-color:#38bdf8;background:#1d4ed8;colo
             </div>
             @endforeach
         </div>
-        <form method="POST" action="/ulasan/target" class="mt-4 flex flex-wrap items-center gap-2">
+        <form method="POST" action="/ulasan/target" class="mt-4 flex flex-nowrap items-stretch gap-2">
             @csrf
-            <label class="text-xs font-semibold text-slate-600" for="target-jam">Target respons (jam)</label>
-            <input id="target-jam" name="target_jam" type="number" min="1" max="720" value="{{ $targetJam }}" class="tnum w-20 rounded-xl border border-slate-300 px-2.5 py-2 text-sm">
-            <button class="btn-press rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:border-lp-primary hover:text-lp-deep">Simpan target</button>
+            <label class="flex shrink-0 items-center text-[13px] font-semibold leading-none text-slate-600" for="target-jam">Target respons (jam)</label>
+            <input id="target-jam" name="target_jam" type="number" min="1" max="720" value="{{ $targetJam }}" class="tnum h-10 w-[4.5rem] shrink-0 rounded-xl border border-slate-300 px-2 text-center text-sm font-semibold leading-none text-lp-ink">
+            <button class="btn-press flex h-10 shrink-0 items-center whitespace-nowrap rounded-xl border border-slate-300 px-3 text-sm font-semibold leading-none text-slate-600 hover:border-lp-primary hover:text-lp-deep">Simpan target</button>
         </form>
         <span class="mt-3 flex flex-wrap gap-2">
             <a href="/ulasan/ekspor.xlsx" class="inline-block rounded-xl bg-lp-primary px-4 py-2 text-sm font-semibold text-white hover:bg-lp-deep">Ekspor Excel (XLSX)</a>

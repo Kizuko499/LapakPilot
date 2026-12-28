@@ -55,30 +55,31 @@ class AvatarTokoTest extends TestCase
             ->assertSee('Profil toko Zebra Uji Avatar, mengikuti avatar penjual');
     }
 
-    public function test_avatar_penjual_kosong_mengikuti_avatar_anonim_profil_penjual(): void
+    public function test_avatar_penjual_kosong_memakai_pp_penjual_toko(): void
     {
         [$toko, $pemilik] = $this->buatToko(null);
-        $anonim = \App\Support\AvatarPreset::bawaanAnonim($pemilik->name);
+        $pp = \App\Support\AvatarPreset::penjual()[\App\Support\AvatarPreset::idPenjualResmi($toko->avatar)];
 
         foreach (['/', '/semua-toko', '/toko/' . $toko->slug] as $url) {
             $this->get($url)->assertOk()
-                ->assertSee('data-avatar-toko="anonim"', false)
-                ->assertSee($anonim['gambar'], false)
+                ->assertSee('data-avatar-toko="penjual"', false)
+                ->assertSee($pp['gambar'], false)
+                ->assertSee('lp-avatar-gambar-utuh', false)
                 ->assertDontSee('data-avatar-toko="inisial"', false);
         }
 
         $this->actingAs($pemilik)->get('/konsol')->assertOk()
-            ->assertSee('data-avatar-toko="anonim"', false)
-            ->assertSee($anonim['gambar'], false)
+            ->assertSee('data-avatar-toko="penjual"', false)
+            ->assertSee($pp['gambar'], false)
             ->assertDontSee('data-avatar-toko="inisial"', false);
     }
 
-    public function test_preset_penjual_tidak_valid_mengikuti_avatar_anonim_profil_penjual(): void
+    public function test_preset_penjual_tidak_valid_memakai_pp_penjual_toko(): void
     {
         [$toko] = $this->buatToko('preset:tidak-ada');
 
         $this->get('/toko/' . $toko->slug)->assertOk()
-            ->assertSee('data-avatar-toko="anonim"', false)
+            ->assertSee('data-avatar-toko="penjual"', false)
             ->assertDontSee('data-avatar-toko="inisial"', false);
     }
 
@@ -93,7 +94,7 @@ class AvatarTokoTest extends TestCase
             ->assertSee("this.dataset.avatarToko='anonim'", false);
     }
 
-    public function test_toko_tanpa_pemilik_jatuh_ke_inisial_toko(): void
+    public function test_toko_tanpa_pemilik_memakai_pp_penjual_random(): void
     {
         $toko = Store::create([
             'name' => 'Zebra Tanpa Pemilik', 'slug' => 'zebra-tanpa-pemilik', 'city' => 'Semarang',
@@ -105,7 +106,18 @@ class AvatarTokoTest extends TestCase
         ]);
 
         $this->get('/toko/' . $toko->slug)->assertOk()
-            ->assertSee('data-avatar-toko="inisial"', false)
-            ->assertSee('>Z</span>', false);
+            ->assertSee('data-avatar-toko="penjual"', false)
+            ->assertDontSee('data-avatar-toko="inisial"', false);
+    }
+
+    public function test_avatar_preset_mengisi_bingkai_tanpa_padding_persen(): void
+    {
+        $css = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertStringContainsString(
+            '.lp-avatar-gambar-utuh{object-fit:cover!important;padding:0!important}',
+            $css
+        );
+        $this->assertStringNotContainsString('lp-avatar-gambar-utuh{object-fit:contain!important;padding:7%}', $css);
     }
 }

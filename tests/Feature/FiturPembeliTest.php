@@ -20,7 +20,7 @@ class FiturPembeliTest extends TestCase {
 
     public function test_wishlist_kabari_dan_terakhir_dilihat(): void {
         $p = $this->runner();
-        $this->actingAs($this->pembeli())->get('/toko/produk/' . $p->id)->assertOk()->assertSee('Kabari saya saat harga turun');
+        $this->actingAs($this->pembeli())->get('/toko/produk/' . $p->id)->assertOk()->assertSee('Pantau Harga');
         $this->actingAs($this->pembeli())->post('/toko/produk/' . $p->id . '/wishlist')->assertRedirect();
         $this->actingAs($this->pembeli())->post('/toko/produk/' . $p->id . '/kabari')->assertRedirect();
         $this->assertSame(1, Wishlist::count());

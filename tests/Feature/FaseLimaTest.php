@@ -76,7 +76,7 @@ class FaseLimaTest extends TestCase
 
     public function test_halaman_margin_dan_laba_kotor_di_rekap_tampil(): void
     {
-        $this->get('/margin')->assertOk()->assertSee('Audit Margin')->assertSee('Di bawah ambang');
+        $this->followingRedirects()->get('/margin')->assertOk()->assertSee('Audit Margin')->assertSee('Di bawah ambang');
         $this->get('/rekap-optimasi?tab=ringkasan')->assertOk()->assertSee('Estimasi laba kotor 30 hari');
     }
 

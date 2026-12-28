@@ -12,7 +12,7 @@ class IkonDokumenTest extends TestCase
         foreach (['pdf', 'xlsx', 'docx', 'csv', 'md', 'zip'] as $format) {
             $uri = IkonDokumenGambar::uri($format);
             $this->assertNotNull($uri, $format);
-            $this->assertStringStartsWith('data:image/webp;base64,', $uri);
+            $this->assertStringStartsWith('/images/ikon-dokumen/', $uri);
             $this->assertFileExists(public_path("images/ikon-dokumen/{$format}.webp"));
         }
     }
@@ -38,7 +38,7 @@ class IkonDokumenTest extends TestCase
         ]])->render();
 
         $this->assertStringContainsString('kartu-berkas-ikon-gambar', $html);
-        $this->assertStringContainsString('data:image/webp;base64,', $html);
+        $this->assertStringContainsString('/images/ikon-dokumen/', $html);
         $this->assertStringContainsString('Unduh PDF', $html);
         $this->assertStringNotContainsString('class="kartu-berkas-ikon"', $html);
     }

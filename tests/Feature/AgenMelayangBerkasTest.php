@@ -33,8 +33,9 @@ class AgenMelayangBerkasTest extends TestCase {
         }
         $css = file_get_contents(resource_path('css/app.css'));
         $this->assertStringContainsString('width: 56px; height: 56px', $css);
-        $this->assertStringContainsString('data:image/gif;base64,', $css);
-        $this->assertStringContainsString('data:image/png;base64,', $css);
+        // Maskot berkas eksternal ter-cache, bukan data URI di CSS tiap halaman.
+        $this->assertStringContainsString('url("/images/maskot-agen.gif', $css);
+        $this->assertStringContainsString('url("/images/maskot-agen.png', $css);
         $this->assertStringContainsString('prefers-reduced-motion: reduce', $css);
         $this->assertStringContainsString('Nara sedang mikir', file_get_contents(resource_path('views/partials/pill-berpikir.blade.php')));
         $this->assertLessThan(90000, filesize(public_path('images/maskot-agen.gif')));

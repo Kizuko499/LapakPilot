@@ -169,10 +169,10 @@ class BugReportGeminiTest extends TestCase
     {
         $this->sebagaiPembeliDemo();
         $sepatu = $this->runner();
-        session(['cart' => [$sepatu->id => 1]]);
+        session(['cart' => [$sepatu->id => 1], 'checkout_token' => 'token-uji-checkout']);
         $sepatu->update(['price' => 300000]);
         $kupon = \App\Models\Kupon::where('store_id', $sepatu->store_id)->where('aktif', true)->first();
-        $data = ['buyer_name' => 'Rani', 'alamat' => 'Jl. X Semarang', 'tujuan' => 'semarang', 'metode' => 'cod'];
+        $data = ['buyer_name' => 'Rani', 'alamat' => 'Jl. X Semarang', 'tujuan' => 'semarang', 'metode' => 'cod', 'checkout_token' => 'token-uji-checkout'];
         if ($kupon) $data['kupon'] = $kupon->kode;
         $this->post('/toko/checkout', $data);
         $order = Order::where('product_id', $sepatu->id)->latest('id')->firstOrFail();

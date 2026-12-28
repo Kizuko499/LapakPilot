@@ -140,7 +140,6 @@ class AsistenTest extends TestCase {
         foreach ($pesan as $teks) $halaman->assertSee($teks);
         $halaman->assertSee('data-komposer-chat', false)
             ->assertSee('bar-aksi-bawah', false)
-            ->assertSee('autofocus', false)
             ->assertSee('name="chat_id" value="' . $chatId . '"', false)
             ->assertSee('Lanjut chat ini');
         $this->assertCount(1, session('asisten_pembeli_chats', []));
@@ -149,7 +148,7 @@ class AsistenTest extends TestCase {
         // Refresh tidak mengosongkan riwayat dan input tetap siap dipakai.
         $this->get('/toko/asisten')->assertOk()->assertSee('siapa ini')->assertSee('status pesananku')
             ->assertDontSee('type="submit" disabled', false)
-            ->assertDontSee('name="pesan" required maxlength="500" autofocus autocomplete="off" aria-label="Pesan untuk asisten" disabled', false);
+            ->assertDontSee('name="pesan" required maxlength="500" autocomplete="off" aria-label="Pesan untuk asisten" disabled', false);
     }
 
     public function test_asisten_pembeli_paham_kategori_dan_minta_murah(): void {

@@ -57,10 +57,10 @@ class AiPembeliBaruTest extends TestCase {
         $this->assertSame(4, PeringatanProduk::where('user_id', $this->pembeli->id)->where('aktif', true)->count());
         // Stok yang masih ada tidak memicu kabar stok kembali palsu.
         $this->get('/toko/notifikasi')->assertOk()->assertDontSee('Stok kembali: Sepatu Runner X');
-        $runner->update(['price' => 230000]);
+        $runner->update(['price' => 220000]);
         $court->update(['stock' => 5]);
         $this->get('/toko/notifikasi')->assertOk()
-            ->assertSee('Harga turun: Sepatu Runner X')
+            ->assertSee('Harga turun melewati targetmu: Sepatu Runner X')
             ->assertSee('Stok kembali: Sepatu Court Putih');
     }
 

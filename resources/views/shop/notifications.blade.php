@@ -16,36 +16,48 @@
         ->filter(fn ($k) => ! ($pref[$k] ?? true))->count();
 @endphp
 <div class="mx-auto max-w-3xl">
-<div class="flex items-center gap-3">
-    <p class="font-display text-xl font-semibold text-lp-ink">Notifikasi</p>
-    @if (($belumDibaca ?? 0) > 0)<span class="tnum rounded-full bg-lp-primary px-2.5 py-0.5 text-[11px] font-bold text-white">{{ $belumDibaca }} baru</span>@endif
-    <span class="ml-auto flex gap-2">
-        <form method="POST" action="/toko/notifikasi/tandai">@csrf<input type="hidden" name="aksi" value="semua">
-            <button class="btn-press rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold text-lp-deep">Tandai semua dibaca</button></form>
-        <form method="POST" action="/toko/notifikasi/tandai">@csrf<input type="hidden" name="aksi" value="bersihkan">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+    <p class="font-display shrink-0 text-xl font-semibold whitespace-nowrap text-lp-ink">Notifikasi</p>
+    @if (($belumDibaca ?? 0) > 0)<span class="tnum shrink-0 rounded-full bg-lp-primary px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white">{{ $belumDibaca }} baru</span>@endif
+    <span class="flex w-full gap-2 sm:ml-auto sm:w-auto">
+        <form method="POST" action="/toko/notifikasi/tandai" class="min-w-0 flex-1 sm:flex-none">@csrf<input type="hidden" name="aksi" value="semua">
+            <button class="btn-press w-full rounded-full border border-lp-primary px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-lp-deep sm:w-auto">Tandai semua dibaca</button></form>
+        <form method="POST" action="/toko/notifikasi/tandai" class="min-w-0 flex-1 sm:flex-none">@csrf<input type="hidden" name="aksi" value="bersihkan">
             @foreach (($item ?? collect())->where('belum', false) as $x)<input type="hidden" name="kunci[]" value="{{ $x['kunci'] }}">@endforeach
-            <button class="btn-press rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-600">Bersihkan dibaca</button></form>
+            <button class="btn-press w-full rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-slate-600 sm:w-auto">Bersihkan dibaca</button></form>
     </span>
 </div>
 @if (!$nama)
     <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-sm shadow-slate-100">
-        <p class="font-display font-semibold text-lp-ink">Masuk dulu untuk melihat notifikasi</p>
+        @include('partials.bila-avatar', ['jenis' => 'full', 'lebar' => 128])
+        <p class="font-display mt-2 font-semibold text-lp-ink">Masuk dulu untuk melihat notifikasi</p>
         <p class="mx-auto mt-1 max-w-xs text-sm text-slate-500">Notifikasi mengikuti akunmu. Isi nama di halaman Akun atau mulai chat dengan agen.</p>
         <a href="/toko/akun" class="btn-press mt-4 inline-block rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Ke Akun</a>
     </div>
 @else
     <p class="mt-1 text-sm text-slate-500">Untuk {{ $nama }}, sesuai saklar di <a href="/toko/pengaturan/notifikasi" class="font-semibold text-lp-deep">Pengaturan Notifikasi</a>.</p>
-    <div class="sticky top-[104px] z-10 -mx-1 mt-3 flex gap-2 overflow-x-auto bg-lp-bg/95 px-1 py-2 backdrop-blur-md [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:top-[68px]">
+    @if (! empty($pantauAktif) && $pantauAktif->isNotEmpty())
+        <section class="mt-4" aria-label="Pantauan harga aktif">
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="font-display text-sm font-bold text-lp-ink">Pantauan Harga aktif</h2>
+                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-lp-positif">{{ $pantauAktif->count() }} aktif</span>
+            </div>
+            @foreach ($pantauAktif as $pantau)
+                @include('partials.pantau-harga', ['product' => $pantau->product, 'pantauHarga' => $pantau, 'konteks' => 'notifikasi'])
+            @endforeach
+        </section>
+    @endif
+    <div class="sticky top-[117px] z-[9] -mx-1 mt-3 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain scroll-smooth bg-lp-bg/95 px-1 py-2 [scrollbar-width:none] backdrop-blur-md [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden md:top-[68px]" aria-label="Saring notifikasi">
         @foreach ($labelJenis as $kunci => $label)
-            <a href="/toko/notifikasi{{ $kunci !== 'semua' ? '?jenis=' . $kunci : '' }}" class="tnum shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold {{ ($saring ?? 'semua') === $kunci ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-200 bg-white text-slate-600' }}">{{ $label }} <span class="{{ ($saring ?? 'semua') === $kunci ? 'text-white/80' : 'text-slate-400' }}">{{ $kunci === 'semua' ? ($item ?? collect())->count() : ($hitungJenis[$kunci] ?? 0) }}</span></a>
+            <a href="/toko/notifikasi{{ $kunci !== 'semua' ? '?jenis=' . $kunci : '' }}" class="tnum shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap {{ ($saring ?? 'semua') === $kunci ? 'border-lp-primary bg-lp-primary text-white' : 'border-slate-200 bg-white text-slate-600' }}">{{ $label }} <span class="{{ ($saring ?? 'semua') === $kunci ? 'text-white/80' : 'text-slate-400' }}">{{ $kunci === 'semua' ? ($item ?? collect())->count() : ($hitungJenis[$kunci] ?? 0) }}</span></a>
         @endforeach
     </div>
-    @forelse ($grup as $judulGrup => $daftar)
+    @foreach ($grup as $judulGrup => $daftar)
         @if ($daftar->isNotEmpty())
         <p class="font-display mt-5 text-sm font-semibold text-lp-ink">{{ $judulGrup }}</p>
         <div class="mt-2.5 space-y-2.5">
         @foreach ($daftar as $x)
-            <div data-geser-hapus class="flex gap-3 rounded-3xl border p-4 shadow-sm shadow-slate-100 {{ $x['belum'] ? 'border-lp-sky/70 bg-lp-sky/10' : 'border-slate-200/80 bg-white' }}">
+            <div data-geser-hapus style="touch-action:pan-y" class="flex gap-3 rounded-3xl border p-4 shadow-sm shadow-slate-100 {{ $x['belum'] ? 'border-lp-sky/70 bg-lp-sky/10' : 'border-slate-200/80 bg-white' }}">
                 @if ($x['gambar'] && \App\Support\MediaProduk::tampil($x['gambar']))
                     <img src="{{ $x['gambar'] }}" alt="" class="h-12 w-12 shrink-0 rounded-2xl object-cover">
                 @else
@@ -69,10 +81,12 @@
         @endforeach
         </div>
         @endif
-    @empty
+    @endforeach
+    @if (collect($grup)->flatten(1)->isEmpty())
         <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-sm shadow-slate-100">
-            <svg class="mx-auto h-14 w-14 text-lp-sky" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 16v-4a6 6 0 1112 0v4l1 3H5zM10.3 21a1.9 1.9 0 003.4 0"/></svg>
-            <p class="font-display mt-3 font-semibold text-lp-ink">Belum ada notifikasi</p>
+            @include('partials.bila-avatar', ['jenis' => 'full', 'lebar' => 140])
+            <p class="font-display mt-2 font-semibold text-lp-ink">Belum ada notifikasi</p>
+            <p class="mt-1 text-xs font-bold text-lp-deep">Bila, Teman Belanja, akan mengabari di sini</p>
             <p class="mx-auto mt-1 max-w-sm text-sm text-slate-500">
                 @if ($saklarMati > 0) {{ $saklarMati }} jenis notifikasi sedang mati di Pengaturan, jadi kabar jenis itu tidak tampil di sini.
                 @else Pesanan, balasan agen, promo, peringatan harga, dan masuk baru akan muncul di sini. @endif
@@ -80,7 +94,7 @@
             <a href="/toko/pengaturan/notifikasi" class="btn-press mt-4 inline-block rounded-full border border-lp-primary px-5 py-2.5 text-sm font-semibold text-lp-deep">Atur saklar notifikasi</a>
             <a href="/" class="btn-press mt-4 ml-2 inline-block rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white">Mulai belanja</a>
         </div>
-    @endforelse
+    @endif
 @endif
 </div>
 <script>
@@ -102,7 +116,7 @@ document.querySelectorAll('[data-geser-hapus]').forEach(function(kartu){
         mulaiX=null;geser=0;
     }
     kartu.addEventListener('pointerup',lepas);
-    kartu.addEventListener('pointercancel',lepas);
+    kartu.addEventListener('pointercancel',function(){mulaiX=null;geser=0;kartu.style.transition='transform .2s ease';kartu.style.transform=''});
 });
 </script>
 @endsection

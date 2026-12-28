@@ -204,7 +204,7 @@ class KatalogPenjualTest extends TestCase
 
         $template = $this->actingAs($this->pemilik())->get('/katalog/template-impor.csv');
         $template->assertOk();
-        $this->assertStringContainsString('nama,kategori,deskripsi,harga_jual', $template->getContent());
+        $this->assertStringContainsString('nama;kategori;deskripsi;harga_jual', $template->getContent());
 
         $csv = "nama,kategori,deskripsi,harga_jual,harga_lantai,harga_modal,stok,bisa_nego,aktif\n"
             . "Sepatu Impor Uji,Olahraga,Deskripsi impor yang cukup panjang untuk katalog,180000,150000,110000,9,ya,ya\n"

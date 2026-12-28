@@ -5,7 +5,7 @@
         ['semua', 'Semua', 'kategori', 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
         ['nego', (auth()->user()?->akunPenjual() ?? false) ? 'Produk nego' : 'Bisa Nego', 'nego', 'M8 12h.01M12 12h.01M16 12h.01M21 11.5a8.38 8.38 0 01-8.5 8.5 8.5 8.5 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 018.5-8.5 8.38 8.38 0 013.8.9l.7.3a8.38 8.38 0 013 2.4 8.4 8.4 0 011 5.5z'],
         ['pas', 'Harga Pas', 'nego', 'M7 7h.01M7 3h5c.5 0 1 .2 1.4.6l7 7a2 2 0 010 2.8l-5 5a2 2 0 01-2.8 0l-7-7A2 2 0 013 10V5c0-1.1.9-2 2-2h2z'],
-        ['menipis', 'Stok Menipis', 'keamanan', 'M12 3L2 20h20L12 3zM12 10v4M12 17.5h.01'],
+        ['menipis', 'Stok Menipis', 'keamanan', 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3zM9.5 12l2 2 3.5-4'],
         ['laris', 'Terlaris', 'asisten', 'M13 2L4.5 13.5H11L9.5 22 19 10h-6.5L13 2z'],
     ];
 @endphp
@@ -23,7 +23,7 @@
     <button type="button" id="cari-kamera" class="btn-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lp-sky/20 text-lp-deep" aria-label="Cari dengan kamera" title="Cari dengan kamera">
         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
     </button>
-    <input id="cari-foto" type="file" accept="image/*" capture="environment" class="sr-only" aria-label="Pilih foto produk">
+    <input id="cari-foto" type="file" accept="image/*" class="sr-only" aria-label="Pilih foto produk">
     <button class="btn-press shrink-0 rounded-full bg-lp-primary px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Cari</button>
 </form>
 <p id="kabar-cari" class="mt-1.5 hidden px-2 text-[11px] font-medium text-lp-deep" role="status"></p>
@@ -298,7 +298,7 @@ berkasFoto.addEventListener('change',function(e){
 (function(){var i=document.getElementById('cari-beranda'),b=document.getElementById('saran-cari'),d=@json($saranCari ?? []);
 function tampil(){var q=i.value.trim().toLowerCase();if(q.length<2){b.classList.add('hidden');return}
 var h=d.filter(function(x){return x.label.toLowerCase().includes(q)}).slice(0,7);
-b.innerHTML=h.length?h.map(function(x){return '<a href="'+x.url+'" class="flex items-center gap-3 px-4 py-3 hover:bg-lp-sky/10"><span class="min-w-0 flex-1 truncate text-sm font-medium text-slate-700">'+x.label+'</span><span class="shrink-0 text-[11px] font-semibold text-lp-deep">'+x.jenis+'</span></a>'}).join(''):'<p class="px-4 py-3 text-sm text-slate-500">Tidak ada saran, tekan Cari untuk mencari.</p>';
+b.textContent='';if(!h.length){var p=document.createElement('p');p.className='px-4 py-3 text-sm text-slate-500';p.textContent='Tidak ada saran, tekan Cari untuk mencari.';b.appendChild(p)}else h.forEach(function(x){var a=document.createElement('a');a.href=/^\//.test(x.url)?x.url:'/';a.className='flex items-center gap-3 px-4 py-3 hover:bg-lp-sky/10';var s=document.createElement('span');s.className='min-w-0 flex-1 truncate text-sm font-medium text-slate-700';s.textContent=x.label;var j=document.createElement('span');j.className='shrink-0 text-[11px] font-semibold text-lp-deep';j.textContent=x.jenis;a.append(s,j);b.appendChild(a)});
 b.classList.remove('hidden')}
 i.addEventListener('input',tampil);i.addEventListener('focus',tampil);
 document.addEventListener('click',function(e){if(!b.contains(e.target)&&e.target!==i)b.classList.add('hidden')})})();
@@ -390,7 +390,7 @@ html.gelap .titik-banner.aktif{background:#7dd3fc}
         ['NARA', 'Tanya <span class="text-lp-sky">Nara</span> di konsol.', 'Rekap, pesanan, kupon, catatan, dan persetujuan lewat satu pintu Nara.', '/konsol', 'Buka konsol', 'Nara Agen Toko', 'Angka final selalu dari server dan pagar pemilik tetap berlaku.', 'asisten-belanja'],
         ['PESANAN', 'Pantau pesanan toko dari <span class="text-lp-sky">konsol</span>.', 'Pesanan pembeli dikelola di menu Pesanan penjual, bukan menu pembeli.', '/pesanan', 'Lihat pesanan toko', 'Pesanan toko', 'Status dan catatan pesanan tersimpan di konsol.', 'nego-lanjutan'],
     ] : [
-        ['KUPON TOKO', 'Hemat lagi pakai <span class="text-lp-sky">kupon toko</span>.', 'Lihat kupon aktif dari toko peserta, pakai langsung saat checkout, potongannya dihitung server.', '/toko/kupon', 'Lihat kupon', 'HEMAT10', 'Potongan kupon tampil di ringkasan checkout sebelum kamu bayar.', 'kupon'],
+        ['KUPON TOKO', 'Hemat lagi pakai <span class="text-lp-sky">kupon toko</span>.', 'Lihat kupon aktif dari toko peserta, pakai langsung saat checkout, potongannya dihitung server.', '/toko/kupon', 'Lihat kupon', 'PROMO', 'Potongan kupon tampil di ringkasan checkout sebelum kamu bayar.', 'kupon'],
         ['NEGO LANJUTAN', 'Deal belum jadi? <span class="text-lp-sky">Lanjut nego</span> lagi.', 'Ajukan nego lanjutan dari harga terakhir. Penjual menyetujui dulu, baru chat nego dibuka kembali.', '/toko/nego-lanjutan', 'Buka Nego Lanjutan', 'Menunggu persetujuan penjual', 'Setuju, chat nego dibuka. Tolak, kamu langsung berkabar.', 'nego-lanjutan'],
         ['IKUTI TOKO', 'Ikuti toko favoritmu, <span class="text-lp-sky">dapat kabar</span> produk baru.', 'Produk baru dari toko yang kamu ikuti muncul di Notifikasi, tanpa perlu cek satu satu.', '/semua-toko', 'Pilih toko favorit', 'Kabar produk baru', 'Muncul di Notifikasi mengikuti saklar promo kamu.', 'ikuti-toko'],
         ['ASISTEN BELANJA', 'Bingung pilih? Tanya <span class="text-lp-sky">Asisten Belanja</span>.', 'Sebut barang dan anggaranmu, asisten mencarikan dari katalog semua toko dan membantu membandingkan.', '/toko/asisten', 'Tanya asisten', 'Cari sepatu lari sekitar 200 ribu', 'Asisten menjawab dari data katalog dan akunmu sendiri.', 'asisten-belanja'],
@@ -485,6 +485,11 @@ mulai();
 html.gelap .bar-saringan.ringkas>a.saringan-aktif .label-saringan{color:#fff}
 html.gelap .bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rgba(255,255,255,.25);color:#fff}
 .bar-saringan.ringkas .ikon-saringan{display:none}
+.ikon-svg-ringkas{display:none}
+.bar-saringan.ringkas .ikon-svg-ringkas{display:block;width:18px;height:18px;flex:none;color:#1D4ED8}
+.bar-saringan.ringkas>a.saringan-aktif .ikon-svg-ringkas{color:#fff}
+html.gelap .bar-saringan.ringkas .ikon-svg-ringkas{color:#7DD3FC}
+html.gelap .bar-saringan.ringkas>a.saringan-aktif .ikon-svg-ringkas{color:#fff}
 .bar-saringan.ringkas .label-saringan{margin-top:0;font-size:12px}
 .bar-saringan.ringkas .hitung-saringan{margin-top:0}
 .pill-ringkas{display:none}
@@ -495,13 +500,15 @@ html.gelap .bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rg
 .bar-saringan{padding:1rem 2.5rem}
 .bar-saringan .ikon-saringan{height:2.75rem;width:2.75rem}
 .bar-saringan .label-saringan{font-size:13px}
-.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;justify-content:flex-start;gap:.5rem;border-left:0;border-right:0;border-radius:0;background:var(--lp-bar);padding:.55rem 2rem;overflow:visible}
+.bar-saringan.ringkas{top:68px;margin-left:-2rem;margin-right:-2rem;justify-content:flex-start;gap:.5rem;border-left:0;border-right:0;border-radius:0;background:var(--lp-bar);padding:.55rem 2rem;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab}
+.bar-saringan.ringkas::-webkit-scrollbar{display:none}
+.bar-saringan.ringkas a,.bar-saringan.ringkas summary,.bar-saringan.ringkas img{-webkit-user-drag:none;user-select:none}
+.bar-saringan.ringkas.menyeret{cursor:grabbing}
 .bar-saringan.ringkas>a{flex:0 0 auto;flex-direction:row;align-items:center;gap:.4rem;border:1px solid var(--lp-pill-garis);border-radius:999px;background:var(--lp-pill);padding:.45rem .85rem}
 .bar-saringan.ringkas>a.saringan-aktif{border-color:#1D4ED8;background:#1D4ED8}
 .bar-saringan.ringkas>a.saringan-aktif .label-saringan{color:#fff}
 .bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rgba(255,255,255,.25);color:#fff}
-.bar-saringan.ringkas .ikon-saringan{display:flex;height:1.35rem;width:1.35rem}
-.bar-saringan.ringkas .ikon-saringan img{height:100%;width:100%;box-shadow:none}
+.bar-saringan.ringkas .ikon-saringan{display:none}
 .bar-saringan.ringkas .label-saringan{margin-top:0;font-size:12.5px}
 .bar-saringan.ringkas .hitung-saringan{margin-top:0}
 .bar-saringan.ringkas .toolbar-kanan{display:flex}
@@ -517,6 +524,7 @@ html.gelap .bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rg
             <span class="ikon-saringan relative flex h-10 w-10 items-center justify-center">
                 @include('partials.ikon-menu', ['nama' => $ikon, 'class' => 'h-10 w-10 ' . ($kategori === $kunci ? 'ring-2 ring-lp-primary' : 'opacity-80')])
             </span>
+            <svg class="ikon-svg-ringkas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $path }}"/></svg>
             <span class="label-saringan mt-1.5 block max-w-full whitespace-nowrap text-[10px] leading-tight min-[400px]:text-[11px] {{ $kategori === $kunci ? 'font-bold text-lp-deep' : 'font-medium text-slate-600' }}">{{ $label }}</span>
             <span class="hitung-saringan tnum mt-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none {{ $kategori === $kunci ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-500' }}">{{ $hitungBar[$kunci] ?? 0 }}</span>
         </a>
@@ -526,7 +534,7 @@ html.gelap .bar-saringan.ringkas>a.saringan-aktif .hitung-saringan{background:rg
         @foreach ([['terlaris', 'Terlaris'], ['harga-rendah', 'Harga terendah'], ['rating', 'Rating']] as [$kunciUrut, $labelUrut])
             <a href="/?kategori={{ $kategori }}{{ $q !== '' ? '&q=' . urlencode($q) : '' }}{{ $kunciUrut !== 'terlaris' ? '&urut=' . $kunciUrut : '' }}#katalog" class="rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap {{ ($urut ?? 'terlaris') === $kunciUrut ? 'bg-lp-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-lp-sky/15 hover:text-lp-deep' }}">{{ $labelUrut }}</a>
         @endforeach
-        <span class="tnum ml-1 text-xs whitespace-nowrap text-slate-400">{{ $products->count() }} produk</span>
+        <span class="tnum ml-1 text-xs whitespace-nowrap text-slate-400">{{ method_exists($products, 'total') ? $products->total() : $products->count() }} produk</span>
     </span>
 </div>
 <div id="ruang-saringan" aria-hidden="true" style="height:0"></div>
@@ -540,7 +548,25 @@ function cek(){tunggu=false;var atas=penanda.getBoundingClientRect().top;
 if(!ringkas&&atas<64){tinggiBesar=bar.offsetHeight;ringkas=true;bar.classList.add('ringkas');sesuaikanRuang();animasiRuang();if(kategori&&innerWidth<768)kategori.style.display='none'}
 else if(ringkas&&atas>130){ringkas=false;bar.classList.remove('ringkas');sesuaikanRuang();animasiRuang();if(kategori)kategori.style.display=''}}
 addEventListener('scroll',function(){if(!tunggu){tunggu=true;requestAnimationFrame(cek)}},{passive:true});
-addEventListener('resize',function(){if(!ringkas)tinggiBesar=bar.offsetHeight;else sesuaikanRuang()});cek()})();
+addEventListener('resize',function(){if(!ringkas)tinggiBesar=bar.offsetHeight;else sesuaikanRuang()});cek();
+/* Seret mouse untuk geser bar ringkas, sentuh memakai gulir bawaan */
+bar.addEventListener('dragstart',function(e){e.preventDefault()});
+var seret=false,awalX=0,awalKiri=0,bergerak=false;
+bar.addEventListener('pointerdown',function(e){
+    if(e.pointerType!=='mouse'||e.button!==0||!ringkas)return;
+    seret=true;bergerak=false;awalX=e.clientX;awalKiri=bar.scrollLeft;
+});
+addEventListener('pointermove',function(e){
+    if(!seret)return;
+    var dx=e.clientX-awalX;
+    if(Math.abs(dx)>6){bergerak=true;bar.classList.add('menyeret')}
+    if(bergerak)bar.scrollLeft=awalKiri-dx;
+});
+addEventListener('pointerup',function(){
+    if(!seret)return;seret=false;bar.classList.remove('menyeret');
+});
+bar.addEventListener('click',function(e){if(bergerak){e.preventDefault();e.stopPropagation();bergerak=false}},true);
+})();
 </script>
 @include('shop._grid', ['tampilToko' => true, 'judulUmpan' => 'Buat kamu', 'judulKategori' => collect($kategoriIkon)->firstWhere(0, $kategori)[1] ?? ['elektronik' => 'Elektronik', 'fashion' => 'Fashion', 'olahraga' => 'Olahraga', 'rumah-tangga' => 'Rumah Tangga'][$kategori] ?? 'Produk'])
 

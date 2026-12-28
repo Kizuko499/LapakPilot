@@ -15,7 +15,7 @@ class IkonMenuTest extends TestCase {
         $this->assertCount(15, $semua);
         foreach (['buka-toko','keranjang','notifikasi','wishlist','cara-pakai','beranda','pesanan','asisten','akun','kategori','cari','nego','pengaturan','alamat','keamanan'] as $nama) {
             $this->assertArrayHasKey($nama, $semua);
-            $this->assertStringStartsWith('data:image/jpeg;base64,', $semua[$nama]);
+            $this->assertStringStartsWith('/images/ikon-menu/', $semua[$nama]);
         }
         $this->assertNull(IkonMenuGambar::ambil('tidak-ada'));
     }

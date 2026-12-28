@@ -13,7 +13,8 @@ class AvatarProfilTest extends TestCase {
         $u = $this->pembeli();
         $this->actingAs($u)->get('/toko/pengaturan/profil')->assertOk()
             ->assertSee('Edit foto profil')->assertSee('Pilih karakter bawaan')
-            ->assertSee('Hijab Biru')->assertSee('Topi Biru')->assertSee('Custom avatar sendiri')->assertSee('Dari album foto')->assertSee('Ambil foto sekarang');
+            ->assertSee('Hijab Biru')->assertSee('Topi Biru')->assertSee('Custom avatar sendiri')->assertSee('Dari album foto')->assertSee('Ambil foto sekarang')
+            ->assertSee('getUserMedia', false)->assertSee('capture="user"', false)->assertSee('Izin kamera ditolak', false)->assertSee('dikecilkan otomatis', false)->assertSee('kamera-studio', false)->assertSee('Ganti kamera', false)->assertSee('input-album-kamera', false)->assertSee('environment', false);
         $this->actingAs($u)->post('/toko/akun/avatar', ['preset' => 'robot'])->assertRedirect();
         $this->assertSame('preset:hoodie-biru', $u->fresh()->avatar);
         $this->actingAs($u)->get('/toko/pengaturan/profil')->assertOk()->assertSee('Avatar Hoodie Biru');

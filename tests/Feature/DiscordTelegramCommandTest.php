@@ -62,7 +62,10 @@ class DiscordTelegramCommandTest extends TestCase {
         Http::assertSent(fn ($r) => $r->method() === 'PUT'
             && str_contains($r->url(), '/applications/123456/commands')
             && collect($r->data())->pluck('name')->contains('rekapfile')
-            && collect($r->data())->every(fn ($c) => ($c['contexts'] ?? []) === [1]));
+            && collect($r->data())->every(fn ($c) => ($c['contexts'] ?? []) === [0, 1])
+            && collect($r->data())->pluck('name')->contains('menu')
+            && collect($r->data())->pluck('name')->contains('jadwal')
+            && collect($r->data())->pluck('name')->contains('file'));
         $this->get('/sambungan')->assertOk()->assertDontSee($token)->assertSee('@lapakpilot_bot');
 
         $this->discordSigned(['type' => 1, 'application_id' => '123456'])
@@ -75,7 +78,7 @@ class DiscordTelegramCommandTest extends TestCase {
 
         $this->post('/sambungan/discord/kode')->assertRedirect()->assertSessionHas('kode_sambungan');
         $kode = session('kode_sambungan')['kode'];
-        $hubung = ['type' => 3, 'application_id' => '123456',
+        $hubung = ['type' => 2, 'application_id' => '123456',
             'user' => ['id' => '777', 'username' => 'pemilik'],
             'data' => ['name' => 'hubung', 'options' => [['name' => 'kode', 'value' => $kode]]]];
         $this->discordSigned($hubung)->assertOk()
@@ -88,19 +91,19 @@ class DiscordTelegramCommandTest extends TestCase {
 
         foreach (['bantuan', 'status', 'pesanan', 'stok', 'produk', 'terlaris', 'nego',
             'persetujuan', 'kupon', 'ulasan', 'rekap', 'omzet', 'chat', 'sambungan', 'ping'] as $nama) {
-            $this->discordSigned(['type' => 3, 'application_id' => '123456',
+            $this->discordSigned(['type' => 2, 'application_id' => '123456',
                 'user' => ['id' => '777', 'username' => 'pemilik'],
                 'data' => ['name' => $nama, 'options' => []]])
                 ->assertOk()->assertJsonPath('type', 4)->assertJsonPath('data.flags', 64);
         }
-        $this->discordSigned(['type' => 3, 'application_id' => '123456',
+        $this->discordSigned(['type' => 2, 'application_id' => '123456',
             'user' => ['id' => '777'],
             'data' => ['name' => 'nara', 'options' => [[
                 'name' => 'pertanyaan', 'value' => 'stok apa yang menipis']]]])
             ->assertOk()->assertJson(fn ($json) => $json->where('type', 4)
                 ->where('data.content', fn ($t) => ! str_contains(strtolower($t), 'harga lantai'))
                 ->etc());
-        $this->discordSigned(['type' => 3, 'application_id' => '123456',
+        $this->discordSigned(['type' => 2, 'application_id' => '123456',
             'user' => ['id' => '777'],
             'data' => ['name' => 'nara', 'options' => [[
                 'name' => 'pertanyaan', 'value' => 'turunkan harga semua produk']]]])
@@ -108,19 +111,19 @@ class DiscordTelegramCommandTest extends TestCase {
                 ->where('data.content', fn ($t) => str_contains($t, 'hanya membaca'))
                 ->etc());
 
-        $this->discordSigned(['type' => 3, 'application_id' => '123456',
+        $this->discordSigned(['type' => 2, 'application_id' => '123456',
             'user' => ['id' => '999'], 'data' => ['name' => 'pesanan', 'options' => []]])
             ->assertOk()->assertJson(fn ($json) => $json->where('type', 4)
                 ->where('data.content', fn ($t) => str_contains($t, 'belum terhubung'))
                 ->etc());
-        $this->discordSigned(['type' => 3, 'application_id' => '123456', 'guild_id' => '444',
+        $this->discordSigned(['type' => 2, 'application_id' => '123456', 'guild_id' => '444',
             'member' => ['user' => ['id' => '777']],
             'data' => ['name' => 'pesanan', 'options' => []]])
             ->assertOk()->assertJson(fn ($json) => $json->where('type', 4)
-                ->where('data.content', fn ($t) => str_contains($t, 'hanya lewat DM'))
+                ->where('data.content', fn ($t) => str_contains($t, 'hanya untuk notifikasi'))
                 ->etc());
 
-        $this->discordSigned(['type' => 3, 'application_id' => '123456',
+        $this->discordSigned(['type' => 2, 'application_id' => '123456',
             'user' => ['id' => '777'],
             'data' => ['name' => 'rekapfile', 'options' => [[
                 'name' => 'periode', 'value' => 'bulan']]]])
@@ -129,6 +132,15 @@ class DiscordTelegramCommandTest extends TestCase {
                 ->etc());
         Http::assertSent(fn ($r) => str_contains($r->url(), '/channels/555/messages')
             && str_contains((string) $r->body(), 'rekap-'));
+
+        $this->discordSigned(['type' => 2, 'application_id' => '123456',
+            'user' => ['id' => '777'], 'data' => ['name' => 'menu', 'options' => []]])
+            ->assertOk()->assertJsonPath('data.components.0.components.0.custom_id', 'cmd:ringkasan');
+        $this->discordSigned(['type' => 3, 'application_id' => '123456',
+            'user' => ['id' => '777'], 'data' => ['custom_id' => 'cmd:status']])
+            ->assertOk()->assertJson(fn ($json) => $json->where('type', 4)
+                ->where('data.content', fn ($t) => str_contains($t, 'Status'))->etc());
+        $this->post('/sambungan/discord/menu')->assertRedirect()->assertSessionHas('sukses');
 
         $approval = Approval::create(['store_id' => $this->pemilik->store_id,
             'type' => 'refund', 'proposal' => 'Refund uji Discord', 'reason' => 'Uji',
@@ -140,11 +152,11 @@ class DiscordTelegramCommandTest extends TestCase {
             && str_contains((string) $r->body(), 'setuju:' . $approval->id)
             && str_contains((string) $r->body(), 'tolak:' . $approval->id));
 
-        $this->discordSigned(['type' => 2, 'application_id' => '123456',
+        $this->discordSigned(['type' => 3, 'application_id' => '123456',
             'user' => ['id' => '999'],
             'data' => ['custom_id' => 'tolak:' . $approval->id]])->assertOk();
         $this->assertSame('pending', $approval->fresh()->status);
-        $this->discordSigned(['type' => 2, 'application_id' => '123456',
+        $this->discordSigned(['type' => 3, 'application_id' => '123456',
             'user' => ['id' => '777'],
             'data' => ['custom_id' => 'tolak:' . $approval->id]])
             ->assertOk()->assertJsonPath('type', 7);
