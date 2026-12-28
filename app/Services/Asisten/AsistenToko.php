@@ -147,7 +147,8 @@ class AsistenToko {
             $orders = Order::with('product')->where('store_id', $store->id)
                 ->where('created_at', '>=', $sejak)
                 ->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)->get();
-            $omzet = (int) $orders->sum('final_price');
+            $orders = \App\Support\OmzetSah::saring($orders);
+            $omzet = \App\Support\OmzetSah::total($orders);
             $modal = (int) $orders->sum(fn ($o) => \App\Support\RekapPenjual::modalPesanan($o));
             $laba = $omzet - $modal;
             $agen = $orders->where('source', 'agent')->count();
@@ -205,6 +206,9 @@ class AsistenToko {
             return ['teks' => \App\Support\IzinAsisten::pesanMinta($kemampuan), 'produk' => collect(),
                 'minta_izin' => ['kemampuan' => $kemampuan, 'pesan' => $pesan]];
         }
+        // Cari barang diskon harus ke katalog, bukan cabang hemat akun.
+        $diskon = $this->cariDiskonPembeli($pesan);
+        if ($diskon !== null) return $diskon;
         // Informasi akun sendiri: hanya data milik pengguna yang sedang masuk,
         // supaya pengguna tidak perlu membuka halaman satu per satu.
         $akun = $this->infoAkunPembeli($pesan);
@@ -288,7 +292,7 @@ class AsistenToko {
         $kataGemini = array_values(array_filter(array_map(fn ($w) => strtolower(trim((string) $w)), $kataGemini),
             fn ($w) => strlen($w) >= 3 && ! in_array($w, $kataUmum, true)));
         $kata = array_values(array_unique(array_merge($kata, $kataGemini)));
-        $produk = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+        $produk = Product::with('store')->where('is_active', true)->whereNull('archived_at')->where('stock', '>', 0)
             ->whereHas('store', fn ($q) => $q->where('is_active', true))->get()
             ->map(function ($x) use ($kata, $anggaran, $kategori, $mintaMurah) {
                 $skor = 0;
@@ -344,7 +348,7 @@ class AsistenToko {
             if (! preg_match('/\byang ' . $kata . '\b/', $p)) continue;
             $pilihan = $daftar->get($indeks);
             if (! $pilihan) return ['teks' => 'Di hasil terakhir hanya ada ' . $daftar->count() . ' pilihan, jadi yang ' . $kata . ' tidak ada. Mau saya carikan pilihan lain?', 'produk' => collect()];
-            $produk = Product::with('store')->whereKey($pilihan['id'] ?? 0)->where('is_active', true)->first();
+            $produk = Product::with('store')->whereKey($pilihan['id'] ?? 0)->publik()->first();
             if (! $produk) return ['teks' => 'Pilihan yang ' . $kata . ' tadi sudah tidak tersedia. Mau saya carikan penggantinya?', 'produk' => collect()];
             return ['teks' => 'Yang ' . $kata . ' itu ' . $produk->name . ' di ' . $produk->store->name
                 . ', harga ' . $this->rp($produk->price) . ', stok ' . $produk->stock . ' pcs, '
@@ -357,7 +361,7 @@ class AsistenToko {
             $acuan = $daftar->min('price');
             $kategori = Product::with('store')->whereIn('id', $daftar->pluck('id')->filter()->all())->get()
                 ->pluck('store.category')->filter()->unique()->all();
-            $produk = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+            $produk = Product::with('store')->where('is_active', true)->whereNull('archived_at')->where('stock', '>', 0)
                 ->whereHas('store', fn ($q) => $q->where('is_active', true)
                     ->when($kategori !== [], fn ($q) => $q->whereIn('category', $kategori)))
                 ->where('price', '<', $acuan)->orderByDesc('price')->limit(6)->get();
@@ -368,7 +372,7 @@ class AsistenToko {
 
         if (preg_match('/^(terus|lanjut|lanjutkan|kemudian)\b/', $p) || preg_match('/\byang bisa nego\b.*\b(mana|apa)\b/', $p)) {
             $ids = $daftar->pluck('id')->filter()->all();
-            $produk = Product::with('store')->whereIn('id', $ids)->where('is_active', true)->get()
+            $produk = Product::with('store')->whereIn('id', $ids)->publik()->get()
                 ->sortBy(fn ($x) => array_search($x->id, $ids, true))->values();
             if (str_contains($p, 'nego')) $produk = $produk->where('negotiable', true)->values();
             if ($produk->isEmpty()) return ['teks' => 'Dari hasil terakhir belum ada yang bisa nego. Mau saya carikan barang lain yang bisa ditawar?', 'produk' => collect()];
@@ -376,6 +380,89 @@ class AsistenToko {
             return ['teks' => 'Melanjutkan hasil tadi, pilihannya: ' . $baris . '. Mau yang mana, atau saya carikan yang lebih murah?', 'produk' => $produk];
         }
         return null;
+    }
+
+
+    /**
+     * Barang diskon dari katalog server: kupon aktif yang cocok untuk
+     * pembeli ini (produk, kategori, atau toko) dan produk bisa nego.
+     * Harga coret ditampilkan sebagai harga katalog dicoret ke estimasi
+     * sesudah kupon, potongan final tetap dihitung server saat checkout.
+     * Harga lantai tidak pernah dibaca.
+     */
+    private function cariDiskonPembeli(string $pesan): ?array {
+        $p = strtolower($pesan);
+        if (! preg_match('/diskon|promo|kupon|harga coret|potongan harga|sale|obral/', $p)) return null;
+        // Bukan pencarian katalog: hemat akun, mode hemat, pantau, pakai kupon.
+        if (preg_match('/diskon yang kudapat|diskonku|sudah hemat|hematku|mode hemat|target hemat|pantau|kabari|ingatkan|pakai kupon|pasang kupon|klaim kupon|redeem/', $p)) return null;
+        if (! preg_match('/cari|carikan|tampilkan|lihatkan|tunjukkan|rekomendasikan|ada|barang|produk|yang|apa|mana|list|daftar/', $p)) return null;
+        if (! \App\Support\IzinAsisten::boleh($this->izin(), 'ai_cari_produk')) {
+            return ['teks' => \App\Support\IzinAsisten::pesanTolak('ai_cari_produk'), 'produk' => collect()];
+        }
+        $user = auth()->user();
+        $anggaran = null;
+        if (preg_match('/(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)\b/', $p, $m)) {
+            $anggaran = (int) ((float) str_replace(',', '.', $m[1]) * (in_array($m[2], ['juta', 'jt'], true) ? 1000000 : 1000));
+        } elseif (preg_match('/rp\.?\s*([\d.]+)/', $p, $m)) {
+            $anggaran = (int) str_replace('.', '', $m[1]);
+        }
+        $kupon = \App\Models\Kupon::with(['store', 'product'])->berlaku()->get()
+            ->filter(fn ($k) => \App\Support\KuponPromo::targetCocok($k, $user?->id)[0])
+            ->filter(fn ($k) => ! $user || ! $user->pemilikToko($k->store_id))
+            ->values();
+        $produk = Product::with('store')->publik()->where('stock', '>', 0)
+            ->when($anggaran, fn ($q) => $q->where('price', '<=', $anggaran))
+            ->get()
+            ->reject(fn ($x) => $user && $user->pemilikToko($x->store_id));
+        // Kata barang/kategori yang disebut menyaring katalog, kata umum dibuang.
+        $buang = ['cari','carikan','tampilkan','lihatkan','tunjukkan','rekomendasikan','barang','produk','diskon','promo','kupon','harga','coret','potongan','sale','obral','yang','ada','apa','mana','tolong','dong','kak','ya','di','bawah','dibawah','sekitar','anggaran','ribu','juta','rp','list','daftar','lagi','paling','besar','murah'];
+        $kata = collect(preg_split('/[^a-z0-9]+/', $p))->filter(fn ($w) => strlen($w) > 2 && ! in_array($w, $buang, true) && ! is_numeric($w))->values();
+        if ($kata->isNotEmpty()) {
+            $cocok = $produk->filter(function ($x) use ($kata) {
+                $teks = strtolower($x->name . ' ' . $x->category . ' ' . $x->store->name . ' ' . $x->description);
+                return $kata->contains(fn ($w) => str_contains($teks, $w));
+            })->values();
+            if ($cocok->isNotEmpty()) $produk = $cocok;
+        }
+        $hasil = $produk->map(function ($x) use ($kupon) {
+            $k = $kupon->filter(fn ($k) => $k->store_id === $x->store_id
+                && (! $k->product_id || $k->product_id === $x->id)
+                && (! $k->kategori || strtolower($k->kategori) === strtolower((string) $x->category)))
+                ->sortByDesc(fn ($k) => ($k->jenis ?? 'persen') === 'persen' ? (int) $k->persen : 0)->first();
+            $potongan = 0;
+            if ($k) {
+                $potongan = match ($k->jenis ?? 'persen') {
+                    'persen' => intdiv($x->price * (int) $k->persen, 100),
+                    'nominal' => min((int) $k->nominal, $x->price),
+                    default => 0,
+                };
+                if ($k->maks_potongan) $potongan = min($potongan, (int) $k->maks_potongan);
+            }
+            return ['produk' => $x, 'kupon' => $k, 'potongan' => $potongan,
+                'skor' => ($k ? 1000000 : 0) + $potongan + ($x->negotiable ? 1 : 0)];
+        })->filter(fn ($x) => $x['kupon'] || $x['produk']->negotiable)
+            ->sortByDesc('skor')->take(6)->values();
+        if ($hasil->isEmpty()) {
+            return ['teks' => 'Di katalog aktif saat ini belum ada barang berkupon aktif atau bisa nego yang cocok'
+                . ($anggaran ? ' di bawah ' . $this->rp($anggaran) : '') . '. Mau saya carikan barang lain sesuai anggaranmu, atau pantau harga barang tertentu?',
+                'produk' => collect()];
+        }
+        $baris = $hasil->map(function ($x) {
+            $pr = $x['produk'];
+            if ($x['kupon'] && $x['potongan'] > 0) {
+                return $pr->name . ' di ' . $pr->store->name . ', harga coret ' . $this->rp($pr->price)
+                    . ' jadi sekitar ' . $this->rp(max(0, $pr->price - $x['potongan']))
+                    . ' pakai kupon ' . $x['kupon']->kode . ' (' . $x['kupon']->jenisLabel() . ', ' . $x['kupon']->syaratTeks() . ')';
+            }
+            if ($x['kupon']) {
+                return $pr->name . ' di ' . $pr->store->name . ' ' . $this->rp($pr->price)
+                    . ', ada kupon ' . $x['kupon']->kode . ' (' . $x['kupon']->jenisLabel() . ', ' . $x['kupon']->syaratTeks() . ')';
+            }
+            return $pr->name . ' di ' . $pr->store->name . ' ' . $this->rp($pr->price) . ', bisa nego ke agen toko';
+        })->implode('. ');
+        return ['teks' => 'Ada, ini barang diskon dari katalog aktif: ' . $baris
+            . '. Ketuk kartunya untuk detail. Potongan kupon final dihitung server dari isi keranjangmu saat checkout, dan harga nego tetap di dalam pagar pemilik toko.',
+            'produk' => $hasil->map(fn ($x) => $x['produk'])->values()];
     }
 
     /** Riwayat dan ringkasan akun pembeli yang sedang masuk, murni user_id sendiri. */
@@ -447,7 +534,7 @@ class AsistenToko {
         } elseif (preg_match('/rp\.?\s*([\d.]+)/', $p, $m)) {
             $anggaran = (int) str_replace('.', '', $m[1]);
         }
-        $semuaProduk = fn () => Product::with(['store', 'reviews'])->where('is_active', true)
+        $semuaProduk = fn () => Product::with(['store', 'reviews'])->where('is_active', true)->whereNull('archived_at')
             ->whereHas('store', fn ($q) => $q->where('is_active', true))->get();
         $cariDisebut = function () use ($p, $semuaProduk) {
             return $semuaProduk()->sortByDesc(fn ($x) => strlen($x->name))->first(function ($x) use ($p) {
@@ -560,16 +647,20 @@ class AsistenToko {
             if ($isi->isEmpty()) return ['teks' => 'Wishlistmu masih kosong, jadi belum ada yang bisa saya pantau. Tambahkan produk ke wishlist dulu, lalu perintah saya: pantau wishlistku.',
                 'produk' => collect()];
             foreach ($isi as $w) {
-                foreach (['harga', 'stok'] as $jenis) {
-                    \App\Models\PeringatanProduk::updateOrCreate(
-                        ['user_id' => $user->id, 'product_id' => $w->product_id, 'jenis' => $jenis],
-                        ['harga_awal' => $w->product->price, 'stok_awal' => $w->product->stock, 'aktif' => true]);
-                }
+                try {
+                    \App\Support\PantauHarga::simpan($user, $w->product,
+                        \App\Support\PantauHarga::targetPersen((int) $w->product->price, 10), 10);
+                } catch (\DomainException) {}
+                \App\Models\PeringatanProduk::updateOrCreate(
+                    ['user_id' => $user->id, 'product_id' => $w->product_id, 'jenis' => 'stok'],
+                    ['harga_awal' => $w->product->price, 'stok_awal' => $w->product->stock, 'aktif' => true,
+                        'berlaku_sampai' => now()->addDays(30)]);
             }
             $baris = $isi->map(fn ($w) => $w->product->name . ' ' . $this->rp($w->product->price)
+                . ', target ' . $this->rp(\App\Support\PantauHarga::targetPersen((int) $w->product->price, 10))
                 . ', stok ' . $w->product->stock . ' pcs')->implode('. ');
-            return ['teks' => 'Siap, ' . $isi->count() . ' produk wishlistmu saya pantau: ' . $baris
-                . '. Kalau harganya turun dari harga sekarang atau stoknya kembali sesudah habis, kabarnya muncul di Notifikasi. Jujur ya, di versi demo pantauan dicek saat halaman Notifikasi dibuka.',
+            return ['teks' => 'Siap, ' . $isi->count() . ' produk wishlistmu saya pantau turun 10 persen: ' . $baris
+                . '. Harga katalog, kupon yang layak, dan deal nego milikmu dicek berkala. Kabar sekali muncul di Notifikasi saat target tercapai, berlaku 30 hari.',
                 'produk' => $isi->map(fn ($w) => $w->product)->values()];
         }
 
@@ -733,10 +824,26 @@ class AsistenToko {
     }
 
     /** Aksi pembeli dari chat: beli lagi, nego, rekomendasi personal, bandingkan, lacak, ulasan. */
+    /**
+     * Isi keranjang terpilih yang benar benar bisa dibeli, sama seperti
+     * checkout: produk dan toko aktif, stok ada, qty dijepit ke stok.
+     * Barang yang tidak dicentang tidak ikut hitungan kupon/ringkasan.
+     */
+    private function isiKeranjangAsisten() {
+        $pilih = session('cart_pilih');
+        return collect(session('cart', []))->map(function ($qty, $id) use ($pilih) {
+            if ($pilih !== null && ! in_array((int) $id, array_map('intval', (array) $pilih), true)) return null;
+            $x = Product::with('store')->find($id);
+            if (! $x || ! $x->is_active || $x->archived_at || ! $x->store?->is_active || $x->stock < 1) return null;
+            $qty = max(1, min((int) $qty, (int) $x->stock));
+            return ['produk' => $x, 'qty' => $qty, 'total' => $x->price * $qty];
+        })->filter()->values();
+    }
+
     private function aksiPembeli(string $pesan): ?array {
         $p = strtolower($pesan);
         $user = auth()->user();
-        $cariProduk = fn () => Product::with('store')->where('is_active', true)->where('stock', '>', 0)->get()
+        $cariProduk = fn () => Product::with('store')->publik()->where('stock', '>', 0)->get()
             ->sortByDesc(fn ($x) => strlen($x->name))
             ->first(fn ($x) => str_contains($p, strtolower($x->name))
                 || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
@@ -757,7 +864,7 @@ class AsistenToko {
         };
         // Seperti cariProduk, tetapi stok habis tetap ketemu supaya peringatan stok dan ongkir bisa dijawab.
         $cariProdukLonggar = function () use ($p) {
-            $semua = Product::with('store')->where('is_active', true)->get()
+            $semua = Product::with('store')->where('is_active', true)->whereNull('archived_at')->get()
                 ->filter(fn ($x) => $x->store && $x->store->is_active)->values();
             $persis = $semua->sortByDesc(fn ($x) => strlen($x->name))->first(function ($x) use ($p) {
                 if (str_contains($p, strtolower($x->name))) return true;
@@ -804,10 +911,24 @@ class AsistenToko {
                     . \App\Support\StatusPesanan::labelPesanan($target)
                     . ', jadi tidak bisa saya batalkan. Yang bisa dibatalkan hanya yang masih Menunggu pembayaran.', 'produk' => collect()];
             }
-            \Illuminate\Support\Facades\DB::transaction(function () use ($target) {
-                $target->update(['status' => 'cancelled']);
-                if ($target->product) $target->product->increment('stock', $target->qty);
+            $dibatalkan = \Illuminate\Support\Facades\DB::transaction(function () use ($target, $user) {
+                $o = Order::whereKey($target->id)->lockForUpdate()->first();
+                if (! $o || $o->user_id !== $user->id || $o->status !== 'created') return false;
+                // Pagar sama dengan tombol batal: QRIS berbukti tidak batal sepihak.
+                if ($o->payment_method === 'qris_manual' && ($o->payment_proof_path
+                    || in_array($o->payment_status, ['menunggu_verifikasi', 'terverifikasi', 'ditolak'], true))) return false;
+                $o->update(['status' => 'cancelled']);
+                \App\Support\KuponPromo::pulihkanKuota($o);
+                $produk = $o->product_id ? Product::whereKey($o->product_id)->lockForUpdate()->first() : null;
+                if ($produk) {
+                    $produk->increment('stock', $o->qty);
+                    $produk->decrement('sold_count', min($o->qty, max(0, $produk->sold_count)));
+                }
+                return true;
             });
+            if (! $dibatalkan) {
+                return ['teks' => 'Pesanan #' . $target->id . ' sudah berubah status, jadi tidak saya batalkan. Cek menu Pesanan untuk status terbarunya.', 'produk' => collect()];
+            }
             return ['teks' => 'Pesanan #' . $target->id . ' (' . ($target->product->name ?? 'Produk') . ' x' . $target->qty
                 . ' di ' . ($target->store->name ?? 'toko') . ', ' . $this->rp($target->final_price)
                 . ') sudah saya batalkan dan stoknya dikembalikan ke toko.', 'produk' => collect()];
@@ -839,7 +960,8 @@ class AsistenToko {
                     'produk' => collect([$produk])];
             }
             $isi = \App\Models\Wishlist::with('product.store')->where('user_id', $user->id)->latest()->get()
-                ->filter(fn ($w) => $w->product && ! $user->pemilikToko($w->product->store_id))->values();
+                ->filter(fn ($w) => $w->product && $w->product->is_active && ! $w->product->archived_at
+                    && $w->product->store?->is_active && ! $user->pemilikToko($w->product->store_id))->values();
             if ($isi->isEmpty()) return ['teks' => 'Wishlistmu masih kosong. Perintah saya misalnya: tambah Sepatu Runner X ke wishlist.', 'produk' => collect()];
             $baris = $isi->map(fn ($w) => $w->product->name . ' ' . $this->rp($w->product->price)
                 . ' di ' . ($w->product->store->name ?? 'toko'))->implode('. ');
@@ -851,10 +973,7 @@ class AsistenToko {
         // data server, simpan pilihannya supaya form checkout terisi sendiri.
         // Pembayaran tetap ditekan manusia.
         if (preg_match('/kupon|pakai promo|promo.*checkout|checkout.*promo/', $p)) {
-            $isiKeranjang = collect(session('cart', []))->map(function ($qty, $id) {
-                $x = Product::with('store')->find($id);
-                return $x ? ['produk' => $x, 'qty' => $qty, 'total' => $x->price * $qty] : null;
-            })->filter()->values();
+            $isiKeranjang = $this->isiKeranjangAsisten();
             if ($isiKeranjang->isEmpty()) {
                 $tokoPernah = $user ? Order::where('user_id', $user->id)->pluck('store_id')->unique() : collect();
                 $kuponPernah = $tokoPernah->isNotEmpty()
@@ -916,7 +1035,7 @@ class AsistenToko {
                 return ['teks' => 'Bisa, sebut anggarannya ya, misalnya: buatkan paket di bawah 300 ribu, atau paket hemat 200rb. Nanti saya susunkan kombinasi barang yang totalnya tidak lewat anggaran itu.',
                     'produk' => collect()];
             }
-            $tersedia = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+            $tersedia = Product::with('store')->where('is_active', true)->whereNull('archived_at')->where('stock', '>', 0)
                 ->whereHas('store', fn ($q) => $q->where('is_active', true))->get();
             $kataPaket = array_values(array_filter(preg_split('/[^a-z0-9]+/', $p), fn ($w) => strlen($w) >= 4
                 && ! in_array($w, ['paket', 'hemat', 'buatkan', 'buat', 'susun', 'bawah', 'anggaran', 'budget', 'ribu', 'juta', 'tolong', 'barang', 'produk', 'belanja', 'kombinasi', 'bundle', 'bundling'], true)));
@@ -977,9 +1096,13 @@ class AsistenToko {
                     'produk' => collect()];
             }
             $produk = $cariProdukLonggar();
+            if (! $produk && trim($p) === 'pantau harga') {
+                return ['teks' => 'Bisa. Sebut produknya dan targetnya, misalnya: pantau harga Sepatu Runner X turun 10 persen, atau pantau harga Sepatu Runner X target 225 ribu. Kamu juga bisa ketuk Pantau Harga di kartu produk.',
+                    'produk' => collect()];
+            }
             if (! $produk) {
                 $kataPesan = array_filter(preg_split('/[^a-z0-9]+/', $p), fn ($w) => strlen($w) >= 4);
-                $mirip = Product::where('is_active', true)->get()
+                $mirip = Product::publik()->get()
                     ->filter(fn ($x) => collect($kataPesan)->contains(fn ($w) => str_contains(strtolower($x->name), $w)))
                     ->take(3)->pluck('name')->implode(', ');
                 return ['teks' => 'Produknya belum ketemu di katalog, jadi peringatannya belum saya simpan. Sebut nama produknya yang persis seperti di katalog ya, misalnya: kabari kalau Sepatu Runner X turun harga.'
@@ -991,28 +1114,45 @@ class AsistenToko {
                 return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi peringatan pembeli tidak saya simpan. Pantau stok dan harga dari katalog penjual.',
                     'produk' => collect([$produk])];
             }
+            if (preg_match('/berhenti|stop|matikan|hapus.*pantau/', $p)) {
+                $pantau = \App\Support\PantauHarga::untukProduk($user, $produk);
+                if ($pantau) \App\Support\PantauHarga::berhenti($user, $pantau);
+                return ['teks' => 'Pantauan harga ' . $produk->name . ' sudah dihentikan.', 'produk' => collect([$produk])];
+            }
             $jenis = [];
             if (preg_match('/stok|restock|tersedia lagi|ready lagi|kembali tersedia|barang.*kembali/', $p)) $jenis[] = 'stok';
-            if (preg_match('/turun harga|harga turun|harga.*turun|lebih murah|diskon|promo/', $p)) $jenis[] = 'harga';
+            if (preg_match('/turun harga|harga turun|harga.*turun|lebih murah|diskon|promo|pantau harga/', $p)) $jenis[] = 'harga';
             if ($jenis === []) $jenis[] = 'harga';
+            $persen = 10; $target = null;
+            if (preg_match('/\b(5|10|15)\s*(%|persen)\b/', $p, $m)) $persen = (int) $m[1];
+            if (preg_match('/target(?:nya)?\s*(?:rp\s*)?([\d.]+)\s*(ribu|rb|k|juta|jt)?\b/', $p, $m)) {
+                $target = (int) str_replace('.', '', $m[1]);
+                if (in_array($m[2] ?? '', ['ribu', 'rb', 'k'], true)) $target *= 1000;
+                if (in_array($m[2] ?? '', ['juta', 'jt'], true)) $target *= 1000000;
+                $persen = null;
+            }
             try {
-                foreach ($jenis as $j) {
-                    \App\Models\PeringatanProduk::updateOrCreate(
-                        ['user_id' => $user->id, 'product_id' => $produk->id, 'jenis' => $j],
-                        ['harga_awal' => $produk->price, 'stok_awal' => $produk->stock, 'aktif' => true]
-                    );
+                if (in_array('harga', $jenis, true)) {
+                    \App\Support\PantauHarga::simpan($user, $produk,
+                        $target ?? \App\Support\PantauHarga::targetPersen((int) $produk->price, $persen), $persen);
                 }
+                if (in_array('stok', $jenis, true)) {
+                    \App\Models\PeringatanProduk::updateOrCreate(
+                        ['user_id' => $user->id, 'product_id' => $produk->id, 'jenis' => 'stok'],
+                        ['harga_awal' => $produk->price, 'stok_awal' => $produk->stock, 'aktif' => true,
+                            'berlaku_sampai' => now()->addDays(30)]);
+                }
+            } catch (\DomainException $e) {
+                return ['teks' => $e->getMessage(), 'produk' => collect([$produk])];
             } catch (\Throwable) {
-                return ['teks' => 'Maaf, peringatan untuk ' . $produk->name . ' belum bisa saya simpan saat ini, jadi belum tercatat. Coba lagi sebentar lagi ya.',
+                return ['teks' => 'Maaf, Pantau Harga untuk ' . $produk->name . ' belum bisa saya simpan saat ini, jadi belum tercatat. Coba lagi sebentar lagi ya.',
                     'produk' => collect([$produk])];
             }
-            $labelJenis = collect($jenis)->map(fn ($j) => $j === 'stok' ? 'stoknya kembali' : 'harganya turun dari ' . $this->rp($produk->price))->implode(' atau ');
-            $catatanStok = in_array('stok', $jenis, true)
-                ? ($produk->stock > 0 ? ' Saat ini stoknya masih ada ' . $produk->stock . ' pcs.' : ' Saat ini stoknya sedang habis.')
-                : ' Harga saat ini ' . $this->rp($produk->price) . ' di ' . $produk->store->name . '.';
-            return ['teks' => 'Siap, peringatan untuk ' . $produk->name . ' sudah saya simpan untuk akunmu. Saya kabari kalau ' . $labelJenis . '.'
-                . $catatanStok
-                . ' Jujur ya, di versi demo ini peringatan dicek saat halaman dibuka, jadi kabarnya muncul saat kamu membuka LapakPilot lagi, bukan notifikasi langsung.',
+            $targetTampil = $target ?? \App\Support\PantauHarga::targetPersen((int) $produk->price, $persen);
+            $labelJenis = collect($jenis)->map(fn ($j) => $j === 'stok' ? 'stoknya kembali' : 'harganya mencapai ' . $this->rp($targetTampil) . ' atau lebih rendah')->implode(' atau ');
+            return ['teks' => 'Siap, Pantau Harga ' . $produk->name . ' aktif untuk akunmu. Saya kabari sekali kalau ' . $labelJenis . '.'
+                . ' Harga sekarang ' . $this->rp($produk->price) . ' di ' . $produk->store->name
+                . ', stok ' . $produk->stock . ' pcs. Harga katalog, kupon yang layak, dan deal nego milikmu dicek berkala selama 30 hari.',
                 'produk' => collect([$produk])];
         }
 
@@ -1121,7 +1261,7 @@ class AsistenToko {
         if ((str_contains($p, 'ulasan') || str_contains($p, 'rating') || str_contains($p, 'review'))
             && preg_match('/(\d+)\s*(ribu|rb|juta|jt)/', $p, $m)) {
             $batas = (int) $m[1] * (str_starts_with($m[2], 'j') ? 1000000 : 1000);
-            $produk = Product::with(['store', 'reviews'])->where('is_active', true)->where('stock', '>', 0)
+            $produk = Product::with(['store', 'reviews'])->publik()->where('stock', '>', 0)
                 ->where('price', '<=', $batas)->get()
                 ->map(fn ($x) => ['produk' => $x, 'rata' => $x->reviews->avg('rating'), 'jumlah' => $x->reviews->count()])
                 ->sortBy(fn ($x) => [$x['jumlah'] > 0 ? 0 : 1, -($x['rata'] ?? 0), -$x['jumlah'], $x['produk']->price])
@@ -1135,14 +1275,13 @@ class AsistenToko {
         }
         // 10. Asisten menyiapkan ringkasan checkout, pembayaran tetap manusia.
         if (str_contains($p, 'checkoutkan') || str_contains($p, 'siapkan checkout') || str_contains($p, 'ringkasan checkout')) {
-            $isi = session('cart', []);
-            if (! $isi) return ['teks' => 'Keranjangmu masih kosong, jadi belum ada yang bisa disiapkan. Mau saya carikan barang dulu?', 'produk' => collect()];
+            $isi = $this->isiKeranjangAsisten();
+            if ($isi->isEmpty()) return ['teks' => 'Keranjangmu masih kosong atau belum ada barang yang dicentang, jadi belum ada yang bisa disiapkan. Mau saya carikan barang dulu?', 'produk' => collect()];
             $baris = []; $total = 0; $produk = collect();
-            foreach ($isi as $id => $qty) {
-                $x = Product::with('store')->find($id);
-                if (! $x) continue;
-                $total += $x->price * $qty; $produk->push($x);
-                $baris[] = $x->name . ' x' . $qty . ' dari ' . $x->store->name . ' seharga ' . $this->rp($x->price * $qty);
+            foreach ($isi as $it) {
+                $x = $it['produk'];
+                $total += $it['total']; $produk->push($x);
+                $baris[] = $x->name . ' x' . $it['qty'] . ' dari ' . $x->store->name . ' seharga ' . $this->rp($it['total']);
             }
             return ['teks' => 'Ringkasan checkoutmu siap: ' . implode('. ', $baris) . '. Total barang ' . $this->rp($total)
                 . ', ongkir dihitung saat checkout dari kota toko ke alamatmu. Saya tidak menekan bayar untukmu, buka menu Keranjang lalu tekan Checkout untuk menyelesaikan.',
@@ -1163,7 +1302,7 @@ class AsistenToko {
         if (str_contains($p, 'rating') || str_contains($p, 'terbagus') || str_contains($p, 'terbaik') || str_contains($p, 'bintang')
             || str_contains($p, 'paling bagus') || str_contains($p, 'review terbaik') || str_contains($p, 'ulasan bagus')
             || str_contains($p, 'ulasannya bagus') || str_contains($p, 'yang jelek')) {
-            $produk = Product::with(['store', 'reviews'])->where('is_active', true)->get()
+            $produk = Product::with(['store', 'reviews'])->publik()->get()
                 ->map(fn ($x) => ['produk' => $x, 'rata' => $x->reviews->avg('rating'), 'jumlah' => $x->reviews->count()])
                 ->sortBy(fn ($x) => [$x['jumlah'] > 0 ? 0 : 1, -($x['rata'] ?? 0), -$x['jumlah'], -$x['produk']->sold_count])
                 ->values();
@@ -1185,7 +1324,7 @@ class AsistenToko {
             if (! $user) return ['teks' => 'Masuk dulu ya, sesudah itu saya bisa membelikan lagi dari riwayatmu.', 'produk' => collect()];
             $terakhir = Order::with('product.store')->where('user_id', $user->id)->where('status', '!=', 'cancelled')->latest()->first();
             $produk = $cariProduk() ?? $terakhir?->product;
-            if (! $produk || $produk->stock < 1) return ['teks' => 'Barang terakhir yang kamu beli sedang habis atau tidak dijual lagi. Mau saya carikan yang mirip?', 'produk' => collect()];
+            if (! $produk || ! $produk->is_active || $produk->archived_at || ! $produk->store?->is_active || $produk->stock < 1) return ['teks' => 'Barang terakhir yang kamu beli sedang habis atau tidak dijual lagi. Mau saya carikan yang mirip?', 'produk' => collect()];
             if ($user->pemilikToko($produk->store_id)) return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi tidak saya masukkan lagi ke keranjang.',
                 'produk' => collect([$produk])];
             $cart = session('cart', []);
@@ -1203,7 +1342,7 @@ class AsistenToko {
                 'produk' => collect([$produk])];
         }
         if (str_contains($p, 'bandingkan') || str_contains($p, 'perbandingan')) {
-            $dua = Product::with('store')->where('is_active', true)->get()
+            $dua = Product::with('store')->publik()->get()
                 ->filter(fn ($x) => str_contains($p, strtolower($x->name))
                     || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)->every(fn ($w) => str_contains($p, $w)))
                 ->take(2)->values();
@@ -1231,7 +1370,7 @@ class AsistenToko {
             $riwayat = $user ? Order::with('product.store')->where('user_id', $user->id)->latest()->get() : collect();
             $kategoriSering = $riwayat->map(fn ($o) => $o->product->store->category ?? null)->filter()->countBy()->sortDesc()->keys()->first();
             $sudahBeli = $riwayat->pluck('product_id')->all();
-            $produk = Product::with('store')->where('is_active', true)->where('stock', '>', 0)
+            $produk = Product::with('store')->publik()->where('stock', '>', 0)
                 ->whereNotIn('id', $sudahBeli)->get()
                 ->sortBy(fn ($x) => [$kategoriSering && $x->store->category === $kategoriSering ? 0 : 1, -$x->sold_count])
                 ->take(4)->values();
@@ -1254,7 +1393,7 @@ class AsistenToko {
         }
         $toko = Store::where('is_active', true)->get()->first(fn ($s) => str_contains($p, strtolower($s->name)));
         if ($toko && (str_contains($p, 'ada apa') || str_contains($p, 'nego') || str_contains($p, 'produk'))) {
-            $produk = $toko->products()->where('is_active', true)->where('stock', '>', 0)
+            $produk = $toko->products()->where('is_active', true)->whereNull('archived_at')->where('stock', '>', 0)
                 ->when(str_contains($p, 'nego'), fn ($q) => $q->where('negotiable', true))
                 ->orderByDesc('sold_count')->limit(6)->get()->each(fn ($x) => $x->setRelation('store', $toko));
             if ($produk->isEmpty()) return ['teks' => 'Di ' . $toko->name . ' belum ada produk yang cocok dengan permintaan itu.', 'produk' => collect()];

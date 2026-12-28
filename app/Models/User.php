@@ -27,6 +27,68 @@ class User extends Authenticatable
         return $this->belongsTo(Store::class);
     }
 
+    /** Admin platform: peran terpisah, hanya moderasi dan pantau. */
+    public function adminPlatform(): bool
+    {
+        return $this->role === 'admin_platform';
+    }
+
+    /** Tab admin platform yang bisa diatur Pengelola Utama per admin. */
+    public const TAB_ADMIN = [
+        'ringkasan' => 'Ringkasan', 'moderasi' => 'Moderasi', 'toko' => 'Toko',
+        'produk' => 'Produk', 'pengguna' => 'Pengguna', 'laporan' => 'Laporan',
+        'sengketa' => 'Sengketa Refund', 'pengumuman' => 'Pengumuman',
+        'ai' => 'AI Admin dan Raka', 'pantau' => 'Sambungan dan Error',
+        'sistem' => 'Kesehatan Sistem', 'audit' => 'Audit Log', 'operasional' => 'Operasional Platform',
+    ];
+    /** Pengelola Utama (Head Admin): pemilik akses penuh, kelola admin dan izin. */
+    public function pengelolaUtama(): bool
+    {
+        return $this->adminPlatform() && ($this->admin_tingkat === 'head' || $this->admin_tingkat === null);
+    }
+    public function tingkatAdminLabel(): string
+    {
+        return $this->pengelolaUtama() ? 'Pengelola Utama' : 'Admin';
+    }
+    /** Izin tab admin biasa. Pengelola Utama selalu semua tab. */
+    public function izinAdmin(): array
+    {
+        if ($this->pengelolaUtama()) return array_keys(self::TAB_ADMIN);
+        $izin = is_array($this->admin_izin) ? $this->admin_izin : ['ringkasan', 'moderasi', 'laporan', 'ai'];
+        return array_values(array_intersect($izin, array_keys(self::TAB_ADMIN)));
+    }
+    /** Preset akses admin biasa, dipilih Pengelola Utama. */
+    public const PRESET_ADMIN = [
+        'moderator' => ['label' => 'Moderator', 'izin' => ['ringkasan', 'moderasi', 'laporan', 'toko', 'produk', 'pengguna']],
+        'sengketa' => ['label' => 'Penangan Sengketa', 'izin' => ['ringkasan', 'sengketa', 'laporan']],
+        'pantau' => ['label' => 'Pemantau Sistem', 'izin' => ['ringkasan', 'pantau', 'sistem', 'audit']],
+        'lengkap' => ['label' => 'Admin Lengkap', 'izin' => ['ringkasan', 'moderasi', 'toko', 'produk', 'pengguna', 'laporan', 'sengketa', 'pengumuman', 'ai', 'pantau', 'sistem', 'audit', 'operasional']],
+        'kustom' => ['label' => 'Kustom, pilih tab sendiri', 'izin' => []],
+    ];
+    public static function izinDariPreset(?string $preset, ?array $izinKustom): array
+    {
+        if ($preset && $preset !== 'kustom' && isset(self::PRESET_ADMIN[$preset])) {
+            return self::PRESET_ADMIN[$preset]['izin'];
+        }
+        return array_values(array_intersect($izinKustom ?? ['ringkasan', 'moderasi', 'laporan', 'ai'], array_keys(self::TAB_ADMIN)));
+    }
+    /** Akses sementara admin biasa sudah lewat masa. Pengelola Utama tidak kedaluwarsa. */
+    public function aksesAdminKedaluwarsa(): bool
+    {
+        return $this->adminPlatform() && ! $this->pengelolaUtama()
+            && $this->admin_akses_sampai !== null && $this->admin_akses_sampai->isPast();
+    }
+    public function bolehTabAdmin(string $tab): bool
+    {
+        return $this->adminPlatform() && in_array($tab, $this->izinAdmin(), true);
+    }
+
+    /** Akun dibatasi admin platform, misalnya karena laporan terbukti. */
+    public function dibatasi(): bool
+    {
+        return $this->dibatasi_pada !== null;
+    }
+
     /** Akun konsol (pemilik atau staf) tidak pernah bertindak sebagai pembeli. */
     public function akunPenjual(): bool
     {
@@ -106,6 +168,9 @@ class User extends Authenticatable
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
             'password_changed_at' => 'datetime',
+            'dibatasi_pada' => 'datetime',
+            'admin_izin' => 'array',
+            'admin_akses_sampai' => 'datetime',
         ];
     }
 }

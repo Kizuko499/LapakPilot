@@ -40,7 +40,17 @@ class BuatPesanan {
     private function tulis(Store $store, Conversation $conv, Product $p, int $qty, int $unitPrice, string $source, int $total, bool $menungguPersetujuan = false, ?array $kuponData = null): array {
         return DB::transaction(function () use ($store, $conv, $p, $qty, $unitPrice, $source, $total, $menungguPersetujuan, $kuponData) {
             $produk = Product::whereKey($p->id)->where('store_id', $store->id)->lockForUpdate()->first();
-            if (! $produk || $produk->stock < $qty) {
+            $dealAktif = Order::where('conversation_id', $conv->id)->where('product_id', $p->id)
+                ->whereIn('status', ['created', 'waiting_approval'])->whereNull('deal_checkout_at')
+                ->where(fn ($q) => $q->whereNull('deal_expires_at')->orWhere('deal_expires_at', '>', now()))
+                ->lockForUpdate()->first();
+            if ($dealAktif) {
+                return ['ok' => true, 'needs_approval' => $dealAktif->status === 'waiting_approval',
+                    'waiting_approval' => $dealAktif->status === 'waiting_approval', 'order' => $dealAktif,
+                    'total' => (int) $dealAktif->final_price,
+                    'reason' => 'Deal aktif #' . $dealAktif->id . ' sudah ada di chat ini, tidak dibuat dobel.'];
+            }
+            if (! $produk || ! $produk->is_active || $produk->archived_at || ! $store->is_active || $produk->stock < $qty) {
                 $sisa = $produk->stock ?? 0;
                 return ['ok' => false, 'needs_approval' => false, 'order' => null, 'total' => $total,
                     'reason' => 'Stok ' . $p->name . ' tidak cukup (sisa ' . $sisa . ').'];

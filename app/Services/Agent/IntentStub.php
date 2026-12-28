@@ -23,7 +23,7 @@ class IntentStub {
             $n = (int) str_replace('.', '', $m[1]);
             return $n > 0 ? $n : null;
         }
-        if (preg_match('/\b(\d{3}\.\d{3}|\d{5,7})\b/', $t, $m)) {
+        if (preg_match('/\b(\d{1,3}(?:\.\d{3})+|\d{5,9})\b/', $t, $m)) {
             return (int) str_replace('.', '', $m[1]);
         }
         return null;
@@ -48,7 +48,7 @@ class IntentStub {
         $pertanyaan = (bool) preg_match('/\b(berapa|ongkir|kode pos|apakah|boleh tanya|tanya dulu)\b/', $t);
         $konteksTawar = (bool) preg_match('/\b(tawar|menawar|bisa|kurang|jadi|ambil|deal|harga terakhir|mentok|pasnya|net)\b/', $t);
         // Nominal murni boleh ditemani kata sopan pendek: 190rb ya, 195rb deh.
-        $nominalMurni = (bool) preg_match('/^(rp\s*)?[\d.,]+\s*(juta|jt|rb|ribu|k)?(\s+(ya|deh|kak|dong|nih|plis|please|terakhir|terakhir nih))*[.!?]*$/', $t);
+        $nominalMurni = (bool) preg_match('/^(rp\s*)?[\d.,]+\s*(juta|jt|rb|ribu|k)?([\s,]+(ya|deh|kak|dong|nih|plis|please|terakhir|terakhir nih))*[.!?]*$/', $t);
         if ($nominal !== null && $nominal > 0 && ($nominalMurni || ($konteksTawar && ! $pertanyaan))) {
             return ['type' => 'negotiate', 'offer' => $nominal];
         }

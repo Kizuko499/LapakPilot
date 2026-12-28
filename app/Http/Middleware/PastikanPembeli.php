@@ -15,9 +15,22 @@ class PastikanPembeli
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
+        if ($user && $user->adminPlatform()) {
+            if ($request->isMethod('GET') || $request->isMethod('HEAD')) {
+                return redirect('/admin');
+            }
+            abort(403, 'Akun admin platform hanya untuk moderasi, bukan belanja.');
+        }
+        if ($user && $user->dibatasi()) {
+            \Illuminate\Support\Facades\Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            return redirect('/toko/masuk')->with('gagal', 'Akunmu sedang dibatasi admin platform. Hubungi bantuan LapakPilot bila ini keliru.');
+        }
         if ($user && $user->akunPenjual()) {
-            // Profil pengguna dan Batasan Nara memang milik penjual juga.
-            if ($request->is('toko/pengaturan/profil') || $request->is('toko/pengaturan/profil/nara')) {
+            // Pengaturan akun sendiri (profil, saklar, privasi, keamanan,
+            // Batasan Nara) milik penjual juga, bukan aksi belanja pembeli.
+            if ($request->is('toko/pengaturan') || $request->is('toko/pengaturan/*')) {
                 return $next($request);
             }
             $request->session()->forget(['cart', 'cart_pilih', 'kupon_pilihan', 'kupon_pilihan_id', 'kupon_sumber']);

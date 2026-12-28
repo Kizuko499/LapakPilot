@@ -36,6 +36,7 @@ class PushNotifikasi
         'refund' => ['Refund dan retur', 'Pengajuan refund dan keputusan refund.', 'Ada kabar refund yang perlu diperiksa.'],
         'bukti_bayar' => ['Bukti bayar', 'Bukti bayar QRIS menunggu verifikasi manusia.', 'Ada bukti bayar menunggu verifikasi.'],
         'chat' => ['Pesan pembeli', 'Pesan chat pembeli yang belum dibaca.', 'Ada pesan pembeli yang belum dibaca.'],
+        'harga' => ['Pantau Harga', 'Produk yang kamu pantau mencapai target harga.', 'Ada harga produk pantauanmu yang mencapai target.'],
     ];
 
     /** Peristiwa lebih tua dari ini tidak di-push, hanya ditandai dilewati. */
@@ -282,6 +283,21 @@ class PushNotifikasi
                     'waktu' => $a->decided_at ?? $a->updated_at,
                 ];
             });
+
+        // Pembeli: Pantau Harga tercapai, sekali per catatan notifikasi.
+        if (Schema::hasTable('peringatan_produk') && Schema::hasColumn('peringatan_produk', 'notifikasi_pada')) {
+            \App\Models\PeringatanProduk::where('user_id', $pengguna->id)
+                ->where('jenis', 'harga')->where('kabari_aplikasi', true)
+                ->whereNotNull('notifikasi_pada')->latest('notifikasi_pada')->limit(20)->get()
+                ->each(function ($x) use (&$item) {
+                    $item[] = [
+                        'kunci' => 'pembeli-pantau-harga-' . $x->id . '-' . $x->notifikasi_pada->timestamp,
+                        'jenis' => 'harga',
+                        'url' => $x->deal_order_id ? '/toko/pesanan/' . $x->deal_order_id . '/checkout' : '/toko/notifikasi?jenis=harga',
+                        'waktu' => $x->notifikasi_pada,
+                    ];
+                });
+        }
 
         // Urut terbaru dulu agar batas per pindai memprioritaskan yang segar.
         usort($item, fn ($a, $b) => ($b['waktu']?->timestamp ?? 0) <=> ($a['waktu']?->timestamp ?? 0));

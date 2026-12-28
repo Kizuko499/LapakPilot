@@ -244,6 +244,7 @@ class UlasanController extends Controller {
 
     public function balas(Request $request, Review $review) {
         $this->milik($review);
+        if ($review->disembunyikan_pada) return back()->with('gagal', 'Ulasan ini sedang disembunyikan dari pembeli, balasan tidak dikirim. Tampilkan lagi dulu bila mau membalas.');
         $data = $request->validate(['balasan' => 'required|string|max:500']);
         $review->update(['balasan_toko' => $data['balasan'], 'dibalas_pada' => now(),
             'usulan_balasan' => null, 'usulan_pada' => null]);
@@ -254,6 +255,7 @@ class UlasanController extends Controller {
     /** Agen menyusun usulan. Belum terkirim, penjual wajib setujui atau edit. */
     public function usulan(Review $review) {
         $this->milik($review);
+        if ($review->disembunyikan_pada) return back()->with('gagal', 'Ulasan ini sedang disembunyikan dari pembeli, usulan balasan tidak dibuat.');
         $review->update(['usulan_balasan' => UlasanPenjual::usulanBalasan($review, $this->tokoAktif()->name),
             'usulan_pada' => now()]);
         $this->jejak($review, 'usulan Nara dibuat');
@@ -262,6 +264,7 @@ class UlasanController extends Controller {
 
     public function setujuiUsulan(Request $request, Review $review) {
         $this->milik($review);
+        if ($review->disembunyikan_pada) return back()->with('gagal', 'Ulasan ini sedang disembunyikan dari pembeli, balasan tidak dikirim. Tampilkan lagi dulu bila mau membalas.');
         abort_unless($review->usulan_balasan, 404);
         // Penjual boleh mengedit isi usulan sebelum menyetujui.
         $data = $request->validate(['balasan' => 'nullable|string|max:500']);
@@ -309,12 +312,15 @@ class UlasanController extends Controller {
         $daftar = Review::with('product')->whereIn('id', $data['ids'])
             ->whereHas('product', fn ($q) => $q->where('store_id', $this->tokoAktif()->id))
             ->whereNull('disembunyikan_pada')->get();
+        $dilewati = 0;
         foreach ($daftar as $review) {
             if ($aksi === 'usulan') {
                 $review->update(['usulan_balasan' => UlasanPenjual::usulanBalasan($review, $this->tokoAktif()->name),
                     'usulan_pada' => now()]);
                 $this->jejak($review, 'usulan Nara dibuat (bulk)');
             } else {
+                // Bulk tidak menimpa balasan toko yang sudah terkirim.
+                if (filled($review->balasan_toko)) { $dilewati++; continue; }
                 $review->update(['balasan_toko' => $isi, 'dibalas_pada' => now(),
                     'usulan_balasan' => null, 'usulan_pada' => null]);
                 $this->jejak($review, 'balasan dikirim (bulk)');
@@ -322,7 +328,8 @@ class UlasanController extends Controller {
         }
         $pesan = $aksi === 'usulan'
             ? 'Usulan Nara dibuat untuk ' . $daftar->count() . ' ulasan. Setujui satu per satu sebelum terkirim.'
-            : 'Balasan terkirim ke ' . $daftar->count() . ' ulasan.';
+            : 'Balasan terkirim ke ' . ($daftar->count() - $dilewati) . ' ulasan.'
+                . ($dilewati ? ' ' . $dilewati . ' ulasan dilewati karena sudah punya balasan toko.' : '');
         return back()->with('sukses', $pesan);
     }
 

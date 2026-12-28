@@ -27,11 +27,18 @@ trait SambunganDiscordBot {
             && ($k['bot_token'] ?? null));
     }
 
+    public function tautanUndangDiscord(SambunganToko $s): ?string {
+        $appId = (string) ($this->kredensialDiscordBot($s)['application_id'] ?? '');
+        if (! preg_match('/^\d{5,30}$/', $appId)) return null;
+        return 'https://discord.com/oauth2/authorize?client_id=' . $appId
+            . '&scope=bot%20applications.commands&permissions=0';
+    }
+
     public function endpointDiscord(): string {
         return rtrim((string) config('app.url'), '/') . '/api/webhook/discord';
     }
 
-    /** Definisi slash command DM saja, konteks 1 adalah Bot DM. */
+    /** Slash tampil saat ketik / di guild dan DM bot, data hanya DM pemilik. */
     public function definisiCommandDiscord(): array {
         $periode = [
             'name' => 'periode', 'description' => 'hari, minggu, atau bulan',
@@ -54,15 +61,29 @@ trait SambunganDiscordBot {
             'rekap' => [$periode],
             'rekapfile' => [$periode],
             'omzet' => [$periode],
+            'file' => [['name' => 'jenis', 'description' => 'rekap, stok, atau pesanan',
+                'type' => 3, 'required' => false, 'choices' => [
+                    ['name' => 'Rekap minggu', 'value' => 'rekap minggu'],
+                    ['name' => 'Stok katalog', 'value' => 'stok'],
+                    ['name' => 'Pesanan terbaru', 'value' => 'pesanan'],
+                ]]],
+            'setujui' => [['name' => 'id', 'description' => 'ID antrean persetujuan',
+                'type' => 4, 'required' => false]],
+            'tolak' => [['name' => 'id', 'description' => 'ID antrean persetujuan',
+                'type' => 4, 'required' => false]],
             'nara' => [['name' => 'pertanyaan', 'description' => 'pertanyaan untuk Nara',
                 'type' => 3, 'required' => true]],
         ];
-        $deskripsi = PerintahPemilik::DAFTAR + ['hubung' => 'hubungkan akun Discord pemilik'];
+        $deskripsi = ['hubung' => 'Hubungkan akun Discord pemilik']
+            + collect(PerintahPemilik::DAFTAR)
+                ->map(fn ($ket) => mb_strtoupper(mb_substr($ket, 0, 1)) . mb_substr($ket, 1))->all();
         return collect($deskripsi)->map(fn ($ket, $nama) => [
             'name' => $nama,
             'description' => mb_substr($ket, 0, 100),
             'type' => 1,
-            'contexts' => [1],
+            // 0 guild agar daftar muncul saat ketik /, 1 DM bot untuk data.
+            // Handler menolak guild secara ephemeral, guild hanya notifikasi.
+            'contexts' => [0, 1],
             'integration_types' => [0],
             'options' => $opsi[$nama] ?? [],
         ])->values()->all();
@@ -97,22 +118,17 @@ trait SambunganDiscordBot {
                 $this->jurnal($s, 'hubungkan_discord_bot', 'gagal', $pesan);
                 return ['ok' => false, 'pesan' => $pesan];
             }
-            $urlCommand = 'https://discord.com/api/v10/applications/' . $appId
-                . ($guildId !== '' ? '/guilds/' . $guildId : '') . '/commands';
-            $daftar = Http::timeout(15)->acceptJson()
-                ->withHeaders(['Authorization' => 'Bot ' . $token])
-                ->put($urlCommand, $this->definisiCommandDiscord());
-            if (! $daftar->successful()) {
-                $pesan = 'Discord menolak pendaftaran slash command (HTTP ' . $daftar->status()
-                    . '). Periksa application ID, guild ID, dan izin bot.';
-                $this->jurnal($s, 'hubungkan_discord_bot', 'gagal', $pesan);
-                return ['ok' => false, 'pesan' => $pesan];
+            $daftar = $this->daftarkanCommandDiscord($appId, $token, $guildId);
+            if (! $daftar['ok']) {
+                $this->jurnal($s, 'hubungkan_discord_bot', 'gagal', $daftar['pesan']);
+                return $daftar;
             }
             $pengaturan = $s->pengaturan ?? [];
             unset($pengaturan['env_dimatikan']);
             $pengaturan['discord_bot_username'] = (string) ($me->json('username') ?? 'bot');
             $pengaturan['discord_application_id_akhir'] = substr($appId, -4);
             $pengaturan['discord_command_terdaftar'] = true;
+            $pengaturan['discord_command_jumlah'] = count($this->definisiCommandDiscord());
             $pengaturan['discord_guild_id_akhir'] = $guildId !== '' ? substr($guildId, -4) : null;
             $status = ($s->external_id || $s->webhook_url_encrypted) ? 'terhubung' : 'menunggu_chat';
             $s->update([
@@ -137,6 +153,56 @@ trait SambunganDiscordBot {
         }
     }
 
+    /** Global untuk DM, guild opsional agar / langsung muncul di server. */
+    public function daftarkanCommandDiscord(string $appId, string $token, string $guildId = ''): array {
+        $definisi = $this->definisiCommandDiscord();
+        $global = Http::timeout(15)->acceptJson()
+            ->withHeaders(['Authorization' => 'Bot ' . $token])
+            ->put('https://discord.com/api/v10/applications/' . $appId . '/commands', $definisi);
+        if (! $global->successful()) {
+            return ['ok' => false, 'pesan' => 'Discord menolak pendaftaran slash command global (HTTP '
+                . $global->status() . '). Periksa application ID dan izin bot.'];
+        }
+        if ($guildId !== '') {
+            $guild = collect($definisi)->map(fn ($c) => collect($c)
+                ->except(['contexts', 'integration_types'])->all())->all();
+            $res = Http::timeout(15)->acceptJson()
+                ->withHeaders(['Authorization' => 'Bot ' . $token])
+                ->put('https://discord.com/api/v10/applications/' . $appId
+                    . '/guilds/' . $guildId . '/commands', $guild);
+            if (! $res->successful()) {
+                return ['ok' => false, 'pesan' => 'Slash global terdaftar, tetapi Discord menolak command guild (HTTP '
+                    . $res->status() . '). Periksa guild ID dan pastikan bot sudah masuk server dengan scope applications.commands.'];
+            }
+        }
+        return ['ok' => true, 'pesan' => count($definisi) . ' slash command Discord terdaftar.'];
+    }
+
+    /** Sinkron ulang tanpa isi token lagi, memakai kredensial tersimpan. */
+    public function sinkronCommandDiscord(SambunganToko $s): array {
+        $k = $this->kredensialDiscordBot($s);
+        if (! $this->discordBotSiap($s)) {
+            return ['ok' => false, 'pesan' => 'Bot Discord belum terhubung. Isi application ID, public key, dan bot token di panel Discord dulu.'];
+        }
+        try {
+            $hasil = $this->daftarkanCommandDiscord((string) $k['application_id'],
+                (string) $k['bot_token'], (string) ($k['guild_id'] ?? ''));
+            if ($hasil['ok']) {
+                $pengaturan = $s->pengaturan ?? [];
+                $pengaturan['discord_command_terdaftar'] = true;
+                $pengaturan['discord_command_jumlah'] = count($this->definisiCommandDiscord());
+                $s->update(['pengaturan' => $pengaturan, 'terakhir_uji_pada' => now()]);
+                $hasil['pesan'] .= ' Ketik / di DM bot atau server, daftar lengkap langsung muncul. Data toko hanya dijawab lewat DM pemilik.';
+            }
+            $this->jurnal($s, 'sinkron_command_discord', $hasil['ok'] ? 'ok' : 'gagal', $hasil['pesan']);
+            return $hasil;
+        } catch (\Throwable) {
+            $pesan = 'Gagal menghubungi Discord, daftar slash command belum disinkronkan.';
+            $this->jurnal($s, 'sinkron_command_discord', 'gagal', $pesan);
+            return ['ok' => false, 'pesan' => $pesan];
+        }
+    }
+
     public function sambunganDiscordDariApplication(string $applicationId): ?SambunganToko {
         if (! preg_match('/^\d{5,30}$/', $applicationId)) return null;
         foreach (SambunganToko::with('store')->where('channel', 'discord')->get() as $s) {
@@ -147,16 +213,27 @@ trait SambunganDiscordBot {
         return null;
     }
 
-    /** Verifikasi Ed25519 Discord, fail closed bila sodium atau kunci tidak sah. */
+    /** Verifikasi Ed25519 Discord, fail closed bila kunci tidak sah. */
     public function tandaTanganDiscordSah(SambunganToko $s, string $tanda, string $waktu, string $isiMentah): bool {
         $publicKey = (string) ($this->kredensialDiscordBot($s)['public_key'] ?? '');
-        if (! function_exists('sodium_crypto_sign_verify_detached')
-            || ! preg_match('/^[a-f0-9]{128}$/i', $tanda)
+        // Timestamp wajib segar: tanda tangan sah yang tertangkap tidak
+        // boleh diputar ulang selamanya untuk command atau tombol lama.
+        if (! preg_match('/^[a-f0-9]{128}$/i', $tanda)
             || ! preg_match('/^[a-f0-9]{64}$/i', $publicKey)
-            || $waktu === '' || $isiMentah === '') return false;
+            || ! ctype_digit($waktu) || abs(time() - (int) $waktu) > 300
+            || $isiMentah === '') return false;
         try {
-            return sodium_crypto_sign_verify_detached(
-                hex2bin($tanda), $waktu . $isiMentah, hex2bin($publicKey));
+            if (function_exists('sodium_crypto_sign_verify_detached')) {
+                return sodium_crypto_sign_verify_detached(
+                    hex2bin($tanda), $waktu . $isiMentah, hex2bin($publicKey));
+            }
+            // Cadangan OpenSSL untuk server tanpa ekstensi sodium:
+            // SPKI Ed25519 adalah awalan DER tetap plus kunci publik mentah.
+            $der = hex2bin('302a300506032b6570032100') . hex2bin($publicKey);
+            $pem = "-----BEGIN PUBLIC KEY-----\n"
+                . chunk_split(base64_encode($der), 64, "\n")
+                . "-----END PUBLIC KEY-----\n";
+            return openssl_verify($waktu . $isiMentah, hex2bin($tanda), $pem, 0) === 1;
         } catch (\Throwable) {
             return false;
         }

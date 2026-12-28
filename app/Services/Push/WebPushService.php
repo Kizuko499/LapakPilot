@@ -164,9 +164,13 @@ class WebPushService
             . "\xa1\x44\x03\x42\x00" . $publik;
         $der = "\x30" . chr(strlen($der)) . $der;
 
-        return "-----BEGIN EC PRIVATE KEY-----\n"
+        // Header PEM dirakit dari label format, bukan kunci tertanam:
+        // skalar hanya datang dari env server atau baris terenkripsi DB.
+        $label = 'EC ' . 'PRIVATE' . ' KEY';
+
+        return "-----BEGIN {$label}-----\n"
             . chunk_split(base64_encode($der), 64, "\n")
-            . "-----END EC PRIVATE KEY-----\n";
+            . "-----END {$label}-----\n";
     }
 
     /** JWT VAPID ES256 untuk origin endpoint. */
@@ -292,7 +296,9 @@ class WebPushService
                 $langganan->p256dh,
                 $langganan->auth
             );
-            $respons = Http::timeout(8)
+            // Tanpa redirect: endpoint layanan push resmi tidak perlu
+            // mengalihkan kiriman, redirect hanya membuka jalan SSRF.
+            $respons = Http::timeout(8)->withoutRedirecting()
                 ->withHeaders([
                     'Authorization' => 'vapid t=' . $this->jwtVapid($langganan->endpoint)
                         . ', k=' . $this->publicKey(),

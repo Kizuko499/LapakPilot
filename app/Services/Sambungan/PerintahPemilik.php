@@ -46,15 +46,47 @@ class PerintahPemilik {
         'tolak' => 'tolak antrean, contoh /tolak 12',
         'nara' => 'tanya Nara, contoh /nara stok apa yang menipis',
         'ping' => 'uji bot menjawab',
+        'menu' => 'menu tombol inline pemilik',
+        'jadwal' => 'jadwal rekap otomatis sambungan',
+        'file' => 'file CSV rekap, stok, atau pesanan',
+    ];
+
+    /** Daftar lengkap Telegram untuk setMyCommands, deskripsi Indonesia. */
+    public const TELEGRAM_DAFTAR = [
+        'start' => 'Mulai dan hubungkan chat pemilik',
+        'menu' => 'Buka menu tombol LapakPilot',
+        'bantuan' => 'Lihat semua command pemilik',
+        'status' => 'Lihat status toko dan Nara',
+        'ringkasan' => 'Lihat ringkasan toko hari ini',
+        'pesanan' => 'Lihat pesanan terbaru atau detail pesanan',
+        'stok' => 'Lihat stok menipis atau stok produk',
+        'produk' => 'Cari produk di katalog toko',
+        'terlaris' => 'Lihat produk paling laris',
+        'nego' => 'Lihat nego yang menunggu keputusan',
+        'persetujuan' => 'Lihat antrean persetujuan pemilik',
+        'kupon' => 'Lihat kupon yang sedang berlaku',
+        'ulasan' => 'Lihat ulasan pembeli terbaru',
+        'rekap' => 'Lihat rekap hari, minggu, atau bulan',
+        'rekapfile' => 'Kirim file CSV rekap yang aman',
+        'file' => 'Kirim file CSV rekap, stok, atau pesanan',
+        'omzet' => 'Lihat omzet sah dan perkiraan laba',
+        'chat' => 'Lihat chat pembeli belum dibaca',
+        'sambungan' => 'Lihat status semua sambungan toko',
+        'jadwal' => 'Lihat jadwal rekap otomatis',
+        'setujui' => 'Setujui antrean, contoh /setujui 12',
+        'tolak' => 'Tolak antrean, contoh /tolak 12',
+        'nara' => 'Tanya Nara, contoh /nara stok apa yang menipis',
+        'ping' => 'Uji bot LapakPilot menjawab',
     ];
 
     /** @return array{teks:string,file:?array{nama:string,isi:string,mime:string,caption:string}} */
-    public function jalankan(Store $store, string $perintah, string $argumen = ''): array {
+    public function jalankan(Store $store, string $perintah, string $argumen = '', string $channel = 'telegram'): array {
         $perintah = strtolower(trim($perintah, " /"));
         $perintah = explode('@', $perintah)[0];
         $argumen = trim($argumen);
         $teks = match ($perintah) {
-            'bantuan', 'help', 'menu', 'start' => $this->bantuan($store),
+            'bantuan', 'help' => $this->bantuan($store),
+            'menu', 'start' => $this->menuTeks($store),
             'ping' => 'Pong. Bot LapakPilot menjawab untuk ' . $store->name . '.',
             'status' => $this->status($store),
             'ringkasan' => $this->ringkasan($store),
@@ -72,11 +104,16 @@ class PerintahPemilik {
             'sambungan' => $this->sambungan($store),
             'nara', 'tanya' => $this->nara($store, $argumen),
             'rekapfile' => $this->rekap($store, $argumen) . "\nFile CSV aman terlampir.",
+            'file' => $this->fileTeks($store, $argumen),
+            'jadwal' => $this->jadwalTeks($store, $channel),
+            'setujui', 'tolak' => 'Keputusan antrean memakai tombol Setujui atau Tolak pada notifikasi, atau tombol detail dari /persetujuan. Ketik /persetujuan untuk melihat antrean yang menunggu.',
             default => "Command belum dikenal.\n" . $this->bantuan($store),
         };
         return [
             'teks' => mb_substr($teks, 0, 3900),
-            'file' => $perintah === 'rekapfile' ? $this->fileRekap($store, $argumen) : null,
+            'file' => $perintah === 'rekapfile' ? $this->fileRekap($store, $argumen)
+                : ($perintah === 'file' ? $this->fileCsv($store, $argumen) : null),
+            'tombol' => $this->tombolCommand($store, $perintah),
         ];
     }
 
@@ -84,9 +121,114 @@ class PerintahPemilik {
         $baris = collect(self::DAFTAR)
             ->map(fn ($ket, $nama) => '/' . $nama . ' - ' . $ket)->implode("\n");
         return "Command pemilik {$store->name}\n{$baris}\n"
+            . "Ketik / untuk melihat daftar command, atau /menu untuk tombol inline. "
             . "Chat bebas juga bisa, Nara menjawab dari data toko ini saja. "
             . "Keputusan sensitif hanya tombol Setujui atau Tolak oleh pemilik, "
             . "harga lantai dan modal tidak pernah ditampilkan.";
+    }
+
+
+    public function menuTeks(Store $store): string {
+        return "Menu LapakPilot {$store->name}\n"
+            . "Pilih tombol di bawah, ketik / untuk daftar command lengkap, "
+            . "atau chat bebas untuk bertanya ke Nara. Keputusan sensitif tetap tombol pemilik.";
+    }
+
+    private function jadwalTeks(Store $store, string $channel = 'telegram'): string {
+        $label = $channel === 'discord' ? 'Discord' : 'Telegram';
+        $s = SambunganToko::where('store_id', $store->id)->where('channel', $channel)->first();
+        $p = $s?->pengaturan ?? [];
+        $jenis = ['rekap_harian' => 'Rekap harian', 'ringkasan_tugas' => 'Ringkasan tugas dan persetujuan',
+            'stok_kritis' => 'Peringatan stok kritis', 'rekap_mingguan' => 'Rekap mingguan'];
+        $hari = [1=>'Senin',2=>'Selasa',3=>'Rabu',4=>'Kamis',5=>'Jumat',6=>'Sabtu',7=>'Minggu'];
+        if (! ($p['jadwal_aktif'] ?? false)) {
+            return "Jadwal rekap {$label} belum aktif.\n"
+                . 'Aktifkan di Sambungan, panel ' . $label . ', Opsi lanjutan, Jadwal otomatis: '
+                . url('/sambungan');
+        }
+        return "Jadwal otomatis {$label} {$store->name}\n"
+            . 'Isi: ' . ($jenis[$p['jadwal_jenis'] ?? 'rekap_harian'] ?? 'Rekap harian') . "\n"
+            . 'Jam kirim: ' . ($p['jadwal_jam'] ?? '21:00') . " WIB\n"
+            . (($p['jadwal_jenis'] ?? '') === 'rekap_mingguan'
+                ? 'Hari: ' . ($hari[(int) ($p['jadwal_hari'] ?? 1)] ?? 'Senin') . "\n" : '')
+            . 'File CSV ikut terkirim: ' . (($p[$channel . '_file_jadwal'] ?? $p['telegram_file_jadwal'] ?? true) ? 'ya' : 'tidak') . "\n"
+            . 'Ubah di ' . url('/sambungan');
+    }
+
+    private function fileTeks(Store $store, string $argumen): string {
+        $a = strtolower(trim($argumen));
+        if ($a === '') return "Pilih file CSV aman {$store->name}:\n"
+            . "/file rekap hari, /file rekap minggu, /file rekap bulan\n"
+            . "/file stok untuk katalog dan sisa stok\n"
+            . "/file pesanan untuk pesanan terbaru\n"
+            . 'Tanpa alamat, kontak, modal, dan harga lantai.';
+        return 'File CSV aman terlampir. Tanpa alamat, kontak, modal, dan harga lantai.';
+    }
+
+    /** Tombol inline lanjutan per command, callback diverifikasi webhook. */
+    private function tombolCommand(Store $store, string $perintah): array {
+        if (in_array($perintah, ['menu', 'start', 'bantuan', 'help'], true)) return [];
+        if ($perintah === 'rekap' || $perintah === 'omzet') {
+            return [[
+                ['text' => 'Hari ini', 'callback_data' => 'rekap:hari'],
+                ['text' => '7 hari', 'callback_data' => 'rekap:minggu'],
+                ['text' => '30 hari', 'callback_data' => 'rekap:bulan'],
+            ], [
+                ['text' => 'File CSV rekap', 'callback_data' => 'file:rekap:minggu'],
+            ]];
+        }
+        if ($perintah === 'file' || $perintah === 'rekapfile') {
+            return [[
+                ['text' => 'Rekap 7 hari', 'callback_data' => 'file:rekap:minggu'],
+                ['text' => 'Stok', 'callback_data' => 'file:stok'],
+                ['text' => 'Pesanan', 'callback_data' => 'file:pesanan'],
+            ]];
+        }
+        if ($perintah === 'persetujuan' || $perintah === 'antrean') {
+            return Approval::where('store_id', $store->id)->where('status', 'pending')
+                ->oldest()->take(5)->get()
+                ->map(fn ($a) => [[
+                    'text' => 'Detail antrean #' . $a->id,
+                    'callback_data' => 'detail:' . $a->id,
+                ]])->all();
+        }
+        if ($perintah === 'pesanan' || $perintah === 'order') {
+            return Order::where('store_id', $store->id)->latest()->take(5)->get()
+                ->map(fn ($o) => [[
+                    'text' => 'Pesanan #' . $o->id,
+                    'callback_data' => 'pesanan:' . $o->id,
+                ]])->chunk(2)->map(fn ($c) => $c->flatten(1)->all())->all();
+        }
+        if ($perintah === 'jadwal') {
+            return [[
+                ['text' => 'Rekap sekarang', 'callback_data' => 'rekap:hari'],
+                ['text' => 'File rekap', 'callback_data' => 'file:rekap:hari'],
+            ]];
+        }
+        return [];
+    }
+
+    private function fileCsv(Store $store, string $argumen): ?array {
+        $a = strtolower(trim($argumen));
+        if ($a === '') return null;
+        if (str_contains($a, 'stok') || str_contains($a, 'katalog')) return $this->fileStok($store);
+        if (str_contains($a, 'pesanan')) return $this->fileRekap($store, 'bulan');
+        return $this->fileRekap($store, $a);
+    }
+
+    private function fileStok(Store $store): array {
+        $produk = Product::where('store_id', $store->id)->orderBy('stock')->take(500)->get();
+        $baris = [['Produk', 'Harga (Rp)', 'Stok', 'Terjual', 'Status', 'Bisa Nego']];
+        foreach ($produk as $p) {
+            $baris[] = [$p->name, (int) $p->price, (int) $p->stock, (int) $p->sold_count,
+                $p->is_active ? 'aktif' : 'nonaktif', $p->negotiable ? 'ya' : 'tidak'];
+        }
+        return [
+            'nama' => 'stok-' . $store->slug . '-' . now()->format('Ymd-His') . '.csv',
+            'isi' => \App\Support\EksporSpreadsheet::buatCsvBaris($baris),
+            'mime' => 'text/csv; charset=UTF-8',
+            'caption' => 'Stok aman ' . $store->name . '. Tanpa modal dan harga lantai.',
+        ];
     }
 
     private function rp(int|float $n): string {
@@ -109,9 +251,8 @@ class PerintahPemilik {
 
     private function ringkasan(Store $store): string {
         $hari = Order::where('store_id', $store->id)->whereDate('created_at', today());
-        $omzetHari = (int) (clone $hari)->whereIn('status', StatusPesanan::OMZET_SAH)->sum('final_price');
-        $omzet = (int) Order::where('store_id', $store->id)
-            ->whereIn('status', StatusPesanan::OMZET_SAH)->sum('final_price');
+        $omzetHari = \App\Support\OmzetSah::totalQuery(clone $hari);
+        $omzet = \App\Support\OmzetSah::totalQuery(Order::where('store_id', $store->id));
         $antrean = Approval::where('store_id', $store->id)->where('status', 'pending')->count();
         return "Ringkasan {$store->name}\n"
             . 'Pesanan hari ini: ' . (clone $hari)->count() . "\n"
@@ -246,13 +387,13 @@ class PerintahPemilik {
     private function rekap(Store $store, string $argumen): string {
         [$sejak, $label] = $this->periode($argumen);
         $q = Order::where('store_id', $store->id)->where('created_at', '>=', $sejak);
-        $sah = (clone $q)->whereIn('status', StatusPesanan::OMZET_SAH);
+        $sah = \App\Support\OmzetSah::query(clone $q);
         $terlaris = Product::where('store_id', $store->id)->where('is_active', true)
             ->orderByDesc('sold_count')->first();
         return "Rekap {$store->name} {$label}\n"
             . 'Pesanan masuk: ' . (clone $q)->count() . "\n"
             . 'Pesanan sah: ' . (clone $sah)->count() . "\n"
-            . 'Omzet sah: ' . $this->rp((int) (clone $sah)->sum('final_price')) . "\n"
+            . 'Omzet sah: ' . $this->rp(\App\Support\OmzetSah::totalQuery(clone $q)) . "\n"
             . 'Menunggu proses: ' . (clone $q)->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed'])->count() . "\n"
             . 'Antrean persetujuan: ' . Approval::where('store_id', $store->id)->where('status', 'pending')->count() . "\n"
             . 'Stok kritis: ' . Product::where('store_id', $store->id)->where('is_active', true)->where('stock', '<=', 3)->count() . "\n"
@@ -264,7 +405,8 @@ class PerintahPemilik {
         $orders = Order::with('product')->where('store_id', $store->id)
             ->where('created_at', '>=', $sejak)
             ->whereIn('status', StatusPesanan::OMZET_SAH)->get();
-        $omzet = (int) $orders->sum('final_price');
+        $orders = \App\Support\OmzetSah::saring($orders);
+        $omzet = \App\Support\OmzetSah::total($orders);
         $modal = (int) $orders->sum(fn ($o) => \App\Support\RekapPenjual::modalPesanan($o));
         return "Omzet {$store->name} {$label}\nPesanan sah: {$orders->count()}\n"
             . 'Omzet sah: ' . $this->rp($omzet) . "\n"
@@ -311,32 +453,25 @@ class PerintahPemilik {
         [$sejak, $label] = $this->periode($argumen);
         $orders = Order::with('product')->where('store_id', $store->id)
             ->where('created_at', '>=', $sejak)->latest()->take(500)->get();
-        $aman = function ($nilai): string {
-            $teks = (string) $nilai;
-            if (preg_match('/^\s*[=+\-@]/', $teks)) $teks = "'" . $teks;
-            return '"' . str_replace('"', '""', $teks) . '"';
-        };
-        $baris = ['pesanan_id,tanggal,produk,qty,status,total_produk,ongkir,pembayaran,kurir,resi'];
+        $baris = [['ID Pesanan', 'Tanggal', 'Jam', 'Produk', 'Qty', 'Status',
+            'Total Produk (Rp)', 'Ongkir (Rp)', 'Pembayaran', 'Kurir', 'Resi']];
         foreach ($orders as $o) {
-            $baris[] = implode(',', array_map($aman, [
-                $o->id, $o->created_at?->format('Y-m-d H:i:s'),
-                $o->product->name ?? 'Produk', $o->qty,
-                StatusPesanan::labelPesanan($o), (int) $o->final_price,
-                (int) $o->shipping_fee, $o->payment_status ?? '',
-                $o->courier ?? '', $o->tracking_number ?? '',
-            ]));
+            $baris[] = [$o->id, $o->created_at?->format('d/m/Y'), $o->created_at?->format('H:i'),
+                $o->product->name ?? 'Produk', $o->qty, StatusPesanan::labelPesanan($o),
+                (int) $o->final_price, (int) $o->shipping_fee, $o->payment_status ?? '',
+                $o->courier ?? '', $o->tracking_number ?? ''];
         }
-        $omzet = (int) $orders->whereIn('status', StatusPesanan::OMZET_SAH)->sum('final_price');
-        $baris[] = '';
-        $baris[] = implode(',', array_map($aman, ['ringkasan', $label, 'pesanan', $orders->count(),
-            'omzet_sah', $omzet, '', '', '', '']));
+        $omzet = \App\Support\OmzetSah::total($orders);
+        $baris[] = array_fill(0, 11, '');
+        $baris[] = ['Ringkasan', $label, '', 'Pesanan', $orders->count(),
+            'Omzet sah (Rp)', $omzet, '', '', '', ''];
         if ($orders->count() === 500) {
-            $baris[] = implode(',', array_map($aman, ['catatan', 'Dibatasi 500 pesanan terbaru', '', '', '', '', '', '', '', '']));
+            $baris[] = ['Catatan', 'Dibatasi 500 pesanan terbaru', '', '', '', '', '', '', '', '', ''];
         }
         return [
             'nama' => 'rekap-' . $store->slug . '-' . now()->format('Ymd-His') . '.csv',
-            'isi' => "\xEF\xBB\xBF" . implode("\r\n", $baris) . "\r\n",
-            'mime' => 'text/csv',
+            'isi' => \App\Support\EksporSpreadsheet::buatCsvBaris($baris),
+            'mime' => 'text/csv; charset=UTF-8',
             'caption' => 'Rekap aman ' . $store->name . ' ' . $label
                 . '. Tanpa alamat, kontak, modal, dan harga lantai.',
         ];

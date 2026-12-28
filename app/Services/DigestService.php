@@ -22,7 +22,7 @@ class DigestService
 
         $orders = Order::where('store_id', $store->id)
             ->where('created_at', '>=', $mulai)->where('created_at', '<', $akhir)->get();
-        $omzet = (int) $orders->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)->sum('final_price');
+        $omzet = \App\Support\OmzetSah::total($orders);
         $olehAgen = $orders->where('source', 'agent')->count();
         $eskalasi = Approval::where('store_id', $store->id)
             ->where('created_at', '>=', $mulai)->where('created_at', '<', $akhir)->count();

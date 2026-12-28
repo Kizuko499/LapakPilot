@@ -13,6 +13,7 @@ class PengajuanRefund extends Model
         'order_id', 'store_id', 'user_id', 'jenis', 'alasan', 'bukti_path', 'nominal',
         'status', 'catatan_penjual', 'diputuskan_pada', 'retur_kurir', 'retur_resi',
         'retur_diterima_pada', 'refund_selesai_pada',
+        'sengketa_pada', 'catatan_sengketa', 'keputusan_admin', 'diputuskan_admin_pada',
     ];
 
     protected $casts = [
@@ -20,6 +21,8 @@ class PengajuanRefund extends Model
         'diputuskan_pada' => 'datetime',
         'retur_diterima_pada' => 'datetime',
         'refund_selesai_pada' => 'datetime',
+        'sengketa_pada' => 'datetime',
+        'diputuskan_admin_pada' => 'datetime',
     ];
 
     public const LABEL_STATUS = [

@@ -105,8 +105,7 @@ class AgentService {
             // Pembeli menyetujui harga terakhir agen; tanpa tawaran sebelumnya, harga katalog yang dipakai.
             // Hanya harga yang benar benar ditawarkan agen (counter/accept).
             // Meta eskalasi menyimpan lantai pemilik, tidak boleh jadi harga deal.
-            $hargaTerakhir = $conv->messages()->where('sender', 'agent')->get()
-                ->filter(fn ($m) => in_array($m->meta['decision'] ?? null, ['counter', 'accept'], true) && isset($m->meta['agent_price']))
+            $hargaTerakhir = $this->pesanNegoAktif($conv)
                 ->last()?->meta['agent_price'] ?? $conv->product?->price;
             if ($hargaTerakhir) {
                 [$reply, $tools, $extraMeta] = $this->negotiate($conv, $store, (int) $hargaTerakhir);
@@ -233,8 +232,8 @@ class AgentService {
         $produk = $conv->product;
         // Hanya harga counter yang pernah ditawarkan ke pembeli. Harga pada
         // keputusan eskalasi adalah lantai pemilik dan tidak boleh dibuka.
-        $hargaTerakhir = $conv->messages()->where('sender', 'agent')->get()
-            ->filter(fn ($m) => ($m->meta['decision'] ?? null) === 'counter' && isset($m->meta['agent_price']))
+        $hargaTerakhir = $this->pesanNegoAktif($conv)
+            ->filter(fn ($m) => ($m->meta['decision'] ?? null) === 'counter')
             ->last()?->meta['agent_price'] ?? null;
         $konteks = $hargaTerakhir
             ? 'Kita sedang membahas ' . $produk->name . ', tawaran terakhir dari saya Rp' . number_format((int) $hargaTerakhir, 0, ',', '.') . '.'
@@ -280,22 +279,49 @@ class AgentService {
         $nego = $p->negotiable ? 'bisa nego' : 'harga pas';
         return ["{$p->name}: harga {$rp} ({$nego}), {$status}. " . ($p->description ?? ''), 'ketemu: ' . $p->name];
     }
+    /**
+     * Pesan counter/accept yang masih menjadi konteks nego berjalan.
+     *
+     * Deal yang sudah batal atau kedaluwarsa menutup episodenya: ronde dan
+     * harga terakhir dari episode itu tidak boleh terbawa ke nego berikutnya,
+     * karena pembeli dijanjikan harga kembali normal dan nego lagi dari awal.
+     * Jalur Nego Lanjutan tidak lewat sini untuk harga terakhirnya, pengajuan
+     * itu memang sengaja melanjutkan harga lama dengan persetujuan penjual.
+     */
+    private function pesanNegoAktif(Conversation $conv): \Illuminate\Support\Collection {
+        $pesan = $conv->messages()->where('sender', 'agent')->orderBy('id')->get()
+            ->filter(fn ($m) => in_array($m->meta['decision'] ?? null, ['counter', 'accept'], true)
+                && isset($m->meta['agent_price']));
+        $batal = \App\Models\Order::where('conversation_id', $conv->id)
+            ->where('status', 'cancelled')->latest('id')->first();
+        if (! $batal) return $pesan->values();
+        // Batas episode: pesan accept pembentuk deal batal itu sendiri, dan
+        // waktu pembatalannya untuk pesan sesudah accept tetapi sebelum batal.
+        $batasId = (int) ($pesan->filter(fn ($m) => (int) ($m->meta['order_id'] ?? 0) === (int) $batal->id)
+            ->last()?->id ?? 0);
+        $batalPada = $batal->status_diubah_pada ?? $batal->updated_at;
+        return $pesan->filter(fn ($m) => $m->id > $batasId
+            && (! $batalPada || ($m->created_at && $m->created_at->gte($batalPada))))->values();
+    }
+
     private function negotiate(Conversation $conv, $store, int $offer): array {
         $product = $conv->product;
         if (!$product) {
             $res = $this->cariProduk->cari($store, '');
             return ['Produknya yang mana dulu, Kak? Sebutkan nama produknya, nanti saya bantu cek harga terbaiknya.', [], []];
         }
-        if (! $product->is_active || $product->store_id !== $store->id) {
+        if (! $product->is_active || $product->archived_at || ! $store->is_active || $product->store_id !== $store->id) {
             return ['Maaf Kak, produk itu sedang tidak aktif di toko ini, jadi belum bisa saya tawarkan. Mau saya carikan produk lain yang mirip?', [], []];
         }
         if ($product->stock < 1) {
             return ["Maaf Kak, stok {$product->name} sedang kosong, jadi belum bisa saya tawarkan. Mau saya carikan produk lain yang mirip?", [], []];
         }
-        $pesanTerakhir = (string) ($conv->messages()->where('sender', 'buyer')->latest('id')->value('body') ?? '');
+        $pesanPembeli = $conv->messages()->where('sender', 'buyer')->latest('id')->limit(5)->pluck('body');
         $qty = 1;
-        if (preg_match('/(\d+)\s*(pcs|buah|biji|pasang)/i', $pesanTerakhir, $mq)) $qty = max(1, (int) $mq[1]);
-        elseif (preg_match('/beli\s+(\d+)/i', $pesanTerakhir, $mq)) $qty = max(1, (int) $mq[1]);
+        foreach ($pesanPembeli as $pesanTerakhir) {
+            if (preg_match('/(\d+)\s*(pcs|buah|biji|pasang)/i', (string) $pesanTerakhir, $mq)) { $qty = max(1, (int) $mq[1]); break; }
+            if (preg_match('/beli\s+(\d+)/i', (string) $pesanTerakhir, $mq)) { $qty = max(1, (int) $mq[1]); break; }
+        }
         if ($qty > $product->stock) {
             return ["Stok {$product->name} tinggal {$product->stock} pcs, Kak, jadi belum bisa {$qty} pcs. Mau ambil {$product->stock} pcs saja? Tulis jumlahnya ya.", [], []];
         }
@@ -322,8 +348,7 @@ class AgentService {
         }
         $negoAktif = $negoLanjutan && in_array($negoLanjutan->status, ['approved', 'counter'], true)
             ? $negoLanjutan : null;
-        $negoMsgs = $conv->messages()->where('sender', 'agent')->get()
-            ->filter(fn ($m) => in_array($m->meta['decision'] ?? null, ['counter', 'accept'], true) && isset($m->meta['agent_price']));
+        $negoMsgs = $this->pesanNegoAktif($conv);
         $round = $negoAktif && $negoAktif->keputusan_message_id
             ? $negoMsgs->filter(fn ($m) => $m->id > $negoAktif->keputusan_message_id)->count() + 1
             : $negoMsgs->count() + 1;

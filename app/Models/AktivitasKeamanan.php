@@ -4,6 +4,7 @@ use Illuminate\Database\Eloquent\Model;
 class AktivitasKeamanan extends Model {
     protected $table = 'aktivitas_keamanan';
     protected $guarded = [];
+    public function user() { return $this->belongsTo(User::class); }
     public static function catat($user, string $jenis, $request = null): void {
         if (! $user) return;
         try {

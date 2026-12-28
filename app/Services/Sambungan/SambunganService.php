@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 class SambunganService {
     use SambunganDiscordBot;
+    use SambunganTelegramLanjutan;
     public const CHANNEL = ['telegram', 'discord', 'whatsapp', 'email', 'drive'];
     public const JENIS_NOTIFIKASI = ['pesanan' => 'Pesanan baru', 'deal' => 'Deal menunggu persetujuan',
         'nego' => 'Nego lanjutan', 'chat' => 'Pesan Kotak Masuk', 'stok' => 'Stok menipis',
@@ -32,6 +33,77 @@ class SambunganService {
     /** Opsi lanjutan per layanan, ditegakkan server pada kiriman otomatis. */
     public const THROTTLE_JEDA_MENIT = [0, 1, 5, 15, 30, 60];
     public const THROTTLE_MAKS_PER_JAM = [0, 5, 10, 20, 30, 60];
+    public const JADWAL_JENIS = ['rekap_harian' => 'Rekap harian', 'ringkasan_tugas' => 'Ringkasan tugas dan persetujuan',
+        'stok_kritis' => 'Peringatan stok kritis', 'rekap_mingguan' => 'Rekap mingguan'];
+    public function jadwal(SambunganToko $s): array {
+        $p = $s->pengaturan ?? [];
+        $jenis = $p['jadwal_jenis'] ?? 'rekap_harian';
+        $jam = $p['jadwal_jam'] ?? '21:00';
+        return ['aktif' => (bool) ($p['jadwal_aktif'] ?? false),
+            'jenis' => array_key_exists($jenis, self::JADWAL_JENIS) ? $jenis : 'rekap_harian',
+            'jam' => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) $jam) ? $jam : '21:00',
+            'hari' => min(7, max(1, (int) ($p['jadwal_hari'] ?? 1))),
+            'terakhir' => $p['jadwal_terakhir'] ?? null];
+    }
+    /** Kirim jadwal yang jatuh tempo, sekali per periode, angka server saja. */
+    public function jalankanJadwal(?\DateTimeInterface $waktu = null): int {
+        $kini = \Illuminate\Support\Carbon::instance($waktu ? \DateTime::createFromInterface($waktu) : now())->timezone('Asia/Jakarta');
+        $terkirim = 0;
+        $daftar = SambunganToko::with('store')->whereIn('channel', self::CHANNEL_NOTIFIKASI)
+            ->where('status', 'terhubung')->where('notifikasi_aktif', true)->get();
+        foreach ($daftar as $s) {
+            $j = $this->jadwal($s);
+            if (! $j['aktif'] || ! $s->saklar('jenis_rekap', true)) continue;
+            if ($j['jenis'] === 'rekap_mingguan' && (int) $kini->isoWeekday() !== $j['hari']) continue;
+            if ($kini->format('H:i') < $j['jam']) continue;
+            $periode = $j['jenis'] . ':' . ($j['jenis'] === 'rekap_mingguan' ? $kini->format('o-\WW') : $kini->toDateString());
+            if (($j['terakhir'] ?? null) === $periode) continue;
+            if (\App\Support\BatasanNara::penolakan($s->store, 'notifikasi')) continue;
+            $teks = $this->isiJadwal($s->store, $j['jenis'], $kini);
+            $hasil = $this->kirim($s, $teks, null, false, 'rekap');
+            if (! empty($hasil['ok'])) {
+                $p = $s->pengaturan ?? []; $p['jadwal_terakhir'] = $periode;
+                $s->update(['pengaturan' => $p]); $terkirim++;
+                $this->jurnal($s, 'jadwal_sambungan', 'ok', 'Jadwal ' . self::JADWAL_JENIS[$j['jenis']] . ' terkirim ke ' . ucfirst($s->channel) . '.');
+                if ($s->channel === 'telegram' && $this->telegramPengaturan($s)['file_jadwal']
+                    && in_array($j['jenis'], ['rekap_harian', 'rekap_mingguan'], true)) {
+                    $fileHasil = app(PerintahPemilik::class)->jalankan($s->store, 'rekapfile',
+                        $j['jenis'] === 'rekap_mingguan' ? 'minggu' : 'hari');
+                    if ($fileHasil['file']) {
+                        $file = $this->kirimFilePemilik($s, $fileHasil['file'], true);
+                        $this->jurnal($s, 'jadwal_sambungan', $file['ok'] ? 'ok' : 'gagal',
+                            $file['ok'] ? 'File CSV jadwal rekap terkirim ke Telegram pemilik.'
+                                : 'File CSV jadwal rekap belum terkirim ke Telegram.');
+                    }
+                }
+            }
+        }
+        return $terkirim;
+    }
+    private function isiJadwal(Store $store, string $jenis, $kini): string {
+        $rp = fn ($n) => 'Rp' . number_format((int) $n, 0, ',', '.');
+        if ($jenis === 'stok_kritis') {
+            $produk = Product::where('store_id', $store->id)->where('is_active', true)->where('stock', '<=', 3)
+                ->orderBy('stock')->limit(10)->get();
+            $isi = $produk->isEmpty() ? 'Tidak ada produk aktif dengan stok 3 atau kurang.'
+                : $produk->map(fn ($p) => $p->name . ' sisa ' . $p->stock . ' pcs')->implode('; ') . '.';
+            return 'Jadwal stok kritis ' . $store->name . '. ' . $isi . ' Kelola di ' . url('/katalog');
+        }
+        if ($jenis === 'ringkasan_tugas') {
+            $persetujuan = Approval::where('store_id', $store->id)->where('status', 'pending')->count();
+            $pengingat = \App\Models\Catatan::where('store_id', $store->id)
+                ->whereNotNull('pengingat_at')->where('pengingat_at', '<=', $kini->copy()->endOfDay())->count();
+            return 'Jadwal tugas ' . $store->name . '. ' . $persetujuan . ' persetujuan menunggu, '
+                . $pengingat . ' pengingat catatan jatuh tempo hari ini atau sebelumnya. Buka ' . url('/persetujuan');
+        }
+        $mulai = $jenis === 'rekap_mingguan' ? $kini->copy()->subDays(6)->startOfDay() : $kini->copy()->startOfDay();
+        $pesanan = Order::where('store_id', $store->id)->where('created_at', '>=', $mulai);
+        $total = (clone $pesanan)->count();
+        $omzet = \App\Support\OmzetSah::totalQuery(clone $pesanan);
+        $label = $jenis === 'rekap_mingguan' ? 'Rekap mingguan' : 'Rekap harian';
+        return 'Jadwal ' . $label . ' ' . $store->name . '. ' . $total . ' pesanan, omzet sah ' . $rp($omzet)
+            . '. Lihat di ' . url('/rekap-optimasi');
+    }
 
     /** Nilai opsi lanjutan ternormalisasi, nilai lama atau rusak jatuh ke aman. */
     public function pengaturanLanjutan(SambunganToko $s): array {
@@ -147,14 +219,22 @@ class SambunganService {
         $this->jurnal($s, 'kode_dibuat', 'ok', 'Kode sekali pakai dibuat, kedaluwarsa 10 menit.');
         return $kode;
     }
-    public function pakaiKode(string $channel, string $kode, string $externalId, ?string $label = null, ?int $sambunganId = null): ?SambunganToko {
+    public function pakaiKode(string $channel, string $kode, string $externalId, ?string $label = null, int|array|null $sambunganId = null): ?SambunganToko {
         $hash = hash('sha256', strtoupper(trim($kode)));
         $s = SambunganToko::where('channel', $channel)->where('kode_hash', $hash)
-            ->when($sambunganId, fn ($q) => $q->where('id', $sambunganId))
+            ->when($sambunganId !== null, fn ($q) => $q->whereIn('id', (array) $sambunganId))
             ->where('kode_kedaluwarsa_at', '>', now())->first();
         if (! $s) return null;
-        $s->update(['status' => 'terhubung', 'external_id' => $externalId,
-            'external_label' => $label, 'kode_hash' => null, 'kode_kedaluwarsa_at' => null, 'terhubung_pada' => now()]);
+        // Klaim atomik: dua permintaan bersamaan dengan kode yang sama
+        // hanya satu yang menang, kode tidak bisa dipakai dua akun.
+        $diklaim = SambunganToko::where('id', $s->id)->where('kode_hash', $hash)
+            ->where('kode_kedaluwarsa_at', '>', now())
+            ->update(['status' => 'terhubung', 'external_id' => $externalId,
+                'external_label' => $label, 'kode_hash' => null,
+                'kode_kedaluwarsa_at' => null, 'terhubung_pada' => now(),
+                'updated_at' => now()]);
+        if (! $diklaim) return null;
+        $s->refresh();
         $this->jurnal($s, 'terhubung', 'ok', 'Sambungan terhubung memakai kode sekali pakai.');
         return $s;
     }
@@ -276,15 +356,11 @@ class SambunganService {
             } else {
                 $webhookPesan = 'Webhook otomatis butuh alamat HTTPS publik, alamat lokal belum bisa dipasang.';
             }
-            if ($webhookOk) {
-                try {
-                    Http::timeout(10)->post('https://api.telegram.org/bot' . $token . '/setMyCommands', [
-                        'commands' => collect(PerintahPemilik::DAFTAR)
-                            ->map(fn ($ket, $nama) => ['command' => $nama, 'description' => mb_substr($ket, 0, 256)])
-                            ->values()->all(),
-                        'scope' => ['type' => 'all_private_chats'],
-                    ]);
-                } catch (\Throwable) {}
+            {
+                // Daftar command lengkap terdaftar sejak awal, jadi
+                // mengetik / di Telegram langsung memunculkan semuanya.
+                $this->sinkronkanMenuTelegram($s, $token);
+                $s->refresh();
             }
             $pengaturan = $s->pengaturan ?? [];
             unset($pengaturan['env_dimatikan']);
@@ -313,9 +389,12 @@ class SambunganService {
             $me = Http::timeout(10)->get('https://api.telegram.org/bot' . $token . '/getMe');
             if (! $me->successful() || ! $me->json('ok')) throw new \RuntimeException('ditolak');
             $s->update(['terakhir_uji_pada' => now()]);
+            $menu = $this->sinkronkanMenuTelegram($s);
             $username = $me->json('result.username');
             $this->jurnal($s, 'uji_bot_telegram', 'ok', 'Bot @' . $username . ' menjawab uji koneksi.');
-            return ['ok' => true, 'pesan' => 'Bot @' . $username . ' menjawab. ' . ($s->external_id ? 'Chat pemilik sudah terhubung.' : 'Chat pemilik belum terhubung, buat kode lalu kirim /start KODE ke bot.')];
+            return ['ok' => true, 'pesan' => 'Bot @' . $username . ' menjawab. '
+                . ($menu['ok'] ? $menu['pesan'] . ' ' : '')
+                . ($s->external_id ? 'Chat pemilik sudah terhubung.' : 'Chat pemilik belum terhubung, buat kode lalu kirim /start KODE ke bot.')];
         } catch (\Throwable) {
             $this->jurnal($s, 'uji_bot_telegram', 'gagal', 'Bot Telegram tidak menjawab uji koneksi.');
             return ['ok' => false, 'pesan' => 'Bot Telegram tidak menjawab. Token mungkin sudah dicabut di BotFather.'];
@@ -637,12 +716,21 @@ class SambunganService {
             } else {
                 $token = $this->tokenTelegram($s);
                 if (! $token || ! $s->external_id) throw new \RuntimeException('Bot Telegram belum dihubungkan');
-                $payload = ['chat_id' => $s->external_id, 'text' => $teks];
-                if ($approval) $payload['reply_markup'] = ['inline_keyboard' => [[
-                    ['text' => 'Setujui', 'callback_data' => 'setuju:' . $approval->id],
-                    ['text' => 'Tolak', 'callback_data' => 'tolak:' . $approval->id],
-                ]]];
+                $aturTelegram = $this->telegramPengaturan($s);
+                $payload = ['chat_id' => $s->external_id, 'text' => mb_substr($teks, 0, 4096),
+                    'link_preview_options' => ['is_disabled' => true]];
+                if ($aturTelegram['notifikasi_kaya']) {
+                    $payload['text'] = $this->teksTelegramKaya($payload['text']);
+                    $payload['parse_mode'] = 'HTML';
+                }
+                $keyboard = $this->keyboardTelegram($s, $jenis, $approval);
+                if ($keyboard) $payload['reply_markup'] = $keyboard;
                 $res = Http::timeout(8)->post('https://api.telegram.org/bot' . $token . '/sendMessage', $payload);
+                if (! $res->successful() && isset($payload['parse_mode'])) {
+                    unset($payload['parse_mode']);
+                    $payload['text'] = mb_substr($teks, 0, 4096);
+                    $res = Http::timeout(8)->post('https://api.telegram.org/bot' . $token . '/sendMessage', $payload);
+                }
                 if (! $res->successful()) throw new \RuntimeException('Telegram HTTP ' . $res->status());
             }
         } catch (\Throwable $e) {
@@ -855,10 +943,20 @@ class SambunganService {
             Mail::to($tujuan)->send($mail);
             return;
         }
+        // Host dicek ulang setiap kirim, bukan hanya saat menghubungkan:
+        // DNS yang berubah ke alamat privat atau internal sesudahnya
+        // (rebinding) tidak boleh menerima koneksi dan kredensial SMTP.
+        if (! $this->hostSmtpAman((string) $k['host'])
+            || ! in_array((int) $k['port'], [465, 587, 2525], true)) {
+            throw new \RuntimeException('Host SMTP tidak aman');
+        }
         $namaMailer = 'lp_smtp_' . $s->id . '_' . substr(hash('sha256', json_encode([$k['host'], $k['port'], $k['username'], $k['from_address']])), 0, 12);
         config(['mail.mailers.' . $namaMailer => [
             'transport' => 'smtp',
             'scheme' => $k['encryption'] === 'ssl' ? 'smtps' : 'smtp',
+            // Mode TLS wajib STARTTLS. Tanpa ini server yang tidak
+            // menawarkan STARTTLS menerima login SMTP teks biasa.
+            'require_tls' => $k['encryption'] !== 'ssl',
             'host' => $k['host'], 'port' => (int) $k['port'],
             'username' => $k['username'], 'password' => $k['password'],
             'timeout' => 15,
@@ -907,6 +1005,7 @@ class SambunganService {
                 'username' => $k['username'], 'from_address' => $k['from_address'], 'from_name' => $k['from_name'], 'provider' => $smtp['provider'] ?? 'custom',
             ];
             unset($pengaturan['email_terakhir_gagal']);
+            $pengaturan['email_verifikasi_gagal'] = 0;
             $s->update(['status' => 'menunggu_verifikasi', 'external_id' => $email, 'external_label' => $email,
                 'token_encrypted' => Crypt::encryptString(json_encode($k)), 'pengaturan' => $pengaturan,
                 'kode_hash' => hash('sha256', $kode), 'kode_kedaluwarsa_at' => now()->addMinutes(60),
@@ -917,7 +1016,10 @@ class SambunganService {
                 . '. Masukkan kode 6 angka itu untuk menyelesaikan sambungan.'];
         }
         $this->aktifkanEnvLagi($s);
+        $pengaturan = $s->fresh()->pengaturan ?? [];
+        $pengaturan['email_verifikasi_gagal'] = 0;
         $s->update(['status' => 'menunggu_verifikasi', 'external_id' => $email, 'external_label' => $email,
+            'pengaturan' => $pengaturan,
             'kode_hash' => hash('sha256', $kode), 'kode_kedaluwarsa_at' => now()->addMinutes(60), 'terhubung_pada' => null]);
         if (! $this->emailSiap($s)) {
             $pesan = 'Alamat tercatat. Isi SMTP provider di panel Email agar kode verifikasi benar-benar terkirim.';
@@ -937,10 +1039,22 @@ class SambunganService {
     public function verifikasiEmail(SambunganToko $s, string $kode): array {
         if ($s->status !== 'menunggu_verifikasi' || ! $s->kode_hash || ! $s->kode_kedaluwarsa_at
             || $s->kode_kedaluwarsa_at->isPast() || ! hash_equals($s->kode_hash, hash('sha256', trim($kode)))) {
+            // Kode 6 angka dibatasi lima tebakan. Sesudah itu kode
+            // dibatalkan dan pemilik meminta kode baru, jadi throttle
+            // per IP saja tidak cukup untuk menebak selama 60 menit.
+            if ($s->status === 'menunggu_verifikasi' && $s->kode_hash
+                && $s->kode_kedaluwarsa_at && ! $s->kode_kedaluwarsa_at->isPast()) {
+                $pengaturanGagal = $s->pengaturan ?? [];
+                $gagal = (int) ($pengaturanGagal['email_verifikasi_gagal'] ?? 0) + 1;
+                $pengaturanGagal['email_verifikasi_gagal'] = $gagal;
+                $s->update(['pengaturan' => $pengaturanGagal]
+                    + ($gagal >= 5 ? ['kode_hash' => null, 'kode_kedaluwarsa_at' => null] : []));
+            }
             $this->jurnal($s, 'verifikasi_email', 'gagal', 'Kode verifikasi salah atau kedaluwarsa.');
             return ['ok' => false, 'pesan' => 'Kode verifikasi salah atau kedaluwarsa.'];
         }
         $pengaturan = $s->pengaturan ?? [];
+        unset($pengaturan['email_verifikasi_gagal']);
         foreach (array_keys(self::JENIS_NOTIFIKASI) as $jenis) {
             if (! array_key_exists('jenis_' . $jenis, $pengaturan)) $pengaturan['jenis_' . $jenis] = true;
         }
@@ -1113,8 +1227,7 @@ class SambunganService {
     }
     public function teksRingkasan(Store $store): string {
         $pesanan = Order::where('store_id', $store->id)->count();
-        $omzet = (int) Order::where('store_id', $store->id)
-            ->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)->sum('final_price');
+        $omzet = \App\Support\OmzetSah::totalQuery(Order::where('store_id', $store->id));
         $antrean = Approval::where('store_id', $store->id)->where('status', 'pending')->count();
         return "Ringkasan {$store->name}\nPesanan: {$pesanan}\nOmzet sah (dibayar sampai selesai): Rp" . number_format($omzet, 0, ',', '.') . "\nAntrean persetujuan: {$antrean}";
     }

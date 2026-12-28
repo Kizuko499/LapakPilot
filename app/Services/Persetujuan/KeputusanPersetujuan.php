@@ -232,6 +232,10 @@ class KeputusanPersetujuan {
         return DB::transaction(function () use ($approval, $orderId, $dari, $ke, $restock) {
             $order = \App\Models\Order::whereKey($orderId)->where('store_id', $approval->store_id)->lockForUpdate()->first();
             if (! $order || $order->status !== $dari) return $order;
+            // Deal kedaluwarsa tidak dilepas: pembatalan otomatis yang
+            // mengembalikan stok dan kuota, bukan persetujuan terlambat.
+            if ($ke === 'created' && $order->deal_expires_at && $order->deal_expires_at->isPast()
+                && ! $order->deal_checkout_at) return $order;
             if ($restock && ! $order->deal_checkout_at && $order->product_id) {
                 $produk = Product::whereKey($order->product_id)->where('store_id', $approval->store_id)->lockForUpdate()->first();
                 if ($produk) {
@@ -240,6 +244,7 @@ class KeputusanPersetujuan {
                 }
             }
             $order->update(['status' => $ke]);
+            if ($ke === 'cancelled') \App\Support\KuponPromo::pulihkanKuota($order);
             return $order;
         });
     }

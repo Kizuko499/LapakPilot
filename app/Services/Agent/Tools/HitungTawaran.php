@@ -10,7 +10,7 @@ class HitungTawaran {
     /** @return array{decision:string, agent_price:int, effective_min:int, reason:string, proposal:?string} */
     public function hitung(Product $p, Guardrail $g, int $offer, int $round, ?int $lastAgentPrice, int $maksRonde = 3): array {
         $capMin = (int) round($p->price * (100 - $g->max_discount_percent) / 100, -3);
-        $effMin = max($p->floor_price ?? $p->price, $capMin);
+        $effMin = min($p->price, max($p->floor_price ?? $p->price, $capMin));
         if (!$p->negotiable) {
             if ($offer >= $p->price) {
                 return ['decision' => 'accept', 'agent_price' => $p->price, 'effective_min' => $p->price,
