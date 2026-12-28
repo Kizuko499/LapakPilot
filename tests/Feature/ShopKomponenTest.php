@@ -158,7 +158,9 @@ class ShopKomponenTest extends TestCase
         $sepatu = Product::where('name', 'Sepatu Runner X')->firstOrFail();
         $this->post('/toko/keranjang/' . $sepatu->id);
         $this->post('/toko/keranjang/' . $sepatu->id);
-        $this->get('/toko/keranjang')->assertOk()->assertSee('Sepatu Runner X')->assertSee('Rp500.000');
+        $this->get('/toko/keranjang')->assertOk()->assertSee('Sepatu Runner X')->assertSee('Rp500.000')
+            ->assertSee('href="/toko/produk/' . $sepatu->id . '"', false)
+            ->assertSee('aria-label="Lihat produk Sepatu Runner X"', false);
         $this->post('/toko/checkout', [
             'buyer_name' => 'Rani', 'alamat' => 'Jl. Merdeka 1, Semarang', 'tujuan' => 'semarang', 'metode' => 'cod',
         ])->assertRedirect();

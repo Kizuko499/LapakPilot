@@ -18,6 +18,19 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys';
 
 const baseUrl = String(process.env.WHATSAPP_TAUT_BASE_URL || process.env.APP_URL || 'https://lapakpilot.my.id').replace(/\/+$/, '');
+// Auth state dan isi pesan hanya boleh lewat HTTPS. HTTP hanya untuk
+// pengembangan lokal, supaya salah konfigurasi tidak membocorkannya.
+try {
+  const parsedBase = new URL(baseUrl);
+  const lokal = ['localhost', '127.0.0.1', '::1'].includes(parsedBase.hostname);
+  if (parsedBase.protocol !== 'https:' && !lokal) {
+    console.error('Worker WhatsApp tertaut berhenti: alamat Laravel wajib HTTPS.');
+    process.exit(1);
+  }
+} catch {
+  console.error('Worker WhatsApp tertaut berhenti: alamat Laravel tidak sah.');
+  process.exit(1);
+}
 const appKey = String(process.env.APP_KEY || '');
 if (!appKey) {
   console.error('Worker WhatsApp tertaut berhenti: APP_KEY belum diatur di server.');

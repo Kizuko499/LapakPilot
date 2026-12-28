@@ -179,10 +179,11 @@ class WhatsappPerangkatTertautTest extends TestCase {
         Http::fake([
             'graph.facebook.com/v23.0/123456789/messages' => Http::response([
                 'messages' => [['id' => 'wamid.uji']]], 200),
-            'graph.facebook.com/v23.0/123456789' => Http::response([
+            'graph.facebook.com/v23.0/123456789*' => Http::response([
                 'id' => '123456789', 'display_phone_number' => '+62 812-0000-0000',
                 'verified_name' => 'Toko Uji', 'quality_rating' => 'GREEN'], 200),
         ]);
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         $this->post('/sambungan/whatsapp', [
             'phone_number_id' => '123456789',
             'access_token' => str_repeat('a', 40),

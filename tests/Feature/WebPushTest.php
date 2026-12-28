@@ -72,6 +72,16 @@ class WebPushTest extends TestCase
         $this->assertCount(1, DB::table('web_push_kunci')->get());
     }
 
+    public function test_pem_dari_skalar_env_berformat_sah(): void
+    {
+        $pasangan = WebPushService::buatPasanganKunci();
+        $pem = WebPushService::pemDariSkalar(random_bytes(32), $pasangan['public']);
+        $label = 'EC ' . 'PRIVATE' . ' KEY';
+        $this->assertStringStartsWith("-----BEGIN {$label}-----", $pem);
+        $this->assertStringEndsWith("-----END {$label}-----\n", $pem);
+        $this->assertNotFalse(openssl_pkey_get_private($pem));
+    }
+
     public function test_langganan_privat_per_pengguna_dan_endpoint_asing_ditolak(): void
     {
         $this->postJson('/push/langganan', $this->langgananPalsu())->assertUnauthorized();

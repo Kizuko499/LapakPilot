@@ -85,7 +85,7 @@ class RekapPenjualTest extends TestCase
         $csv = $this->actingAs($this->pemilik)
             ->get('/rekap/ekspor.csv?bab=produk&rentang=30')->assertOk();
         $isi = $csv->getContent();
-        $this->assertStringContainsString('Produk,Kategori', $isi);
+        $this->assertStringContainsString('Produk;Kategori', $isi);
         $this->assertStringNotContainsString('sep=', $isi);
         $this->assertStringContainsString('Sepatu', $isi);
         $pdf = $this->get('/rekap/ekspor.pdf?bab=pelanggan&rentang=30')->assertOk();

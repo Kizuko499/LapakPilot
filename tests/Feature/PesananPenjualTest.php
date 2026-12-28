@@ -83,7 +83,7 @@ class PesananPenjualTest extends TestCase
 
         $order = $this->buatOrder(['status' => 'created']);
         $this->actingAs($this->pemilik())->post('/pesanan/' . $order->id . '/status', ['status' => 'shipped'])
-            ->assertSessionHas('sukses');
+            ->assertSessionHas('gagal');
         $this->assertSame('created', $order->fresh()->status);
         $this->actingAs($this->pemilik())->post('/pesanan/' . $order->id . '/status', ['status' => 'paid']);
         $this->assertSame('paid', $order->fresh()->status);

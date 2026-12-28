@@ -76,7 +76,7 @@ class ProfilPembeliTest extends TestCase {
             ->assertSee('Menunggu bayar')->assertSee('Ikon Menunggu bayar')
             ->assertSee('Ikon Dibayar')->assertSee('Ikon Dikemas')
             ->assertSee('Ikon Dikirim')->assertSee('Ikon Selesai')
-            ->assertSee('data:image/jpeg;base64,', false)
+            ->assertSee('/images/ikon-transaksi/', false)
             ->assertDontSee('>Dibuat<', false);
         $this->assertCount(5, \App\Support\IkonTransaksiGambar::semua());
     }
