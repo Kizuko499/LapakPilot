@@ -1,0 +1,70 @@
+{
+  "author": "Tim Perkedel Enag",
+  "build": {
+    "appId": "id.my.lapakpilot.admin",
+    "artifactName": "LapakPilot-Admin-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "../rilis"
+    },
+    "files": [
+      "main.js",
+      "splash.html",
+      "offline.html",
+      "assets/**",
+      "package.json"
+    ],
+    "linux": {
+      "category": "Office",
+      "icon": "assets/icon.png",
+      "maintainer": "Tim Perkedel Enag",
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
+      "syncDesktopName": true
+    },
+    "mac": {
+      "category": "public.app-category.business",
+      "icon": "assets/icon.png",
+      "identity": null,
+      "target": [
+        "zip"
+      ]
+    },
+    "productName": "LapakPilot Admin",
+    "protocols": [
+      {
+        "name": "LapakPilot Admin",
+        "schemes": [
+          "lapakpilotadmin"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        "portable",
+        "zip"
+      ]
+    }
+  },
+  "description": "LapakPilot Admin, aplikasi desktop administrator dari web admin lapakpilot.my.id yang sama persis",
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "name": "lapakpilot-admin",
+  "private": true,
+  "scripts": {
+    "dist:linux": "electron-builder --linux AppImage deb tar.gz",
+    "dist:mac": "electron-builder --mac zip",
+    "dist:win": "electron-builder --win portable zip",
+    "start": "electron ."
+  },
+  "version": "1.0.0",
+  "homepage": "https://lapakpilot.my.id/admin/masuk",
+  "desktopName": "id.my.lapakpilot.admin"
+}
