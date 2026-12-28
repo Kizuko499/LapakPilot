@@ -106,13 +106,13 @@ class IzinAsisten {
             return 'ai_ingatkan_ulasan';
         }
         if (preg_match('/kabari|kabarin|beri tahu|beritahu|kasih tahu|ingatkan|pantau|awasi/', $p)
-            && preg_match('/turun harga|harga turun|lebih murah|diskon|promo|stok|restock|tersedia lagi/', $p)) {
+            && preg_match('/turun harga|harga turun|lebih murah|diskon|promo|stok|restock|tersedia lagi|pantau harga/', $p)) {
             return 'ai_peringatan_harga';
         }
         if (preg_match('/wishlist|daftar keinginan|daftar favorit/', $p)) {
             return 'ai_wishlist';
         }
-        if (preg_match('/kupon|pakai promo|promo.*checkout|checkout.*promo/', $p)) {
+        if (preg_match('/(pakai|pasang|gunakan|klaim|redeem).*kupon|kupon.*(checkout|keranjang)|pakai promo|promo.*checkout|checkout.*promo/', $p)) {
             return 'ai_kupon_promo';
         }
         if (preg_match('/ringkasan checkout|siapkan checkout|checkoutkan|siapkan pembayaran/', $p)) {

@@ -21,7 +21,7 @@ class DatabaseSeeder extends Seeder {
             ]);
             User::firstOrCreate(['email' => 'pemilik@berkahsneakers.id'], [
                 'name' => 'Pemilik KicksHub', 'password' => 'password', 'store_id' => $sudah->id,
-                'role' => 'seller', 'phone' => '081200001111', 'city' => 'Semarang',
+                'role' => 'seller', 'avatar' => $sudah->avatar, 'phone' => '081200001111', 'city' => 'Semarang',
                 'address' => 'Jl. Pandanaran No. 10, Semarang',
             ]);
             User::firstOrCreate(['email' => 'pembeli@contoh.id'], [
@@ -206,7 +206,7 @@ class DatabaseSeeder extends Seeder {
         // Kata sandi keduanya "password", tertulis juga di README sebagai kredensial demo.
         User::create([
             'name' => 'Pemilik KicksHub', 'email' => 'pemilik@berkahsneakers.id',
-            'password' => 'password', 'store_id' => $store->id, 'role' => 'seller',
+            'password' => 'password', 'store_id' => $store->id, 'role' => 'seller', 'avatar' => $store->avatar,
             'phone' => '081200001111', 'city' => 'Semarang', 'address' => 'Jl. Pandanaran No. 10, Semarang',
         ]);
         $pembeliDemo = User::create([

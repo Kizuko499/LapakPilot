@@ -234,14 +234,14 @@ class CatatanHtml {
         $rp = fn ($n) => 'Rp' . number_format((int) $n, 0, ',', '.');
         $pesanan = Order::where('store_id', $toko->id);
         $data = match ($jenis) {
-            'omzet_hari' => ['Omzet hari ini', $rp((clone $pesanan)->whereDate('created_at', today())->where('status', '!=', 'cancelled')->sum('final_price'))],
-            'omzet_30' => ['Omzet 30 hari', $rp((clone $pesanan)->where('created_at', '>=', now()->subDays(30))->where('status', '!=', 'cancelled')->sum('final_price'))],
+            'omzet_hari' => ['Omzet hari ini', $rp(OmzetSah::totalQuery((clone $pesanan)->whereDate('orders.created_at', today())))],
+            'omzet_30' => ['Omzet 30 hari', $rp(OmzetSah::totalQuery((clone $pesanan)->where('orders.created_at', '>=', now()->subDays(30))))],
             'pesanan_hari' => ['Pesanan hari ini', (string) (clone $pesanan)->whereDate('created_at', today())->count()],
             'pesanan_30' => ['Pesanan 30 hari', (string) (clone $pesanan)->where('created_at', '>=', now()->subDays(30))->count()],
             'stok_kritis' => ['Produk stok kritis', (string) Product::where('store_id', $toko->id)->where('is_active', true)->where('stock', '<=', 3)->count()],
             'produk_aktif' => ['Produk aktif', (string) Product::where('store_id', $toko->id)->where('is_active', true)->count()],
             'terlaris' => self::terlaris($toko),
-            default => ['Omzet 30 hari', $rp((clone $pesanan)->where('created_at', '>=', now()->subDays(30))->where('status', '!=', 'cancelled')->sum('final_price'))],
+            default => ['Omzet 30 hari', $rp(OmzetSah::totalQuery((clone $pesanan)->where('orders.created_at', '>=', now()->subDays(30))))],
         };
         return '<div class="blok-toko"><span>' . e($data[0]) . ' · data hidup ' . now()->format('d M Y H:i') . '</span><strong>' . e($data[1]) . '</strong></div>';
     }

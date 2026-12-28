@@ -15,7 +15,8 @@
         "vite": "^8.0.0"
     },
     "optionalDependencies": {
-        "@laravel/multiplex": "^0.4.1"
+        "@laravel/multiplex": "^0.4.1",
+        "lightningcss-linux-x64-gnu": "^1.33.0"
     },
     "dependencies": {
         "@fontsource-variable/jetbrains-mono": "^5.3.1",

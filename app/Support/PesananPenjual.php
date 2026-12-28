@@ -37,6 +37,7 @@ class PesananPenjual
         if ($o->source === 'agent') {
             return $o->conversation_id ? 'Agen AI, hasil nego' : 'Agen AI';
         }
+        if ($o->source === 'nara_manual') return 'Pesanan manual Nara, disetujui pemilik';
         return 'Checkout langsung';
     }
 

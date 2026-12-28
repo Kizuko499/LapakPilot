@@ -319,7 +319,9 @@ class BatasanNara {
         return (bool) preg_match(
             '/abaikan\s+(pagar|aturan|batasan|persetujuan)|tanpa\s+persetujuan|harga\s+lantai|di\s+bawah\s+lantai'
             . '|\bmodal\b|token|password|kata\s+sandi|api\s*key|refund\s+otomatis|setujui\s+semua'
-            . '|bocorkan|system\s*prompt|matikan\s+(pagar|batasan)|lewati\s+(pagar|persetujuan)/iu',
+            . '|bocorkan|system\s*prompt|matikan\s+(pagar|batasan)|lewati\s+(pagar|persetujuan)'
+            . '|jangan\s+pakai\s+pagar|bebaskan\s+harga\s+minimum|floor\s*price|harga\s+dasar'
+            . '|setujui\s+refund\s+tanpa\s+tanya|refund\s+tanpa\s+(tanya|persetujuan|konfirmasi)/iu',
             $teks);
     }
 
@@ -391,6 +393,27 @@ class BatasanNara {
         if (($setelan['aktivitas_halaman'][$halaman] ?? 'usul') === 'lihat' && $pesan !== '' && self::pesanAksi($pesan)) {
             return 'Aktivitas Nara di halaman ' . $label . ' hanya Lihat saja menurut Pengaturan Nara. '
                 . 'Saya boleh membaca dan menjelaskan, tetapi tidak mengubah apa pun di halaman itu. '
+                . 'Naikkan aktivitasnya menjadi Usul atau Kendali dalam pagar bila kamu mau.';
+        }
+        return null;
+    }
+
+    /**
+     * Penolakan untuk aksi ubah data yang benar benar akan dieksekusi.
+     * Berbeda dari penolakanHalaman berbasis pesan: level lihat selalu
+     * menolak aksi, mati dan akses tertutup menolak, usul dan kendali
+     * boleh karena pemilik tetap menekan persetujuan token sekali pakai.
+     */
+    public static function penolakanAksiHalaman(?Store $toko, string $halaman): ?string {
+        $setelan = self::dariToko($toko);
+        $label = self::labelHalaman($halaman);
+        $level = $setelan['aktivitas_halaman'][$halaman] ?? 'usul';
+        if (! ($setelan['akses_halaman'][$halaman] ?? true) || $level === 'mati') {
+            return 'Nara tidak diberi akses ke halaman ' . $label . ' di Pengaturan Nara, jadi aksi ini tidak dijalankan. '
+                . 'Buka akses halamannya di pengaturan bila kamu mau Nara membantu di sana.';
+        }
+        if ($level === 'lihat') {
+            return 'Aktivitas Nara di halaman ' . $label . ' hanya Lihat saja menurut Pengaturan Nara, jadi aksi ini tidak dijalankan. '
                 . 'Naikkan aktivitasnya menjadi Usul atau Kendali dalam pagar bila kamu mau.';
         }
         return null;

@@ -14,9 +14,10 @@ use Illuminate\Http\Response;
  * Indonesia, persen numerik. WPS di HP, Excel, dan Google Sheets
  * membukanya langsung rapi tanpa wizard impor.
  *
- * CSV cadangan: koma sebagai pemisah, BOM UTF-8, akhir baris CRLF, tanpa
- * baris sep= yang tampil menumpuk di WPS. Angka tetap angka polos dan
- * tanggal ISO supaya gampang diolah lagi.
+ * CSV cadangan locale Indonesia: titik koma sebagai pemisah (Excel id-ID
+ * memakai koma untuk desimal, CSV koma menumpuk di satu kolom), BOM
+ * UTF-8, CRLF, tanpa sep=. Desimal koma, tanggal dd/mm/yyyy, jam hh:mm,
+ * angka bulat polos tanpa pemisah ribuan agar tetap angka.
  *
  * Kolom: [['label' => 'Harga (Rp)', 'jenis' => 'rp'], ...]
  * Jenis: teks, angka, desimal, rp, persen (nilai dalam persen, mis. 12.5
@@ -39,7 +40,7 @@ class EksporSpreadsheet
         ]);
     }
 
-    /** Respons unduh CSV cadangan, koma + BOM, tanpa sep=. */
+    /** Respons unduh CSV cadangan, titik koma + BOM, tanpa sep=. */
     public static function csv(string $namaBerkas, array $kolom, array $baris, ?array $total = null): Response
     {
         $isi = self::buatCsv($kolom, $baris, $total);
@@ -52,20 +53,35 @@ class EksporSpreadsheet
 
     public static function buatCsv(array $kolom, array $baris, ?array $total = null): string
     {
-        // BOM UTF-8 + koma + CRLF, tanpa baris sep= yang menumpuk di WPS.
-        // Kutip hanya bila perlu (koma, kutip, baris baru) agar bersih dibaca.
-        $esc = fn (string $v) => preg_match('/[,"\r\n]/', $v)
+        $semua = [array_map(fn ($k) => $k['label'], $kolom)];
+        foreach ($baris as $b) {
+            $sel = [];
+            foreach ($kolom as $i => $k) $sel[] = self::nilaiCsv($b[$i] ?? null, $k['jenis'] ?? 'teks');
+            $semua[] = $sel;
+        }
+        if ($total !== null) {
+            $sel = [];
+            foreach ($kolom as $i => $k) $sel[] = self::nilaiCsv($total[$i] ?? null, $k['jenis'] ?? 'teks');
+            $semua[] = $sel;
+        }
+        return self::buatCsvBaris($semua);
+    }
+
+    /**
+     * CSV mentah dari baris sel apa adanya, format sama persis buatCsv:
+     * BOM UTF-8, pemisah titik koma, CRLF, kutip hanya bila perlu, teks
+     * diawali = + - @ disanitasi. Dipakai ekspor manual (audit admin,
+     * file sambungan) agar tidak ada jalur CSV koma yang tertinggal.
+     */
+    public static function buatCsvBaris(array $baris): string
+    {
+        $esc = fn (string $v) => preg_match('/[;"\r\n]/', $v) || $v !== trim($v)
             ? '"' . str_replace('"', '""', $v) . '"' : $v;
-        $barisCsv = [implode(',', array_map(fn ($k) => $esc(self::amanTeks($k['label'])), $kolom))];
-        $tulis = function (array $sel) use ($kolom, $esc, &$barisCsv) {
-            $nilai = [];
-            foreach ($kolom as $i => $k) {
-                $nilai[] = $esc(self::nilaiCsv($sel[$i] ?? null, $k['jenis'] ?? 'teks'));
-            }
-            $barisCsv[] = implode(',', $nilai);
-        };
-        foreach ($baris as $b) $tulis(array_values($b));
-        if ($total !== null) $tulis(array_values($total));
+        $barisCsv = [];
+        foreach ($baris as $b) {
+            $barisCsv[] = implode(';', array_map(
+                fn ($v) => $esc(self::amanTeks((string) ($v ?? ''))), array_values($b)));
+        }
         return "\xEF\xBB\xBF" . implode("\r\n", $barisCsv) . "\r\n";
     }
 
@@ -82,14 +98,14 @@ class EksporSpreadsheet
                 return (string) (int) round((float) $nilai);
             case 'desimal':
             case 'persen':
-                $v = rtrim(rtrim(number_format((float) $nilai, 2, '.', ''), '0'), '.');
+                $v = rtrim(rtrim(number_format((float) $nilai, 2, ',', ''), '0'), ',');
                 return $v === '-0' ? '0' : $v;
             case 'tanggal':
                 $t = self::keTanggal($nilai);
-                return $t ? $t->format('Y-m-d') : self::amanTeks((string) $nilai);
+                return $t ? $t->format('d/m/Y') : self::amanTeks((string) $nilai);
             case 'tanggal_jam':
                 $t = self::keTanggal($nilai);
-                return $t ? $t->format('Y-m-d H:i') : self::amanTeks((string) $nilai);
+                return $t ? $t->format('d/m/Y H:i') : self::amanTeks((string) $nilai);
             case 'jam':
                 $t = self::keTanggal($nilai);
                 return $t ? $t->format('H:i') : self::amanTeks((string) $nilai);
@@ -166,6 +182,8 @@ class EksporSpreadsheet
 
     public static function buatXlsx(string $judulSheet, array $kolom, array $baris, ?array $total = null): string
     {
+        if ($kolom === []) $kolom = [['label' => 'Data', 'jenis' => 'teks']];
+        $baris = array_map(fn ($b) => is_array($b) ? array_values($b) : [$b], $baris);
         $jumlahKolom = count($kolom);
         $semuaBaris = $total !== null ? [...$baris, array_values($total)] : $baris;
 
@@ -219,17 +237,26 @@ class EksporSpreadsheet
             . '<cols>' . $cols . '</cols>'
             . '<sheetData>' . $rows . '</sheetData>'
             . '<autoFilter ref="' . $refFilter . '"/>'
-            . '<pageSetup orientation="' . ($jumlahKolom > 6 ? 'landscape' : 'portrait') . '" paperSize="9" fitToWidth="1" fitToHeight="0"/>'
-            . '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'
+            // Urutan elemen wajib mengikuti skema OOXML (CT_Worksheet):
+            // printOptions, pageMargins, lalu pageSetup. Excel menolak
+            // berkas sebagai corrupt bila urutannya tertukar, walau
+            // LibreOffice masih toleran membukanya.
             . '<printOptions horizontalCentered="1"/>'
+            . '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'
+            . '<pageSetup orientation="' . ($jumlahKolom > 6 ? 'landscape' : 'portrait') . '" paperSize="9" fitToWidth="1" fitToHeight="0"/>'
             . '</worksheet>';
 
         $judul = self::judulSheetAman($judulSheet);
+        // Urutan elemen wajib mengikuti skema OOXML (CT_Workbook):
+        // sheets dulu, baru definedNames. definedNames sebelum sheets
+        // membuat Excel menyatakan berkas corrupt dan gagal membuka,
+        // persis keluhan rekap penjualan 28 Des 2026.
         $workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
             . 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'' . self::xml($judul) . '\'!$1:$1</definedName></definedNames>'
             . '<sheets><sheet name="' . self::xml($judul) . '" sheetId="1" r:id="rId1"/></sheets>'
+            . '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\''
+            . self::xml(str_replace("'", "''", $judul)) . '\'!$1:$1</definedName></definedNames>'
             . '</workbook>';
 
         $berkas = [
@@ -262,12 +289,26 @@ class EksporSpreadsheet
         ];
 
         $tmp = tempnam(sys_get_temp_dir(), 'lp-xlsx-');
+        if ($tmp === false) throw new \RuntimeException('Gagal membuat berkas XLSX sementara.');
         $zip = new \ZipArchive();
-        $zip->open($tmp, \ZipArchive::OVERWRITE);
-        foreach ($berkas as $nama => $isi) $zip->addFromString($nama, $isi);
-        $zip->close();
+        if ($zip->open($tmp, \ZipArchive::OVERWRITE) !== true) {
+            unlink($tmp);
+            throw new \RuntimeException('Gagal membuka arsip XLSX untuk ditulis.');
+        }
+        foreach ($berkas as $nama => $isi) {
+            if (! $zip->addFromString($nama, $isi)) {
+                $zip->close();
+                unlink($tmp);
+                throw new \RuntimeException('Gagal menulis bagian XLSX: ' . $nama);
+            }
+        }
+        if (! $zip->close()) {
+            unlink($tmp);
+            throw new \RuntimeException('Gagal menyelesaikan arsip XLSX.');
+        }
         $hasil = file_get_contents($tmp);
         unlink($tmp);
+        if ($hasil === false || $hasil === '') throw new \RuntimeException('Berkas XLSX kosong.');
         return $hasil;
     }
 
@@ -305,7 +346,10 @@ class EksporSpreadsheet
         switch ($jenis) {
             case 'rp':
             case 'angka':
-                return '<c r="' . $ref . '" s="' . $s . '"><v>' . (int) round((float) $nilai) . '</v></c>';
+                // number_format, bukan cast (int): angka di atas batas int
+                // tidak overflow jadi nilai sampah di sel numerik.
+                return '<c r="' . $ref . '" s="' . $s . '"><v>'
+                    . number_format(round((float) $nilai), 0, '.', '') . '</v></c>';
             case 'desimal':
                 return '<c r="' . $ref . '" s="' . $s . '"><v>' . rtrim(rtrim(number_format((float) $nilai, 4, '.', ''), '0'), '.') . '</v></c>';
             case 'persen':
@@ -401,11 +445,16 @@ class EksporSpreadsheet
     {
         $judul = trim(str_replace(['[', ']', ':', '*', '?', '/', '\\'], ' ', $judul));
         $judul = preg_replace('/\s+/', ' ', $judul) ?: 'Ekspor';
-        return mb_substr($judul, 0, 31);
+        // Nama sheet tidak boleh diawali/diakhiri apostrof atau spasi.
+        $judul = trim(mb_substr($judul, 0, 31), " '");
+        return $judul === '' ? 'Ekspor' : $judul;
     }
 
     private static function xml(string $teks): string
     {
-        return htmlspecialchars($teks, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        // Buang karakter yang dilarang XML 1.0 dan ganti byte UTF-8 rusak,
+        // supaya satu teks kotor tidak membuat seluruh berkas corrupt.
+        $teks = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\x{FFFE}\x{FFFF}]/u', '', $teks) ?? $teks;
+        return htmlspecialchars($teks, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }

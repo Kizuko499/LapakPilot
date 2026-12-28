@@ -124,7 +124,7 @@ class JejakAgen {
             'verifikasi_email' => 'Verifikasi email', 'pilihan_folder' => 'Pilihan folder',
             'oauth' => 'Hubungkan Google', 'keputusan_telegram' => 'Keputusan Telegram',
             'perintah_telegram' => 'Perintah Telegram', 'hubungkan_telegram' => 'Hubungkan bot Telegram', 'hubungkan_email' => 'Hubungkan email SMTP', 'hubungkan_discord' => 'Hubungkan Discord',
-            'uji_bot_telegram' => 'Uji bot Telegram', 'nara_drive' => 'Aktivitas Drive lewat Nara',
+            'uji_bot_telegram' => 'Uji bot Telegram', 'menu_telegram' => 'Menu command Telegram', 'jadwal_sambungan' => 'Jadwal sambungan', 'nara_drive' => 'Aktivitas Drive lewat Nara',
             'pengingat_persetujuan' => 'Pengingat persetujuan', 'eskalasi_persetujuan' => 'Eskalasi persetujuan',
             'pengingat_nego_lanjutan' => 'Pengingat nego lanjutan', 'eskalasi_nego_lanjutan' => 'Eskalasi nego lanjutan',
         ];

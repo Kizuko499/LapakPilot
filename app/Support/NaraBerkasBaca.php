@@ -3,7 +3,8 @@ namespace App\Support;
 
 /** Membaca isi lampiran Nara secara aman: hanya teks diekstrak, tidak ada kode yang dijalankan. */
 class NaraBerkasBaca {
-    public const EKSTENSI = ['txt', 'md', 'csv', 'json', 'pdf', 'docx', 'xlsx', 'jpg', 'jpeg', 'png', 'webp'];
+    public const EKSTENSI = ['txt', 'md', 'csv', 'json', 'pdf', 'docx', 'xlsx', 'jpg', 'jpeg', 'png', 'webp',
+        'webm', 'm4a', 'ogg', 'mp3', 'wav'];
     private const MAKS_DEKOMPRESI = 2097152; // 2 MB
 
     private static function bacaEntriZipAman(\ZipArchive $zip, string $nama): string {

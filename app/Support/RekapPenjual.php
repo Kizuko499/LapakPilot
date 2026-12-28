@@ -60,10 +60,13 @@ class RekapPenjual
         }
         $this->orders = $this->ambilOrders($this->dari, $this->sampai);
         $this->ordersLalu = $this->ambilOrders($this->dariLalu, $this->sampaiLalu);
-        // Omzet sah satu definisi: hanya dibayar, dikemas, dikirim, selesai.
-        $sah = fn (Collection $c) => $c->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->values();
-        $this->sah = $sah($this->orders);
-        $this->sahLalu = $sah($this->ordersLalu);
+        // Omzet bersih satu definisi: pembayaran nyata dibayar sampai
+        // selesai, demo dikeluarkan, refund selesai mengurangi nilai.
+        $semua = $this->orders->concat($this->ordersLalu);
+        $refund = OmzetSah::refundSelesai($semua);
+        foreach ($semua as $o) $o->omzet_bersih = OmzetSah::nilai($o, $refund);
+        $this->sah = OmzetSah::saring($this->orders);
+        $this->sahLalu = OmzetSah::saring($this->ordersLalu);
     }
 
     private function ambilOrders(Carbon $dari, Carbon $sampai): Collection
@@ -146,7 +149,7 @@ class RekapPenjual
     private function labaKotor(Collection $orders): int
     {
         $fee = (int) ($this->store->guardrail->platform_fee_percent ?? 6);
-        return (int) $orders->sum(fn ($o) => $o->final_price - $o->final_price * $fee / 100 - self::modalPesanan($o));
+        return (int) $orders->sum(fn ($o) => ($o->omzet_bersih ?? $o->final_price) * (1 - $fee / 100) - self::modalPesanan($o));
     }
 
     /** Seri harian dari koleksi ber-created_at; $nilai mengambil nilai per baris. */
@@ -424,25 +427,25 @@ class RekapPenjual
     private function seriOmzet(): array
     {
         $seri = [['label' => 'Omzet periode ini', 'warna' => '#1d4ed8',
-            'nilai' => $this->harian($this->sah, fn ($o) => $o->final_price)]];
+            'nilai' => $this->harian($this->sah, fn ($o) => $o->omzet_bersih)]];
         if ($this->banding) {
             $seri[] = ['label' => 'Periode sebelumnya', 'warna' => '#93c5fd', 'putus' => true,
-                'nilai' => $this->harian($this->sahLalu, fn ($o) => $o->final_price, $this->tanggalLalu())];
+                'nilai' => $this->harian($this->sahLalu, fn ($o) => $o->omzet_bersih, $this->tanggalLalu())];
         }
         return $seri;
     }
 
     private function babKeseluruhan(): array
     {
-        $omzet = (int) $this->sah->sum('final_price');
-        $omzetLalu = (int) $this->sahLalu->sum('final_price');
+        $omzet = (int) $this->sah->sum('omzet_bersih');
+        $omzetLalu = (int) $this->sahLalu->sum('omzet_bersih');
         $agen = $this->orders->where('source', 'agent')->count();
         $agenLalu = $this->ordersLalu->where('source', 'agent')->count();
         $eskalasi = Approval::where('store_id', $this->store->id)
             ->whereBetween('created_at', [$this->dari, $this->sampai])->count();
         $eskalasiLalu = Approval::where('store_id', $this->store->id)
             ->whereBetween('created_at', [$this->dariLalu, $this->sampaiLalu])->count();
-        $perProduk = $this->atasLain($this->grupNilai($this->sah, fn ($o) => $o->product->name ?? 'Produk terhapus', fn ($o) => $o->final_price));
+        $perProduk = $this->atasLain($this->grupNilai($this->sah, fn ($o) => $o->product->name ?? 'Produk terhapus', fn ($o) => $o->omzet_bersih));
         $perStatus = $this->grupNilai($this->orders, fn ($o) => StatusPesanan::label($o->status), fn ($o) => 1);
         $perMetode = $this->grupNilai($this->orders, fn ($o) => $this->grupMetode($o->payment_method), fn ($o) => 1);
         $hemat = $this->hematPerProduk();
@@ -484,22 +487,22 @@ class RekapPenjual
 
     private function babPenjualan(): array
     {
-        $omzet = (int) $this->sah->sum('final_price');
-        $omzetLalu = (int) $this->sahLalu->sum('final_price');
+        $omzet = (int) $this->sah->sum('omzet_bersih');
+        $omzetLalu = (int) $this->sahLalu->sum('omzet_bersih');
         $aov = $this->sah->count() ? (int) round($omzet / $this->sah->count()) : 0;
         $aovLalu = $this->sahLalu->count() ? (int) round($omzetLalu / $this->sahLalu->count()) : 0;
         $hariNama = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
         $perHari = array_fill(0, 7, 0);
         foreach ($this->sah as $o) {
-            $perHari[$o->created_at->dayOfWeekIso - 1] += $o->final_price;
+            $perHari[$o->created_at->dayOfWeekIso - 1] += $o->omzet_bersih;
         }
-        $scatter = $this->sah->map(fn ($o) => ['x' => (int) $o->qty, 'y' => (int) $o->final_price,
-            'label' => ($o->product->name ?? 'Produk') . ': ' . $o->qty . ' pcs, ' . self::rp($o->final_price)])->all();
+        $scatter = $this->sah->map(fn ($o) => ['x' => (int) $o->qty, 'y' => (int) $o->omzet_bersih,
+            'label' => ($o->product->name ?? 'Produk') . ': ' . $o->qty . ' pcs, ' . self::rp($o->omzet_bersih)])->all();
         $harian = [];
         foreach ($this->tanggal as $t) {
             $hariIni = $this->sah->filter(fn ($o) => $o->created_at->toDateString() === $t);
             $harian[] = [Carbon::parse($t)->translatedFormat('d M Y'), $hariIni->count(),
-                (int) $hariIni->sum('qty'), (int) $hariIni->sum('final_price')];
+                (int) $hariIni->sum('qty'), (int) $hariIni->sum('omzet_bersih')];
         }
         return [
             'kpi' => [
@@ -514,8 +517,8 @@ class RekapPenjual
             'blok' => [
                 $this->blokGaris('Tren omzet harian', 'Area dan garis omzet pesanan sah per hari' . ($this->banding ? ', garis putus-putus periode sebelumnya.' : '.'), $this->seriOmzet(), 'rp', true),
                 $this->blokTumpuk('Omzet harian per sumber', 'Batang bertumpuk: bagian Nara dan manual tiap hari.', [
-                    ['label' => 'Nara', 'warna' => '#1d4ed8', 'nilai' => $this->harian($this->sah->where('source', 'agent'), fn ($o) => $o->final_price)],
-                    ['label' => 'Manual', 'warna' => '#7dd3fc', 'nilai' => $this->harian($this->sah->where('source', '!=', 'agent'), fn ($o) => $o->final_price)],
+                    ['label' => 'Nara', 'warna' => '#1d4ed8', 'nilai' => $this->harian($this->sah->where('source', 'agent'), fn ($o) => $o->omzet_bersih)],
+                    ['label' => 'Manual', 'warna' => '#7dd3fc', 'nilai' => $this->harian($this->sah->where('source', '!=', 'agent'), fn ($o) => $o->omzet_bersih)],
                 ], 'rp'),
                 $this->blokBatang('Omzet per hari dalam seminggu', 'Total omzet sah menurut nama hari pada periode ini.',
                     array_map(fn ($v, $i) => ['label' => $hariNama[$i], 'nilai' => (int) $v], $perHari, array_keys($perHari)), 'rp'),
@@ -541,7 +544,7 @@ class RekapPenjual
             $g = $perProduk->get($p->id, collect());
             if ($g->isEmpty()) $tanpaJualan++;
             $barisTabel[] = [$p->name, $p->category ?? '-', (int) $p->price, (int) $p->stock,
-                $g->count(), (int) $g->sum('qty'), (int) $g->sum('final_price'),
+                $g->count(), (int) $g->sum('qty'), (int) $g->sum('omzet_bersih'),
                 (int) $g->sum(fn ($o) => max(0, (int) $p->price * $o->qty - $o->final_price))];
             if ($g->isNotEmpty()) {
                 $scatter[] = ['x' => (int) $p->price, 'y' => (int) $g->sum('qty'),
@@ -549,7 +552,7 @@ class RekapPenjual
             }
         }
         usort($barisTabel, fn ($a, $b) => $b[6] <=> $a[6]);
-        $omzetProduk = $this->atasLain($this->grupNilai($this->sah, fn ($o) => $o->product->name ?? 'Produk terhapus', fn ($o) => $o->final_price), 8);
+        $omzetProduk = $this->atasLain($this->grupNilai($this->sah, fn ($o) => $o->product->name ?? 'Produk terhapus', fn ($o) => $o->omzet_bersih), 8);
         $unitProduk = collect($this->grupNilai($this->sah, fn ($o) => $o->product->name ?? 'Produk terhapus', fn ($o) => $o->qty))->take(8)->all();
         return [
             'kpi' => [
@@ -623,7 +626,7 @@ class RekapPenjual
         $nonCod = $tercatat->where('payment_method', '!=', 'cod');
         $perMetodeDetail = $this->orders->groupBy(fn ($o) => PesananPenjual::labelMetode($o->payment_method));
         $barisTabel = $perMetodeDetail->map(fn ($g, $nama) => [$nama, $g->count(),
-            (int) $g->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->sum('final_price'),
+            (int) $g->sum('omzet_bersih'),
             $g->count() ? (int) round($g->sum('final_price') / $g->count()) : 0,
             $g->where('status', 'done')->count()])->sortByDesc(1)->values()->all();
         return [
@@ -634,13 +637,15 @@ class RekapPenjual
                 $this->kpi('Belum tercatat', $this->orders->count() - $tercatat->count(),
                     $this->ordersLalu->count() - $this->ordersLalu->filter(fn ($o) => ! empty($o->payment_method))->count(),
                     'angka', 'Pesanan sebelum pencatatan metode aktif'),
-                $this->kpi('Omzet COD', (int) $cod->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->sum('final_price'),
-                    (int) $this->ordersLalu->where('payment_method', 'cod')->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->sum('final_price'), 'rp'),
+                $this->kpi('Omzet COD', (int) $cod->sum('omzet_bersih'),
+                    (int) $this->ordersLalu->where('payment_method', 'cod')->sum('omzet_bersih'), 'rp'),
+                $this->kpi('Pembayaran demo, bukan omzet', OmzetSah::totalDemo($this->orders),
+                    OmzetSah::totalDemo($this->ordersLalu), 'rp', 'E-wallet dan Virtual Account masih simulasi demo'),
             ],
             'blok' => [
                 $this->blokDonut('Metode pembayaran', 'Kelompok metode dari checkout tercatat.', $this->grupNilai($this->orders, fn ($o) => $this->grupMetode($o->payment_method), fn ($o) => 1), 'angka', true),
                 $this->blokBatang('Omzet per metode', 'Omzet sah pesanan dibayar sampai selesai menurut metode persisnya.',
-                    $this->grupNilai($this->sah, fn ($o) => PesananPenjual::labelMetode($o->payment_method), fn ($o) => $o->final_price), 'rp'),
+                    $this->grupNilai($this->sah, fn ($o) => PesananPenjual::labelMetode($o->payment_method), fn ($o) => $o->omzet_bersih), 'rp'),
                 $this->blokTumpuk('Pesanan harian per kelompok metode', 'Batang bertumpuk jumlah pesanan tiap hari.', [
                     ['label' => 'COD', 'warna' => '#38bdf8', 'nilai' => $this->harian($cod, fn ($o) => 1)],
                     ['label' => 'Non-COD', 'warna' => '#1d4ed8', 'nilai' => $this->harian($nonCod, fn ($o) => 1)],
@@ -761,29 +766,28 @@ class RekapPenjual
         $grupLalu = $this->sahLalu->groupBy(fn ($o) => $this->kunciPelanggan($o));
         $ulang = $grup->filter(fn ($g) => $g->count() >= 2)->count();
         // Baru = pesanan sah pertama pelanggan ini jatuh di dalam periode.
-        $sebelum = Order::where('store_id', $this->store->id)
-            ->whereIn('status', StatusPesanan::OMZET_SAH)
+        $sebelum = OmzetSah::query(Order::where('store_id', $this->store->id))
             ->where('created_at', '<', $this->dari)->get()
             ->map(fn ($o) => $this->kunciPelanggan($o))->unique();
         $baru = $grup->keys()->reject(fn ($k) => $sebelum->contains($k))->count();
         $barisTabel = $grup->map(fn ($g) => [
-            $g->first()->buyer_name ?? '-', $g->count(), (int) $g->sum('qty'), (int) $g->sum('final_price'),
-            (int) round($g->sum('final_price') / max(1, $g->count())),
+            $g->first()->buyer_name ?? '-', $g->count(), (int) $g->sum('qty'), (int) $g->sum('omzet_bersih'),
+            (int) round($g->sum('omzet_bersih') / max(1, $g->count())),
             $g->max('created_at')->format('d/m/Y'),
         ])->sortByDesc(3)->values()->all();
-        $scatter = $grup->map(fn ($g) => ['x' => $g->count(), 'y' => (int) $g->sum('final_price'),
-            'label' => ($g->first()->buyer_name ?? 'Pembeli') . ': ' . $g->count() . ' pesanan, ' . self::rp($g->sum('final_price'))])->values()->all();
+        $scatter = $grup->map(fn ($g) => ['x' => $g->count(), 'y' => (int) $g->sum('omzet_bersih'),
+            'label' => ($g->first()->buyer_name ?? 'Pembeli') . ': ' . $g->count() . ' pesanan, ' . self::rp($g->sum('omzet_bersih'))])->values()->all();
         return [
             'kpi' => [
                 $this->kpi('Pelanggan berbelanja', $grup->count(), $grupLalu->count(), 'angka', 'Dari pesanan sah, dihitung per akun atau nama'),
                 $this->kpi('Pembeli baru', $baru, 0, 'angka', 'Pesanan sah pertamanya di periode ini', true),
                 $this->kpi('Pembeli ulang', $ulang, $grupLalu->filter(fn ($g) => $g->count() >= 2)->count(), 'angka', 'Minimal 2 pesanan sah periode ini'),
-                $this->kpi('Rata-rata belanja', $grup->count() ? (int) round($this->sah->sum('final_price') / $grup->count()) : 0,
-                    $grupLalu->count() ? (int) round($this->sahLalu->sum('final_price') / $grupLalu->count()) : 0, 'rp'),
+                $this->kpi('Rata-rata belanja', $grup->count() ? (int) round($this->sah->sum('omzet_bersih') / $grup->count()) : 0,
+                    $grupLalu->count() ? (int) round($this->sahLalu->sum('omzet_bersih') / $grupLalu->count()) : 0, 'rp'),
             ],
             'blok' => [
                 $this->blokBatang('Pelanggan teratas', 'Delapan pelanggan dengan belanja sah terbesar periode ini.',
-                    collect($this->grupNilai($this->sah, fn ($o) => $o->buyer_name ?? '-', fn ($o) => $o->final_price))->take(8)->all(), 'rp'),
+                    collect($this->grupNilai($this->sah, fn ($o) => $o->buyer_name ?? '-', fn ($o) => $o->omzet_bersih))->take(8)->all(), 'rp'),
                 $this->blokDonut('Baru lawan lama', 'Pelanggan yang pertama kali berbelanja sah di periode ini melawan yang sudah pernah sebelumnya.', [
                     ['label' => 'Pembeli baru', 'nilai' => $baru, 'warna' => '#38bdf8'],
                     ['label' => 'Sudah pernah belanja', 'nilai' => $grup->count() - $baru, 'warna' => '#1d4ed8'],
@@ -820,8 +824,8 @@ class RekapPenjual
         return [
             'kpi' => [
                 $this->kpi('Pesanan oleh Nara', $agen->count(), $agenLalu->count()),
-                $this->kpi('Omzet Nara', (int) $agen->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->sum('final_price'),
-                    (int) $agenLalu->filter(fn ($o) => StatusPesanan::omzetSah($o->status))->sum('final_price'), 'rp'),
+                $this->kpi('Omzet Nara', (int) $agen->sum('omzet_bersih'),
+                    (int) $agenLalu->sum('omzet_bersih'), 'rp'),
                 $this->kpi('Naik ke pemilik', $approvals->count(), $approvalsLalu->count()),
                 $this->kpi('Disetujui pemilik', $approvals->where('status', 'approved')->count(), $approvalsLalu->where('status', 'approved')->count()),
                 $this->kpi('Aksi Nara tercatat', $logs->count(), $logsLalu, 'angka', 'Baris log Nara periode ini'),

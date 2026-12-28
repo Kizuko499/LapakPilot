@@ -34,6 +34,10 @@ class NaraFitur {
         // memicu maksud aksi apa pun, termasuk link folder Drive, perintah
         // ingat, dan usulan kupon di dalam kutipan.
         $pesan = trim((string) preg_replace('/\nKonteks pesan yang dibalas:.*$/su', '', $pesan));
+        // Instruksi perintah kustom adalah preferensi cara kerja, bukan
+        // perintah baru. Suffix-nya dibuang agar frasa di dalamnya tidak
+        // memicu usulan aksi yang tidak diminta pesan asli pemilik.
+        $pesan = trim((string) preg_replace('/\nPerintah kustom pemilik .*$/su', '', $pesan));
         $p = mb_strtolower(trim($pesan));
         $drive = NaraDrive::jawab($store, $pesan);
         if ($drive) return $drive;
@@ -153,6 +157,23 @@ class NaraFitur {
                 . "Sebut bahasa dan tugas kodenya bila mau contoh lain.");
         }
 
+        if (preg_match('/buat(kan|in)?\s+pesanan\s+manual\b/', $p)) {
+            $produk = $store->products()->where('is_active', true)->orderBy('name')->get()
+                ->first(fn ($x) => str_contains($p, mb_strtolower($x->name)));
+            // Qty eksplisit menang atas angka di nama produk, misalnya
+            // Kemeja 2024 sebanyak 3 pcs harus qty 3, bukan 2024 atau 2.
+            $qty = 1;
+            if (preg_match('/\b(\d{1,3})\s*(pcs|buah|qty)\b/', $p, $mq)) {
+                $qty = max(1, (int) $mq[1]);
+            } elseif ($produk) {
+                $sesudahNama = trim((string) preg_replace('/.*' . preg_quote(mb_strtolower($produk->name), '/') . '/u', '', $p, 1));
+                if (preg_match('/^(?:x\s*)?(\d{1,3})\b/', $sesudahNama, $mq)) $qty = max(1, (int) $mq[1]);
+            }
+            if (! $produk) return self::hasil('Sebut nama produk aktif persis dari katalog, contoh: buatkan pesanan manual Sepatu Runner X 2 pcs. Harga dan stok saya ambil dari server, pesanan belum dibuat sebelum kamu setujui.');
+            $total = (int) $produk->price * $qty;
+            return self::hasil("Usulan pesanan manual **{$produk->name}** x{$qty}, total server " . self::rp($total) . ". Stok sekarang {$produk->stock} pcs. Tekan persetujuan untuk membuat pesanan dan mengurangi stok. Harga katalog tidak diubah Nara.",
+                ['aksi' => [['jenis' => 'pesanan', 'label' => 'Setujui, buat pesanan manual', 'product_id' => $produk->id, 'qty' => $qty, 'nama' => 'Pembeli manual']]]);
+        }
         // Aksi cepat dari perintah eksplisit, selalu draf dan menunggu klik persetujuan.
         if (preg_match('/buat(kan|in)?\s+(kupon|promo)\b/', $p)) {
             if (preg_match('/(\d{1,3})\s*%/', $p, $m) && (int) $m[1] < 1) {
@@ -187,10 +208,17 @@ class NaraFitur {
         if ($produk->isEmpty()) {
             return self::hasil("Belum ada barang di katalog {$store->name}. Tambahkan produk dulu di menu Katalog, nanti saya ringkaskan dari data server.");
         }
-        $aktif = $produk->where('is_active', true);
-        $teks = "**Ringkasan barang {$store->name}** dari data server: {$aktif->count()} produk aktif, total stok "
-            . number_format((int) $aktif->sum('stock'), 0, ',', '.') . ' pcs, '
-            . $aktif->where('stock', '<=', 3)->count() . " produk stok menipis atau habis.\n";
+        // Agregat dari seluruh katalog, daftar tampil tetap dibatasi 100
+        // dan diberi label jujur bila terpotong.
+        $aktifQuery = $store->products()->where('is_active', true);
+        $jumlahAktif = (clone $aktifQuery)->count();
+        $totalSemua = $store->products()->count();
+        $teks = "**Ringkasan barang {$store->name}** dari data server: {$jumlahAktif} produk aktif, total stok "
+            . number_format((int) (clone $aktifQuery)->sum('stock'), 0, ',', '.') . ' pcs, '
+            . (clone $aktifQuery)->where('stock', '<=', 3)->count() . " produk stok menipis atau habis.\n";
+        if ($totalSemua > $produk->count()) {
+            $teks .= "Daftar di bawah menampilkan {$produk->count()} dari {$totalSemua} produk. Unduh Excel stok untuk daftar lengkap.\n";
+        }
         foreach ($produk->groupBy(fn ($x) => $x->category ?: 'Tanpa kategori') as $kategori => $grup) {
             $teks .= "\n### {$kategori}\n\n| Barang | Stok | Harga | Status |\n| --- | ---: | ---: | --- |\n";
             foreach ($grup as $x) {
@@ -217,8 +245,7 @@ class NaraFitur {
             $data = [];
             for ($i = 6; $i >= 0; $i--) {
                 $hari = now()->subDays($i);
-                $nilai = (int) Order::where('store_id', $store->id)->whereDate('created_at', $hari->toDateString())
-                    ->whereIn('status', StatusPesanan::OMZET_SAH)->sum('final_price');
+                $nilai = OmzetSah::totalQuery(Order::where('store_id', $store->id)->whereDate('orders.created_at', $hari->toDateString()));
                 $data[] = ['label' => $hari->translatedFormat('d M'), 'nilai' => $nilai];
             }
             $judul = 'Grafik omzet 7 hari ' . $store->name;
@@ -290,11 +317,12 @@ class NaraFitur {
         $baris = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $isi) ?: [])));
         $judul = 'Ringkasan ' . $nama;
         if (str_ends_with(mb_strtolower($nama), '.csv') && count($baris) >= 2) {
-            $kepala = str_getcsv($baris[0]);
+            $pisah = substr_count($baris[0], ';') > substr_count($baris[0], ',') ? ';' : ',';
+            $kepala = str_getcsv(ltrim($baris[0], "\xEF\xBB\xBF"), $pisah);
             $tabel = '| ' . implode(' | ', array_map(fn ($c) => str_replace('|', '/', trim($c)), $kepala)) . " |\n"
                 . '| ' . implode(' | ', array_fill(0, count($kepala), '---')) . " |\n";
             foreach (array_slice($baris, 1, 10) as $b) {
-                $sel = str_getcsv($b);
+                $sel = str_getcsv($b, $pisah);
                 $tabel .= '| ' . implode(' | ', array_map(fn ($c) => str_replace('|', '/', trim((string) $c)), $sel)) . " |\n";
             }
             $teks = "**{$judul}**: " . (count($baris) - 1) . " baris data, " . count($kepala) . " kolom. Sepuluh baris pertama:\n\n{$tabel}";

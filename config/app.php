@@ -120,6 +120,12 @@ return [
 
     'allow_demo_reset' => (bool) env('ALLOW_DEMO_RESET', false),
 
+    // Bootstrap admin platform lewat env server. Kata sandi hanya untuk
+    // membuat akun pertama, hapus dari env sesudah berhasil masuk.
+    'admin_platform_email' => env('ADMIN_PLATFORM_EMAIL', ''),
+    'admin_platform_password' => env('ADMIN_PLATFORM_PASSWORD', ''),
+    'admin_platform_nama' => env('ADMIN_PLATFORM_NAMA', ''),
+
     'maintenance' => [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),

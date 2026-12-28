@@ -10,6 +10,7 @@ use App\Models\WhatsappTautSesi;
 use App\Services\Persetujuan\KeputusanPersetujuan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -60,17 +61,27 @@ class WhatsappTautService {
         );
     }
 
+    public function workerOnline(): bool {
+        $terakhir = Cache::get('whatsapp_taut_worker_terakhir');
+        if (! $terakhir) return false;
+        $ts = is_numeric($terakhir) ? (int) $terakhir
+            : ($terakhir instanceof \DateTimeInterface ? $terakhir->getTimestamp()
+            : (is_string($terakhir) ? \Illuminate\Support\Carbon::parse($terakhir)->timestamp : 0));
+        return abs(now()->timestamp - $ts) <= 35;
+    }
+
     public function payloadPenjual(Store $store): array {
         $sesi = $this->sesi($store);
         if (! $sesi) {
             return ['status' => 'belum', 'label' => 'Belum terhubung', 'worker_online' => false,
                 'qr' => null, 'nomor_tumbal' => null, 'nomor_pemilik' => null,
-                'pemilik_terpasang' => false, 'antre' => 0, 'error' => null];
+                'pemilik_terpasang' => false, 'antre' => 0, 'error' => null,
+                'worker_diagnosis' => Cache::get('whatsapp_taut_worker_diagnosis')];
         }
         return [
             'status' => $sesi->status,
             'label' => $sesi->labelStatus(),
-            'worker_online' => $sesi->workerOnline(),
+            'worker_online' => $this->workerOnline() || $sesi->workerOnline(),
             'qr' => in_array($sesi->status, ['menunggu_qr', 'menunggu_pasangan'], true)
                 ? $sesi->qr() : null,
             'qr_kedaluwarsa_at' => $sesi->qr_kedaluwarsa_at?->toIso8601String(),
@@ -80,6 +91,7 @@ class WhatsappTautService {
             'antre' => $sesi->pesan()->where('arah', 'keluar')
                 ->whereIn('status', ['antre', 'mengirim'])->count(),
             'error' => $sesi->terakhir_error,
+            'worker_diagnosis' => Cache::get('whatsapp_taut_worker_diagnosis'),
             'terhubung_pada' => $sesi->terhubung_pada?->toIso8601String(),
         ];
     }
@@ -99,7 +111,7 @@ class WhatsappTautService {
         $resetAuth = in_array($sesi->status, ['diblokir', 'perlu_qr', 'putus'], true)
             && ! $sesi->auth_state_encrypted;
         $sesi->update([
-            'status' => $sesi->workerOnline() ? 'menunggu_qr' : 'menunggu_worker',
+            'status' => ($this->workerOnline() || $sesi->workerOnline()) ? 'menunggu_qr' : 'menunggu_worker',
             'diinginkan' => true,
             'qr_encrypted' => null,
             'qr_kedaluwarsa_at' => null,
@@ -110,7 +122,7 @@ class WhatsappTautService {
         $this->sinkronStatusSambungan($s->fresh());
         app(SambunganService::class)->jurnal($s, 'whatsapp_taut_mulai', 'ok',
             'Pemilik menyetujui risiko jalur tidak resmi dan meminta QR perangkat tertaut nomor tumbal.');
-        return ['ok' => true, 'pesan' => $sesi->fresh()->workerOnline()
+        return ['ok' => true, 'pesan' => ($this->workerOnline() || $sesi->fresh()->workerOnline())
             ? 'Worker menyiapkan QR. Pindai hanya dengan nomor tumbal, jangan nomor utama.'
             : 'Permintaan QR tersimpan. Worker WhatsApp belum online, QR belum dibuat dan belum ada yang terhubung.'];
     }
@@ -212,6 +224,7 @@ class WhatsappTautService {
     }
 
     public function sinkronWorker(array $dikenal = []): array {
+        Cache::put('whatsapp_taut_worker_terakhir', now()->timestamp, now()->addMinutes(5));
         if (! $this->tabelSiap()) return ['sesi' => []];
         $daftar = WhatsappTautSesi::with('store')
             ->where(fn ($q) => $q->where('diinginkan', true)
@@ -387,6 +400,29 @@ class WhatsappTautService {
         if ($dariSendiri && str_starts_with($teks, "Nara LapakPilot\n")) {
             return ['ok' => true, 'diabaikan' => true];
         }
+        $jidTumbal = $sesi->jidTumbal();
+        $jidPemilik = $sesi->jidPemilik();
+        $chatSendiri = $dariSendiri && $pengirim === $jidTumbal
+            && ($remote === $jidTumbal || str_ends_with($remote, '@lid'));
+        $pemilik = $jidPemilik && ! $dariSendiri
+            && ($remote === $jidPemilik || $pengirim === $jidPemilik);
+        $hubung = preg_match('/^\/hubung\s+([A-Za-z0-9]{4}-[A-Za-z0-9]{4})$/i', $teks, $mHubung) === 1;
+        // Pesan orang asing ke nomor tumbal tidak dicatat sama sekali.
+        // Tanpa ini spam pembeli atau orang iseng memenuhi tabel pesan
+        // dan antrean balasan walau command-nya selalu diabaikan.
+        if (! $hubung && ! $chatSendiri && ! $pemilik) {
+            return ['ok' => true, 'diabaikan' => true];
+        }
+        $sahKode = $hubung && $sesi->kode_pemilik_hash
+            && $sesi->kode_kedaluwarsa_at?->isFuture()
+            && hash_equals($sesi->kode_pemilik_hash, hash('sha256', strtoupper($mHubung[1])));
+        if ($hubung && ! $sahKode) {
+            $kunciGagal = 'wa_taut_hubung_gagal:' . $sesi->id . ':' . hash('sha256', $pengirim);
+            Cache::add($kunciGagal, 0, now()->addMinutes(10));
+            if ((int) Cache::increment($kunciGagal) > 5) {
+                return ['ok' => true, 'diabaikan' => true];
+            }
+        }
         $kunci = hash('sha256', 'masuk:' . $sesi->id . ':' . $messageId);
         if (WhatsappTautPesan::where('kunci', $kunci)->exists()
             || WhatsappTautPesan::where('kunci', hash('sha256', 'keluar:' . $messageId))->exists()) {
@@ -400,21 +436,26 @@ class WhatsappTautService {
         if (! $sambungan) return ['ok' => true, 'diabaikan' => true];
         $store = $sambungan->store;
 
-        if (preg_match('/^\/hubung\s+([A-Za-z0-9]{4}-[A-Za-z0-9]{4})$/i', $teks, $m)) {
+        if ($hubung) {
             if (\App\Support\BatasanNara::penolakan($store, 'sambungan')) {
                 $this->antre($sambungan, 'Pemasangan nomor pribadi ditahan Batasan Nara pemilik.', null, $pengirim);
                 return ['ok' => true];
             }
-            $sah = $sesi->kode_pemilik_hash
-                && $sesi->kode_kedaluwarsa_at?->isFuture()
-                && hash_equals($sesi->kode_pemilik_hash, hash('sha256', strtoupper($m[1])));
-            if (! $sah) {
+            if (! $sahKode) {
                 $this->antre($sambungan, 'Kode tidak sah atau kedaluwarsa. Buat kode baru di panel WhatsApp LapakPilot.', null, $pengirim);
                 return ['ok' => true];
             }
-            $sesi->update(['jid_pemilik_encrypted' => Crypt::encryptString($pengirim),
-                'nomor_pemilik_tersamar' => $this->tersamarDariJid($pengirim),
-                'kode_pemilik_hash' => null, 'kode_kedaluwarsa_at' => null]);
+            // Klaim atomik supaya kode yang sama tidak memasangkan dua
+            // nomor pada dua permintaan bersamaan.
+            $diklaim = WhatsappTautSesi::where('id', $sesi->id)
+                ->where('kode_pemilik_hash', $sesi->kode_pemilik_hash)
+                ->where('kode_kedaluwarsa_at', '>', now())
+                ->update(['jid_pemilik_encrypted' => Crypt::encryptString($pengirim),
+                    'nomor_pemilik_tersamar' => $this->tersamarDariJid($pengirim),
+                    'kode_pemilik_hash' => null, 'kode_kedaluwarsa_at' => null,
+                    'updated_at' => now()]);
+            if (! $diklaim) return ['ok' => true, 'diabaikan' => true];
+            $sesi->refresh();
             app(SambunganService::class)->jurnal($sambungan, 'whatsapp_taut_pemilik', 'ok',
                 'Nomor pribadi pemilik ' . $this->tersamarDariJid($pengirim) . ' terpasang.');
             $this->antre($sambungan,
@@ -423,15 +464,6 @@ class WhatsappTautService {
             return ['ok' => true, 'terpasang' => true];
         }
 
-        $jidTumbal = $sesi->jidTumbal();
-        $jidPemilik = $sesi->jidPemilik();
-        $chatSendiri = $dariSendiri && $pengirim === $jidTumbal
-            && ($remote === $jidTumbal || str_ends_with($remote, '@lid'));
-        $pemilik = $jidPemilik && ! $dariSendiri
-            && ($remote === $jidPemilik || $pengirim === $jidPemilik);
-        if (! $chatSendiri && ! $pemilik) {
-            return ['ok' => true, 'diabaikan' => true];
-        }
         $tujuanBalas = $pemilik ? $jidPemilik : $jidTumbal;
         if ($penolakan = \App\Support\BatasanNara::penolakan($store, 'sambungan')) {
             app(SambunganService::class)->jurnal($sambungan, 'perintah_whatsapp_taut', 'ditahan',

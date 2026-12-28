@@ -23,7 +23,7 @@ class KuponPromo {
     public static function itemLayak(Kupon $k, array $items): array {
         return array_values(array_filter($items, function ($it) use ($k) {
             $p = $it['product'];
-            if ((int) $p->store_id !== (int) $k->store_id) return false;
+            if ($k->store_id !== null && (int) $p->store_id !== (int) $k->store_id) return false;
             if ($k->product_id && (int) $p->id !== (int) $k->product_id) return false;
             if ($k->kategori) {
                 $katProduk = (string) ($p->category ?? '');
@@ -40,7 +40,7 @@ class KuponPromo {
         if ($target === 'semua') return [true, null];
         if (! $userId) return [false, 'Kupon ' . $k->kode . ' ' . $k->targetLabel() . ', masuk dulu supaya riwayat belanjamu bisa dicek.'];
         $pesanan = Order::where('user_id', $userId)->where('store_id', $k->store_id)
-            ->where('status', '!=', 'cancelled')->count();
+            ->whereIn('status', ['paid', 'packed', 'shipped', 'done'])->count();
         $selesai = Order::where('user_id', $userId)->where('store_id', $k->store_id)
             ->where('status', 'done')->count();
         return match ($target) {
@@ -60,8 +60,24 @@ class KuponPromo {
     /** Pemakaian tercatat pembeli ini untuk kuota per pembeli. */
     public static function pakaiOleh(Kupon $k, ?int $userId): int {
         if (! $userId) return 0;
-        return KuponEvent::where('kupon_id', $k->id)->where('user_id', $userId)
+        $pakai = KuponEvent::where('kupon_id', $k->id)->where('user_id', $userId)
             ->where('jenis_event', 'pakai')->count();
+        $batal = KuponEvent::where('kupon_id', $k->id)->where('user_id', $userId)
+            ->where('jenis_event', 'batal')->count();
+        return max(0, $pakai - $batal);
+    }
+
+    /** Kuota kupon kembali saat pesanan batal, sekali saja per pesanan. */
+    public static function pulihkanKuota(Order $order): void {
+        if (! $order->kupon_id || (int) $order->diskon_kupon <= 0) return;
+        $masihAda = Order::where('kupon_id', $order->kupon_id)->where('user_id', $order->user_id)
+            ->where('id', '!=', $order->id)->where('status', '!=', 'cancelled')->exists();
+        if ($masihAda) return;
+        $sudah = KuponEvent::where('kupon_id', $order->kupon_id)->where('order_id', $order->id)
+            ->where('jenis_event', 'batal')->exists();
+        if ($sudah) return;
+        Kupon::whereKey($order->kupon_id)->where('terpakai_count', '>', 0)->decrement('terpakai_count');
+        KuponEvent::catat(Kupon::find($order->kupon_id), 'batal', $order->user_id, (int) $order->diskon_kupon, 0, $order->id);
     }
 
     /**
@@ -83,7 +99,7 @@ class KuponPromo {
         [$cocok, $alasanTarget] = self::targetCocok($k, $userId);
         if (! $cocok) return $gagal($alasanTarget);
 
-        $adaToko = collect($items)->contains(fn ($it) => (int) $it['product']->store_id === (int) $k->store_id);
+        $adaToko = $k->store_id === null || collect($items)->contains(fn ($it) => (int) $it['product']->store_id === (int) $k->store_id);
         if (! $adaToko) {
             return $gagal('Belum bisa dipakai: tidak ada barang dari ' . ($k->store->name ?? 'toko pemilik kupon') . ' di keranjangmu. Kupon ' . $k->kode . ' hanya berlaku untuk barang dari toko itu.');
         }

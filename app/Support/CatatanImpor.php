@@ -38,8 +38,8 @@ class CatatanImpor {
     private static function csv(string $isi): string {
         $baris = array_values(array_filter(preg_split('/\r?\n/', trim($isi)) ?: [], fn ($b) => trim($b) !== ''));
         if ($baris === []) return '<p>CSV kosong.</p>';
-        $pisah = str_contains($baris[0], ';') && ! str_contains($baris[0], ',') ? ';' : ',';
-        $rows = array_map(fn ($b) => str_getcsv($b, $pisah), array_slice($baris, 0, 200));
+        $pisah = substr_count($baris[0], ';') > substr_count($baris[0], ',') ? ';' : ',';
+        $rows = array_map(fn ($b) => str_getcsv(ltrim($b, "\xEF\xBB\xBF"), $pisah), array_slice($baris, 0, 200));
         $kepala = array_shift($rows);
         $h = '<table><thead><tr>' . collect($kepala)->map(fn ($c) => '<th>' . e(mb_substr((string) $c, 0, 120)) . '</th>')->implode('') . '</tr></thead><tbody>';
         foreach ($rows as $r) $h .= '<tr>' . collect($r)->map(fn ($c) => '<td>' . e(mb_substr((string) $c, 0, 300)) . '</td>')->implode('') . '</tr>';

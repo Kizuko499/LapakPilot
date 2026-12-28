@@ -23,7 +23,7 @@ class StatusPesanan
      */
     public const OMZET_SAH = ['paid', 'packed', 'shipped', 'done'];
 
-    public const KETERANGAN_OMZET_SAH = 'Omzet sah hanya pesanan dibayar, dikemas, dikirim, dan selesai. Menunggu persetujuan, menunggu pembayaran, dan dibatalkan tidak dihitung.';
+    public const KETERANGAN_OMZET_SAH = 'Omzet bersih hanya pesanan dibayar sampai selesai dengan pembayaran nyata, dikurangi refund yang sudah selesai. Pembayaran demo e-wallet dan Virtual Account tidak dihitung.';
 
     public static function omzetSah(string $status): bool
     {

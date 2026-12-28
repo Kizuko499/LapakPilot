@@ -23,6 +23,7 @@ class DealKedaluwarsa {
                     return null;
                 }
                 $o->update(['status' => 'cancelled']);
+                \App\Support\KuponPromo::pulihkanKuota($o);
                 $produk = $o->product_id ? Product::whereKey($o->product_id)->lockForUpdate()->first() : null;
                 if ($produk) {
                     $produk->increment('stock', $o->qty);

@@ -94,7 +94,7 @@ class PembayaranQris
     public static function sisaRefund(Order $order): int
     {
         $sudah = (int) $order->pengajuanRefund()
-            ->whereIn('status', ['disetujui', 'selesai_manual'])
+            ->whereIn('status', ['diajukan', 'disetujui', 'selesai_manual'])
             ->sum('nominal');
         return max(0, self::totalBayar($order) - $sudah);
     }
@@ -106,6 +106,10 @@ class PembayaranQris
         if ($order->payment_method === 'qris_manual') {
             return $order->payment_status === 'terverifikasi';
         }
+        // E-wallet dan VA masih simulasi demo: tidak ada uang masuk,
+        // jadi tidak ada yang boleh direfund.
+        if (str_starts_with((string) $order->payment_method, 'ewallet_')
+            || str_starts_with((string) $order->payment_method, 'va_')) return false;
         if ($order->payment_method === 'cod') {
             // Uang COD baru diterima toko saat barang tiba dan pesanan selesai.
             return $order->status === 'done';

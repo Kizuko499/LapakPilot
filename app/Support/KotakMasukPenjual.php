@@ -206,7 +206,7 @@ class KotakMasukPenjual {
             'konversi_persen' => $total ? (int) round($chatBerpesanan / $total * 100) : 0,
             'chat_berpesanan' => $chatBerpesanan,
             'pesanan_dari_chat' => $orders->count(),
-            'omzet_dari_chat' => (int) $orders->sum(fn ($o) => (int) $o->final_price * max(1, (int) $o->qty)),
+            'omzet_dari_chat' => OmzetSah::total($orders),
             'balasan_agen' => $pesan->where('sender', 'agent')->count(),
             'balasan_penjual' => $pesan->where('sender', 'owner')->count(),
         ];

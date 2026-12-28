@@ -24,7 +24,10 @@ class MediaProduk {
         if (! $image) return false;
         if (str_starts_with($image, '/media-produk/')) return true;
         if (str_starts_with($image, 'http://') || str_starts_with($image, 'https://')) return true;
-        return file_exists(public_path(ltrim($image, '/')));
+        // Kartu beranda memanggil ini puluhan kali untuk gambar yang sama;
+        // hasil stat berkas cukup diingat selama satu request.
+        static $cache = [];
+        return $cache[$image] ??= file_exists(public_path(ltrim($image, '/')));
     }
 
     /** Semua media produk terurut: foto sesuai urutan penjual, video di akhir carousel. */
@@ -107,7 +110,12 @@ class MediaProduk {
     }
 
     public static function simpan(Product $product, UploadedFile $file, string $type): ProductMedia {
-        $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+        // Ekstensi hanya dari MIME terverifikasi, tidak pernah dari nama
+        // klien: gambar valid bernama shell.php tidak boleh tersimpan .php.
+        $ext = strtolower($file->extension() ?: '');
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'webm'], true)) {
+            throw new \InvalidArgumentException('Jenis berkas media tidak diizinkan.');
+        }
         $nama = Str::random(24) . '.' . $ext;
         $path = $file->storeAs('produk/' . $product->store_id, $nama, 'public');
         return ProductMedia::create([

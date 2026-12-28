@@ -39,8 +39,37 @@ class AvatarPreset {
         }
         return $hasil;
     }
+    /** Delapan PP khusus penjual, terpisah dari karakter umum dan avatar anonim. */
+    public static function penjual(): array {
+        $nama = [
+            'penjual-hijab-apron' => 'Penjual Hijab Apron',
+            'penjual-kacamata-paket' => 'Penjual Kacamata Paket',
+            'penjual-kasir' => 'Penjual Kasir',
+            'penjual-topi' => 'Penjual Topi',
+            'penjual-headset' => 'Penjual Headset',
+            'penjual-polo-paket' => 'Penjual Polo Paket',
+            'penjual-hijab-toko' => 'Penjual Hijab Toko',
+            'penjual-chat' => 'Penjual Chat',
+        ];
+        $hasil = [];
+        foreach ($nama as $id => $label) {
+            $hasil[$id] = ['nama' => $label,
+                'gambar' => '/images/avatar-penjual/' . $id . '.webp',
+                'berkas' => 'images/avatar-penjual/' . $id . '.webp'];
+        }
+        return $hasil;
+    }
+    public static function penjualAcakId(): string {
+        $ids = array_keys(self::penjual());
+        return $ids[random_int(0, count($ids) - 1)];
+    }
+    public static function idPenjualResmi(?string $id): ?string {
+        if ($id === null) return null;
+        $id = str_starts_with($id, 'preset:') ? substr($id, 7) : $id;
+        return isset(self::penjual()[$id]) ? $id : null;
+    }
     public static function semua(): array {
-        return array_merge(self::karakter(), self::anonim());
+        return array_merge(self::penjual(), self::karakter(), self::anonim());
     }
     /** Avatar anonim bawaan yang konsisten per nama, menggantikan huruf awal dan tanda tanya. */
     public static function bawaanAnonim(?string $nama): array {

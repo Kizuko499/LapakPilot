@@ -13,7 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['penjual' => \App\Http\Middleware\PastikanPenjual::class, 'pembeli' => \App\Http\Middleware\PastikanPembeli::class, 'izin.staf' => \App\Http\Middleware\IzinStaf::class]);
+        $middleware->alias(['penjual' => \App\Http\Middleware\PastikanPenjual::class, 'pembeli' => \App\Http\Middleware\PastikanPembeli::class, 'izin.staf' => \App\Http\Middleware\IzinStaf::class, 'admin.platform' => \App\Http\Middleware\PastikanAdminPlatform::class, 'admin.izin' => \App\Http\Middleware\PastikanIzinAdmin::class]);
         $middleware->redirectGuestsTo(fn () => '/toko/masuk');
         // Unduhan berkas agen dilindungi tanda tangan URL atau token hash plus kepemilikan toko.
         $middleware->validateCsrfTokens(except: ['agen/berkas/*']);

@@ -243,8 +243,17 @@ class AntreanPersetujuan {
         if (! $produk || ! $produk->floor_price) return false;
         $lantai = (int) $produk->floor_price;
         $varian = [(string) $lantai, number_format($lantai, 0, ',', '.'), number_format($lantai, 0, '.', ',')];
-        foreach ($varian as $v) {
-            if ($v !== '' && str_contains($teks, $v)) return true;
+        // Batas angka wajib: lantai 50000 tidak boleh memblokir teks 150000,
+        // tetapi varian ringkas seperti 50rb, 50 ribu, dan Rp50.000 tetap tertangkap.
+        if ($lantai % 1000 === 0) {
+            $ribu = intdiv($lantai, 1000);
+            $varian[] = $ribu . 'rb';
+            $varian[] = $ribu . ' rb';
+            $varian[] = $ribu . 'ribu';
+            $varian[] = $ribu . ' ribu';
+        }
+        foreach (array_unique($varian) as $v) {
+            if ($v !== '' && preg_match('/(?<![0-9.,])' . preg_quote($v, '/') . '(?![0-9])/i', $teks)) return true;
         }
         return false;
     }

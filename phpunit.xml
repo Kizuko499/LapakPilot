@@ -32,5 +32,13 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Test tidak boleh memanggil layanan luar memakai kunci server
+             live: kosongkan paksa agar mesin lokal deterministik. -->
+        <env name="GEMINI_API_KEY" value="" force="true"/>
+        <env name="GOOGLE_DRIVE_CLIENT_SECRET" value="" force="true"/>
+        <env name="TELEGRAM_BOT_TOKEN" value="" force="true"/>
+        <env name="WHATSAPP_ACCESS_TOKEN" value="" force="true"/>
+        <env name="VAPID_PUBLIC_KEY" value="" force="true"/>
+        <env name="VAPID_PRIVATE_KEY" value="" force="true"/>
     </php>
 </phpunit>
