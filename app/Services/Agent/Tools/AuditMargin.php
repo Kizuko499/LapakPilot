@@ -54,7 +54,11 @@ class AuditMargin
             if ($flagged) {
                 $tertag++;
                 $baru = $this->hargaPemulih($p, $fee, $min);
-                $terjual30 = (int) Order::where('product_id', $p->id)->where('created_at', '>=', now()->subDays(30))->sum('qty');
+                // Terjual berarti pesanan sah dibayar sampai selesai. Pesanan batal,
+                // menunggu persetujuan, dan belum bayar tidak menaikkan kecepatan jual.
+                $terjual30 = (int) Order::where('product_id', $p->id)
+                    ->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)
+                    ->where('created_at', '>=', now()->subDays(30))->sum('qty');
                 $duplikat = Approval::where('type', 'margin')->where('status', 'pending')
                     ->where('payload->product_id', $p->id)->exists();
                 if (!$duplikat && $baru > $p->price) {

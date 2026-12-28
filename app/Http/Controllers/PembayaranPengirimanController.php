@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\PengajuanRefund;
 use App\Models\PeristiwaPengiriman;
 use App\Services\Sambungan\SambunganService;
@@ -297,10 +298,41 @@ class PembayaranPengirimanController extends Controller
         $this->pastikanMilikToko($pengajuan);
         abort_unless($pengajuan->jenis === 'retur' && $pengajuan->status === 'disetujui'
             && $pengajuan->retur_resi && ! $pengajuan->retur_diterima_pada, 403);
-        $pengajuan->update(['retur_diterima_pada' => now()]);
+        // Barang fisik sudah kembali ke toko, jadi stok dan sold_count
+        // dipulihkan seperti pembatalan pesanan. Terkunci dan dicek ulang di
+        // dalam transaksi supaya klik ganda tidak mengembalikan stok dua
+        // kali, dan pengajuan retur kedua untuk pesanan yang sama tidak
+        // mengembalikan barang yang sama untuk kedua kalinya.
+        $hasil = DB::transaction(function () use ($pengajuan) {
+            $p = PengajuanRefund::whereKey($pengajuan->id)->lockForUpdate()->first();
+            if (! $p || $p->jenis !== 'retur' || $p->status !== 'disetujui'
+                || ! $p->retur_resi || $p->retur_diterima_pada) return null;
+            $order = Order::whereKey($p->order_id)->lockForUpdate()->first();
+            $sudahPernah = PengajuanRefund::where('order_id', $p->order_id)
+                ->where('id', '!=', $p->id)->where('jenis', 'retur')
+                ->whereNotNull('retur_diterima_pada')->exists();
+            $stokKembali = false;
+            if ($order && $order->product_id && ! $sudahPernah) {
+                $produk = Product::whereKey($order->product_id)->lockForUpdate()->first();
+                if ($produk) {
+                    $produk->increment('stock', $order->qty);
+                    $produk->decrement('sold_count', min($order->qty, max(0, $produk->sold_count)));
+                    $stokKembali = true;
+                }
+            }
+            $p->update(['retur_diterima_pada' => now()]);
+            return ['pengajuan' => $p, 'stok_kembali' => $stokKembali, 'sudah_pernah' => $sudahPernah];
+        });
+        if (! $hasil) return back()->with('gagal', 'Barang retur ini sudah ditandai diterima sebelumnya.');
+        $pengajuan = $hasil['pengajuan'];
         PembayaranQris::audit($pengajuan->order, 'retur:diterima_toko',
-            'Toko menerima barang retur resi ' . $pengajuan->retur_resi . '.');
-        return back()->with('sukses', 'Barang retur ditandai diterima. Kembalikan dana secara manual lalu tandai selesai manual.');
+            'Toko menerima barang retur resi ' . $pengajuan->retur_resi . '.'
+            . ($hasil['stok_kembali'] ? ' Stok produk dikembalikan ke katalog.' : ''));
+        return back()->with('sukses', 'Barang retur ditandai diterima.'
+            . ($hasil['stok_kembali']
+                ? ' Stok produk sudah dikembalikan ke katalog.'
+                : ($hasil['sudah_pernah'] ? ' Stok pesanan ini sudah pernah dikembalikan dari retur sebelumnya.' : ''))
+            . ' Kembalikan dana secara manual lalu tandai selesai manual.');
     }
 
     /** Catat dana sudah dikembalikan manual oleh toko, bukan transfer otomatis. */

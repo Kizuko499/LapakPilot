@@ -4239,7 +4239,7 @@ html.gelap .lp-batasan-bila .nara-batas-saklar::after{background:#fff!important}
 .lp-back-header:hover{border-color:#38bdf8;background:linear-gradient(180deg,#f0f9ff,#e0f2fe)}
 .lp-back-header:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
 @media(min-width:1536px){.lp-back-header{width:auto;padding:0 16px 0 13px}.lp-back-header span{display:inline}}
-@media(min-width:1280px) and (max-width:1535px){body.mode-chat-bila [data-header-desktop]{padding-left:16px;padding-right:16px;gap:8px}}
+@media(min-width:1280px) and (max-width:1535px){body.mode-chat-bila [data-header-desktop]{padding-left:12px;padding-right:12px;gap:6px}}
 html.gelap .lp-back-header{background:linear-gradient(180deg,#13294d,#0c1c36);border-color:#2b4c7e;color:#bae6fd;box-shadow:0 6px 14px rgb(0 0 0/.35)}
 html.gelap .lp-back-header:hover{border-color:#38bdf8;background:linear-gradient(180deg,#173763,#102a4d)}
 body.mode-chat-bila .bar-bawah{display:none!important}

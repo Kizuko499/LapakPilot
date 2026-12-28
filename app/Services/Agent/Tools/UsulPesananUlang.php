@@ -11,7 +11,11 @@ use App\Models\Store;
 class UsulPesananUlang {
     /** @return array{created:bool, approval:?Approval, reason:string, qty:int} */
     public function usul(Store $store, Product $p): array {
-        $terjual30 = Order::where('product_id', $p->id)->where('created_at', '>=', now()->subDays(30))->sum('qty');
+        // Terjual berarti pesanan sah dibayar sampai selesai. Pesanan batal,
+        // menunggu persetujuan, dan belum bayar tidak menaikkan kecepatan jual.
+        $terjual30 = Order::where('product_id', $p->id)
+            ->whereIn('status', \App\Support\StatusPesanan::OMZET_SAH)
+            ->where('created_at', '>=', now()->subDays(30))->sum('qty');
         $perHari = max($terjual30 / 30, 0.1);
         $qty = (int) max(10, (int) ceil($perHari * 14));
         $duplikat = Approval::where('type', 'restock')->where('status', 'pending')
