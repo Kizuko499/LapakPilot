@@ -270,6 +270,32 @@
         });
     }
     pasangForm(document);
+    // Chip rekomendasi bisa digeser kanan kiri. Sentuh memakai gulir
+    // bawaan, mouse diseret. Klik sesudah seret dibatalkan supaya chip
+    // tidak ikut terkirim.
+    var grupChip = document.querySelector('.lp-bila-chip-grup');
+    if (grupChip) {
+        grupChip.addEventListener('dragstart', function (e) { e.preventDefault(); });
+        var seretChip = false, awalXChip = 0, awalKiriChip = 0, bergerakChip = false;
+        grupChip.addEventListener('pointerdown', function (e) {
+            if (e.pointerType !== 'mouse' || e.button !== 0) return;
+            seretChip = true; bergerakChip = false;
+            awalXChip = e.clientX; awalKiriChip = grupChip.scrollLeft;
+        });
+        addEventListener('pointermove', function (e) {
+            if (!seretChip) return;
+            var dx = e.clientX - awalXChip;
+            if (Math.abs(dx) > 6) { bergerakChip = true; grupChip.classList.add('menyeret'); }
+            if (bergerakChip) grupChip.scrollLeft = awalKiriChip - dx;
+        });
+        addEventListener('pointerup', function () {
+            if (!seretChip) return;
+            seretChip = false; grupChip.classList.remove('menyeret');
+        });
+        grupChip.addEventListener('click', function (e) {
+            if (bergerakChip) { e.preventDefault(); e.stopPropagation(); bergerakChip = false; }
+        }, true);
+    }
     if (input) {
         var draft = sessionStorage.getItem(KUNCI_DRAFT);
         if (draft && !input.value) input.value = draft;

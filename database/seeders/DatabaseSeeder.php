@@ -185,11 +185,21 @@ class DatabaseSeeder extends Seeder {
             ]);
             $ps = [];
             foreach ($rows as $r) {
-                $ps[] = Product::create([
+                $gambar = \App\Support\GambarProdukSampel::GAMBAR[$r[0]] ?? null;
+                $produkBaru = Product::create([
                     'store_id' => $s->id, 'name' => $r[0], 'price' => $r[1], 'floor_price' => $r[2],
                     'stock' => $r[3], 'negotiable' => $r[4], 'description' => $r[6], 'cost_price' => $r[5],
+                    'image' => $gambar,
                     'category' => $kategoriToko[$slug][0] ?? null, 'statistik_mulai_at' => now(),
                 ]);
+                if ($gambar) {
+                    \App\Models\ProductMedia::create([
+                        'product_id' => $produkBaru->id, 'store_id' => $s->id, 'type' => 'foto',
+                        'path' => $gambar, 'is_legacy' => true, 'mime' => 'image/jpeg',
+                        'sort_order' => 0, 'is_primary' => true,
+                    ]);
+                }
+                $ps[] = $produkBaru;
             }
             foreach ($orders as [$buyer, $idx, $qty, $unit, $hariLalu]) {
                 $p = $ps[$idx];

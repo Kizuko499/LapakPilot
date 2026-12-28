@@ -76,12 +76,6 @@
         $namaIkonMenu = ['Beranda' => 'beranda', 'Keranjang' => 'keranjang', 'Pesanan' => 'pesanan', 'Asisten' => 'asisten', 'Notifikasi' => 'notifikasi', 'Wishlist' => 'wishlist', 'Akun' => 'akun', 'Semua Toko' => 'buka-toko', 'Konsol' => 'ringkasan'];
     @endphp
     <header class="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2.5 backdrop-blur-md md:hidden">
-        @if ($modeChatBila)
-            <a href="/" data-tombol-back-bila aria-label="Kembali ke beranda" title="Kembali ke beranda" class="lp-back-header btn-press">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
-                <span>Kembali</span>
-            </a>
-        @endif
         <a href="/" class="flex items-center gap-2">
             @include('partials.logo')
             <span class="font-display text-base font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span>
@@ -112,12 +106,6 @@
     </div>
     <header class="sticky top-0 z-20 hidden border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:block">
         <div data-header-desktop class="flex min-w-0 items-center gap-2.5 px-4 py-2.5 lg:gap-3 lg:px-6 xl:gap-4 xl:px-8">
-            @if ($modeChatBila)
-                <a href="/" data-tombol-back-bila aria-label="Kembali ke beranda" title="Kembali ke beranda" class="lp-back-header btn-press">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
-                    <span>Kembali</span>
-                </a>
-            @endif
             <a href="/" class="flex shrink-0 items-center gap-2" aria-label="LapakPilot beranda">
                 @include('partials.logo')
                 <span class="font-display text-lg font-bold whitespace-nowrap"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span>
@@ -168,6 +156,12 @@
         @include('partials.pengumuman-platform', ['sasaran' => 'pembeli'])
         @yield('content')
     </main>
+    @if ($modeChatBila)
+        <a href="/" data-tombol-back-bila aria-label="Kembali ke beranda" title="Kembali ke beranda" class="lp-back-melayang btn-press">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+            <span>Kembali</span>
+        </a>
+    @endif
     <footer class="kaki-ruang-bar-bawah mt-10 border-t border-slate-200/70 px-5 pt-6 md:px-8">
         <div class="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center">
             <a href="/" class="flex items-center gap-2">@include('partials.logo')<span class="font-display text-sm font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span></a>
@@ -187,7 +181,7 @@
     <nav id="bar-bawah" data-indeks-aktif="{{ $indeksAktifBawah ?? '' }}" data-jumlah-item="{{ count($navBawah) }}" aria-label="Menu utama" class="bar-bawah fixed z-30 md:hidden" style="--jumlah-bar-bawah: {{ count($navBawah) }}">
         <span id="pill-bar-bawah" class="pill-bar-bawah" aria-hidden="true" style="transform: translateX({{ ($indeksAktifBawah ?? 0) * 100 }}%);{{ $indeksAktifBawah === null ? ' opacity: 0;' : '' }}"></span>
         @foreach ($navBawah as $i => [$url, $label, $aktif])
-            <a href="{{ $url }}" data-indeks-bar="{{ $i }}" data-label-bar="{{ $label }}" @if ($aktif) aria-current="page" @endif class="item-bar-bawah {{ $aktif ? 'aktif' : '' }}">
+            <a href="{{ $url }}" data-indeks-bar="{{ $i }}" data-label-bar="{{ $label }}" aria-label="{{ $bahasaEn ? $labelEn[$label] : $label }}" title="{{ $bahasaEn ? $labelEn[$label] : $label }}" @if ($aktif) aria-current="page" @endif class="item-bar-bawah {{ $aktif ? 'aktif' : '' }}">
                 <svg viewBox="0 0 24 24" aria-hidden="true">{!! $ikonToko[$label] ?? $ikonToko['Akun'] !!}</svg>
                 <span>{{ $bahasaEn ? $labelEn[$label] : $label }}</span>
                 <span class="titik-bar-bawah" aria-hidden="true"></span>

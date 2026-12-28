@@ -4116,7 +4116,7 @@ html.gelap .lp-batasan-bila .lp-batasan-lipat{background:rgb(255 255 255/.16);bo
 .lp-sambutan-bila-judul{margin-top:6px;font-size:27px;font-weight:850;line-height:1.18;color:#fff}
 .lp-sambutan-bila-sub{margin-top:9px;font-size:14.5px;line-height:1.65;color:#dbeafe;max-width:430px}
 .lp-sambutan-bila-aman{margin-top:14px;display:inline-block;background:rgb(255 255 255/.13);border:1px solid rgb(255 255 255/.28);border-radius:16px;padding:9px 13px;font-size:12px;line-height:1.55;color:#e0f2fe}
-.lp-bila-chip-grup{margin:0 0 8px;display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.lp-bila-chip-grup::-webkit-scrollbar{display:none}.lp-bila-chip-grup form{flex:0 0 auto}.lp-bila-chip{white-space:nowrap}
+.lp-bila-chip-grup{margin:0 0 8px;display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain;cursor:grab}.lp-bila-chip-grup::-webkit-scrollbar{display:none}.lp-bila-chip-grup.menyeret{cursor:grabbing;scroll-behavior:auto}.lp-bila-chip-grup.menyeret .lp-bila-chip{pointer-events:none}.lp-bila-chip-grup form{flex:0 0 auto}.lp-bila-chip{white-space:nowrap;cursor:grab;user-select:none;-webkit-user-select:none}
 .lp-bila-chip{border-radius:999px;border:1.5px solid #bfdbfe;background:linear-gradient(180deg,#fff,#eef6fd);padding:8px 14px;font-size:12.5px;font-weight:750;color:#1e40af;box-shadow:0 8px 18px rgb(30 64 175/.14);transition:transform .22s cubic-bezier(.22,1,.36,1),box-shadow .22s,background .22s,color .22s,border-color .22s}
 .lp-bila-chip-grup form{animation:lp-bila-chip-masuk .42s cubic-bezier(.22,1,.36,1) both}
 .lp-bila-chip-grup form:nth-child(2){animation-delay:.04s}.lp-bila-chip-grup form:nth-child(3){animation-delay:.08s}.lp-bila-chip-grup form:nth-child(4){animation-delay:.12s}.lp-bila-chip-grup form:nth-child(5){animation-delay:.16s}.lp-bila-chip-grup form:nth-child(n+6){animation-delay:.2s}
@@ -4230,18 +4230,21 @@ html.gelap .lp-thumb-inisial{color:#e0f2fe;border-color:rgb(125 211 252/.55);box
 .lp-batasan-bila .nara-batas-saklar:checked::after{color:#1d4ed8}
 html.gelap .lp-batasan-bila .nara-batas-saklar::after{background:#fff!important}
 
-/* Mode chat Bila 28Des: tab bar pembeli disembunyikan di halaman Asisten,
-   tombol Back di header kiri kembali ke beranda, composer turun ke dasar
-   layar lega tanpa bertumpuk di atas tab bar. Bagian lain tidak diubah. */
-.lp-back-header{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:7px;width:40px;height:40px;border-radius:999px;border:1.5px solid #bfdbfe;background:linear-gradient(180deg,#fff,#eef6fd);color:#1e40af;box-shadow:0 6px 14px rgb(30 64 175/.12);transition:transform .18s,border-color .18s,background .18s}
-.lp-back-header svg{width:18px;height:18px;flex:none}
-.lp-back-header span{display:none;font-size:13px;font-weight:750;line-height:1;white-space:nowrap}
-.lp-back-header:hover{border-color:#38bdf8;background:linear-gradient(180deg,#f0f9ff,#e0f2fe)}
-.lp-back-header:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
-@media(min-width:1536px){.lp-back-header{width:auto;padding:0 16px 0 13px}.lp-back-header span{display:inline}}
-@media(min-width:1280px) and (max-width:1535px){body.mode-chat-bila [data-header-desktop]{padding-left:12px;padding-right:12px;gap:6px}}
-html.gelap .lp-back-header{background:linear-gradient(180deg,#13294d,#0c1c36);border-color:#2b4c7e;color:#bae6fd;box-shadow:0 6px 14px rgb(0 0 0/.35)}
-html.gelap .lp-back-header:hover{border-color:#38bdf8;background:linear-gradient(180deg,#173763,#102a4d)}
+/* Mode chat Bila 28Des, Back melayang 29Des: tab bar pembeli disembunyikan
+   di halaman Asisten, tombol Back melayang kiri bawah (di atas composer pada
+   layar sempit supaya input tidak tertutup, sejajar composer pada PC lebar),
+   composer turun ke dasar layar lega. Bagian lain tidak diubah. */
+.lp-back-melayang{position:fixed;left:16px;bottom:calc(126px + env(safe-area-inset-bottom));z-index:30;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:7px;width:48px;height:48px;border-radius:999px;border:1.5px solid #bfdbfe;background:linear-gradient(180deg,#fff,#eef6fd);color:#1e40af;box-shadow:0 14px 30px rgb(30 64 175/.24);transition:transform .22s cubic-bezier(.22,1,.36,1),border-color .18s,background .18s,box-shadow .22s;animation:lp-back-melayang-masuk .45s cubic-bezier(.22,1,.36,1) both}
+@keyframes lp-back-melayang-masuk{from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
+.lp-back-melayang svg{width:20px;height:20px;flex:none}
+.lp-back-melayang span{display:none;font-size:13px;font-weight:750;line-height:1;white-space:nowrap}
+.lp-back-melayang:hover{border-color:#38bdf8;background:linear-gradient(180deg,#f0f9ff,#e0f2fe);transform:translateX(-2px);box-shadow:0 18px 36px rgb(29 78 216/.32)}
+.lp-back-melayang:active{transform:scale(.94)}
+.lp-back-melayang:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+@media(min-width:1024px){.lp-back-melayang{left:24px;bottom:20px}}
+@media(min-width:1536px){.lp-back-melayang{width:auto;padding:0 18px 0 15px}.lp-back-melayang span{display:inline}}
+html.gelap .lp-back-melayang{background:linear-gradient(180deg,#13294d,#0c1c36);border-color:#2b4c7e;color:#bae6fd;box-shadow:0 14px 30px rgb(0 0 0/.45)}
+html.gelap .lp-back-melayang:hover{border-color:#38bdf8;background:linear-gradient(180deg,#173763,#102a4d)}
 body.mode-chat-bila .bar-bawah{display:none!important}
 body.mode-chat-bila .lp-bila-komposer{bottom:calc(14px + env(safe-area-inset-bottom))}
 @media(min-width:768px){body.mode-chat-bila .lp-bila-komposer{bottom:20px}}
@@ -4250,4 +4253,4 @@ html:has(body.mode-chat-bila){scroll-padding-bottom:calc(124px + env(safe-area-i
 body.mode-chat-bila .isi-ruang-bar-bawah{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 body.mode-chat-bila .kaki-ruang-bar-bawah{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 }
-@media(prefers-reduced-motion:reduce){.lp-back-header{transition:none}}
+@media(prefers-reduced-motion:reduce){.lp-back-melayang{animation:none;transition:none}}

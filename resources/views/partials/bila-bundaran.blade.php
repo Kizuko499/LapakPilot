@@ -1,9 +1,11 @@
 {{-- Bila, Teman Belanja. Bubble bundaran melayang sisi pembeli di atas tab bar
-     kanan bawah, ketuk membuka Asisten Belanja. Disembunyikan di halaman
-     Asisten, checkout, keranjang, dan chat agar tidak menutupi tombol bayar. --}}
+     kanan bawah, ketuk membuka Asisten Belanja. Hanya tampil sesudah login.
+     Disembunyikan untuk tamu, serta di halaman Asisten, checkout, keranjang,
+     dan chat agar tidak menutupi tombol bayar. --}}
 @php
     $jalurBila = trim(request()->path(), '/');
-    $sembunyiBila = $jalurBila === 'toko/asisten'
+    $sembunyiBila = ! auth()->check()
+        || $jalurBila === 'toko/asisten'
         || str_starts_with($jalurBila, 'toko/asisten/')
         || $jalurBila === 'toko/checkout'
         || $jalurBila === 'toko/keranjang'
