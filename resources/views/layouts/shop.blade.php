@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="{{ (session('preferensi.mode_tampilan') ?? auth()->user()?->preferences['mode_tampilan'] ?? 'terang') === 'gelap' ? 'gelap' : '' }}">
+<html lang="id" class="{{ (auth()->user()?->preferences['mode_tampilan'] ?? session('preferensi.mode_tampilan') ?? 'terang') === 'gelap' ? 'gelap' : '' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -20,8 +20,9 @@
 @php
     $jalurFokus = request()->path();
     $halamanFokus = (bool) preg_match('#^toko/(produk/\d+|checkout|chat/\d+|pesanan/\d+/checkout)$#', $jalurFokus);
+    $modeChatBila = $jalurFokus === 'toko/asisten' || str_starts_with($jalurFokus, 'toko/asisten/');
 @endphp
-<body class="bg-lp-bg font-sans text-slate-800 antialiased {{ $halamanFokus ? 'halaman-fokus' : '' }}" @if ($halamanFokus) data-halaman-fokus @endif>
+<body class="bg-lp-bg font-sans text-slate-800 antialiased {{ $halamanFokus ? 'halaman-fokus' : '' }}{{ $modeChatBila ? ' mode-chat-bila' : '' }}" @if ($halamanFokus) data-halaman-fokus @endif @if ($modeChatBila) data-mode-chat-bila @endif>
 <div class="mx-auto min-h-screen w-full max-w-md bg-lp-bg shadow-sm md:max-w-3xl lg:max-w-6xl xl:max-w-[1400px]">
     @php
         // Satu set ikon garis yang sama dengan konsol penjual.
@@ -75,6 +76,12 @@
         $namaIkonMenu = ['Beranda' => 'beranda', 'Keranjang' => 'keranjang', 'Pesanan' => 'pesanan', 'Asisten' => 'asisten', 'Notifikasi' => 'notifikasi', 'Wishlist' => 'wishlist', 'Akun' => 'akun', 'Semua Toko' => 'buka-toko', 'Konsol' => 'ringkasan'];
     @endphp
     <header class="sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/70 bg-white/90 px-5 py-2.5 backdrop-blur-md md:hidden">
+        @if ($modeChatBila)
+            <a href="/" data-tombol-back-bila aria-label="Kembali ke beranda" title="Kembali ke beranda" class="lp-back-header btn-press">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+                <span>Kembali</span>
+            </a>
+        @endif
         <a href="/" class="flex items-center gap-2">
             @include('partials.logo')
             <span class="font-display text-base font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span>
@@ -105,6 +112,12 @@
     </div>
     <header class="sticky top-0 z-20 hidden border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:block">
         <div data-header-desktop class="flex min-w-0 items-center gap-2.5 px-4 py-2.5 lg:gap-3 lg:px-6 xl:gap-4 xl:px-8">
+            @if ($modeChatBila)
+                <a href="/" data-tombol-back-bila aria-label="Kembali ke beranda" title="Kembali ke beranda" class="lp-back-header btn-press">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+                    <span>Kembali</span>
+                </a>
+            @endif
             <a href="/" class="flex shrink-0 items-center gap-2" aria-label="LapakPilot beranda">
                 @include('partials.logo')
                 <span class="font-display text-lg font-bold whitespace-nowrap"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span>
@@ -118,7 +131,7 @@
                         @else
                             @include('partials.ikon-menu', ['nama' => $namaIkonMenu[$label], 'class' => 'h-6 w-6 shrink-0' . ($aktif ? ' ring-2 ring-lp-primary' : ' opacity-80')])
                         @endif
-                        <span class="hidden whitespace-nowrap lg:inline">{{ $bahasaEn ? $labelEn[$label] : $label }}</span>
+                        <span class="hidden whitespace-nowrap xl:inline">{{ $bahasaEn ? $labelEn[$label] : $label }}</span>
                         @if ($label === 'Keranjang' && $isiKeranjang > 0)
                             <span data-badge-keranjang class="tnum absolute -top-1 -right-1 rounded-full bg-lp-primary px-1.5 py-px text-[10px] font-semibold text-white">{{ $isiKeranjang }}</span>
                         @endif
@@ -140,7 +153,7 @@
     </header>
     <main class="isi-ruang-bar-bawah px-5 py-4 md:px-8">
         @if (session('sukses'))
-            <div class="mb-3 rounded-lg border border-lp-green/60 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('sukses') }}</div>
+            <div class="lp-banner-sukses" role="status"><span class="lp-banner-centang"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="min-w-0 flex-1">{{ session('sukses') }}</span><button type="button" aria-label="Tutup pemberitahuan" onclick="this.parentElement.remove()" class="lp-banner-tutup"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
         @endif
         @if (session('gagal'))
             <div class="mb-3 rounded-lg border border-lp-deep/40 bg-lp-bg px-3 py-2 text-sm font-medium text-lp-deep">{{ session('gagal') }}</div>
@@ -152,6 +165,7 @@
                 <a href="/konsol" class="ml-auto rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-bold text-white">Buka konsol</a>
             </div>
         @endif
+        @include('partials.pengumuman-platform', ['sasaran' => 'pembeli'])
         @yield('content')
     </main>
     <footer class="kaki-ruang-bar-bawah mt-10 border-t border-slate-200/70 px-5 pt-6 md:px-8">
@@ -161,7 +175,7 @@
                 <a href="/cara-pakai">Cara Pakai</a><a href="/developers">API Publik</a>
                 <a href="/toko/pemberitahuan-privasi">Privasi</a><a href="/toko/syarat">Syarat</a>
             </nav>
-            <p class="text-[11px] leading-relaxed text-slate-400">Ditenagai LapakPilot. Agen AI tiap toko bisa membuat pesanan, keputusan sensitif selalu oleh pemilik.</p>
+            <p class="text-[11px] leading-relaxed text-slate-400">LapakPilot versi 1.0, demo Liga GDGoC. Keputusan sensitif selalu oleh pemilik toko.</p>
         </div>
     </footer>
     @php
@@ -202,7 +216,7 @@
         }
         try {
             var sebelum = sessionStorage.getItem('lp-bar-indeks');
-            if (!kurangiGerak && aktif !== null && sebelum !== null && Number(sebelum) !== aktif) {
+            if (!kurangiGerak && aktif !== null && sebelum !== null && Number(sebelum) < items.length && Number(sebelum) !== aktif) {
                 pill.style.transition = 'none';
                 pill.style.transform = 'translateX(' + (Number(sebelum) * 100) + '%)';
                 requestAnimationFrame(function () {
@@ -237,7 +251,7 @@
         form.addEventListener('submit', function (e) {
             e.preventDefault();
             fetch(form.action, {method: 'POST', headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}, body: new FormData(form)})
-                .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+                .then(function (r) { if (r.redirected && r.url.indexOf('/toko/masuk') !== -1) { window.location.href = r.url; throw new Error('masuk'); } if (!r.ok) throw new Error(r.status); return r.json(); })
                 .then(function (data) {
                     document.querySelectorAll('[data-badge-keranjang]').forEach(function (b) { b.textContent = data.total; });
                     var toast = document.getElementById('toast-keranjang');
@@ -246,7 +260,7 @@
                     clearTimeout(window.__toastTimer);
                     window.__toastTimer = setTimeout(function () { toast.classList.add('hidden'); }, 2200);
                 })
-                .catch(function () { form.submit(); });
+                .catch(function (e) { if (e && e.message === 'masuk') return; form.submit(); });
         });
     });
     </script>
@@ -258,7 +272,23 @@
     @php $lpStore = auth()->user()?->store; $kunciAktif = 'Pratinjau toko'; @endphp
     @include('partials.nara-bundaran')
     @include('partials.poles-animasi')
+    @else
+    {{-- Pembeli, bubble bundaran Bila melayang di atas tab bar kanan bawah. --}}
+    @include('partials.bila-bundaran')
     @endif
+    @include('partials.panel-bagikan')
+    <script>
+    document.querySelectorAll('form[data-sekali]').forEach(function (form) {
+        form.addEventListener('submit', function () {
+            if (form.dataset.terkirim) return;
+            form.dataset.terkirim = '1';
+            form.querySelectorAll('button[type="submit"], button:not([type])').forEach(function (b) {
+                b.disabled = true; b.classList.add('opacity-60');
+                if (/Buat Pesanan/.test(b.textContent)) b.textContent = 'Memproses...';
+            });
+        });
+    });
+    </script>
     @include('partials.service-worker')
 </body>
 </html>

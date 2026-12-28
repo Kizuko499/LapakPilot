@@ -1,10 +1,28 @@
 @extends('layouts.shop')
 @section('content')
-<div class="mx-auto w-full max-w-2xl pb-52 md:pb-28">
-    <p class="font-display text-lg font-semibold text-lp-ink">Asisten Belanja</p>
+<div class="mx-auto w-full max-w-2xl pb-36 md:pb-36">
+    <div class="lp-bila-kepala-baris"><div class="lp-bila-kepala">
+        @include('partials.bila-avatar', ['ukuran' => 54])
+        <div class="min-w-0">
+            <p class="lp-bila-kepala-judul font-display">Bila, Teman Belanja</p>
+            <p class="lp-bila-kepala-sub"><span></span>Asisten Belanja siap membantu</p>
+        </div>
+    </div>
 @include('partials.panel-chat', ['baru' => '/toko/asisten/baru', 'buka' => '/toko/asisten/buka', 'hapus' => '/toko/asisten/hapus', 'ubah' => '/toko/asisten/ubah'])
+</div>
 
     <p class="mt-1 text-sm text-slate-500">Sebut barang dan anggaranmu, asisten mencarikan yang paling mendekati dari katalog semua toko. Asisten ini hanya membantu belanja dan tidak bisa membuka data toko.</p>
+    @if (! empty($pantauAktif) && $pantauAktif->isNotEmpty())
+        <section class="mt-4" aria-label="Pantauan harga aktif">
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="font-display text-sm font-bold text-lp-ink">Pantauan Harga aktif</h2>
+                <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-lp-positif">{{ $pantauAktif->count() }} aktif</span>
+            </div>
+            @foreach ($pantauAktif as $pantau)
+                @include('partials.pantau-harga', ['product' => $pantau->product, 'pantauHarga' => $pantau, 'konteks' => 'asisten'])
+            @endforeach
+        </section>
+    @endif
     <div id="daftar-chat" class="mt-4 space-y-3">
         @forelse ($riwayat as $r)
             <div @if ($loop->last) id="pesan-terbaru" @endif data-pesan-chat class="{{ $r['dari'] === 'kamu' ? 'ml-auto bg-lp-primary text-white' : 'mr-auto bg-white text-slate-700 border border-slate-200' }} w-fit max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed">{{ $r['teks'] }}
@@ -29,13 +47,22 @@
                                 <p class="line-clamp-2 min-h-8 text-xs leading-snug text-slate-800">{{ $x['name'] }}</p>
                                 <p class="tnum font-display mt-0.5 text-sm font-bold text-lp-ink">Rp{{ number_format($x['price'], 0, ',', '.') }}</p>
                                 <p class="mt-0.5 text-[11px] text-slate-400">{{ $x['store'] }}{{ $x['negotiable'] ? ' · bisa nego' : '' }}</p>
+                                <span class="mt-2 inline-flex rounded-full bg-lp-sky/20 px-2.5 py-1 text-[11px] font-bold text-lp-deep">Pantau Harga</span>
                             </div>
                         </a>
                     @endforeach
                 </div>
             @endif
         @empty
-            <p class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">Halo, lagi cari apa? Misalnya: cari sepatu lari sekitar 200 ribu.</p>
+            <div class="lp-sambutan-bila">
+                <div class="lp-sambutan-bila-foto">@include('partials.bila-avatar', ['jenis' => 'full', 'lebar' => 132])<b>Bila · Teman Belanja</b></div>
+                <div class="lp-sambutan-bila-teks">
+                    <p class="lp-sambutan-bila-eyebrow">Asisten Belanja</p>
+                    <p class="font-display lp-sambutan-bila-judul">Halo, aku Bila, Teman Belanjamu</p>
+                    <p class="lp-sambutan-bila-sub">Lagi cari apa? Misalnya: cari sepatu lari sekitar 200 ribu.</p>
+                    <p class="lp-sambutan-bila-aman">Harga dan stok selalu dari server. Batas harga terendah toko tidak pernah dibuka.</p>
+                </div>
+            </div>
         @endforelse
     </div>
     <div id="izin-asisten-slot"></div>
@@ -56,20 +83,19 @@
             <a href="/toko/pengaturan/izin-ai" class="mt-2.5 block text-center text-xs font-semibold text-lp-deep">Atur Izin Asisten AI</a>
         </div>
     @endif
-    <div class="mt-4 flex flex-wrap gap-1.5">
-        @foreach (['Riwayat pembelianku', 'Di mana pesananku', 'Nego pintar Sepatu Runner X anggaran 200 ribu', 'Pantau wishlistku', 'Paket hemat lintas toko di bawah 300 ribu', 'Mode hemat target 100 ribu bulan ini', 'Ingatkan beli ulang', 'Cari dari foto sepatu warna putih'] as $cepat)
+    <div data-komposer-chat class="bar-aksi-bawah bar-aksi-melayang lp-bila-komposer fixed left-1/2 z-20 w-[calc(100%-2.5rem)] max-w-2xl -translate-x-1/2">
+    <div class="lp-bila-chip-grup">
+        @foreach (['Carikan barang diskon', 'Riwayat pembelianku', 'Di mana pesananku', 'Nego pintar Sepatu Runner X anggaran 200 ribu', 'Pantau Harga', 'Pantau wishlistku', 'Paket hemat lintas toko di bawah 300 ribu', 'Mode hemat target 100 ribu bulan ini', 'Ingatkan beli ulang', 'Cari dari foto sepatu warna putih'] as $cepat)
             <form method="POST" action="/toko/asisten" data-no-loading data-chat-ai>@csrf<input type="hidden" name="chat_id" value="{{ $aktifId ?? '' }}">
                 <input type="hidden" name="pesan" value="{{ $cepat }}">
-                <button class="btn-press rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-lp-primary hover:text-lp-deep">{{ $cepat }}</button>
+                <button class="btn-press lp-bila-chip">{{ $cepat }}</button>
             </form>
         @endforeach
     </div>
-    <div data-komposer-chat class="bar-aksi-bawah bar-aksi-melayang fixed left-1/2 z-20 w-[calc(100%-2.5rem)] max-w-2xl -translate-x-1/2 rounded-3xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur-md ">
-        <p class="px-2 pb-1.5 text-[11px] font-semibold text-lp-deep">{{ ! empty($riwayat) ? 'Lanjut chat ini, tidak perlu chat baru' : 'Mulai obrolan baru' }}</p>
     <form method="POST" action="/toko/asisten" data-berpikir data-no-loading data-chat-ai class="flex gap-2">
         @csrf<input type="hidden" name="chat_id" value="{{ $aktifId ?? '' }}">
-        <input name="pesan" required maxlength="500" autofocus autocomplete="off" aria-label="Pesan untuk asisten" placeholder="Lanjut tanya di obrolan ini..." class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
-        <button type="submit" class="btn-press shrink-0 rounded-xl bg-lp-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Kirim</button>
+        <input name="pesan" required maxlength="500" autocomplete="off" aria-label="Pesan untuk asisten" placeholder="Lanjut tanya di obrolan ini..." class="lp-bila-komposer-input min-w-0 flex-1">
+        <button type="submit" class="btn-press lp-bila-komposer-kirim shrink-0">Kirim</button>
     </form>
     </div>
 </div>
@@ -124,7 +150,7 @@
         var el = document.createElement('div');
         el.setAttribute('data-pesan-chat', '');
         el.className = 'mr-auto w-fit max-w-[88%] rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm leading-relaxed text-slate-700';
-        var html = esc(r.teks);
+        var html = '<span data-mengalir></span>';
         if (r.langkah && r.langkah.length) {
             html += '<span class="mt-2 block space-y-0.5 border-t border-slate-200/70 pt-2 text-[11px] leading-snug opacity-75">'
                 + '<details><summary class="cursor-pointer font-semibold">Aktivitas Agen</summary>'
@@ -134,6 +160,19 @@
         }
         el.innerHTML = html;
         daftar.appendChild(el);
+        // Jawaban mengalir kata demi kata tanpa reload, langkah dan kartu
+        // produk menyusul sesudah teks selesai.
+        var wadahTeks = el.querySelector('[data-mengalir]');
+        var teksPenuh = String(r.teks || '');
+        if (wadahTeks && teksPenuh && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            var kata = teksPenuh.split(/(\s+)/), i = 0, langkahKata = Math.max(2, Math.ceil(kata.length / 45));
+            wadahTeks.textContent = '';
+            var timer = setInterval(function () {
+                i = Math.min(kata.length, i + langkahKata);
+                wadahTeks.textContent = kata.slice(0, i).join('');
+                if (i >= kata.length) clearInterval(timer);
+            }, 24);
+        } else if (wadahTeks) wadahTeks.textContent = teksPenuh;
         if (r.produk && r.produk.length) {
             var grid = document.createElement('div');
             grid.className = 'grid grid-cols-2 gap-2.5 sm:grid-cols-3';
@@ -171,8 +210,9 @@
         pasangForm(slot);
     }
     function aturTombol(aktifKirim) {
+        document.querySelectorAll('form[data-chat-ai] button').forEach(function (b) { b.disabled = aktifKirim; });
         document.querySelectorAll('[data-komposer-chat] button[type="submit"]').forEach(function (b) {
-            b.disabled = aktifKirim; b.textContent = aktifKirim ? 'Mencari...' : 'Kirim';
+            b.textContent = aktifKirim ? 'Mencari...' : 'Kirim';
         });
     }
     function kirimForm(form, tampilkanPengguna) {

@@ -12,7 +12,8 @@
 @endphp
 @once
 <style>
-.lp-bar-kat{display:flex;align-items:center;gap:.5rem;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%)}
+.lp-bar-kat{display:flex;align-items:center;gap:.5rem;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;cursor:grab;mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%)}
+.lp-bar-kat a,.lp-bar-kat summary,.lp-bar-kat img{-webkit-user-drag:none;user-select:none}
 .lp-bar-kat::-webkit-scrollbar{display:none}
 .lp-bar-kat.menyeret{scroll-snap-type:none;cursor:grabbing;user-select:none}
 .lp-bar-kat>*{scroll-snap-align:start}
@@ -45,11 +46,14 @@ html.gelap .lp-chip-kat.aktif{background:#1d4ed8;border-color:#7dd3fc;color:#fff
         if (aktif) requestAnimationFrame(function () {
             bar.scrollLeft = Math.max(0, aktif.offsetLeft - 16);
         });
-        // Seret mouse untuk geser, sentuh memakai gulir bawaan.
+        // Seret mouse untuk geser, sentuh memakai gulir bawaan. Mulai seret
+        // boleh dari chip mana pun termasuk Kategori, klik sesudah seret
+        // dibatalkan di bawah supaya panel dan tautan tidak ikut terbuka.
+        // Drag bawaan tautan dan gambar dimatikan, itu yang memutus seretan.
+        bar.addEventListener('dragstart', function (e) { e.preventDefault(); });
         var seret = false, awalX = 0, awalKiri = 0, bergerak = false;
         bar.addEventListener('pointerdown', function (e) {
             if (e.pointerType !== 'mouse' || e.button !== 0) return;
-            if (e.target.closest('summary')) return;
             seret = true; bergerak = false; awalX = e.clientX; awalKiri = bar.scrollLeft;
         });
         addEventListener('pointermove', function (e) {

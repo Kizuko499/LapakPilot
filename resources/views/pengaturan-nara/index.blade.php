@@ -14,9 +14,8 @@
         <a href="?nara=1" data-buka-nara data-perintah-nara="Status Nara dan pagar toko" class="rounded-full border border-lp-sky bg-white px-3.5 py-1.5 text-xs font-semibold text-lp-deep hover:bg-lp-bg">Tanya Nara</a>
         <a href="?nara=1&amp;perintah=Statistik%20Nara&amp;kirim=1" data-buka-nara data-perintah-nara="Statistik Nara" data-kirim-nara="1" class="rounded-full border border-lp-sky bg-white px-3.5 py-1.5 text-xs font-semibold text-lp-deep hover:bg-lp-bg">Statistik Nara</a>
         <span class="nara-terpadu-status {{ $statusNaraTerpadu === 'Nara aktif' ? 'aktif' : '' }}"><i aria-hidden="true"></i>{{ $statusNaraTerpadu }}</span>
-        <button type="button" class="nara-panel-tutup-teks" data-tutup-pengaturan-nara>Tutup</button>
-        <button type="button" class="nara-panel-tutup-x" data-tutup-pengaturan-nara aria-label="Tutup Pengaturan Nara" title="Tutup Pengaturan Nara">
-            <svg class="lp-ikon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <button type="button" class="lp-batasan-lipat" data-tutup-pengaturan-nara aria-label="Tutup Pengaturan Nara" title="Tutup Pengaturan Nara">
+            <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
         </button>
     </div>
 </div>

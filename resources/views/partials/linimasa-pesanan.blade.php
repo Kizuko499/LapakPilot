@@ -18,7 +18,7 @@
                     <span class="whitespace-nowrap text-[9px] font-semibold {{ ($i <= $idx || $tuntasSemua) ? 'text-lp-deep' : 'text-slate-400' }}">{{ $kode === 'created' ? 'Menunggu bayar' : \App\Support\StatusPesanan::label($kode) }}</span>
                 </span>
                 @if($i < 4)
-                    <span class="mx-1 mb-4 h-1 flex-1 rounded-full {{ ($i < $idx || $tuntasSemua) ? 'bg-lp-primary' : 'bg-lp-sky/40' }}"></span>
+                    <span class="mx-1 mb-4 h-1.5 flex-1 rounded-full {{ ($i < $idx || $tuntasSemua) ? 'lp-linimasa-garis' . ($tuntasSemua ? ' selesai' : '') : 'bg-lp-sky/40' }}"></span>
                 @endif
             </li>
         @endforeach

@@ -197,6 +197,21 @@
         return html;
     }
     window.naraRenderMd = renderMd;
+    // Jawaban Nara mengalir kata demi kata di bubble yang sama, tanpa reload.
+    function alirkanTeks(wadahMd, teks) {
+        var penuh = String(teks || '');
+        if (!penuh || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            wadahMd.innerHTML = renderMd(penuh); return;
+        }
+        var kata = penuh.split(/(\s+)/), i = 0, langkah = Math.max(2, Math.ceil(kata.length / 45));
+        wadahMd.innerHTML = '';
+        var timer = setInterval(function () {
+            i = Math.min(kata.length, i + langkah);
+            wadahMd.innerHTML = renderMd(kata.slice(0, i).join(''));
+            if (i >= kata.length) clearInterval(timer);
+        }, 24);
+    }
+
 
     function api(url, method, body) {
         return fetch(url, { method: method || 'GET', cache: 'no-store', credentials: 'same-origin',
@@ -676,7 +691,7 @@
             var kotak2 = gUnduh.closest('[data-nara-grafik]');
             var g2 = JSON.parse(kotak2.querySelector('[data-nara-grafik-data]').textContent);
             var fmt = gUnduh.dataset.naraGrafikUnduh;
-            if (fmt === 'csv') unduhBlob(new Blob(['label,nilai\n' + g2.data.map(function (d) { return '"' + String(d.label).replace(/"/g, '""') + '",' + d.nilai; }).join('\n')], { type: 'text/csv' }), namaFile(g2.judul, 'csv'));
+            if (fmt === 'csv') unduhBlob(new Blob(['\ufeffLabel;Nilai\r\n' + g2.data.map(function (d) { var l = String(d.label).replace(/^[\t\r ]*([=+\-@])/, "'$1"); return '"' + l.replace(/"/g, '""') + '";' + String(d.nilai).replace('.', ','); }).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), namaFile(g2.judul, 'csv'));
             else if (fmt === 'svg') unduhBlob(new Blob([grafikSvg(g2)], { type: 'image/svg+xml' }), namaFile(g2.judul, 'svg'));
             else svgKeCanvas(grafikSvg(g2), 2).then(function (c) { c.toBlob(function (b) { unduhBlob(b, namaFile(g2.judul, 'png')); }, 'image/png'); });
             return;
@@ -685,6 +700,10 @@
         if (kanvasSalin) { salinTeks(kanvasSalin.closest('[data-nara-kanvas]').querySelector('[data-kanvas-isi]').value, 'Isi kanvas tersalin.'); return; }
         var kanvasSimpan = t.closest('[data-kanvas-simpan]');
         if (kanvasSimpan) {
+            if (kanvasSimpan.disabled) return;
+            kanvasSimpan.disabled = true;
+            var teksSimpanAwal = kanvasSimpan.textContent;
+            kanvasSimpan.textContent = 'Menyimpan...';
             var kv = kanvasSimpan.closest('[data-nara-kanvas]');
             // Isi hasil edit didaftarkan sebagai usulan server sekali pakai,
             // lalu disimpan dengan token saja.
@@ -692,7 +711,8 @@
                 isi: kv.querySelector('[data-kanvas-isi]').value })
                 .then(function (usulan) { return api('/nara/aksi', 'POST', { token_usulan: usulan.token_usulan }); })
                 .then(function (h) { toast(h.pesan); })
-                .catch(function (e) { toast(e.message || 'Kanvas gagal disimpan, coba lagi.'); });
+                .catch(function (e) { toast(e.message || 'Kanvas gagal disimpan, coba lagi.'); })
+                .finally(function () { kanvasSimpan.disabled = false; kanvasSimpan.textContent = teksSimpanAwal; });
             return;
         }
         var kanvasUnduh = t.closest('[data-kanvas-unduh]');
@@ -1151,7 +1171,7 @@
         function gulirPenuh(boleh) {
             if (boleh) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
         }
-        function bubblePenuh(dari, teks, berkas, meta, pesanId) {
+        function bubblePenuh(dari, teks, berkas, meta, pesanId, mengalir) {
             if (!isiPenuh) return null;
             var kosong = isiPenuh.querySelector(':scope > div.text-center');
             if (kosong && !kosong.dataset.pesanId) kosong.remove();
@@ -1172,10 +1192,14 @@
                     + '<span class="maskot-agen" style="width:28px;height:28px" aria-hidden="true"></span>Nara, Agen Toko'
                     + '<button type="button" class="nara-baca" data-nara-baca aria-pressed="false" aria-label="Bacakan jawaban Nara">Bacakan</button>'
                     + '<button type="button" class="nara-baca nara-suara-buka" data-nara-suara aria-haspopup="dialog" aria-expanded="false" aria-label="Pilih suara bacakan Nara">Suara</button></p>'
-                    + '<div class="nara-md mt-1">' + renderMd(teks) + '</div>' + metaHtml(meta, pesanId);
+                    + '<div class="nara-md mt-1"></div>' + metaHtml(meta, pesanId);
                 if (berkas) el.appendChild(kartuBerkas(berkas));
             }
             isiPenuh.appendChild(el);
+            if (dari !== 'kamu') {
+                var mdPenuh = el.querySelector('.nara-md');
+                if (mengalir) alirkanTeks(mdPenuh, teks); else mdPenuh.innerHTML = renderMd(teks);
+            }
             if (window.naraPasangMenuPesan) window.naraPasangMenuPesan(el);
             return el;
         }
@@ -1202,8 +1226,13 @@
                 if (tombolKirim) { tombolKirim.disabled = false; tombolKirim.textContent = 'Kirim'; }
                 inputPenuh.focus({ preventScroll: true });
             }
+            var berkasGagal = [];
             function gagalKirim() {
                 berpikir.remove();
+                if (berkasGagal.length && !window.naraAntrean.penuh.length) {
+                    window.naraAntrean.penuh = berkasGagal.slice();
+                    window.naraRenderPratinjau('penuh');
+                }
                 if (pesan) {
                     inputPenuh.value = pesan;
                     sessionStorage.setItem(KUNCI_DRAFT_PENUH, pesan);
@@ -1218,10 +1247,11 @@
             }
             if (window.naraAntrean.penuh.length) {
                 var berkasKirim = window.naraAntrean.penuh.slice();
+                berkasGagal = berkasKirim.slice();
                 window.naraAntrean.penuh = []; window.naraRenderPratinjau('penuh');
                 unggahBerkas(berkasKirim, document.getElementById('status-nara'), function (h) {
                     berpikir.remove();
-                    bubblePenuh('agen', h.teks, null, h.meta, h.pesan_id);
+                    bubblePenuh('agen', h.teks, null, h.meta, h.pesan_id, true);
                     inputPenuh.value = ''; sessionStorage.removeItem(KUNCI_DRAFT_PENUH);
                     if (window.naraSetBalas) window.naraSetBalas(null, '');
                     gulirPenuh(bolehGulir);
@@ -1232,14 +1262,14 @@
             var pilihCatatan = document.getElementById('pilih-konteks-nara');
             api('/agen/panel/tanya', 'POST', {
                 pesan: pesan, konteks: konteks, chat_id: chatId,
-                catatan_id: pilihCatatan && pilihCatatan.value ? parseInt(pilihCatatan.value, 10) : catatanId,
+                catatan_id: pilihCatatan ? (pilihCatatan.value ? parseInt(pilihCatatan.value, 10) : null) : catatanId,
                 balas_id: window.naraBalasId ? window.naraBalasId() : null
             }).then(function (h) {
                 berpikir.remove();
                 chatId = h.chat_id || chatId; chats = h.chats || chats;
                 var hiddenChat = formPenuh.querySelector('input[name="chat_id"]');
                 if (hiddenChat && h.chat_id) hiddenChat.value = h.chat_id;
-                bubblePenuh('agen', h.teks, h.berkas, h.meta, h.pesan_id);
+                bubblePenuh('agen', h.teks, h.berkas, h.meta, h.pesan_id, true);
                 inputPenuh.value = ''; sessionStorage.removeItem(KUNCI_DRAFT_PENUH);
                 if (window.naraSetBalas) window.naraSetBalas(null, '');
                 gulirPenuh(bolehGulir);
@@ -1559,7 +1589,7 @@
         }
         return html;
     }
-    function tambahPesan(dari, teks, berkas, meta, pesanId) {
+    function tambahPesan(dari, teks, berkas, meta, pesanId, mengalir) {
         var baris = document.createElement('div');
         baris.className = 'panel-agen-pesan ' + dari + ' agen-masuk nara-pesan';
         baris.tabIndex = 0;
@@ -1572,7 +1602,7 @@
         }
         var badan = document.createElement('div'); badan.className = 'min-w-0';
         if (dari === 'agen') {
-            var md = document.createElement('div'); md.className = 'nara-md'; md.innerHTML = renderMd(teks);
+            var md = document.createElement('div'); md.className = 'nara-md'; if (mengalir) alirkanTeks(md, teks); else md.innerHTML = renderMd(teks);
             badan.appendChild(md);
             var metaEl = document.createElement('div'); metaEl.innerHTML = metaHtml(meta, pesanId);
             while (metaEl.firstChild) badan.appendChild(metaEl.firstChild);
@@ -1617,17 +1647,29 @@
     }
     form.addEventListener('submit', function (e) {
         e.preventDefault();
+        if (kirim.disabled) return;
         var pesan = input.value.trim();
         if (window.naraAntrean.panel.length) {
             var berkasKirim = window.naraAntrean.panel.slice();
             tambahPesan('kamu', (pesan ? pesan + '\n' : '') + 'Lampiran: ' + berkasKirim.map(function (f) { return f.name; }).join(', '), null, metaKutipanAktif());
             input.value = ''; window.naraAntrean.panel = []; window.naraRenderPratinjau('panel');
+            kirim.disabled = true; kirim.textContent = 'Nara mikir...';
             berpikir.hidden = false;
             unggahBerkas(berkasKirim, statusPanel, function (h) {
                 berpikir.hidden = true;
-                tambahPesan('agen', h.teks, null, h.meta, h.pesan_id);
+                kirim.disabled = false; kirim.textContent = 'Kirim';
+                tambahPesan('agen', h.teks, null, h.meta, h.pesan_id, true);
                 if (window.naraSetBalas) window.naraSetBalas(null, '');
-            }, pesan, function () { berpikir.hidden = true; });
+            }, pesan, function () {
+                berpikir.hidden = true;
+                kirim.disabled = false; kirim.textContent = 'Kirim';
+                // Draft dan berkas kembali agar bisa dikirim ulang.
+                if (pesan) { input.value = pesan; sessionStorage.setItem('lp-draft-nara-panel', pesan); }
+                if (!window.naraAntrean.panel.length) {
+                    window.naraAntrean.panel = berkasKirim.slice();
+                    window.naraRenderPratinjau('panel');
+                }
+            });
             return;
         }
         if (!pesan || kirim.disabled) return;
@@ -1638,7 +1680,7 @@
         api('/agen/panel/tanya', 'POST', { pesan: pesan, konteks: konteks, chat_id: chatId, catatan_id: catatanId, balas_id: window.naraBalasId ? window.naraBalasId() : null })
             .then(function (h) {
                 chatId = h.chat_id || chatId; chats = h.chats || chats;
-                tambahPesan('agen', h.teks, h.berkas, h.meta, h.pesan_id);
+                tambahPesan('agen', h.teks, h.berkas, h.meta, h.pesan_id, true);
                 if (window.naraSetBalas) window.naraSetBalas(null, '');
             }).catch(function () {
                 input.value = pesan;
@@ -1689,7 +1731,10 @@
         balas.addEventListener('click', function () { setBalas(parseInt(id, 10), teks, wadah.dataset.dari || (wadah.classList.contains('kamu') ? 'kamu' : 'agen')); menu.classList.remove('tampil'); });
         var salin = document.createElement('button'); salin.type = 'button'; salin.textContent = 'Salin';
         salin.addEventListener('click', function () { salinTeks(teks, 'Pesan tersalin ke clipboard.'); menu.classList.remove('tampil'); });
-        menu.appendChild(balas); menu.appendChild(salin);
+        var bacakan = document.createElement('button'); bacakan.type = 'button'; bacakan.textContent = 'Bacakan';
+        bacakan.setAttribute('data-nara-baca', '');
+        bacakan.addEventListener('click', function () { bacaTeksNara(teks, bacakan); });
+        menu.appendChild(balas); menu.appendChild(salin); menu.appendChild(bacakan);
         ['👍', '❤️', '😂', '😮', '🙏'].forEach(function (emoji) {
             var b = document.createElement('button'); b.type = 'button'; b.textContent = emoji;
             b.setAttribute('aria-label', 'Beri reaksi ' + emoji);

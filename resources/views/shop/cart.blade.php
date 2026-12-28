@@ -15,6 +15,7 @@
         <span class="lp-check"><input type="checkbox" id="pilih-semua" form="form-pilih" aria-label="Pilih semua untuk dibeli" {{ collect($items)->every(fn ($it) => $it['dipilih']) ? 'checked' : '' }}><span class="lp-check-mark" aria-hidden="true"></span></span>
         Pilih semua untuk dibeli
     </label>
+    <noscript><button form="form-pilih" class="btn-press ml-2 rounded-full bg-lp-primary px-4 py-2.5 text-sm font-semibold text-white">Simpan pilihan</button></noscript>
     <div class="mt-3 space-y-3">
         @foreach (collect($items)->groupBy(fn ($it) => $it['product']->store_id) as $grupToko)
             @php $tokoGrup = $grupToko->first()['product']->store; @endphp
@@ -29,15 +30,19 @@
                 @foreach ($grupToko as $it)
                     <div class="flex items-center gap-3 py-4 first:pt-1 last:pb-1 sm:gap-4">
                         <label class="lp-check"><input type="checkbox" form="form-pilih" name="pilih[]" value="{{ $it['product']->id }}" data-pilih data-total="{{ $it['total'] }}" {{ $it['dipilih'] ? 'checked' : '' }} aria-label="Pilih {{ $it['product']->name }} untuk dibeli"><span class="lp-check-mark" aria-hidden="true"></span></label>
+                        <a href="/toko/produk/{{ $it['product']->id }}" aria-label="Lihat produk {{ $it['product']->name }}" class="shrink-0 rounded-2xl transition hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-lp-sky focus:ring-offset-2">
                         @if ($it['product']->image && \App\Support\MediaProduk::tampil($it['product']->image))
-                            <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" style="width:72px;height:72px" class="shrink-0 rounded-2xl object-cover">
+                            <img src="{{ $it['product']->image }}" alt="{{ $it['product']->name }}" style="width:72px;height:72px" class="rounded-2xl object-cover">
                         @else
-                            <div style="width:72px;height:72px" class="flex shrink-0 items-center justify-center rounded-2xl bg-lp-bg text-xl font-bold text-lp-deep">{{ substr($it['product']->name, 0, 1) }}</div>
+                            <div style="width:72px;height:72px" class="flex items-center justify-center rounded-2xl bg-lp-bg text-xl font-bold text-lp-deep">{{ substr($it['product']->name, 0, 1) }}</div>
                         @endif
+                        </a>
                         <div class="min-w-0 flex-1">
+                            <a href="/toko/produk/{{ $it['product']->id }}" class="block rounded-xl transition hover:text-lp-deep focus:outline-none focus:ring-2 focus:ring-lp-sky focus:ring-offset-2">
                             <p class="line-clamp-2 text-sm leading-snug text-slate-800">{{ $it['product']->name }}</p>
                             <p class="tnum font-display mt-1 text-[15px] font-bold text-lp-ink">Rp{{ number_format($it['total'], 0, ',', '.') }}</p>
                             <p class="tnum text-[11px] text-slate-400">Rp{{ number_format($it['product']->price, 0, ',', '.') }}/pcs · stok {{ $it['product']->stock }}</p>
+                            </a>
                             <div class="mt-2.5 flex flex-wrap items-center gap-2 sm:gap-3"><span class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-lp-bg p-1">
                                 <form method="POST" action="/toko/keranjang-ubah">@csrf
                                     <input type="hidden" name="product_id" value="{{ $it['product']->id }}"><input type="hidden" name="aksi" value="hapus">
@@ -50,12 +55,12 @@
                                 <span class="ml-auto flex items-center rounded-full border border-slate-300">
                                     <form method="POST" action="/toko/keranjang-ubah">@csrf
                                         <input type="hidden" name="product_id" value="{{ $it['product']->id }}"><input type="hidden" name="aksi" value="kurang">
-                                        <button class="flex h-8 w-8 items-center justify-center font-semibold text-slate-600" aria-label="Kurangi">−</button>
+                                        <button class="flex h-8 w-8 items-center justify-center font-semibold text-slate-600" aria-label="Kurangi {{ $it['product']->name }}">−</button>
                                     </form>
                                     <span class="tnum w-7 text-center text-sm font-semibold">{{ $it['qty'] }}</span>
                                     <form method="POST" action="/toko/keranjang-ubah">@csrf
                                         <input type="hidden" name="product_id" value="{{ $it['product']->id }}"><input type="hidden" name="aksi" value="tambah">
-                                        <button class="flex h-8 w-8 items-center justify-center font-semibold text-lp-deep" aria-label="Tambah">+</button>
+                                        <button class="flex h-8 w-8 items-center justify-center font-semibold text-lp-deep" aria-label="Tambah {{ $it['product']->name }}">+</button>
                                     </form>
                                 </span>
                             </div>
@@ -74,7 +79,7 @@
             <p class="text-[11px] text-slate-400">Subtotal <span id="jumlah-dipilih">{{ collect($items)->where('dipilih', true)->count() }}</span> barang dipilih, belum ongkir</p>
             <p id="subtotal-dipilih" class="tnum font-display text-base font-bold text-lp-ink">Rp{{ number_format($subtotal, 0, ',', '.') }}</p>
         </div>
-        <a href="/toko/checkout" class="btn-press ml-auto rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-8 py-3 text-sm font-semibold text-white">Checkout</a>
+        <a href="/toko/checkout" id="tombol-checkout-keranjang" class="btn-press ml-auto rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-8 py-3 text-sm font-semibold text-white">Checkout</a>
     </div>
 @endif
 <script>
@@ -87,12 +92,15 @@
         document.getElementById('subtotal-dipilih').textContent = 'Rp' + total.toLocaleString('id-ID');
         document.getElementById('jumlah-dipilih').textContent = jumlah;
         if (semua) semua.checked = jumlah === kotak.length && jumlah > 0;
+        var co = document.getElementById('tombol-checkout-keranjang');
+        if (co) { co.style.opacity = jumlah ? '' : '.45'; co.style.pointerEvents = jumlah ? '' : 'none'; co.setAttribute('aria-disabled', jumlah ? 'false' : 'true'); }
     }
     kotak.forEach(function (k) { k.addEventListener('change', function () { hitung(); document.getElementById('form-pilih').submit(); }); });
     if (semua) semua.addEventListener('change', function () {
         kotak.forEach(function (k) { k.checked = semua.checked; });
         hitung(); document.getElementById('form-pilih').submit();
     });
+    hitung();
 })();
 </script>
 @endsection

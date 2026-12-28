@@ -1,7 +1,9 @@
 @php
     $katAktif = request()->query('kategori', 'semua');
-    $hitungKat = \App\Models\Product::where('is_active', true)->whereHas('store', fn ($s) => $s->where('is_active', true))
-        ->with('store:id,category')->get()->groupBy(fn ($p) => $p->store->category)->map->count();
+    $hitungKat = \Illuminate\Support\Facades\DB::table('products')->join('stores', 'stores.id', '=', 'products.store_id')
+        ->where('products.is_active', true)->whereNull('products.archived_at')->where('stores.is_active', true)
+        ->groupBy('stores.category')->selectRaw('stores.category as kategori, COUNT(*) as jumlah')
+        ->pluck('jumlah', 'kategori');
     $kategoriMenu = [
         ['elektronik', 'Elektronik', 'Elektronik', 'M7 3h10v18H7zM11 18h2'],
         ['fashion', 'Fashion', 'Fashion', 'M8 4L3 8l3 3v9h12v-9l3-3-5-4a4 4 0 01-8 0z'],

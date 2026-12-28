@@ -6,12 +6,12 @@ if ("serviceWorker" in navigator) {
         // tidak campur versi lama, penyebab bundaran Nara hilang timbul.
         if (!lpSwPernahKontrol) return;
         try {
-            if (sessionStorage.getItem("lp-sw-muat-ulang")) return;
-            sessionStorage.setItem("lp-sw-muat-ulang", "1");
+            if (sessionStorage.getItem("lp-sw-muat-ulang-v14")) return;
+            sessionStorage.setItem("lp-sw-muat-ulang-v14", "1");
         } catch (e) {}
         window.location.reload();
     });
-    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(function (reg) {
+    navigator.serviceWorker.register("/sw.js?v=15", { updateViaCache: "none" }).then(function (reg) {
         reg.update();
         document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update(); });
     }).catch(function () {});

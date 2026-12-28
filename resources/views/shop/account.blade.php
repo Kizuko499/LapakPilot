@@ -59,7 +59,7 @@
                 <p class="tnum font-display mt-1.5 text-lg font-bold leading-none text-white">{{ $jumlahPesanan }}</p>
                 <p class="mt-1 text-[11px] leading-tight text-white/70">Pesanan saya</p>
             </a>
-            <a href="/toko/notifikasi" class="rounded-2xl bg-white/[0.07] px-1 py-3 ring-1 ring-white/10 transition hover:bg-white/[0.12]">
+            <a href="/toko/asisten" class="rounded-2xl bg-white/[0.07] px-1 py-3 ring-1 ring-white/10 transition hover:bg-white/[0.12]">
                 @include('partials.ikon-menu', ['nama' => 'asisten', 'class' => 'mx-auto h-8 w-8'])
                 <p class="tnum font-display mt-1.5 text-lg font-bold leading-none text-white">{{ $jumlahChat }}</p>
                 <p class="mt-1 text-[11px] leading-tight text-white/70">Chat dengan agen</p>

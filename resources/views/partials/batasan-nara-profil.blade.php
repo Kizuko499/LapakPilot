@@ -11,38 +11,65 @@
         'mode_jam' => $pref['nara_mode_jam'] ?? 'selalu',
         'jam_mulai' => $pref['nara_jam_mulai'] ?? '07:00',
         'jam_selesai' => $pref['nara_jam_selesai'] ?? '23:00',
-        'batas_nominal_persetujuan' => 500000,
+        'batas_nominal_persetujuan' => (int) ($pref['nara_batas_nominal'] ?? 500000),
     ];
     $statusNara = \App\Support\BatasanNara::status(\App\Support\BatasanNara::normalisasi($setelanNara));
     $lanjutanNara = ($konteksNara ?? 'profil') === 'terpadu' && $penjualNara;
+    $izinAiNara = ($konteksNara ?? 'profil') === 'izin-ai';
+    $tanpaFormBatasan = $izinAiNara;
+    $namaAgenBatas = $penjualNara ? 'Nara' : 'Bila';
+    $keteranganPresetBila = [
+        'aman' => 'Bila hati hati, mic mati, jam terbatas, nominal persetujuan kecil.',
+        'seimbang' => 'Bila aktif 24 jam, suara dan notifikasi nyala, nominal menengah.',
+        'cepat' => 'Semua kemampuan Bila nyala, aktif 24 jam, nominal paling longgar.',
+        'mati' => 'Bila mati, chat asisten ditolak server, kamu belanja manual.',
+    ];
+    $labelBila = [
+        'mic' => ['Suara mic', 'Tombol mic untuk bicara ke Bila di Asisten Belanja.'],
+        'bacakan' => ['Bacakan jawaban', 'Tombol Bacakan, Stop bacakan, dan pemilih suara jawaban Bila.'],
+        'notifikasi' => ['Notifikasi Bila', 'Kabar Bila untuk pesanan, chat agen, promo, harga, stok, dan keamanan.'],
+    ];
     $grupNara = collect(\App\Support\BatasanNara::KEMAMPUAN)
         ->when(! $penjualNara, fn ($c) => $c->only(['mic', 'bacakan', 'notifikasi']))
         ->groupBy(fn ($info) => $info[2], preserveKeys: true);
 @endphp
-<section @if ($lanjutanNara) id="pengaturan-lanjutan-nara" @endif class="nara-batas mt-4 {{ $lanjutanNara ? 'nara-batas-lanjutan' : '' }}" aria-labelledby="judul-batasan-nara" data-batasan-nara>
+<section @if ($lanjutanNara) id="pengaturan-lanjutan-nara" @endif class="nara-batas mt-4 {{ $lanjutanNara ? 'nara-batas-lanjutan' : '' }} {{ $penjualNara ? '' : 'lp-batasan-bila' }}" aria-labelledby="judul-batasan-nara" data-batasan-nara>
     <div class="nara-batas-kepala">
+        @unless ($penjualNara)
+            <img class="lp-batasan-bila-foto" src="/images/bila/bila-bundaran.jpg" alt="Bila, Teman Belanja" loading="lazy">
+        @endunless
         <div class="min-w-0">
-            <p class="nara-batas-eyebrow">{{ $lanjutanNara ? 'Pengaturan Nara terpadu' : 'Profil pengguna' }}</p>
-            <h2 id="judul-batasan-nara" class="font-display">{{ $lanjutanNara ? 'Batasan dan jam aktif Nara' : ($penjualNara ? 'Batasan Nara' : 'Batasan Asisten Belanja') }}</h2>
-            <p>{{ $lanjutanNara
+            <p class="nara-batas-eyebrow">{{ $izinAiNara ? 'Izin Asisten AI' : ($lanjutanNara ? 'Pengaturan Nara terpadu' : 'Profil pengguna') }}</p>
+            <h2 id="judul-batasan-nara" class="font-display">{{ $izinAiNara ? ($penjualNara ? 'Asisten Nara' : 'Asisten Bila') : ($lanjutanNara ? 'Batasan dan jam aktif Nara' : ($penjualNara ? 'Batasan Nara' : 'Batasan Asisten Belanja')) }}</h2>
+            <p>{{ $izinAiNara
+                ? ($penjualNara
+                    ? 'Semua izin Asisten Nara untuk tokomu ada di bagian ini. Preset, saklar kemampuan, akses halaman, jam aktif, batas nominal, dan perintah kustom disimpan sekali, saklar mati ditegakkan server.'
+                    : 'Bila, Teman Belanja, dan semua izin kemampuan belanja ada di halaman ini. Preset, suara, notifikasi, jam aktif, nominal, cara meminta izin, dan 18 saklar kemampuan disimpan sekali.')
+                : ($lanjutanNara
                 ? 'Preset, saklar kemampuan, jam aktif, batas nominal, dan persetujuan dalam satu tempat. Profil pengguna hanya menautkan ke tab ini, saklar mati ditegakkan server.'
                 : ($penjualNara
                     ? 'Atur Nara per toko seperti Izin Asisten AI pembeli. Saklar mati ditegakkan server, bukan hanya disembunyikan di layar.'
-                    : 'Matikan asisten, suara, bacakan, dan notifikasi dari profilmu. Izin kemampuan belanja tetap di Izin Asisten AI.') }}</p>
+                    : 'Bila, Teman Belanja, bekerja di dalam batas yang kamu tetapkan. Matikan asisten, suara, bacakan, dan notifikasi dari profilmu. Izin kemampuan belanja tetap di Izin Asisten AI.')) }}</p>
         </div>
         <span class="nara-batas-status {{ $statusNara === 'Nara aktif' ? 'aktif' : '' }}" data-batas-status>
             <span aria-hidden="true"></span>{{ $penjualNara ? $statusNara : ($setelanNara['aktif'] ? 'Asisten aktif' : 'Asisten mati') }}
         </span>
-        @if ($lanjutanNara)
-            <button type="button" class="nara-panel-tutup-x" data-tutup-pengaturan-nara aria-label="Tutup Pengaturan Nara" title="Tutup Pengaturan Nara">
-                <svg class="lp-ikon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
-            </button>
-        @endif
+        <button type="button" data-batasan-lipat aria-expanded="true" aria-label="Tutup kartu batasan" class="lp-batasan-lipat"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
     </div>
 
-    <form method="POST" action="/toko/pengaturan/profil/nara" data-batas-form>
+    <div class="lp-batasan-ringkas" data-batasan-ringkas>
+        <span class="lp-pantau-titik"></span>
+        <span class="min-w-0 flex-1"><b>{{ $penjualNara ? $statusNara : ($setelanNara['aktif'] ? 'Asisten aktif' : 'Asisten mati') }}, preset {{ \App\Support\BatasanNara::PRESET[$setelanNara['preset'] ?? 'custom']['label'] ?? 'Custom' }}</b><small>Batasan tetap berlaku walau kartu ditutup.</small></span>
+        <button type="button" data-batasan-lipat class="lp-pantau-buka">Buka</button>
+    </div>
+    @if ($tanpaFormBatasan)
+    <div data-batas-form class="lp-batasan-isi">
+    @else
+    <form method="POST" action="/toko/pengaturan/profil/nara" data-batas-form class="lp-batasan-isi">
         @csrf
-        <input type="hidden" name="sumber" value="{{ $lanjutanNara ? 'pengaturan-nara' : 'profil' }}">
+    @endif
+        <input type="hidden" name="sumber" value="{{ $izinAiNara ? 'izin-ai' : ($lanjutanNara ? 'pengaturan-nara' : 'profil') }}">
+        <input type="hidden" name="terapkan_preset" value="0" data-terapkan-preset>
         <fieldset class="nara-batas-preset">
             <legend>Preset cepat</legend>
             <div class="nara-batas-preset-grid">
@@ -51,7 +78,7 @@
                         <input type="radio" name="preset" value="{{ $kunciPreset }}" data-batas-preset
                             @checked(($setelanNara['preset'] ?? 'custom') === $kunciPreset)>
                         <span class="nara-batas-preset-nama">{{ $preset['label'] }}</span>
-                        <span class="nara-batas-preset-sub">{{ $preset['keterangan'] }}</span>
+                        <span class="nara-batas-preset-sub">{{ $penjualNara ? $preset['keterangan'] : $keteranganPresetBila[$kunciPreset] }}</span>
                     </label>
                 @endforeach
                 <label class="nara-batas-preset-kartu">
@@ -79,9 +106,23 @@
         @foreach ($grupNara as $namaGrup => $kemampuanGrup)
             <p class="nara-batas-grup">{{ $namaGrup }}</p>
             <div class="nara-batas-daftar">
-                @foreach ($kemampuanGrup as $kunci => [$label, $keterangan])
+                @foreach ($kemampuanGrup as $kunci => $infoKemampuan)
+                    @php
+                        [$label, $keterangan] = $penjualNara ? [$infoKemampuan[0], $infoKemampuan[1]] : $labelBila[$kunci];
+                    @endphp
                     <label class="nara-batas-baris">
-                        <span class="min-w-0">
+                        @unless ($penjualNara)
+                            <span class="lp-batasan-bila-ikon" aria-hidden="true">
+                                @if ($kunci === 'mic')
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
+                                @elseif ($kunci === 'bacakan')
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+                                @else
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                                @endif
+                            </span>
+                        @endunless
+                        <span class="min-w-0 flex-1">
                             <strong>{{ $label }}</strong>
                             <small>{{ $keterangan }}</small>
                         </span>
@@ -98,12 +139,14 @@
             @foreach (array_diff(array_keys(\App\Support\BatasanNara::KEMAMPUAN), ['mic','bacakan','notifikasi']) as $kunciLain)
                 <input type="hidden" name="kemampuan[{{ $kunciLain }}]" value="1">
             @endforeach
+            @unless ($izinAiNara)
             <a href="/toko/pengaturan/izin-ai" class="nara-batas-tautan">Atur 18 Izin Asisten AI pembeli</a>
+            @endunless
         @endunless
 
         <fieldset class="nara-batas-modejam">
-            <legend>Jam aktif Nara</legend>
-            <div class="nara-batas-modejam-grid" role="radiogroup" aria-label="Pilihan jam aktif Nara">
+            <legend>Jam aktif {{ $namaAgenBatas }}</legend>
+            <div class="nara-batas-modejam-grid" role="radiogroup" aria-label="Pilihan jam aktif {{ $namaAgenBatas }}">
                 <label class="nara-batas-preset-kartu">
                     <input type="radio" name="mode_jam" value="selalu" data-batas-mode-jam @checked(($setelanNara['mode_jam'] ?? 'selalu') === 'selalu')>
                     <span class="nara-batas-preset-nama">Selalu aktif 24 jam</span>
@@ -116,7 +159,7 @@
                 </label>
                 <label class="nara-batas-preset-kartu">
                     <input type="radio" name="mode_jam" value="toko" data-batas-mode-jam @checked(($setelanNara['mode_jam'] ?? 'selalu') === 'toko')>
-                    <span class="nara-batas-preset-nama">Ikuti jam toko</span>
+                    <span class="nara-batas-preset-nama">{{ $penjualNara ? 'Ikuti jam toko' : 'Ikuti jam tersimpan' }}</span>
                     <span class="nara-batas-preset-sub">{{ $penjualNara ? 'Mengikuti jam agen toko ' . str_replace(':', '.', $setelanNara['jam_mulai']) . ' sampai ' . str_replace(':', '.', $setelanNara['jam_selesai']) . ' WIB.' : 'Mengikuti jam aktif yang tersimpan di profilmu.' }}</span>
                 </label>
             </div>
@@ -136,14 +179,14 @@
                 <span class="nara-batas-rupiah">Rp
                     <input type="number" name="batas_nominal_persetujuan" min="0" max="500000" step="1000"
                         value="{{ $setelanNara['batas_nominal_persetujuan'] }}" required data-batas-nominal
-                        @unless ($penjualNara) readonly aria-describedby="catatan-nominal-pembeli" @endunless>
+                        aria-describedby="catatan-nominal-pembeli">
                 </span>
                 <small id="catatan-nominal-pembeli">{{ $penjualNara
                     ? 'Keputusan mandiri Nara hanya sampai nominal ini. Di atasnya kembali ke pemilik.'
-                    : 'Nominal persetujuan hanya untuk Nara penjual, akun pembeli tidak mengubahnya.' }}</small>
+                    : 'Batas nominal persetujuan Bila di akunmu. Preset mengubahnya otomatis.' }}</small>
             </label>
         </div>
-        <p class="nara-batas-catatan" data-batas-catatan-jam>Selalu aktif berarti Nara bisa dipakai terus. Pada batas waktu, jam selesai lebih awal berarti aktif melewati tengah malam.</p>
+        <p class="nara-batas-catatan" data-batas-catatan-jam>Selalu aktif berarti {{ $namaAgenBatas }} bisa dipakai terus. Pada batas waktu, jam selesai lebih awal berarti aktif melewati tengah malam. Klik preset langsung menerapkannya ke server.</p>
 
 
         @if ($penjualNara)
@@ -280,17 +323,25 @@
                 <button type="button" class="nara-panel-tutup-teks nara-batas-tutup" data-tutup-pengaturan-nara>Tutup</button>
                 <button class="nara-batas-simpan">Simpan pengaturan lanjutan</button>
             </div>
-        @else
+        @elseif (! $tanpaFormBatasan)
             <button class="nara-batas-simpan">Simpan batasan</button>
         @endif
+    @if ($tanpaFormBatasan)
+    </div>
+    @else
     </form>
+    @endif
 </section>
 <script>
 (function () {
     var akar = document.querySelector('[data-batasan-nara]');
     if (!akar) return;
     var preset = @json(\App\Support\BatasanNara::PRESET);
-    var form = akar.querySelector('[data-batas-form]');
+    var namaAgen = @json($namaAgenBatas);
+    var penjual = {{ $penjualNara ? 'true' : 'false' }};
+    var terapkanPreset = akar.querySelector('[data-terapkan-preset]');
+    var presetTerkirim = false;
+    var form = akar.closest('form') || akar.querySelector('[data-batas-form]');
     var aktif = akar.querySelector('[data-batas-aktif]');
     var jamMulai = akar.querySelector('[data-batas-jam-mulai]');
     var jamSelesai = akar.querySelector('[data-batas-jam-selesai]');
@@ -304,8 +355,11 @@
     function pratinjau() {
         var baris = [];
         if (!aktif.checked) {
-            baris = ['Bundaran status Nara tetap tampil di semua tab penjual sebagai penanda mati, tanpa panel chat.',
+            baris = penjual ? ['Bundaran status Nara tetap tampil di semua tab penjual sebagai penanda mati, tanpa panel chat.',
                 'Chat dan aksi Nara ditolak server, pemilik membalas manual.',
+                'Keputusan persetujuan tidak didelegasikan.']
+                : ['Menu Asisten disembunyikan dan bubble Bila menjadi penanda mati.',
+                'Chat Bila ditolak server, kamu belanja manual.',
                 'Keputusan persetujuan tidak didelegasikan.'];
             status.lastChild.textContent = {{ $penjualNara ? "'Nara mati'" : "'Asisten mati'" }};
             status.classList.remove('aktif');
@@ -315,7 +369,7 @@
             jamMulai.readOnly = jamSelesai.readOnly = mode !== 'batas';
             var jam = mode === 'selalu' ? 'selalu aktif 24 jam dan bisa dipakai terus'
                 : 'aktif ' + jamMulai.value.replace(':', '.') + ' sampai ' + jamSelesai.value.replace(':', '.') + ' WIB' + (mode === 'toko' ? ' mengikuti jam toko' : '');
-            baris = ['Nara ' + jam + '.' + (mode === 'selalu' ? ' Tidak ada batas jam, bundaran chat tetap bisa dipakai kapan pun.' : ' Di luar jam itu server menolak chat dan aksi Nara.'),
+            baris = [namaAgen + ' ' + jam + '.' + (mode === 'selalu' ? ' Tidak ada batas jam, chat tetap bisa dipakai kapan pun.' : ' Di luar jam itu server menolak chat dan aksi ' + namaAgen + '.'),
                 mati.length ? 'Kemampuan mati: ' + mati.join(', ') + '. Server menolaknya walau diminta lewat chat atau tombol.'
                     : 'Semua kemampuan yang tampil nyala.',
                 'Keputusan mandiri hanya sampai ' + rupiah(nominal.value) + '. Di atas itu, refund, dan komplain kembali ke pemilik.'];
@@ -339,6 +393,7 @@
         });
     }
     function jadiCustom() {
+        if (terapkanPreset) terapkanPreset.value = '0';
         var custom = akar.querySelector('[data-batas-preset][value="custom"]');
         if (custom) custom.checked = true;
     }
@@ -356,7 +411,7 @@
                 });
                 jamMulai.value = p.jam_mulai; jamSelesai.value = p.jam_selesai;
                 modeJam.forEach(function (x) { x.checked = x.value === (p.mode_jam || 'batas'); });
-                if (!nominal.readOnly) nominal.value = p.batas_nominal_persetujuan;
+                nominal.value = p.batas_nominal_persetujuan;
                 // Preset mengatur aktivitas halaman, tidak pernah menyalakan
                 // kendali semua. Itu wajib peringatan dan konfirmasi sendiri.
                 document.querySelectorAll('[data-aktivitas-halaman]').forEach(function (sel) {
@@ -366,9 +421,17 @@
                     x.checked = radio.value !== 'mati';
                 });
                 var kendaliPreset = akar.querySelector('[data-kendali-semua]');
-                if (kendaliPreset) { kendaliPreset.checked = false; kendaliPreset.dispatchEvent(new Event('change')); }
+                if (kendaliPreset) { kendaliPreset.checked = false; }
             }
             pratinjau();
+            // Klik preset adalah perintah terapkan, bukan sekadar pratinjau.
+            // Server menerima preset bernama ini dan mengganti semua saklar,
+            // jam, dan nominal dari definisi preset, lalu mencatat audit.
+            if (p && !presetTerkirim) {
+                presetTerkirim = true;
+                if (terapkanPreset) terapkanPreset.value = '1';
+                form.requestSubmit();
+            }
         }); });
     });
     function nyalakanChat() {
@@ -455,4 +518,19 @@
     }
     pratinjau();
 })();
+</script>
+
+<script>
+document.querySelectorAll('[data-batasan-nara]').forEach(function (kartu) {
+    if (kartu.dataset.lipatSiap) return; kartu.dataset.lipatSiap = '1';
+    kartu.querySelectorAll('[data-batasan-lipat]').forEach(function (tombol) {
+        tombol.addEventListener('click', function () {
+            var tertutup = kartu.classList.toggle('tertutup');
+            kartu.querySelectorAll('[data-batasan-lipat][aria-expanded]').forEach(function (x) {
+                x.setAttribute('aria-expanded', String(!tertutup));
+                x.setAttribute('aria-label', tertutup ? 'Buka kartu batasan' : 'Tutup kartu batasan');
+            });
+        });
+    });
+});
 </script>

@@ -10,6 +10,7 @@
             ['/toko/pesanan', 'Pesanan Saya', 'Lacak, bayar, batalkan, dan beri ulasan pesananmu.'],
             ['/toko/kupon', 'Kupon Promo', 'Lihat kupon aktif dari toko untuk dipakai saat checkout.'],
             ['/toko/pengaturan/keamanan', 'Keamanan Akun', 'Kata sandi, verifikasi dua langkah, email, dan nomor.'],
+            ['/banding', 'Banding Moderasi', 'Ajukan banding bila toko, produk, atau akunmu ditindak admin platform.'],
             ['/toko/pengaturan/izin-ai', 'Izin Asisten AI', 'Atur apa saja yang boleh dilakukan asisten untuk akunmu.'],
         ] as [$url, $judul, $ket])
             <a href="{{ $url }}" class="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 kartu-tautan">

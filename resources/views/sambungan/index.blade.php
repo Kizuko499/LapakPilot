@@ -2,7 +2,7 @@
 @section('content')
 @php
     $meta = [
-        'telegram' => ['Telegram', 'Command status, pesanan, stok, nego, persetujuan, kupon, ulasan, rekap, file rekap, chat Nara, dan tombol Setujui atau Tolak oleh pemilik.',
+        'telegram' => ['Telegram', 'Ketik / di Telegram, daftar command lengkap langsung muncul. Menu tombol inline, jadwal rekap, notifikasi kaya, file CSV, chat Nara, dan tombol persetujuan aman oleh pemilik.',
             ['Buat bot lewat @BotFather di Telegram, lalu salin token botnya.',
              'Tempel token bot di panel ini. Webhook secret boleh dikosongkan, server membuatkan otomatis. Token tersimpan terenkripsi dan tidak ditampilkan ulang.',
              'Tekan Hubungkan Telegram. Bot diuji dan webhook dipasang otomatis.',
@@ -188,7 +188,10 @@
                     <p class="text-xs leading-relaxed text-slate-500">Token dan secret tersimpan terenkripsi di server dan tidak ditampilkan ulang. Bot diuji, webhook dipasang otomatis, lalu buat kode untuk menghubungkan chat pemilik.</p>
                     <button class="btn-press w-full rounded-full bg-lp-primary px-4 py-2.5 text-sm font-bold text-white hover:bg-lp-deep">{{ $telegramSiap ? 'Hubungkan ulang Telegram' : 'Hubungkan Telegram' }}</button>
                 </form>
-                <p class="rounded-xl bg-lp-bg p-3 text-xs leading-relaxed text-slate-500">Command /bantuan /status /pesanan /stok /produk /terlaris /nego /persetujuan /kupon /ulasan /rekap /rekapfile /omzet /chat /sambungan /nara /ping. Chat bebas dijawab Nara baca dan usul saja. Tombol antrean hanya sah dari chat pemilik terhubung.</p>
+                @php $telegramAtur = app(\App\Services\Sambungan\SambunganService::class)->telegramPengaturan($s); @endphp
+                <div class="flex justify-between gap-3"><dt class="text-slate-500">Menu command /</dt><dd class="font-semibold">{{ $telegramAtur['menu_jumlah'] ? $telegramAtur['menu_jumlah'] . ' command terdaftar' : 'Belum disinkronkan' }}</dd></div>
+                <p class="rounded-xl bg-lp-bg p-3 text-xs leading-relaxed text-slate-500">Ketik <strong>/</strong> di chat bot, daftar lengkap langsung muncul: /start /menu /bantuan /status /ringkasan /pesanan /stok /produk /terlaris /nego /persetujuan /kupon /ulasan /rekap /rekapfile /file /omzet /chat /sambungan /jadwal /setujui /tolak /nara /ping, semua deskripsi Bahasa Indonesia. /menu membuka tombol inline. Chat bebas dijawab Nara baca dan usul saja. Tombol antrean hanya sah dari chat pemilik terhubung.</p>
+                <form method="POST" action="/sambungan/telegram/menu">@csrf<button class="btn-press w-full rounded-full border border-lp-primary px-3 py-2.5 text-sm font-bold text-lp-deep hover:bg-lp-sky/15">Sinkronkan daftar command Telegram</button></form>
             @elseif ($channel === 'discord')
                 <div class="flex justify-between gap-3"><dt class="text-slate-500">Webhook</dt><dd class="tnum truncate font-mono text-xs font-semibold">{{ $s->tokenTersamar() ?: 'Belum tersimpan' }}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-slate-500">Channel tujuan</dt><dd class="tnum font-semibold">{{ ($s->pengaturan['discord_channel_id_akhir'] ?? null) ? '••••' . $s->pengaturan['discord_channel_id_akhir'] : 'Belum terverifikasi' }}</dd></div>
@@ -208,7 +211,7 @@
                 <div class="rounded-2xl border border-slate-100 bg-lp-bg p-3">
                     <p class="text-xs font-bold text-slate-500">Interactions Endpoint URL</p>
                     <p class="mt-1 break-all font-mono text-xs font-semibold text-lp-deep">{{ $discordEndpoint }}</p>
-                    <p class="mt-1 text-xs leading-relaxed text-slate-500">Salin persis ke Discord Developer Portal, General Information. Endpoint menolak tanda tangan palsu dan command dari server bersama.</p>
+                    <p class="mt-1 text-xs leading-relaxed text-slate-500">Salin persis ke Discord Developer Portal, General Information. Endpoint menolak tanda tangan palsu. Server hanya notifikasi, command data hanya DM pemilik.</p>
                 </div>
                 <form method="POST" action="/sambungan/discord/bot" class="space-y-3 rounded-2xl border border-slate-100 bg-lp-bg p-3">
                     @csrf
@@ -224,9 +227,12 @@
                     <label class="block text-xs font-bold text-slate-500">Guild ID server, opsional
                         <input type="text" name="guild_id" inputmode="numeric" maxlength="30" placeholder="Kosongkan untuk command global" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm" autocomplete="off" spellcheck="false">
                     </label>
-                    <p class="text-xs leading-relaxed text-slate-500">Bot token dan public key tersimpan terenkripsi, tidak ditampilkan ulang. Slash command didaftarkan otomatis untuk DM saja: bantuan, status, pesanan, stok, produk, terlaris, nego, persetujuan, kupon, ulasan, rekap, rekapfile, omzet, chat, sambungan, nara, ping.</p>
+                    <p class="text-xs leading-relaxed text-slate-500">Bot token dan public key tersimpan terenkripsi, tidak ditampilkan ulang. Slash command lengkap didaftarkan otomatis global dan guild bila Guild ID diisi. Ketik / di server atau DM bot, daftar langsung muncul: hubung, menu, bantuan, status, ringkasan, pesanan, stok, produk, terlaris, nego, persetujuan, kupon, ulasan, rekap, rekapfile, file, omzet, chat, sambungan, jadwal, setujui, tolak, nara, ping. Di server jawabannya hanya pengingat ephemeral, data toko hanya DM pemilik terhubung. Bot wajib masuk server dengan scope bot dan applications.commands.</p>
                     <button class="btn-press w-full rounded-full bg-lp-primary px-4 py-2.5 text-sm font-bold text-white hover:bg-lp-deep">{{ $discordBotSiap ? 'Hubungkan ulang bot Discord' : 'Hubungkan bot Discord' }}</button>
                 </form>
+                <div class="flex justify-between gap-3"><dt class="text-slate-500">Slash command /</dt><dd class="font-semibold">{{ ($s->pengaturan['discord_command_jumlah'] ?? null) ? $s->pengaturan['discord_command_jumlah'] . ' command terdaftar' : 'Belum disinkronkan' }}</dd></div>
+                @if ($discordUndang ?? null)<a href="{{ $discordUndang }}" target="_blank" rel="noopener" class="btn-press block w-full rounded-full border border-slate-300 px-3 py-2.5 text-center text-sm font-bold text-slate-700 hover:bg-slate-50">Undang bot ke server Discord</a>@endif
+                <form method="POST" action="/sambungan/discord/menu">@csrf<button class="btn-press w-full rounded-full border border-lp-primary px-3 py-2.5 text-sm font-bold text-lp-deep hover:bg-lp-sky/15">Sinkronkan daftar slash command Discord</button></form>
             @elseif ($channel === 'email')
                 @php $metaSmtp = $s->pengaturan['email_smtp_meta'] ?? []; @endphp
                 <div class="flex justify-between gap-3"><dt class="text-slate-500">Pengirim SMTP</dt><dd class="font-semibold">{{ $emailSiap ? 'Aktif' : 'Belum terhubung' }}</dd></div>
@@ -458,7 +464,7 @@
                 <div class="flex justify-between gap-3"><dt class="text-slate-500">Uji terakhir</dt><dd class="tnum font-semibold">{{ $s->terakhir_uji_pada->translatedFormat('d M H:i') }}</dd></div>
             @endif
         </dl>
-        @php $opsiLanjutan = app(\App\Services\Sambungan\SambunganService::class)->pengaturanLanjutan($s); @endphp
+        @php $opsiLanjutan = app(\App\Services\Sambungan\SambunganService::class)->pengaturanLanjutan($s); $jadwalSambungan = app(\App\Services\Sambungan\SambunganService::class)->jadwal($s); @endphp
         <details class="lp-sambungan-lanjutan mt-4" data-lanjutan="{{ $channel }}">
             <summary>
                 <span class="min-w-0">
@@ -531,6 +537,42 @@
                         </select>
                     </label>
                 </div>
+                <div class="rounded-2xl bg-lp-bg p-3 space-y-3">
+                    <label class="flex items-center justify-between gap-3 text-sm font-bold text-lp-deep">Jadwal otomatis {{ $judul }}
+                        <input type="checkbox" name="jadwal_aktif" value="1" @checked($jadwalSambungan['aktif']) class="h-5 w-5 shrink-0 rounded">
+                    </label>
+                    <p class="text-xs leading-relaxed text-slate-500">Nara mengirim ringkasan dari angka server ke {{ $judul }} pada jam pilihanmu. Jam tenang, throttle, saklar Rekap, dan Batasan Nara tetap berlaku.</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="text-xs font-medium text-slate-500">Isi jadwal
+                            <select name="jadwal_jenis" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                                @foreach (\App\Services\Sambungan\SambunganService::JADWAL_JENIS as $nilaiJadwal => $labelJadwal)
+                                    <option value="{{ $nilaiJadwal }}" @selected($jadwalSambungan['jenis'] === $nilaiJadwal)>{{ $labelJadwal }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <label class="text-xs font-medium text-slate-500">Jam kirim WIB
+                            <input type="time" name="jadwal_jam" value="{{ $jadwalSambungan['jam'] }}" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </label>
+                    </div>
+                    <label class="block text-xs font-medium text-slate-500">Hari untuk rekap mingguan
+                        <select name="jadwal_hari" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                            @foreach ([1=>'Senin',2=>'Selasa',3=>'Rabu',4=>'Kamis',5=>'Jumat',6=>'Sabtu',7=>'Minggu'] as $nilaiHari => $labelHari)
+                                <option value="{{ $nilaiHari }}" @selected($jadwalSambungan['hari'] === $nilaiHari)>{{ $labelHari }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                </div>
+                @if ($channel === 'telegram')
+                    @php $telegramAturLanjutan = app(\App\Services\Sambungan\SambunganService::class)->telegramPengaturan($s); @endphp
+                    <div class="rounded-2xl bg-lp-bg p-3 space-y-3">
+                        <p class="text-sm font-bold text-lp-deep">Fitur lanjutan Telegram</p>
+                        <label class="flex items-center justify-between gap-3 text-sm font-medium"><span>Menu tombol inline<span class="block text-xs font-normal leading-relaxed text-slate-500">Tombol Status, Pesanan, Stok, Persetujuan, Rekap, File, dan Jadwal di chat bot.</span></span><input type="checkbox" name="telegram_menu_inline" value="1" @checked($telegramAturLanjutan['menu_inline']) class="h-5 w-5 shrink-0 rounded"></label>
+                        <label class="flex items-center justify-between gap-3 text-sm font-medium"><span>Notifikasi kaya<span class="block text-xs font-normal leading-relaxed text-slate-500">Judul tebal, tombol buka halaman terkait, tanpa pratinjau tautan.</span></span><input type="checkbox" name="telegram_notifikasi_kaya" value="1" @checked($telegramAturLanjutan['notifikasi_kaya']) class="h-5 w-5 shrink-0 rounded"></label>
+                        <label class="flex items-center justify-between gap-3 text-sm font-medium"><span>Tombol persetujuan aman<span class="block text-xs font-normal leading-relaxed text-slate-500">Detail antrean dulu, lalu Setujui atau Tolak hanya dari chat pemilik terhubung.</span></span><input type="checkbox" name="telegram_tombol_persetujuan" value="1" @checked($telegramAturLanjutan['tombol_persetujuan']) class="h-5 w-5 shrink-0 rounded"></label>
+                        <label class="flex items-center justify-between gap-3 text-sm font-medium"><span>File CSV ikut jadwal rekap<span class="block text-xs font-normal leading-relaxed text-slate-500">Jadwal rekap harian dan mingguan mengirim CSV aman sesudah ringkasannya.</span></span><input type="checkbox" name="telegram_file_jadwal" value="1" @checked($telegramAturLanjutan['file_jadwal']) class="h-5 w-5 shrink-0 rounded"></label>
+                        <p class="text-xs leading-relaxed text-slate-500">Daftar command saat mengetik / didaftarkan otomatis saat bot dihubungkan, diuji, chat pemilik terhubung, atau tombol Sinkronkan ditekan.</p>
+                    </div>
+                @endif
                 <p class="text-xs leading-relaxed text-slate-500">Throttle ditegakkan server untuk notifikasi otomatis {{ $judul }} saja. Uji manualmu tidak ditahan throttle dan jam tenang.</p>
             @else
                 <p class="text-xs leading-relaxed text-slate-500">Uji akses Drive dibatasi server agar tidak spam ke Google. Tulis, ubah, dan hapus berkas tetap wajib persetujuanmu.</p>
@@ -726,9 +768,9 @@
             teksWa('[data-wa-nomor-tumbal]', t.nomor_tumbal || 'Belum dipindai');
             teksWa('[data-wa-nomor-pemilik]', t.nomor_pemilik || 'Belum dipasangkan');
             teksWa('[data-wa-antre]', String(t.antre || 0));
-            teksWa('[data-wa-error]', t.error || (t.worker_online
+            teksWa('[data-wa-error]', t.error || (!t.worker_online && t.worker_diagnosis && t.worker_diagnosis.pesan ? t.worker_diagnosis.pesan : (t.worker_online
                 ? 'Worker online. QR hanya tampil untuk pemilik toko yang login dan kedaluwarsa cepat.'
-                : 'Worker offline. QR belum bisa dibuat dan pesan belum terkirim sampai worker WhatsApp berjalan di server.'));
+                : 'Worker offline. QR belum bisa dibuat dan pesan belum terkirim sampai worker WhatsApp berjalan di server.')));
             var qr = document.querySelector('[data-wa-qr]');
             var kosong = document.querySelector('[data-wa-qr-kosong]');
             if (qr && t.qr) {

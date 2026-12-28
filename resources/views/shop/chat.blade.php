@@ -2,6 +2,7 @@
 @section('content')
 {{-- Kepala chat toko pola marketplace --}}
 <div class="mb-3">@include('partials.tombol-kembali', ['href' => '/toko/' . $store->slug, 'label' => $store->name])</div>
+<div id="ruang-chat-pembeli" aria-live="polite">
 <div class="flex items-center gap-3">
     <a href="/toko/{{ $store->slug }}" class="flex min-w-0 flex-1 items-center gap-3">
         @include('partials.avatar-toko', ['toko' => $store, 'class' => 'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lp-sidebar font-display text-base font-bold text-lp-sky'])
@@ -36,6 +37,17 @@
     </a>
 @endif
 <p class="mx-auto mt-3 w-fit max-w-full rounded-full bg-lp-bg px-3 py-1.5 text-center text-[11px] leading-relaxed text-lp-deep">Kamu dilayani <b>Agen AI</b> toko ini di dalam pagar harga pemilik. Pemilik bisa mengambil alih chat kapan saja.</p>
+@if ($conversation->product)
+<div class="mt-3 flex flex-wrap gap-2" aria-label="Pilihan cepat chat produk">
+    <a href="#pantau-harga-chat-{{ $conversation->product->id }}" class="btn-press inline-flex items-center gap-1.5 rounded-full bg-lp-primary px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20">
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+        Pantau Harga
+    </a>
+    <a href="/toko/produk/{{ $conversation->product->id }}" class="btn-press rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600">Lihat Produk</a>
+    <a href="/toko/asisten" class="btn-press rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600">Asisten Belanja</a>
+</div>
+@include('partials.pantau-harga', ['product' => $conversation->product, 'pantauHarga' => $pantauHarga ?? null, 'konteks' => 'chat'])
+@endif
 <div class="mt-4 space-y-2.5 pb-2">
     @foreach ($messages as $m)
         @if ($m->sender === 'buyer')
@@ -90,20 +102,20 @@
                 <span class="shrink-0 text-[11px] font-semibold text-slate-500">Tawar cepat</span>
                 @foreach ([10, 15, 20] as $persen)
                     @php $tawaran = (int) round($conversation->product->price * (100 - $persen) / 100, -3); @endphp
-                    <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat>
+                    <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat data-no-loading>
                         @csrf
                         <input type="hidden" name="body" value="{{ number_format($tawaran, 0, ',', '.') }} bisa?">
                         <button type="submit" class="btn-press tnum rounded-full whitespace-nowrap border border-lp-sky/60 bg-lp-sky/20 px-3.5 py-1.5 text-xs font-semibold text-lp-deep transition hover:bg-lp-sky/40">Tawar Rp{{ number_format($tawaran, 0, ',', '.') }} <span class="font-medium text-lp-primary">hemat {{ $persen }}%</span></button>
                     </form>
                 @endforeach
             @endif
-            <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat>
+            <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat data-no-loading>
                 @csrf
                 <input type="hidden" name="body" value="Ongkirnya berapa kak?">
                 <button type="submit" class="btn-press rounded-full whitespace-nowrap border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-lp-deep transition hover:bg-lp-bg">Tanya ongkir</button>
             </form>
             @if ($tawaranTerakhir)
-                <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat>
+                <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="shrink-0" data-form-chat data-no-loading>
                     @csrf
                     <input type="hidden" name="body" value="deal">
                     <button type="submit" class="btn-press tnum rounded-full whitespace-nowrap bg-lp-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep">Deal Rp{{ number_format((int) $tawaranTerakhir, 0, ',', '.') }}</button>
@@ -111,7 +123,7 @@
             @endif
         </div>
     @endif
-    <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="kotak-cari flex w-full min-w-0 items-center gap-2 rounded-full border border-slate-300 bg-white p-1.5 shadow-sm transition" data-form-chat>
+    <form method="POST" action="/toko/chat/{{ $conversation->id }}/pesan" class="kotak-cari flex w-full min-w-0 items-center gap-2 rounded-full border border-slate-300 bg-white p-1.5 shadow-sm transition" data-form-chat data-no-loading>
         @csrf
         <label for="pesan-chat" class="hidden">Tulis pesan atau nominal tawaran</label>
         <input id="pesan-chat" name="body" required autocomplete="off" enterkeyhint="send" placeholder="{{ $conversation->product && $conversation->product->negotiable ? 'Nominal tawaran, contoh 150.000' : 'Tulis pesan untuk toko ini' }}" class="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm text-slate-800 outline-none placeholder:text-slate-400">
@@ -119,22 +131,66 @@
     </form>
     @endif
 </div>
+</div>
 <script>
 (function () {
+    // Chat pembeli tanpa refresh dan tanpa loader halaman: kirim lewat
+    // fetch, lalu tukar isi ruang chat dengan HTML segar dari server
+    // (status agen, bar deal, dan saran tawaran ikut terbarui). Bila
+    // fetch gagal, form dikirim cara biasa sebagai cadangan jujur.
+    var ruang = document.getElementById('ruang-chat-pembeli');
     var terkirim = false;
-    var indikator = document.getElementById('indikator-mengetik');
-    document.querySelectorAll('[data-form-chat]').forEach(function (form) {
-        form.addEventListener('submit', function (event) {
-            if (terkirim) { event.preventDefault(); return; }
-            terkirim = true;
-            if (indikator) { indikator.classList.remove('hidden'); indikator.classList.add('flex'); }
-            document.querySelectorAll('[data-form-chat] button').forEach(function (tombol) { tombol.disabled = true; tombol.classList.add('opacity-60'); });
-            var input = document.getElementById('pesan-chat');
-            if (input) input.readOnly = true;
-            window.scrollTo(0, document.body.scrollHeight);
+
+    function keBawah() { window.scrollTo(0, document.body.scrollHeight); }
+
+    function pasang() {
+        document.querySelectorAll('[data-form-chat]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (terkirim) { event.preventDefault(); return; }
+                if (!window.fetch || !window.DOMParser || !ruang) return;
+                event.preventDefault();
+                terkirim = true;
+                var indikator = document.getElementById('indikator-mengetik');
+                if (indikator) { indikator.classList.remove('hidden'); indikator.classList.add('flex'); }
+                document.querySelectorAll('[data-form-chat] button').forEach(function (tombol) {
+                    tombol.disabled = true; tombol.classList.add('opacity-60');
+                });
+                var input = document.getElementById('pesan-chat');
+                if (input) input.readOnly = true;
+                keBawah();
+
+                var batalChat = new AbortController();
+                setTimeout(function () { batalChat.abort(); }, 45000);
+                fetch(form.action, { signal: batalChat.signal,
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                }).then(function (respons) {
+                    if (!respons.ok) throw new Error('HTTP ' + respons.status);
+                    return respons.text();
+                }).then(function (html) {
+                    var dokumen = new DOMParser().parseFromString(html, 'text/html');
+                    var segar = dokumen.getElementById('ruang-chat-pembeli');
+                    if (!segar) throw new Error('Ruang chat tidak ditemukan');
+                    ruang.innerHTML = segar.innerHTML;
+                    terkirim = false;
+                    pasang();
+                    keBawah();
+                    var isian = document.getElementById('pesan-chat');
+                    if (isian) { try { isian.focus({preventScroll:true}); } catch (e) { isian.focus(); } }
+                }).catch(function () {
+                    // Pesan mungkin sudah tercatat di server; muat ulang
+                    // halaman apa adanya daripada mengirim dua kali.
+                    window.location.reload();
+                });
+            });
         });
-    });
-    window.scrollTo(0, document.body.scrollHeight);
+    }
+
+    pasang();
+    keBawah();
 })();
 </script>
 @endsection

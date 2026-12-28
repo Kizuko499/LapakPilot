@@ -90,45 +90,50 @@
                 </div>
                 <div class="lp-kotak-list">
                     @forelse ($conversations as $c)
-                        <div class="lp-kotak-item {{ $conversation && $c->id === $conversation->id ? 'terpilih' : '' }} {{ ($c->belum_dibaca ?? 0) > 0 ? 'belum' : '' }}">
+                        @php
+                            $statusLabel = \App\Support\KotakMasukPenjual::STATUS[$c->status] ?? $c->status;
+                            $prioritasLabel = ['tinggi' => 'Prioritas tinggi', 'sedang' => 'Prioritas sedang', 'rendah' => 'Prioritas rendah'][$c->prioritas] ?? 'Prioritas ' . $c->prioritas;
+                            $alasan = trim((string) $c->alasan_prioritas);
+                            $alasanTampil = $alasan !== '' && $alasan !== 'tidak ada tanda mendesak'
+                                && ! preg_match('/^\d+ pesan belum dibaca$/', $alasan);
+                            $tanda = collect([
+                                $c->flagged_at ? 'Ditandai' : null,
+                                $c->reminder_at ? 'Pengingat ' . $c->reminder_at->translatedFormat('d M H.i') : null,
+                                $c->archived_at ? 'Arsip' : null,
+                                $c->spam_at ? 'Spam' : null,
+                                $c->simulasi() ? 'Simulasi' : null,
+                            ])->filter()->implode(' · ');
+                        @endphp
+                        <article class="lp-kotak-item prio-{{ $c->prioritas }} {{ $conversation && $c->id === $conversation->id ? 'terpilih' : '' }} {{ ($c->belum_dibaca ?? 0) > 0 ? 'belum' : '' }}">
                             <input type="checkbox" name="ids[]" value="{{ $c->id }}" class="lp-kotak-centang" aria-label="Pilih chat {{ $c->buyer_name }}">
-                            <a href="/kotak-masuk/{{ $c->id }}" class="min-w-0 flex-1">
-                                <span class="flex items-center gap-2">
-                                    <span class="lp-kotak-avatar">{{ strtoupper(substr($c->buyer_name, 0, 1)) }}</span>
-                                    <span class="min-w-0 flex-1">
-                                        <span class="flex items-center gap-1.5">
-                                            <span class="truncate text-sm font-bold text-slate-800">{{ $c->buyer_name }}</span>
-                                        </span>
-                                        <span class="block truncate text-xs text-slate-500">{{ $c->product->name ?? 'Belum memilih produk' }} · {{ $c->channel }}</span>
+                            <a href="/kotak-masuk/{{ $c->id }}" class="lp-kotak-item-tautan" aria-label="Buka chat {{ $c->buyer_name }}, {{ $prioritasLabel }}, {{ $statusLabel }}{{ ($c->belum_dibaca ?? 0) > 0 ? ', ' . $c->belum_dibaca . ' belum dibaca' : '' }}">
+                                <span class="lp-kotak-item-kepala">
+                                    <span class="lp-kotak-avatar" aria-hidden="true">{{ strtoupper(substr($c->buyer_name, 0, 1)) }}</span>
+                                    <span class="lp-kotak-identitas">
+                                        <span class="lp-kotak-nama">{{ $c->buyer_name }}</span>
+                                        <span class="lp-kotak-produk">{{ $c->product->name ?? 'Belum memilih produk' }}</span>
+                                        <span class="lp-kotak-kanal">{{ ucfirst($c->channel) }}</span>
                                     </span>
-                                    <span class="tnum shrink-0 text-[11px] text-slate-400">{{ $c->umur_singkat }}</span>
+                                    <span class="lp-kotak-waktu">
+                                        <span class="tnum">{{ $c->umur_singkat }}</span>
+                                        @if (($c->belum_dibaca ?? 0) > 0)
+                                            <span class="lp-kotak-badge tnum" aria-hidden="true">{{ $c->belum_dibaca }} baru</span>
+                                        @endif
+                                    </span>
                                 </span>
-                                <span class="mt-1.5 line-clamp-2 block text-xs text-slate-600">{{ $c->pesan_terakhir ?: 'Belum ada pesan.' }}</span>
-                                <span class="lp-kotak-badges mt-2">
-                                    @if (($c->belum_dibaca ?? 0) > 0)
-                                        <span class="lp-kotak-badge tnum">{{ $c->belum_dibaca }} belum dibaca</span>
-                                    @endif
-                                    <span class="lp-kotak-chip prio-{{ $c->prioritas }}">Prioritas {{ $c->prioritas }}</span>
-                                    <span class="lp-kotak-chip">{{ \App\Support\KotakMasukPenjual::STATUS[$c->status] ?? $c->status }}</span>
-                                    @if ($c->flagged_at)
-                                        <span class="lp-kotak-chip">Ditandai</span>
-                                    @endif
-                                    @if ($c->reminder_at)
-                                        <span class="lp-kotak-chip">Pengingat {{ $c->reminder_at->translatedFormat('d M H.i') }}</span>
-                                    @endif
-                                    @if ($c->archived_at)
-                                        <span class="lp-kotak-chip">Arsip</span>
-                                    @endif
-                                    @if ($c->spam_at)
-                                        <span class="lp-kotak-chip">Spam</span>
-                                    @endif
-                                    @if ($c->simulasi())
-                                        <span class="lp-kotak-chip simulasi">SIMULASI</span>
-                                    @endif
+                                <span class="lp-kotak-pratinjau">{{ $c->pesan_terakhir ?: 'Belum ada pesan.' }}</span>
+                                <span class="lp-kotak-meta">
+                                    <span class="lp-kotak-prioritas prio-{{ $c->prioritas }}"><span aria-hidden="true"></span>{{ $prioritasLabel }}</span>
+                                    <span class="lp-kotak-status">{{ $statusLabel }}</span>
                                 </span>
-                                <span class="mt-1 block text-[11px] text-slate-400">{{ $c->alasan_prioritas }}</span>
+                                @if ($alasanTampil)
+                                    <span class="lp-kotak-alasan">{{ $alasan }}</span>
+                                @endif
+                                @if ($tanda !== '')
+                                    <span class="lp-kotak-tanda">{{ $tanda }}</span>
+                                @endif
                             </a>
-                        </div>
+                        </article>
                     @empty
                         <p class="p-4 text-sm text-slate-500">Tidak ada percakapan pada folder dan saringan ini. Coba folder Aktif atau longgarkan saringannya.</p>
                     @endforelse

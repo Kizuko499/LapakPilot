@@ -25,24 +25,24 @@
             <input type="hidden" name="peran" value="{{ $peran ?? 'pembeli' }}">
     <label class="block">
         <span class="text-sm font-medium text-lp-ink">Nama kamu</span>
-        <input name="name" required value="{{ old('name') }}" placeholder="Nama lengkap" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+        <input name="name" required autocomplete="name" value="{{ old('name') }}" placeholder="Nama lengkap" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
     </label>
     <label class="block">
         <span class="text-sm font-medium text-lp-ink">Email</span>
-        <input type="email" name="email" required value="{{ old('email') }}" placeholder="nama@email.com" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+        <input type="email" name="email" required autocomplete="email" inputmode="email" autocapitalize="none" value="{{ old('email') }}" placeholder="nama@email.com" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
     </label>
     <label class="block">
         <span class="text-sm font-medium text-lp-ink">Nomor WhatsApp (opsional)</span>
-        <input name="phone" value="{{ old('phone') }}" placeholder="0812xxxxxxx, bisa dipakai untuk masuk" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+        <input type="tel" name="phone" autocomplete="tel" inputmode="tel" value="{{ old('phone') }}" placeholder="0812xxxxxxx, bisa dipakai untuk masuk" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
     </label>
-    <div class="grid grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label class="block">
             <span class="text-sm font-medium text-lp-ink">Kata sandi</span>
-            <input type="password" name="password" required placeholder="Minimal 10 karakter dan ada angka" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+            <input type="password" name="password" required minlength="10" autocomplete="new-password" placeholder="Minimal 10 karakter dan ada angka" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
         </label>
         <label class="block">
             <span class="text-sm font-medium text-lp-ink">Ulangi kata sandi</span>
-            <input type="password" name="password_confirmation" required placeholder="Ketik lagi" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
+            <input type="password" name="password_confirmation" required minlength="10" autocomplete="new-password" placeholder="Ketik lagi" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
         </label>
     </div>
     <button class="btn-press w-full rounded-xl bg-lp-primary shadow-sm shadow-blue-600/20 transition hover:bg-lp-deep px-4 py-3 font-semibold text-white">{{ ($peran ?? 'pembeli') === 'penjual' ? 'Daftar dan Buka Toko' : 'Buat Akun Pembeli' }}</button>

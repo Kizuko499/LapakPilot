@@ -315,6 +315,7 @@
                 @if (session('gagal'))
                     <div class="mb-4 rounded-2xl border border-lp-deep/40 bg-white px-4 py-3 text-sm font-medium text-lp-deep">{{ session('gagal') }}</div>
                 @endif
+                @include('partials.pengumuman-platform', ['sasaran' => 'penjual'])
                 @yield('content')
             </div>
             @hasSection('panel-kanan')
