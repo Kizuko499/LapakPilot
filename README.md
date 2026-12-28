@@ -6,6 +6,15 @@ LapakPilot dibangun untuk Tech League 2026, Software Development Competition, GD
 
 Demo live: https://lapakpilot.my.id
 
+## Login Administrator
+
+Panitia dan penilai dapat melihat opsi login administrator platform di:
+
+- **Web administrator:** https://lapakpilot.my.id/admin/masuk
+- **Aplikasi LapakPilot Admin:** https://github.com/Kizuko499/LapakPilot/releases/tag/lapakpilot-admin-v1.0.0
+
+Halaman tersebut khusus Pengelola Utama dan Admin platform yang sudah diundang, dengan verifikasi dua langkah wajib sesudah kata sandi benar. Kode undangan, kata sandi, dan kredensial administrator tidak diterbitkan di repo ini.
+
 ## Project Overview
 
 Pemilik toko online kecil menghabiskan banyak waktu membalas chat, menawar harga, dan mencatat pesanan, tetapi menyerahkan semua itu ke chatbot bebas berisiko: harga bisa jatuh di bawah modal dan janji bisa dibuat tanpa izin. LapakPilot memasang agen AI di dalam pagar yang ditetapkan pemilik. Di dalam pagar agen bekerja sendiri, di luar pagar keputusan selalu kembali ke manusia.
