@@ -8,6 +8,13 @@
         'Rekap keuangan' => 'M4 20h16M8 16.5v-5M12 16.5V7M16 16.5v-3',
         'SOP toko' => 'M7 3.5h6.5L18 8v12.5H7v-17Zm6.5 0V8H18M9.7 14.2l1.8 1.8 3.3-3.8',
     ];
+    $ikonMenu = [
+        'Semua catatan' => '<path d="M12 3 21 8l-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16.5 9 5 9-5"/>',
+        'Dipin' => '<path d="M9 4h6l-1 7 3.5 3.5a.8.8 0 0 1-.6 1.3H7.1a.8.8 0 0 1-.6-1.3L10 11 9 4Z"/><path d="M12 15.8V21"/>',
+        'Pengingat dekat' => '<path d="M18 16H6c1.5-1.5 2-3 2-6a4 4 0 0 1 8 0c0 3 .5 4.5 2 6Z"/><path d="M10 19a2 2 0 0 0 4 0"/>',
+        'Template toko' => '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/>',
+        'Sampah' => '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
+    ];
     $aktifFolder = request('folder'); $aktifLabel = request('label');
 @endphp
 <div class="rise space-y-4 pb-24 lg:pb-4">
@@ -78,7 +85,7 @@
                         ['Template toko', '/catatan?template=1', $jumlahTemplate, request()->boolean('template')],
                         ['Sampah', '/catatan?sampah=1', $jumlahSampah, $sampah]] as [$namaMenu, $urlMenu, $jumlahMenu, $aktifMenu])
                         <li><a href="{{ $urlMenu }}" class="flex items-center justify-between rounded-lg px-2.5 py-2 {{ $aktifMenu ? 'bg-lp-deep font-semibold text-white' : 'hover:bg-lp-bg' }}">
-                            <span>▱ {{ $namaMenu }}</span><span class="text-xs opacity-70">{{ $jumlahMenu }}</span></a></li>
+                            <span class="flex min-w-0 items-center gap-2"><svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{!! $ikonMenu[$namaMenu] !!}</svg><span class="truncate">{{ $namaMenu }}</span></span><span class="text-xs opacity-70">{{ $jumlahMenu }}</span></a></li>
                     @endforeach
                     @foreach ($folders as $f)
                         <li class="group flex items-center gap-1 rounded-lg px-1 {{ (string) $aktifFolder === (string) $f->id ? 'bg-lp-sky/20' : 'hover:bg-lp-bg' }}">

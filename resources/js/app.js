@@ -12,9 +12,9 @@
 //   Tahap 3  Halaman siap dibaca  DOMContentLoaded
 //   Tahap 4  Aset selesai         hitungan aset DOM + window load
 //
-// Garis bergerak per TAHAP selesai (25/50/75/100), tanpa angka persen
-// visual. Persen hanya ada di aria untuk pembaca layar. Loader ini hanya
-// untuk navigasi halaman lewat link dan reload, tidak pernah untuk submit
+// Garis bergerak per TAHAP selesai, tanpa angka persen sama sekali:
+// visual hanya tiga bola dan garis tipis, aria menyebut tahapnya saja.
+// Loader ini hanya untuk navigasi halaman lewat link dan reload, tidak pernah untuk submit
 // form, chat AI, AJAX, fetch, atau polling dalam halaman.
 (function () {
     'use strict';
@@ -95,7 +95,7 @@
         var labelTahap = tahapSelesai >= 4
             ? 'Selesai, 4 dari 4 tahap'
             : 'Tahap ' + berjalan + ' dari 4, ' + TAHAP[berjalan - 1];
-        barEl.setAttribute('aria-valuetext', labelTahap + ', ' + persen + '% tahap selesai' + (detailTeks ? ', ' + detailTeks : ''));
+        barEl.setAttribute('aria-valuetext', labelTahap + (detailTeks ? ', ' + detailTeks : ''));
         tujuanEl.textContent = tujuanTeks;
         tujuanEl.style.display = tujuanTeks ? '' : 'none';
     }

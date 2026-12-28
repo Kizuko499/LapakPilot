@@ -1,0 +1,248 @@
+@extends('layouts.admin')
+@section('judul', 'Operasional Platform')
+@section('isi')
+<span class="eyebrow">Operasional</span>
+<h1>Operasional platform</h1>
+<p class="subjudul">Banding, kategori, banner terjadwal, kupon platform, analitik, log keamanan, persetujuan dua admin, template, daftar pantau, catatan internal, penugasan dan SLA, ekspor terjadwal, webhook aman, API admin, dan simulasi dampak.</p>
+
+<section class="statistik">
+  <div class="stat"><div class="angka">{{ $banding->where('status', 'menunggu')->count() }}</div><div class="label">Banding menunggu</div></div>
+  <div class="stat"><div class="angka">{{ $sla['lewat'] }}</div><div class="label">Laporan lewat SLA</div><div class="label">{{ $sla['belum_ditugaskan'] }} belum ditugaskan</div></div>
+  <div class="stat"><div class="angka">{{ $sla['ditugaskan_saya'] }}</div><div class="label">Kasus ditugaskan ke kamu</div></div>
+  <div class="stat"><div class="angka">{{ $persetujuan->where('status', 'menunggu')->count() }}</div><div class="label">Persetujuan dua admin menunggu</div></div>
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Analitik 14 hari</h2><p class="bantu">Laporan, pengguna, toko, dan produk baru per hari dari server.</p></div></div>
+  @foreach(['laporan' => 'Laporan', 'pengguna' => 'Pengguna baru', 'toko' => 'Toko baru', 'produk' => 'Produk baru'] as $kunci => $label)
+    <div class="baris">
+      <div class="isi">
+        <div class="nama">{{ $label }}</div>
+        <div style="display:flex;gap:3px;align-items:flex-end;height:42px;margin-top:8px">
+          @foreach($analitik[$kunci] as $nilai)
+            <span title="{{ $nilai }}" style="flex:1;background:var(--biru);border-radius:4px 4px 0 0;height:{{ max(6, min(42, 6 + $nilai * 6)) }}px;opacity:{{ $nilai ? 1 : .25 }}"></span>
+          @endforeach
+        </div>
+      </div>
+      <span class="badge">{{ $analitik[$kunci]->sum() }} total</span>
+    </div>
+  @endforeach
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Simulasi dampak moderasi</h2><p class="bantu">Lihat dampak sebelum eksekusi. Simulasi tidak mengubah data apa pun.</p></div></div>
+  <form class="form-aksi" method="post" action="/admin/operasional/simulasi" style="margin-top:16px">
+    @csrf
+    <label>Tindakan
+      <select name="aksi" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+        <option value="bekukan_toko">Bekukan toko</option>
+        <option value="sembunyikan_produk">Sembunyikan produk</option>
+        <option value="batasi_pengguna">Batasi pengguna</option>
+      </select>
+    </label>
+    <label>ID target
+      <input type="number" name="target_id" required min="1">
+    </label>
+    <div><button type="submit" class="tombol primer">Simulasikan dampak</button></div>
+  </form>
+  @if(session('simulasi'))
+    <div class="catatan">{{ session('simulasi') }}</div>
+  @endif
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Banding moderasi</h2><p class="bantu">Terima banding memulihkan toko, produk, atau akun. Tolak mempertahankan tindakan.</p></div></div>
+  @forelse($banding as $item)
+    <article class="laporan">
+      <div class="laporan-atas">
+        <span class="badge kuat">{{ ucfirst($item->jenis) }}</span>
+        <span class="badge">{{ ucfirst($item->status) }}</span>
+        <span class="waktu">{{ $item->created_at?->diffForHumans() }}</span>
+      </div>
+      <div class="isi">{{ $item->namaTarget() }}</div>
+      <p class="ket">Pengaju {{ $item->pengguna?->name }} · {{ $item->alasan }}
+        @if($item->keputusan)<br>Keputusan: {{ $item->keputusan }}@endif
+      </p>
+      @if($item->status === 'menunggu')
+        @foreach(['terima' => 'Terima banding dan pulihkan', 'tolak' => 'Tolak banding'] as $nilai => $label)
+          <details class="aksi-detail">
+            <summary>{{ $label }}</summary>
+            <form class="form-aksi" method="post" action="/admin/operasional/banding/{{ $item->id }}/putuskan">
+              @csrf
+              <input type="hidden" name="keputusan" value="{{ $nilai }}">
+              <label>Alasan keputusan<input type="text" name="alasan" required minlength="5" maxlength="300"></label>
+              <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Saya sudah meninjau banding ini.</span></label>
+              <div><button type="submit" class="tombol primer">{{ $label }}</button></div>
+            </form>
+          </details>
+        @endforeach
+      @endif
+    </article>
+  @empty
+    <p class="kosong">Belum ada banding masuk.</p>
+  @endforelse
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Persetujuan dua admin</h2><p class="bantu">Tindakan sensitif dieksekusi admin kedua, bukan peminta sendiri.</p></div>
+    <span class="badge {{ $duaAdmin ? 'hijau' : '' }}">{{ $duaAdmin ? 'Aktif' : 'Mati' }}</span>
+  </div>
+  @if(auth()->user()?->pengelolaUtama())
+    <form class="form-aksi" method="post" action="/admin/operasional/dua-admin" style="margin-top:16px">
+      @csrf
+      <label class="cek"><input type="checkbox" name="aktif" value="1" {{ $duaAdmin ? 'checked' : '' }}><span>Wajib dua admin untuk bekukan toko dan batasi akun</span></label>
+      <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Pengaturan ini berlaku sekarang.</span></label>
+      <div><button type="submit" class="tombol primer">Simpan</button></div>
+    </form>
+  @endif
+  @forelse($persetujuan as $item)
+    <article class="laporan">
+      <div class="laporan-atas"><span class="badge kuat">{{ ucfirst($item->status) }}</span><span class="waktu">{{ $item->created_at?->diffForHumans() }}</span></div>
+      <div class="isi">{{ $item->label }}</div>
+      <p class="ket">Diminta {{ $item->peminta?->name }} · {{ $item->alasan }}</p>
+      @if($item->status === 'menunggu' && $item->diminta_oleh !== auth()->id())
+        @foreach(['setujui' => 'Setujui dan eksekusi', 'tolak' => 'Tolak'] as $nilai => $label)
+          <details class="aksi-detail"><summary>{{ $label }}</summary>
+            <form class="form-aksi" method="post" action="/admin/operasional/persetujuan/{{ $item->id }}/putuskan">
+              @csrf<input type="hidden" name="keputusan" value="{{ $nilai }}">
+              <label>Alasan<input type="text" name="alasan" required minlength="5" maxlength="300"></label>
+              <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Saya admin kedua dan sudah meninjau.</span></label>
+              <div><button type="submit" class="tombol primer">{{ $label }}</button></div>
+            </form>
+          </details>
+        @endforeach
+      @endif
+    </article>
+  @empty
+    <p class="kosong">Belum ada permintaan persetujuan dua admin.</p>
+  @endforelse
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Kupon platform</h2><p class="bantu">Berlaku semua toko, dipakai pembeli di checkout, kuota atomik server.</p></div></div>
+  <form class="form-aksi" method="post" action="/admin/operasional/kupon-platform" style="margin-top:16px">
+    @csrf
+    <label>Kode kupon<input type="text" name="kode" required maxlength="30" placeholder="PILOT10"></label>
+    <label>Jenis
+      <select name="jenis" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+        <option value="persen">Persen</option><option value="nominal">Nominal rupiah</option>
+      </select>
+    </label>
+    <label>Nilai<input type="number" name="nilai" required min="1"></label>
+    <label>Min. belanja<input type="number" name="min_belanja" min="0" value="0"></label>
+    <label>Kuota total, kosongkan tanpa batas<input type="number" name="kuota_total" min="1"></label>
+    <label>Berlaku sampai<input type="datetime-local" name="berlaku_sampai" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px"></label>
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Kupon platform diterbitkan sekarang.</span></label>
+    <div><button type="submit" class="tombol primer">Buat kupon platform</button></div>
+  </form>
+  @forelse($kuponPlatform as $kupon)
+    <div class="baris">
+      <div class="isi"><div class="nama">{{ $kupon->kode }} · {{ $kupon->jenisLabel() }}</div>
+      <div class="ket">{{ $kupon->statusLabel() }} · terpakai {{ $kupon->terpakai_count }} · min. Rp{{ number_format($kupon->min_belanja, 0, ',', '.') }}</div></div>
+      <span class="badge">{{ $kupon->aktif ? 'Aktif' : 'Mati' }}</span>
+    </div>
+    @include('admin._form-aksi', ['label' => $kupon->aktif ? 'Nonaktifkan kupon' : 'Aktifkan kupon', 'url' => '/admin/operasional/kupon-platform/' . $kupon->id . '/saklar', 'bahaya' => false])
+  @empty
+    <p class="kosong">Belum ada kupon platform.</p>
+  @endforelse
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Kategori produk</h2><p class="bantu">Ganti atau gabung nama kategori semua produk sekaligus.</p></div>
+    <a class="aksi" href="/admin/pengumuman">Banner dan jadwal pengumuman</a>
+  </div>
+  @forelse($kategori as $item)
+    <div class="baris"><div class="isi"><div class="nama">{{ $item->category }}</div></div><span class="badge">{{ $item->jumlah }} produk</span></div>
+  @empty
+    <p class="kosong">Belum ada kategori produk.</p>
+  @endforelse
+  <form class="form-aksi" method="post" action="/admin/operasional/kategori" style="margin-top:16px">
+    @csrf
+    <label>Dari kategori<input type="text" name="dari" required maxlength="80"></label>
+    <label>Menjadi kategori<input type="text" name="ke" required maxlength="80"></label>
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Semua produk kategori lama diganti.</span></label>
+    <div><button type="submit" class="tombol primer">Ganti kategori</button></div>
+  </form>
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Template moderasi, daftar pantau, catatan internal</h2><p class="bantu">Template tampil di kartu laporan. Pantau dan catatan hanya terlihat admin.</p></div></div>
+  <form class="form-aksi" method="post" action="/admin/operasional/template" style="margin-top:16px">
+    @csrf
+    <label>Template alasan, satu per baris
+      <textarea name="daftar" rows="5" maxlength="4000" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">{{ implode("\n", $template) }}</textarea>
+    </label>
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Template dipakai mulai sekarang.</span></label>
+    <div><button type="submit" class="tombol primer">Simpan template</button></div>
+  </form>
+  <form class="form-aksi" method="post" action="/admin/operasional/pantau" style="margin-top:16px">
+    @csrf
+    <label>Jenis pantau
+      <select name="jenis" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+        <option value="toko">Toko</option><option value="produk">Produk</option><option value="pengguna">Pengguna</option>
+      </select>
+    </label>
+    <label>ID target<input type="number" name="target_id" required min="1"></label>
+    <label>Catatan pantau<input type="text" name="catatan" required minlength="3" maxlength="300"></label>
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Tambah ke daftar pantau.</span></label>
+    <div><button type="submit" class="tombol">Tambah pantau</button></div>
+  </form>
+  @foreach($pantau as $item)
+    <div class="baris"><div class="isi"><div class="nama" style="white-space:normal">{{ ucfirst($item->jenis) }} #{{ $item->target_id }}</div><div class="ket">{{ $item->catatan }}</div></div></div>
+    @include('admin._form-aksi', ['label' => 'Hapus pantau', 'url' => '/admin/operasional/pantau/' . $item->id . '/hapus', 'bahaya' => false])
+  @endforeach
+  <form class="form-aksi" method="post" action="/admin/operasional/catatan" style="margin-top:16px">
+    @csrf
+    <label>Jenis catatan
+      <select name="jenis" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+        <option value="laporan">Laporan</option><option value="toko">Toko</option><option value="produk">Produk</option><option value="pengguna">Pengguna</option>
+      </select>
+    </label>
+    <label>ID target<input type="number" name="target_id" required min="1"></label>
+    <label>Catatan internal<textarea name="isi" rows="3" required minlength="3" maxlength="1000" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px"></textarea></label>
+    <div><button type="submit" class="tombol">Simpan catatan internal</button></div>
+  </form>
+  @foreach($catatan as $item)
+    <div class="baris"><div class="isi"><div class="nama" style="white-space:normal">{{ ucfirst($item->jenis) }} #{{ $item->target_id }} · {{ $item->admin?->name }}</div><div class="ket">{{ $item->isi }}</div></div></div>
+  @endforeach
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Log keamanan</h2><p class="bantu">Masuk, verifikasi, dan peristiwa keamanan akun terbaru.</p></div></div>
+  @forelse($logKeamanan as $log)
+    <div class="baris">
+      <div class="isi"><div class="nama" style="white-space:normal">{{ $log->jenis }}</div>
+      <div class="ket">{{ $log->user?->name }} · {{ $log->created_at?->diffForHumans() }}</div></div>
+    </div>
+  @empty
+    <p class="kosong">Belum ada log keamanan.</p>
+  @endforelse
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Webhook, ekspor terjadwal, API admin</h2><p class="bantu">Webhook HTTPS bertanda tangan HMAC. API memakai token Bearer per admin, hanya baca dan simulasi.</p></div></div>
+  @if(auth()->user()?->pengelolaUtama())
+    <form class="form-aksi" method="post" action="/admin/operasional/webhook" style="margin-top:16px">
+      @csrf
+      <label>URL webhook HTTPS, kosongkan untuk mematikan<input type="url" name="url" maxlength="300" value="{{ $webhook['url'] ?? '' }}" placeholder="https://contoh.com/hook"></label>
+      <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Label tindakan audit dikirim bertanda tangan ke webhook ini.</span></label>
+      <div><button type="submit" class="tombol primer">Simpan webhook</button></div>
+    </form>
+    <form class="form-aksi" method="post" action="/admin/operasional/ekspor-terjadwal" style="margin-top:16px">
+      @csrf
+      <label class="cek"><input type="checkbox" name="aktif" value="1" {{ ($eksporTerjadwal['aktif'] ?? false) ? 'checked' : '' }}><span>Ekspor audit terjadwal aktif</span></label>
+      <label>Hari, 0 Minggu sampai 6 Sabtu<input type="number" name="hari" min="0" max="6" value="{{ $eksporTerjadwal['hari'] ?? 1 }}" required></label>
+      <label>Jam WIB<input type="time" name="jam" value="{{ $eksporTerjadwal['jam'] ?? '07:00' }}" required style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px"></label>
+      <label>Email ringkasan<input type="email" name="email" value="{{ $eksporTerjadwal['email'] ?? '' }}"></label>
+      <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Jadwal ekspor disimpan.</span></label>
+      <div><button type="submit" class="tombol primer">Simpan jadwal ekspor</button></div>
+    </form>
+  @endif
+  <form class="form-aksi" method="post" action="/admin/operasional/api-token" style="margin-top:16px">
+    @csrf
+    <p class="ket" style="font-size:13px;color:var(--redup);line-height:1.6">Token API adminmu untuk GET /api/admin/v1/ringkasan, laporan, sengketa, pantau, dan POST simulasi. Token lama langsung tidak berlaku sesudah dibuat ulang.</p>
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Buat token API baru, tampil sekali.</span></label>
+    <div><button type="submit" class="tombol">Buat token API admin</button></div>
+  </form>
+</section>
+@endsection

@@ -107,7 +107,7 @@
 </div>
 <script>
 document.querySelectorAll('[data-contoh]').forEach(function (b) {
-    b.addEventListener('click', function () { document.getElementById('pesan-agen').value = b.dataset.contoh; document.getElementById('pesan-agen').focus(); });
+    b.addEventListener('click', function () { var i = document.getElementById('pesan-agen'); i.value = b.dataset.contoh; i.form.requestSubmit(); });
 });
 var ganti = document.getElementById('ganti-konteks-nara');
 var pilih = document.getElementById('pilih-konteks-nara');

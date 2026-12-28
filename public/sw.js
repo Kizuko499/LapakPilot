@@ -3,7 +3,7 @@
 // jadi deploy web langsung tampil di aplikasi tanpa update aplikasi.
 // Hanya aset ber-hash dan ikon yang boleh dari cache. Halaman offline jujur
 // dipakai bila jaringan benar-benar putus, bukan salinan UI lama.
-const CACHE = 'lapakpilot-shell-v8';
+const CACHE = 'lapakpilot-shell-v15';
 const STATIS = ['/offline', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-192.png', '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png', '/favicon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(e.request, { cache: 'no-store' }).catch(() => caches.match(e.request)));
     return;
   }
-  if (/^\/(build|images|fonts|icons)\//.test(url.pathname) || url.pathname === '/favicon.svg') {
+  if (/^\/(build|icons)\//.test(url.pathname) || url.pathname === '/favicon.svg') {
     e.respondWith(caches.match(e.request).then((hit) => {
       const segar = fetch(e.request).then((res) => {
         if (res.ok) { const salin = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, salin)); }
@@ -40,6 +40,13 @@ self.addEventListener('fetch', (e) => {
       }).catch(() => hit);
       return hit || segar;
     }));
+    return;
+  }
+  if (/^\/(images|fonts)\//.test(url.pathname)) {
+    e.respondWith(fetch(e.request).then((res) => {
+      if (res.ok) { const salin = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, salin)); }
+      return res;
+    }).catch(() => caches.match(e.request)));
     return;
   }
   if (e.request.mode === 'navigate' || (e.request.headers.get('accept') || '').includes('text/html')) {
@@ -62,7 +69,7 @@ self.addEventListener('push', (e) => {
     badge: '/icons/icon-192.png',
     tag: data.tag || 'lapakpilot',
     renotify: !!data.tag,
-    data: { url: (typeof data.url === 'string' && data.url.startsWith('/')) ? data.url : '/' },
+    data: { url: (typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//')) ? data.url : '/' },
   };
   e.waitUntil(self.registration.showNotification(judul, pilihan));
 });
