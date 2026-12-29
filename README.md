@@ -30,7 +30,7 @@ Panitia dan penilai dapat melihat opsi login administrator platform di:
 - **Aplikasi LapakPilot Admin:** https://github.com/Kizuko499/LapakPilot/releases/tag/lapakpilot-admin-v1.0.0
 - **Tukar kode undangan:** https://lapakpilot.my.id/admin/kode-undangan
 - **Email Administrator demo:** demo-panitia@lapakpilot.my.id
-- **Password Administrator demo** emo-48IYTQvS2m6KUBWx
+- **Password Administrator demo:** emo-48IYTQvS2m6KUBWx
 
 Halaman tersebut khusus Pengelola Utama dan Admin platform yang sudah diundang. Login admin wajib verifikasi dua langkah (2FA) sesudah kata sandi benar. Admin baru menukar kode undangan sekali pakai di halaman tukar kode undangan dengan nama dan email terpisah, lalu mengatur 2FA. Tutorial Google Authenticator tersedia langsung di halaman Atur verifikasi dua langkah, termasuk langkah salin kunci manual, Enter manually, Account name LapakPilot Admin, Type of key Time based, dan menyimpan recovery code di tempat aman.
 
