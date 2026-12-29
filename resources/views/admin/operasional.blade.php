@@ -52,6 +52,12 @@
 
 <section class="kartu">
   <div class="kepala"><div class="judul"><h2>Banding moderasi</h2><p class="bantu">Terima banding memulihkan toko, produk, atau akun. Tolak mempertahankan tindakan.</p></div></div>
+  <div class="saring">
+    <a href="/admin/operasional?status_banding=semua" class="{{ ($statusBanding ?? 'semua') === 'semua' ? 'aktif' : '' }}">Semua banding</a>
+    <a href="/admin/operasional?status_banding=menunggu" class="{{ ($statusBanding ?? '') === 'menunggu' ? 'aktif' : '' }}">Menunggu</a>
+    <a href="/admin/operasional?status_banding=diterima" class="{{ ($statusBanding ?? '') === 'diterima' ? 'aktif' : '' }}">Diterima</a>
+    <a href="/admin/operasional?status_banding=ditolak" class="{{ ($statusBanding ?? '') === 'ditolak' ? 'aktif' : '' }}">Ditolak</a>
+  </div>
   @forelse($banding as $item)
     <article class="laporan">
       <div class="laporan-atas">
@@ -81,6 +87,7 @@
   @empty
     <p class="kosong">Belum ada banding masuk.</p>
   @endforelse
+  @if(method_exists($banding, 'links')){{ $banding->links() }}@endif
 </section>
 
 <section class="kartu">
@@ -116,8 +123,10 @@
   @empty
     <p class="kosong">Belum ada permintaan persetujuan dua admin.</p>
   @endforelse
+  @if(method_exists($persetujuan, 'links')){{ $persetujuan->links() }}@endif
 </section>
 
+@if(auth()->user()?->pengelolaUtama())
 <section class="kartu">
   <div class="kepala"><div class="judul"><h2>Kupon platform</h2><p class="bantu">Berlaku semua toko, dipakai pembeli di checkout, kuota atomik server.</p></div></div>
   <form class="form-aksi" method="post" action="/admin/operasional/kupon-platform" style="margin-top:16px">
@@ -146,7 +155,9 @@
     <p class="kosong">Belum ada kupon platform.</p>
   @endforelse
 </section>
+@endif
 
+@if(auth()->user()?->pengelolaUtama())
 <section class="kartu">
   <div class="kepala"><div class="judul"><h2>Kategori produk</h2><p class="bantu">Ganti atau gabung nama kategori semua produk sekaligus.</p></div>
     <a class="aksi" href="/admin/pengumuman">Banner dan jadwal pengumuman</a>
@@ -164,6 +175,7 @@
     <div><button type="submit" class="tombol primer">Ganti kategori</button></div>
   </form>
 </section>
+@endif
 
 <section class="kartu">
   <div class="kepala"><div class="judul"><h2>Template moderasi, daftar pantau, catatan internal</h2><p class="bantu">Template tampil di kartu laporan. Pantau dan catatan hanya terlihat admin.</p></div></div>
@@ -205,6 +217,7 @@
   @foreach($catatan as $item)
     <div class="baris"><div class="isi"><div class="nama" style="white-space:normal">{{ ucfirst($item->jenis) }} #{{ $item->target_id }} · {{ $item->admin?->name }}</div><div class="ket">{{ $item->isi }}</div></div></div>
   @endforeach
+  @if(method_exists($catatan, 'links')){{ $catatan->links() }}@endif
 </section>
 
 <section class="kartu">
@@ -217,6 +230,7 @@
   @empty
     <p class="kosong">Belum ada log keamanan.</p>
   @endforelse
+  @if(method_exists($logKeamanan, 'links')){{ $logKeamanan->links() }}@endif
 </section>
 
 <section class="kartu">
@@ -238,11 +252,27 @@
       <div><button type="submit" class="tombol primer">Simpan jadwal ekspor</button></div>
     </form>
   @endif
+  @if(auth()->user()?->pengelolaUtama())
+  <p class="ket" style="font-size:13px;color:var(--redup);line-height:1.6;margin-top:14px">
+    Token saat ini: {{ auth()->user()->admin_api_token_hash ? 'aktif' : 'belum ada' }}
+    @if(auth()->user()->admin_api_token_dibuat_pada) · dibuat {{ auth()->user()->admin_api_token_dibuat_pada->format('d M Y H:i') }} @endif
+    @if(auth()->user()->admin_api_token_kedaluwarsa_pada) · kedaluwarsa {{ auth()->user()->admin_api_token_kedaluwarsa_pada->format('d M Y H:i') }} @endif
+    @if(auth()->user()->admin_api_token_terakhir_dipakai_pada) · terakhir dipakai {{ auth()->user()->admin_api_token_terakhir_dipakai_pada->format('d M Y H:i') }} @endif
+  </p>
   <form class="form-aksi" method="post" action="/admin/operasional/api-token" style="margin-top:16px">
     @csrf
     <p class="ket" style="font-size:13px;color:var(--redup);line-height:1.6">Token API adminmu untuk GET /api/admin/v1/ringkasan, laporan, sengketa, pantau, dan POST simulasi. Token lama langsung tidak berlaku sesudah dibuat ulang.</p>
+    <label>Masa berlaku, hari<input type="number" name="masa_hari" min="1" max="365" value="90"></label>
     <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Buat token API baru, tampil sekali.</span></label>
     <div><button type="submit" class="tombol">Buat token API admin</button></div>
   </form>
+  @if(auth()->user()->admin_api_token_hash)
+  <form class="form-aksi" method="post" action="/admin/operasional/api-token/cabut" style="margin-top:12px">
+    @csrf
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Cabut token API sekarang tanpa membuat baru.</span></label>
+    <div><button type="submit" class="tombol bahaya">Cabut token API</button></div>
+  </form>
+  @endif
+  @endif
 </section>
 @endsection

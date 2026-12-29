@@ -51,12 +51,12 @@ class AdminDatabaseController extends Controller
             $semua,
             fn (string $nama) => stripos($nama, $q) !== false
         ));
+        // Jumlah baris di-cache 60 detik supaya membuka halaman ini tidak
+        // menghitung ulang semua tabel setiap kali.
         $daftar = collect($terfilter)->map(function (string $nama) {
-            try {
-                $baris = DB::table($nama)->count();
-            } catch (\Throwable) {
-                $baris = null;
-            }
+            $baris = \Illuminate\Support\Facades\Cache::remember('admin-db-baris-' . $nama, 60, function () use ($nama) {
+                try { return DB::table($nama)->count(); } catch (\Throwable) { return null; }
+            });
             return ['nama' => $nama, 'baris' => $baris, 'kolom' => count(Schema::getColumnListing($nama))];
         });
         AuditAdminPlatform::catat($request->user(), 'Membuka penampil database', 'database', null,

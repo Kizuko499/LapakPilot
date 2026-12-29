@@ -18,7 +18,11 @@ class ApiAdminController extends Controller
         if ($token === '') return null;
         $admin = User::where('role', 'admin_platform')
             ->where('admin_api_token_hash', hash('sha256', $token))->first();
-        if (! $admin || $admin->aksesAdminKedaluwarsa()) return null;
+        if (! $admin || $admin->aksesAdminKedaluwarsa() || $admin->dibatasi()) return null;
+        if (! $admin->admin_api_token_kedaluwarsa_pada || $admin->admin_api_token_kedaluwarsa_pada->isPast()) return null;
+        if (Schema::hasColumn('users', 'admin_api_token_terakhir_dipakai_pada')) {
+            $admin->forceFill(['admin_api_token_terakhir_dipakai_pada' => now()])->saveQuietly();
+        }
         return $admin;
     }
     private function tolak() { return response()->json(['ok' => false, 'pesan' => 'Token API admin tidak sah.'], 401); }

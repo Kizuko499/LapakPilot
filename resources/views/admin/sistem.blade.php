@@ -20,14 +20,16 @@
     <div class="label">{{ $kesehatan['antrean_gagal'] }} antrean gagal</div>
   </div>
   <div class="stat">
-    <div class="angka">{{ number_format($kesehatan['disk_bebas_mb'] / 1024, 1, ',', '.') }} GB</div>
-    <div class="label">Disk bebas</div>
+    <div class="angka">{{ $kesehatan['disk_bebas_label'] }}</div>
+    <div class="label">Disk bebas{{ $kesehatan['disk_total_label'] ? ' dari ' . $kesehatan['disk_total_label'] . ' (' . $kesehatan['disk_persen_bebas'] . '%)' : ', kuota hosting bersama' }}</div>
     <div class="label">Penyimpanan {{ $kesehatan['storage_tulis'] ? 'bisa ditulis' : 'tidak bisa ditulis' }}</div>
   </div>
+  @if($utama)
   <div class="stat">
     <div class="angka" style="font-size:19px;padding-top:7px">PHP {{ $kesehatan['php'] }}</div>
     <div class="label">Laravel {{ $kesehatan['laravel'] }}</div>
   </div>
+  @endif
 </section>
 
 <section class="kartu">
@@ -45,20 +47,33 @@
       </div>
       <span class="badge kuat">Gagal</span>
     </div>
+    <details class="rincian">
+      <summary>Detail antrean gagal</summary>
+      <div class="rincian-isi"><dl class="rincian-grid">
+        <div><dt>Nomor antrean</dt><dd>#{{ $item->id }}</dd></div>
+        <div><dt>Nama antrean</dt><dd>{{ $item->queue }}</dd></div>
+        <div><dt>Gagal pada</dt><dd>{{ $item->failed_at }}</dd></div>
+        @if(! empty($item->connection))<div><dt>Koneksi</dt><dd>{{ $item->connection }}</dd></div>@endif
+        @if(! empty($item->uuid))<div><dt>Kode proses</dt><dd>{{ $item->uuid }}</dd></div>@endif
+      </dl></div>
+    </details>
+    @if($utama)
     <div class="aksi-baris">
       @include('admin._form-aksi', ['label' => 'Ulangi antrean', 'url' => '/admin/sistem/antrean/' . $item->id . '/ulang', 'bahaya' => false])
       @include('admin._form-aksi', ['label' => 'Hapus antrean gagal', 'url' => '/admin/sistem/antrean/' . $item->id . '/hapus'])
     </div>
+    @endif
   @empty
     <p class="kosong">Tidak ada antrean gagal. Proses latar berjalan.</p>
   @endforelse
 </section>
 
-<section class="kartu">
+@if($utama)
+<section class="kartu" data-lipat="tutup">
   <div class="kepala">
     <div class="judul">
       <h2>Backup database</h2>
-      <p class="bantu">Backup privat di server, hanya admin platform yang bisa membuat dan mengunduh. Unduhan dibatasi 5 kali per 10 menit dan tercatat di audit.</p>
+      <p class="bantu">Backup privat di server, hanya Pengelola Utama yang bisa membuat dan mengunduh. Unduhan dibatasi 5 kali per 10 menit dan tercatat di audit.</p>
     </div>
   </div>
   @include('admin._form-aksi', ['label' => 'Buat backup sekarang', 'url' => '/admin/sistem/backup', 'bahaya' => false])
@@ -74,8 +89,10 @@
     <p class="kosong">Belum ada backup tercatat di folder privat.</p>
   @endforelse
 </section>
+@endif
 
-<section class="kartu">
+@if($utama)
+<section class="kartu" data-lipat="tutup">
   <div class="kepala">
     <div class="judul">
       <h2>Mode pemeliharaan</h2>
@@ -116,8 +133,10 @@
     </details>
   @endif
 </section>
+@endif
 
-<section class="kartu">
+@if($utama)
+<section class="kartu" data-lipat="tutup">
   <div class="kepala">
     <div class="judul">
       <h2>Kata terlarang</h2>
@@ -136,4 +155,5 @@
     <div><button type="submit" class="tombol primer">Simpan kata terlarang</button></div>
   </form>
 </section>
+@endif
 @endsection

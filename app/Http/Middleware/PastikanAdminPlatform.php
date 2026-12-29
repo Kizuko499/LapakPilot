@@ -24,6 +24,13 @@ class PastikanAdminPlatform
         if (! $user->adminPlatform()) {
             abort(403, 'Halaman ini hanya untuk admin platform LapakPilot.');
         }
+        $masukPada = (int) $request->session()->get('admin_masuk_pada', 0);
+        if ($masukPada > 0 && time() - $masukPada > 8 * 3600) {
+            \Illuminate\Support\Facades\Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            return redirect('/admin/masuk')->with('gagal', 'Sesi admin sudah melewati batas 8 jam. Masuk lagi demi keamanan.');
+        }
         if ($user->aksesAdminKedaluwarsa()) {
             abort(403, 'Akses admin sementaramu sudah berakhir. Minta Pengelola Utama memperpanjang bila masih diperlukan.');
         }
@@ -39,6 +46,26 @@ class PastikanAdminPlatform
                 return $next($request);
             }
             return redirect('/admin/verifikasi');
+        }
+        // Aksi sensitif wajib verifikasi ulang bila kode terakhir sudah
+        // lebih dari 10 menit, supaya sesi yang ditinggal tidak disalahgunakan.
+        $path = $request->path();
+        $sensitif = str_starts_with($path, 'admin/kelola-admin')
+            || str_starts_with($path, 'admin/database')
+            || str_starts_with($path, 'admin/sistem/backup')
+            || str_starts_with($path, 'admin/sistem/antrean/')
+            || in_array($path, ['admin/sistem/pemeliharaan', 'admin/sistem/kata-terlarang',
+                'admin/ai/pengaturan', 'admin/operasional/webhook',
+                'admin/operasional/ekspor-terjadwal', 'admin/operasional/api-token',
+                'admin/operasional/api-token/cabut', 'admin/profil/kata-sandi',
+                'admin/profil/rotasi-2fa', 'admin/profil/kode-pemulihan', 'admin/audit/ekspor.csv'], true);
+        if ($sensitif && ! $request->is('admin/verifikasi')) {
+            $terakhir = (int) $request->session()->get('admin_2fa_pada', 0);
+            if ($terakhir === 0 || time() - $terakhir > 600) {
+                $request->session()->put('admin_tujuan_sesudah_verifikasi', '/' . $path);
+                return redirect('/admin/verifikasi')
+                    ->with('gagal', 'Tindakan sensitif wajib verifikasi dua langkah lagi. Masukkan kode terbaru.');
+            }
         }
         return $next($request);
     }

@@ -12,6 +12,7 @@
     <button type="submit">Cari</button>
   </form>
 </div>
+<div class="saring"><a href="/admin/toko?saring=semua" class="{{ ($saring ?? 'semua') === 'semua' ? 'aktif' : '' }}">Semua toko</a><a href="/admin/toko?saring=aktif" class="{{ ($saring ?? 'semua') === 'aktif' ? 'aktif' : '' }}">Aktif</a><a href="/admin/toko?saring=beku" class="{{ ($saring ?? 'semua') === 'beku' ? 'aktif' : '' }}">Dibekukan</a><a href="/admin/toko?saring=terverifikasi" class="{{ ($saring ?? 'semua') === 'terverifikasi' ? 'aktif' : '' }}">Terverifikasi</a><a href="/admin/toko?saring=belum-verifikasi" class="{{ ($saring ?? 'semua') === 'belum-verifikasi' ? 'aktif' : '' }}">Belum verifikasi</a><a href="/admin/toko?urut=nama" class="{{ ($urut ?? 'baru') === 'nama' ? 'aktif' : '' }}">Urut nama</a></div>
 <section class="kartu">
   @forelse($daftar as $toko)
     <article class="laporan">
@@ -38,6 +39,19 @@
           <br>Catatan verifikasi: {{ $toko->catatan_verifikasi }}
         @endif
       </p>
+      <details class="rincian">
+        <summary>Detail toko</summary>
+        <div class="rincian-isi"><dl class="rincian-grid">
+          <div><dt>Nomor toko</dt><dd>#{{ $toko->id }}</dd></div>
+          <div><dt>Kota</dt><dd>{{ $toko->city ?: 'Belum diisi' }}</dd></div>
+          <div><dt>Kategori</dt><dd>{{ $toko->category ?: 'Belum diisi' }}</dd></div>
+          <div><dt>Produk tayang</dt><dd>{{ $toko->produk_tayang }}</dd></div>
+          <div><dt>Kontak toko</dt><dd>{{ $toko->contact_phone ?: 'Belum diisi penjual' }}</dd></div>
+          <div><dt>Alamat</dt><dd>{{ $toko->address ?: 'Belum diisi penjual' }}</dd></div>
+          <div><dt>Bergabung</dt><dd>{{ $toko->created_at?->format('d M Y') }}</dd></div>
+          <div><dt>Terverifikasi</dt><dd>{{ $toko->terverifikasi_pada?->format('d M Y') ?: 'Belum' }}</dd></div>
+        </dl></div>
+      </details>
       @if($toko->terverifikasi_pada)
         @include('admin._form-aksi', ['label' => 'Cabut verifikasi', 'url' => '/admin/toko/' . $toko->id . '/cabut-verifikasi'])
       @else

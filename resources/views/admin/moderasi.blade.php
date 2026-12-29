@@ -8,6 +8,26 @@
   <a href="/admin/moderasi?urut=prioritas" class="{{ $urut !== 'lama' ? 'aktif' : '' }}">Prioritas risiko</a>
   <a href="/admin/moderasi?urut=lama" class="{{ $urut === 'lama' ? 'aktif' : '' }}">Paling lama menunggu</a>
 </div>
+<form class="cari" method="get" action="/admin/moderasi" style="margin:12px 0;flex-wrap:wrap">
+  <input type="hidden" name="urut" value="{{ $urut }}">
+  <label>Jenis
+    <select name="jenis" aria-label="Jenis laporan">
+      <option value="semua" {{ ($jenis ?? 'semua') === 'semua' ? 'selected' : '' }}>Semua jenis</option>
+      <option value="produk" {{ ($jenis ?? '') === 'produk' ? 'selected' : '' }}>Produk</option>
+      <option value="toko" {{ ($jenis ?? '') === 'toko' ? 'selected' : '' }}>Toko</option>
+      <option value="pengguna" {{ ($jenis ?? '') === 'pengguna' ? 'selected' : '' }}>Pengguna</option>
+    </select>
+  </label>
+  <label>Petugas
+    <select name="petugas" aria-label="Petugas laporan">
+      <option value="semua" {{ ($petugas ?? 'semua') === 'semua' ? 'selected' : '' }}>Semua petugas</option>
+      <option value="saya" {{ ($petugas ?? '') === 'saya' ? 'selected' : '' }}>Ditugaskan ke saya</option>
+      <option value="belum" {{ ($petugas ?? '') === 'belum' ? 'selected' : '' }}>Belum ditugaskan</option>
+    </select>
+  </label>
+  <input type="search" name="q" value="{{ $q ?? '' }}" placeholder="Cari alasan laporan" aria-label="Cari laporan">
+  <button type="submit">Saring</button>
+</form>
 <section class="kartu">
   @forelse($antrean as $laporan)
     @include('admin._kartu-laporan', ['laporan' => $laporan])
@@ -17,5 +37,6 @@
       <p class="kosong">Tidak ada laporan menunggu. Platform bersih, kata Raka.</p>
     </div>
   @endforelse
+  @if(method_exists($antrean, 'links')){{ $antrean->links() }}@endif
 </section>
 @endsection

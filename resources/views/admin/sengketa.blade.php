@@ -44,6 +44,22 @@
           <br>Keputusan admin: {{ $refund->keputusan_admin }}
         @endif
       </p>
+      <details class="rincian">
+        <summary>Detail sengketa</summary>
+        <div class="rincian-isi"><dl class="rincian-grid">
+          <div><dt>Pesanan</dt><dd>#{{ $refund->order_id }}{{ $refund->order?->status ? ' · ' . $refund->order->status : '' }}</dd></div>
+          <div><dt>Nominal server</dt><dd>Rp{{ number_format($refund->nominal, 0, ',', '.') }}</dd></div>
+          <div><dt>Jenis</dt><dd>{{ ucfirst($refund->jenis) }}</dd></div>
+          <div><dt>Status</dt><dd>{{ $refund->labelStatus() }}</dd></div>
+          <div><dt>Diajukan</dt><dd>{{ $refund->created_at?->format('d M Y H:i') }}</dd></div>
+          <div><dt>Ditandai sengketa</dt><dd>{{ $refund->sengketa_pada?->format('d M Y H:i') ?: 'Belum' }}</dd></div>
+          <div><dt>Diputuskan admin</dt><dd>{{ $refund->diputuskan_admin_pada?->format('d M Y H:i') ?: 'Belum' }}</dd></div>
+          <div><dt>Keputusan toko</dt><dd>{{ $refund->diputuskan_pada?->format('d M Y H:i') ?: 'Belum diputuskan toko' }}{{ $refund->catatan_penjual ? ' · ' . $refund->catatan_penjual : '' }}</dd></div>
+          <div><dt>Retur</dt><dd>{{ $refund->retur_kurir ? $refund->retur_kurir . ' ' . $refund->retur_resi : 'Belum ada resi retur' }}{{ $refund->retur_diterima_pada ? ' · diterima toko ' . $refund->retur_diterima_pada->format('d M Y H:i') : '' }}</dd></div>
+          <div><dt>Pengembalian dana</dt><dd>{{ $refund->status === 'selesai_manual' ? 'Sudah dikembalikan manual oleh toko' . ($refund->refund_selesai_pada ? ' ' . $refund->refund_selesai_pada->format('d M Y H:i') : '') : 'Belum dieksekusi. Persetujuan bukan bukti dana sudah kembali.' }}</dd></div>
+          <div><dt>Bukti pembeli</dt><dd>@if($refund->bukti_path)<a href="/admin/sengketa/{{ $refund->id }}/bukti" target="_blank" rel="noopener">Lihat bukti unggahan pembeli</a>@else Tidak ada bukti unggahan @endif</dd></div>
+        </dl></div>
+      </details>
       @if($refund->status !== 'selesai_manual' && ! $refund->diputuskan_admin_pada)
         @if(! $refund->sengketa_pada)
           @include('admin._form-aksi', ['label' => 'Tandai sengketa', 'url' => '/admin/sengketa/' . $refund->id . '/tandai', 'bahaya' => false])

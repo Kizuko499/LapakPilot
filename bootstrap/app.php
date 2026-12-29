@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => '/toko/masuk');
         // Unduhan berkas agen dilindungi tanda tangan URL atau token hash plus kepemilikan toko.
         $middleware->validateCsrfTokens(except: ['agen/berkas/*']);
+        $middleware->append(\App\Http\Middleware\HeaderKeamanan::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Secret sambungan tidak pernah di-flash kembali ke session saat
@@ -24,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontFlash([
             'bot_token', 'webhook_secret', 'webhook_url', 'access_token',
             'app_secret', 'verify_token', 'client_secret', 'smtp_password',
-            'password', 'password_confirmation', 'current_password',
+            'password', 'password_confirmation', 'current_password', 'kata_sandi_lama', 'kode', 'token',
         ]);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

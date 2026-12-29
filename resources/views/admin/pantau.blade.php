@@ -33,7 +33,7 @@
     </div>
   </div>
   @forelse($bermasalah as $sambungan)
-    <div class="baris">
+    <div class="baris" style="flex-wrap:wrap">
       <div class="isi">
         <div class="nama" style="text-transform:capitalize">{{ $sambungan->channel }} · {{ $sambungan->store?->name }}</div>
         <div class="ket">
@@ -44,6 +44,16 @@
           @endif
         </div>
       </div>
+      <details class="rincian" style="flex-basis:100%">
+        <summary>Detail sambungan</summary>
+        <div class="rincian-isi"><dl class="rincian-grid">
+          <div><dt>Kanal</dt><dd style="text-transform:capitalize">{{ $sambungan->channel }}</dd></div>
+          <div><dt>Toko</dt><dd>{{ $sambungan->store?->name ?: 'Toko tidak ditemukan' }}</dd></div>
+          <div><dt>Status</dt><dd>{{ str_replace('_', ' ', $sambungan->status) }}</dd></div>
+          <div><dt>Diperbarui</dt><dd>{{ $sambungan->updated_at?->format('d M Y H:i') }}</dd></div>
+          <div><dt>Terakhir uji</dt><dd>{{ $sambungan->terakhir_uji_pada?->format('d M Y H:i') ?: 'Belum pernah diuji' }}</dd></div>
+        </dl></div>
+      </details>
     </div>
   @empty
     <p class="kosong">Semua sambungan terhubung. Tidak ada yang perlu perhatian.</p>

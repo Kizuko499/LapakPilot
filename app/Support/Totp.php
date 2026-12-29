@@ -23,13 +23,21 @@ class Totp {
         $nilai = ((ord($hash[$offset]) & 0x7f) << 24) | (ord($hash[$offset+1]) << 16) | (ord($hash[$offset+2]) << 8) | ord($hash[$offset+3]);
         return str_pad((string) ($nilai % 1000000), 6, '0', STR_PAD_LEFT);
     }
-    public static function cocok(string $secret, string $kode): bool {
+    /** Counter yang cocok, atau null. Dipakai menolak kode yang sama dua kali. */
+    public static function counterCocok(string $secret, string $kode): ?int {
         $kode = preg_replace('/\D/', '', $kode);
-        if (strlen($kode) !== 6) return false;
-        foreach ([-30, 0, 30] as $geser) if (hash_equals(self::kode($secret, time() + $geser), $kode)) return true;
-        return false;
+        if (strlen($kode) !== 6) return null;
+        foreach ([-1, 0, 1] as $geser) {
+            $counter = intdiv(time(), 30) + $geser;
+            if (hash_equals(self::kode($secret, $counter * 30), $kode)) return $counter;
+        }
+        return null;
+    }
+    public static function cocok(string $secret, string $kode): bool {
+        return self::counterCocok($secret, $kode) !== null;
     }
     public static function url(string $email, string $secret): string {
-        return 'otpauth://totp/' . rawurlencode('LapakPilot:' . $email) . '?secret=' . $secret . '&issuer=LapakPilot&digits=6&period=30';
+        // Label pendek supaya tautan muat QR versi 6 dan benar-benar tampil.
+        return 'otpauth://totp/LapakPilot?secret=' . $secret . '&issuer=LapakPilot';
     }
 }

@@ -169,6 +169,7 @@ return new class extends Migration {
                 $table->string('status', 20)->default('menunggu');
                 $table->foreignId('ditinjau_oleh')->nullable()->constrained('users')->nullOnDelete();
                 $table->timestamp('ditinjau_pada')->nullable();
+                $table->foreignId('ditugaskan_ke')->nullable()->constrained('users')->nullOnDelete();
                 $table->string('hasil', 300)->nullable();
                 $table->timestamps();
                 $table->index(['status', 'created_at']);

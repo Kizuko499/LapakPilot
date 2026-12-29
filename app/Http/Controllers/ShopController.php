@@ -1543,6 +1543,7 @@ class ShopController extends Controller {
     public function updateProfile(Request $request) {
         // Info checkout dan pengiriman hanya milik pembeli. Penjual mengubah
         // kontak, kota, dan alamat toko lewat profil toko.
+        if (auth()->user()->adminPlatform()) abort(403, 'Akun admin platform tidak memakai profil pembeli.');
         $this->tolakAkunPenjual();
         // Nomor bisa dipakai masuk, jadi bentuknya dinormalisasi dan
         // tidak boleh sama dengan akun lain. Tanpa ini +62... tersimpan
@@ -1568,6 +1569,7 @@ class ShopController extends Controller {
 
     /** Foto profil: karakter bawaan, album, atau kamera HP. */
     public function updateAvatar(Request $request) {
+        if (auth()->user()->adminPlatform()) abort(403, 'Akun admin platform tidak memakai avatar pembeli.');
         $request->validate([
             'preset' => ['nullable', 'string', 'in:' . implode(',', \App\Support\AvatarPreset::semuaId())],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

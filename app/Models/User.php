@@ -11,7 +11,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'store_id', 'role', 'phone', 'city', 'address', 'preferences', 'avatar'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'admin_api_token_hash'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -44,7 +44,7 @@ class User extends Authenticatable
     /** Pengelola Utama (Head Admin): pemilik akses penuh, kelola admin dan izin. */
     public function pengelolaUtama(): bool
     {
-        return $this->adminPlatform() && ($this->admin_tingkat === 'head' || $this->admin_tingkat === null);
+        return $this->adminPlatform() && $this->admin_tingkat === 'head';
     }
     public function tingkatAdminLabel(): string
     {
@@ -81,6 +81,47 @@ class User extends Authenticatable
     public function bolehTabAdmin(string $tab): bool
     {
         return $this->adminPlatform() && in_array($tab, $this->izinAdmin(), true);
+    }
+
+    /** Email demo tidak pernah boleh menjadi admin platform. */
+    public static function emailDemo(?string $email): bool
+    {
+        return in_array(strtolower(trim((string) $email)),
+            ['pemilik@berkahsneakers.id', 'pembeli@contoh.id'], true);
+    }
+
+    /** Cabut semua sesi dan token API akun ini, kecuali sesi yang disebut. */
+    public function cabutSesiDanToken(?string $kecualiSesiId = null, bool $cabutToken = true): int
+    {
+        $jumlah = 0;
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+                $q = \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $this->id);
+                if ($kecualiSesiId) $q->where('id', '!=', $kecualiSesiId);
+                $jumlah = $q->delete();
+            }
+        } catch (\Throwable) {}
+        $isi = ['remember_token' => \Illuminate\Support\Str::random(60)];
+        if ($cabutToken) {
+            $isi['admin_api_token_hash'] = null;
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'admin_api_token_kedaluwarsa_pada')) {
+                $isi['admin_api_token_kedaluwarsa_pada'] = null;
+            }
+        }
+        $this->forceFill($isi)->saveQuietly();
+        return $jumlah;
+    }
+
+    /** Konsumsi counter TOTP atomik: hanya satu request yang menang. */
+    public function konsumsiCounterTotp(int $counter): bool
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('users', 'admin_totp_counter_terakhir')) return true;
+        $menang = static::whereKey($this->id)
+            ->where(fn ($q) => $q->whereNull('admin_totp_counter_terakhir')
+                ->orWhere('admin_totp_counter_terakhir', '<', $counter))
+            ->update(['admin_totp_counter_terakhir' => $counter]);
+        if ($menang === 1) $this->admin_totp_counter_terakhir = $counter;
+        return $menang === 1;
     }
 
     /** Akun dibatasi admin platform, misalnya karena laporan terbukti. */
@@ -171,6 +212,9 @@ class User extends Authenticatable
             'dibatasi_pada' => 'datetime',
             'admin_izin' => 'array',
             'admin_akses_sampai' => 'datetime',
+            'admin_api_token_dibuat_pada' => 'datetime',
+            'admin_api_token_kedaluwarsa_pada' => 'datetime',
+            'admin_api_token_terakhir_dipakai_pada' => 'datetime',
         ];
     }
 }

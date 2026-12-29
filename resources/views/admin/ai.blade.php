@@ -11,7 +11,7 @@
 
 <section class="kartu">
   <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:center">
-    <img src="/images/raka/raka-full.gif" alt="Raka, AI admin LapakPilot" style="width:min(280px,100%);border-radius:24px;background:#bae6fd" onerror="this.onerror=null;this.src='/images/raka/raka-full.jpg'">
+    <img src="/images/raka/raka-full.gif" alt="Raka, AI admin LapakPilot" style="width:min(190px,100%);border-radius:20px;background:#bae6fd" onerror="this.onerror=null;this.src='/images/raka/raka-full.jpg'">
     <div style="flex:1;min-width:240px">
       <span class="eyebrow">Profil Raka</span>
       <h2 style="font-size:24px;margin-top:10px">Raka, AI Admin Platform</h2>
@@ -30,7 +30,8 @@
   </div>
 </section>
 
-<section class="kartu">
+@if(auth()->user()?->pengelolaUtama())
+<section class="kartu" data-lipat="tutup">
   <div class="kepala">
     <div class="judul">
       <h2>Pengaturan Raka</h2>
@@ -54,6 +55,7 @@
     <div><button type="submit" class="tombol primer">Simpan pengaturan Raka</button></div>
   </form>
 </section>
+@endif
 
 <section class="statistik">
   <div class="stat">

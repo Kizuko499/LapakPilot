@@ -32,6 +32,14 @@ class BuatAdminPlatform extends Command
                 $this->error('ADMIN_PLATFORM_PASSWORD minimal 12 karakter. Admin tidak dibuat.');
                 return self::FAILURE;
             }
+            if (User::where('email', $email)->exists()) {
+                $this->info('Akun admin dari env sudah ada, bootstrap dilewati tanpa menimpa akses atau kata sandi.');
+                return self::SUCCESS;
+            }
+            if (User::emailDemo($email)) {
+                $this->error('Email demo tidak bisa menjadi admin platform.');
+                return self::FAILURE;
+            }
             return $this->simpan($email, $nama, $sandi);
         }
 
@@ -56,6 +64,10 @@ class BuatAdminPlatform extends Command
 
     private function simpan(string $email, string $nama, string $sandi): int
     {
+        if (User::emailDemo($email)) {
+            $this->error('Email demo tidak bisa menjadi admin platform.');
+            return self::FAILURE;
+        }
         $user = User::where('email', $email)->first();
         if ($user && $user->store_id !== null) {
             $this->error('Email itu milik akun toko. Pakai email terpisah untuk admin platform.');

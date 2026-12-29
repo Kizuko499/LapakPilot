@@ -6,14 +6,33 @@ LapakPilot dibangun untuk Tech League 2026, Software Development Competition, GD
 
 Demo live: https://lapakpilot.my.id
 
-## Login Administrator
+## Cara Login Tiap Sisi
+
+### Pembeli
+
+1. Buka https://lapakpilot.my.id lalu pilih masuk atau daftar sebagai pembeli.
+2. Daftar memakai email yang wajib diisi dan kata sandi. Nomor telepon opsional.
+3. Sesudah masuk, pembeli bisa belanja, nego dengan Bila, checkout, dan melihat pesanan.
+4. Akun demo pembeli tersedia lewat tombol masuk demo di halaman login pembeli, tanpa perlu mengetik kata sandi. Jangan memakai akun demo untuk data sungguhan.
+
+### Penjual
+
+1. Buka https://lapakpilot.my.id lalu pilih masuk atau daftar sebagai penjual.
+2. Daftar memakai email yang wajib diisi dan kata sandi. Nomor telepon opsional.
+3. Sesudah masuk dan membuka toko, penjual mengelola katalog, pesanan, kupon, catatan, dan agen Nara dari konsol penjual.
+4. Akun demo penjual tersedia lewat tombol masuk demo di halaman login penjual, tanpa perlu mengetik kata sandi. Jangan memakai akun demo untuk data toko sungguhan.
+
+### Administrator
 
 Panitia dan penilai dapat melihat opsi login administrator platform di:
 
 - **Web administrator:** https://lapakpilot.my.id/admin/masuk
 - **Aplikasi LapakPilot Admin:** https://github.com/Kizuko499/LapakPilot/releases/tag/lapakpilot-admin-v1.0.0
+- **Tukar kode undangan:** https://lapakpilot.my.id/admin/kode-undangan
 
-Halaman tersebut khusus Pengelola Utama dan Admin platform yang sudah diundang, dengan verifikasi dua langkah wajib sesudah kata sandi benar. Kode undangan, kata sandi, dan kredensial administrator tidak diterbitkan di repo ini.
+Halaman tersebut khusus Pengelola Utama dan Admin platform yang sudah diundang. Login admin wajib verifikasi dua langkah (2FA) sesudah kata sandi benar. Admin baru menukar kode undangan sekali pakai di halaman tukar kode undangan dengan nama dan email terpisah, lalu mengatur 2FA. Tutorial Google Authenticator tersedia langsung di halaman Atur verifikasi dua langkah, termasuk langkah salin kunci manual, Enter manually, Account name LapakPilot Admin, Type of key Time based, dan menyimpan recovery code di tempat aman.
+
+Kode undangan, kata sandi, email admin asli, dan kredensial administrator tidak diterbitkan di repo ini.
 
 ## Project Overview
 

@@ -5,7 +5,7 @@
 <h1>Pengumuman platform</h1>
 <p class="subjudul">Tampil sebagai banner lembut untuk pembeli, penjual, atau semua. Jadwal mulai dan selesai opsional.</p>
 
-<section class="kartu">
+<section class="kartu" data-lipat="tutup">
   <div class="kepala">
     <div class="judul">
       <h2>Buat pengumuman</h2>
@@ -21,18 +21,17 @@
       <input type="text" name="isi" required maxlength="2000" placeholder="Isi singkat yang mudah dipahami">
     </label>
     <label>Sasaran
-      <input type="text" name="sasaran" required list="sasaran-pengumuman" placeholder="semua, pembeli, atau penjual">
-      <datalist id="sasaran-pengumuman">
-        <option value="semua"></option>
-        <option value="pembeli"></option>
-        <option value="penjual"></option>
-      </datalist>
+      <select name="sasaran" required>
+        <option value="semua">Semua pengguna</option>
+        <option value="pembeli">Pembeli saja</option>
+        <option value="penjual">Penjual saja</option>
+      </select>
     </label>
     <label>Mulai tayang, opsional
-      <input type="text" name="mulai_pada" placeholder="2026-12-27 19:00">
+      <input type="datetime-local" name="mulai_pada">
     </label>
     <label>Selesai tayang, opsional
-      <input type="text" name="selesai_pada" placeholder="2026-12-28 19:00">
+      <input type="datetime-local" name="selesai_pada">
     </label>
     <label class="cek">
       <input type="checkbox" name="konfirmasi" value="1" required>
@@ -71,6 +70,16 @@
           · selesai {{ $pengumuman->selesai_pada->format('d M Y H:i') }}
         @endif
       </p>
+      <details class="rincian">
+        <summary>Detail pengumuman</summary>
+        <div class="rincian-isi"><dl class="rincian-grid">
+          <div><dt>Sasaran</dt><dd>{{ $pengumuman->sasaranLabel() }}</dd></div>
+          <div><dt>Keadaan</dt><dd>{{ $pengumuman->aktif ? 'Aktif' : 'Nonaktif' }}</dd></div>
+          <div><dt>Dibuat oleh</dt><dd>{{ $pengumuman->pembuat?->name ?? 'Admin' }}</dd></div>
+          <div><dt>Mulai tayang</dt><dd>{{ $pengumuman->mulai_pada?->format('d M Y H:i') ?: 'Langsung' }}</dd></div>
+          <div><dt>Selesai tayang</dt><dd>{{ $pengumuman->selesai_pada?->format('d M Y H:i') ?: 'Tanpa batas' }}</dd></div>
+        </dl></div>
+      </details>
       @include('admin._form-aksi', [
         'label' => $pengumuman->aktif ? 'Nonaktifkan pengumuman' : 'Aktifkan pengumuman',
         'url' => '/admin/pengumuman/' . $pengumuman->id . '/saklar',

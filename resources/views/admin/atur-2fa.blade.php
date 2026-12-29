@@ -12,6 +12,7 @@
   <section class="form">
     <h1>Atur verifikasi dua langkah</h1>
     <p class="sub">Admin platform wajib verifikasi dua langkah sebelum dashboard terbuka. Tambahkan kunci ini ke aplikasi authenticator, lalu masukkan kode 6 angkanya.</p>
+    @include('admin._tutorial-authenticator')
     <style>
       .kunci .baris-salin{display:flex;align-items:center;justify-content:space-between;gap:12px}
       .kunci .tombol-salin{font:inherit;font-size:12px;font-weight:800;color:var(--biru-tua);background:var(--kartu);border:1.5px solid var(--input-garis);border-radius:999px;min-height:36px;padding:7px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;flex:none}
@@ -79,6 +80,9 @@
     @endif
     <form method="post" action="/admin/atur-2fa">
       @csrf
+      <label>Kata sandi akun admin
+        <input type="password" name="password" required autocomplete="current-password" placeholder="Kata sandi akunmu">
+      </label>
       <label>Kode dari authenticator
         <input type="text" name="kode" class="kode" required autocomplete="one-time-code" inputmode="numeric" placeholder="000000" autofocus>
       </label>

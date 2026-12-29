@@ -22,10 +22,14 @@ class AuditAdminPlatform extends Model {
                 'target_jenis' => $jenis,
                 'target_id' => $targetId,
                 'alasan' => $alasan ? mb_substr($alasan, 0, 300) : null,
-                'meta' => $meta ?: null,
+                'meta' => array_merge($meta, array_filter([
+                    'ip' => request()?->ip(),
+                    'user_agent' => request()?->userAgent() ? mb_substr(request()->userAgent(), 0, 160) : null,
+                    'request_id' => request()?->headers->get('X-Request-Id'),
+                ])) ?: null,
                 'created_at' => now(),
             ]);
-        } catch (\Throwable) {}
+        } catch (\Throwable $e) { \Illuminate\Support\Facades\Log::warning('Audit admin gagal dicatat', ['aksi' => $aksi, 'error' => $e->getMessage()]); }
         // Webhook admin aman: hanya label tindakan, bertanda tangan HMAC.
         try {
             $webhook = PengaturanPlatform::ambil('webhook_admin', ['url' => '', 'secret' => '']);

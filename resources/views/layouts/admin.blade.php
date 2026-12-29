@@ -17,6 +17,8 @@ h1,h2{font-family:Sora,sans-serif}a{color:inherit;text-decoration:none}svg{displ
 .sidebar{background:linear-gradient(180deg,var(--sidebar),color-mix(in srgb,var(--sidebar) 72%,#7dd3fc));border-right:1px solid var(--garis);color:var(--sidebar-teks);padding:26px 18px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;z-index:60}
 .logo{font-family:Sora;font-weight:800;font-size:20px;color:var(--ink);padding:2px 12px}.logo b{color:var(--langit)}
 .logo-sub{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--sidebar-redup);padding:4px 12px 18px}
+:focus-visible{outline:3px solid var(--langit);outline-offset:2px;border-radius:8px}
+button.tombol-lipat,.tombol-lipat{min-width:44px;min-height:44px}
 .nav-label{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--sidebar-redup);padding:14px 12px 7px}
 .nav-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:14px;font-size:14px;font-weight:700;color:var(--sidebar-teks)}
 .nav-item svg{width:19px;height:19px;flex:none;opacity:.85}
@@ -134,6 +136,52 @@ nav[aria-label="Pagination"] a,nav[aria-label="Pagination"] span{color:var(--bir
 .lp-uiverse-denyut{animation:lp-uiverse-denyut 2.6s ease-in-out infinite}
 @keyframes lp-uiverse-denyut{0%,100%{box-shadow:0 16px 40px rgba(30,64,175,.22),0 0 0 0 rgba(125,211,252,.45)}50%{box-shadow:0 16px 40px rgba(30,64,175,.22),0 0 0 10px rgba(125,211,252,0)}}
 @media (prefers-reduced-motion:reduce){.lp-uiverse-denyut{animation:none}.lp-uiverse-tombol::after{display:none}}
+
+/* Poles minimalist modern 29 Des 2026: rapat, satu bahasa bentuk, desktop dan Android. */
+.utama{max-width:1120px}
+.kartu{border-radius:20px;padding:22px;margin-top:16px}
+.stat{border-radius:18px;padding:17px 18px}
+.stat .angka{font-size:clamp(19px,2.6vw,27px);line-height:1.15;overflow-wrap:anywhere}
+.laporan{border-radius:16px;padding:15px 16px;margin-top:12px}
+.form-aksi input[type=number],.form-aksi input[type=datetime-local],.form-aksi input[type=date],.form-aksi select,.form-aksi textarea{width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px;outline:none}
+.form-aksi input:focus,.form-aksi select:focus,.form-aksi textarea:focus{border-color:var(--langit);box-shadow:0 0 0 3px rgba(125,211,252,.35)}
+.kepala .tombol-lipat{margin-left:auto;flex:none;width:38px;height:38px;border-radius:12px;border:1px solid var(--garis);background:var(--isian);color:var(--biru-tua);cursor:pointer;display:grid;place-items:center;transition:background .18s ease}
+body.gelap .kepala .tombol-lipat{color:var(--langit)}
+.kepala .tombol-lipat:hover{background:var(--langit-lembut)}
+.kepala .tombol-lipat svg{width:18px;height:18px;transition:transform .22s ease}
+.kartu.tertutup .kepala .tombol-lipat svg{transform:rotate(-90deg)}
+.kartu.tertutup{padding-bottom:18px}
+.isi-bagian[hidden]{display:none}
+.alat-bagian{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:20px}
+.alat-bagian .ket-alat{font-size:12.5px;font-weight:700;color:var(--redup);margin-right:auto}
+.alat-bagian button{font:inherit;font-size:12.5px;font-weight:800;border:1px solid var(--garis);background:var(--kartu);color:var(--teks);border-radius:999px;padding:8px 14px;cursor:pointer}
+.alat-bagian button:hover{background:var(--langit-lembut)}
+details.rincian{margin-top:12px;border:1px solid var(--garis);border-radius:14px;background:var(--kartu);overflow:hidden}
+details.rincian>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:11px 14px;font-size:13px;font-weight:800;color:var(--biru)}
+body.gelap details.rincian>summary{color:var(--langit)}
+details.rincian>summary::-webkit-details-marker{display:none}
+details.rincian>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s ease}
+details.rincian[open]>summary::after{transform:rotate(225deg)}
+.rincian-isi{padding:2px 14px 14px}
+.rincian-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 18px}
+.rincian-grid dt{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--redup)}
+.rincian-grid dd{font-size:13.5px;font-weight:650;color:var(--teks);margin-top:2px;line-height:1.5;overflow-wrap:anywhere}
+.deret-chip{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.deret-chip .badge{text-transform:none;letter-spacing:0;font-size:11.5px}
+.kunci-akses{margin-top:12px;background:var(--langit-lembut);border-radius:14px;padding:12px 14px;font-size:13px;font-weight:700;line-height:1.6;color:var(--teks)}
+details.aksi-detail>summary::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s ease}
+details.aksi-detail[open]>summary::after{transform:rotate(225deg)}
+@media (max-width:860px){
+  .utama{padding:16px 14px 96px}
+  .kartu{padding:18px 16px;border-radius:18px}
+  .statistik{gap:10px;margin-top:18px}
+  .stat{padding:15px 14px}
+  .baris{align-items:flex-start}
+  .laporan .waktu{margin-left:0}
+  .raka-bundaran{right:14px;bottom:14px}
+  .kepala{align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){.kepala .tombol-lipat svg,details.rincian>summary::after{transition:none}}
 </style>
 <script>
 try{if(localStorage.getItem('lp-tema')==='gelap'||(!localStorage.getItem('lp-tema')&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('awal-gelap')}catch(e){}
@@ -204,6 +252,7 @@ try{if(localStorage.getItem('lp-tema')==='gelap'||(!localStorage.getItem('lp-tem
       @if(auth()->user()?->bolehTabAdmin('operasional'))
       <a class="nav-item {{ request()->is('admin/operasional') ? 'aktif' : '' }}" href="/admin/operasional"><!-- Ikon Lucide (ISC License) --><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2"/></svg>{{ __('admin.operasional') }}</a>
       @endif
+      <a class="nav-item {{ request()->is('admin/profil') ? 'aktif' : '' }}" href="/admin/profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Profil Keamanan</a>
       @if(auth()->user()?->pengelolaUtama())
       <a class="nav-item {{ request()->is('admin/kelola-admin') ? 'aktif' : '' }}" href="/admin/kelola-admin"><!-- Ikon Lucide (ISC License) --><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.7-3.3 3.2-5 6.5-5 1.2 0 2.3.2 3.2.7"/><circle cx="17.5" cy="17.5" r="3"/><path d="M17.5 15.8v3.4M15.8 17.5h3.4"/></svg>Kelola Admin</a>
       @endif
@@ -212,8 +261,8 @@ try{if(localStorage.getItem('lp-tema')==='gelap'||(!localStorage.getItem('lp-tem
       <div class="nama">{{ auth()->user()?->name }}</div>
       <div class="peran">{{ auth()->user()?->tingkatAdminLabel() ?? 'Admin platform' }}</div>
       <div style="display:flex;gap:8px;margin-top:11px">
-        <a href="/admin/bahasa/id" style="font-size:12px;font-weight:800;color:var(--langit)">ID</a>
-        <a href="/admin/bahasa/en" style="font-size:12px;font-weight:800;color:var(--langit)">EN</a>
+        <form method="post" action="/admin/bahasa/id" style="display:inline">@csrf<button type="submit" style="background:none;border:0;padding:6px 4px;font-size:12px;font-weight:800;color:var(--langit);cursor:pointer" aria-label="Bahasa Indonesia">ID</button></form>
+        <form method="post" action="/admin/bahasa/en" style="display:inline">@csrf<button type="submit" style="background:none;border:0;padding:6px 4px;font-size:12px;font-weight:800;color:var(--langit);cursor:pointer" aria-label="English language">EN</button></form>
       </div>
       <form method="post" action="/admin/keluar">
         @csrf
@@ -269,6 +318,8 @@ try{if(localStorage.getItem('lp-tema')==='gelap'||(!localStorage.getItem('lp-tem
   function atur(buka){
     document.body.classList.toggle('drawer-terbuka',buka);
     if(tombol)tombol.setAttribute('aria-expanded',buka?'true':'false');
+    if(buka){var pertama=document.querySelector('.sidebar .nav-item');if(pertama)pertama.focus();}
+    else if(tombol && document.activeElement && document.activeElement.closest('.sidebar')){tombol.focus();}
   }
   if(tombol)tombol.addEventListener('click',function(){atur(true)});
   document.querySelectorAll('[data-tutup-drawer]').forEach(function(el){
@@ -278,6 +329,62 @@ try{if(localStorage.getItem('lp-tema')==='gelap'||(!localStorage.getItem('lp-tem
     el.addEventListener('click',function(){atur(false)});
   });
   document.addEventListener('keydown',function(e){if(e.key==='Escape')atur(false)});
+})();
+
+(function(){
+  // Bagian bisa ditutup dan dibuka. Pilihan diingat per halaman dan judul bagian.
+  var kartuList=[].slice.call(document.querySelectorAll('main .kartu')).filter(function(k){
+    return k.querySelector(':scope > .kepala');
+  });
+  if(!kartuList.length) return;
+  var kunci='lp-admin-lipat:'+location.pathname;
+  var simpan={};
+  try{simpan=JSON.parse(localStorage.getItem(kunci)||'{}')}catch(e){}
+  function ingat(){try{localStorage.setItem(kunci,JSON.stringify(simpan))}catch(e){}}
+  var pengatur=[];
+  kartuList.forEach(function(kartu,idx){
+    var kepala=kartu.querySelector(':scope > .kepala');
+    var judulEl=kepala.querySelector('h2');
+    var judul=judulEl?judulEl.textContent.trim():'Bagian '+(idx+1);
+    var isi=document.createElement('div');isi.className='isi-bagian';
+    var node=kepala.nextSibling;
+    while(node){var berikut=node.nextSibling;isi.appendChild(node);node=berikut;}
+    kartu.appendChild(isi);
+    var tombol=document.createElement('button');
+    tombol.type='button';tombol.className='tombol-lipat';
+    tombol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    kepala.appendChild(tombol);
+    function atur(buka,catat){
+      isi.hidden=!buka;
+      kartu.classList.toggle('tertutup',!buka);
+      tombol.setAttribute('aria-expanded',buka?'true':'false');
+      tombol.setAttribute('aria-label',(buka?'Tutup bagian ':'Buka bagian ')+judul);
+      tombol.title=(buka?'Tutup ':'Buka ')+judul;
+      if(catat){simpan[judul]=buka?'buka':'tutup';ingat();}
+    }
+    var awal=simpan[judul] ? simpan[judul]==='buka' : kartu.getAttribute('data-lipat')!=='tutup';
+    atur(awal,false);
+    tombol.addEventListener('click',function(){atur(isi.hidden,true)});
+    pengatur.push(function(buka){atur(buka,true)});
+  });
+  if(pengatur.length>=3){
+    var alat=document.createElement('div');alat.className='alat-bagian';
+    alat.innerHTML='<span class="ket-alat">'+pengatur.length+' bagian di halaman ini</span>'
+      +'<button type="button" data-semua="buka">Buka semua</button>'
+      +'<button type="button" data-semua="tutup">Tutup semua</button>';
+    var utama=document.querySelector('main.utama');
+    var pertama=kartuList[0];
+    // Taruh di atas kartu pertama, kecuali kartu itu di dalam kolom dua sisi.
+    var kolom=pertama.closest('.kolom');
+    if(utama && kolom) utama.insertBefore(alat,kolom);
+    else if(utama) utama.insertBefore(alat,pertama);
+    alat.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click',function(){
+        var buka=b.getAttribute('data-semua')==='buka';
+        pengatur.forEach(function(f){f(buka)});
+      });
+    });
+  }
 })();
 </script>
 </body>

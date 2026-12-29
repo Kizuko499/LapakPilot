@@ -7,9 +7,32 @@
     <h1>Audit log admin</h1>
     <p class="subjudul">Semua tindakan admin platform, siapa, kapan, dan alasannya. Ekspor CSV ikut tercatat sebagai tindakan.</p>
   </div>
-  <a class="tombol primer" href="/admin/audit/ekspor.csv" style="margin-left:auto">Ekspor CSV</a>
+  <a class="tombol primer" href="/admin/audit/ekspor.csv?dari={{ $saring['dari'] ?? '' }}&sampai={{ $saring['sampai'] ?? '' }}" style="margin-left:auto">Ekspor CSV</a>
 </div>
+<form class="cari" method="get" action="/admin/audit" style="margin:12px 0;flex-wrap:wrap">
+  <label>Admin
+    <select name="admin_id" aria-label="Saring admin">
+      <option value="">Semua admin</option>
+      @foreach($daftarAdmin ?? [] as $adm)
+        <option value="{{ $adm->id }}" {{ ($saring['admin_id'] ?? '') == $adm->id ? 'selected' : '' }}>{{ $adm->name }}</option>
+      @endforeach
+    </select>
+  </label>
+  <label>Target
+    <select name="target" aria-label="Saring jenis target">
+      <option value="">Semua target</option>
+      @foreach(['produk','toko','pengguna'] as $t)
+        <option value="{{ $t }}" {{ ($saring['target'] ?? '') === $t ? 'selected' : '' }}>{{ ucfirst($t) }}</option>
+      @endforeach
+    </select>
+  </label>
+  <label>Dari tanggal<input type="date" name="dari" value="{{ $saring['dari'] ?? '' }}"></label>
+  <label>Sampai tanggal<input type="date" name="sampai" value="{{ $saring['sampai'] ?? '' }}"></label>
+  <input type="search" name="aksi" value="{{ $saring['aksi'] ?? '' }}" placeholder="Cari tindakan" aria-label="Cari tindakan audit">
+  <button type="submit">Saring audit</button>
+</form>
 <section class="kartu" id="audit-daftar">
+  <div class="kepala"><div class="judul"><h2>Tindakan admin tercatat</h2><p class="bantu">Terbaru di atas, baris baru muncul otomatis.</p></div></div>
   <p class="ket" style="font-size:12.5px;color:var(--redup)">Audit real time aktif, baris baru muncul otomatis tiap 10 detik tanpa muat ulang.</p>
   @forelse($daftar as $audit)
     <div class="baris">
@@ -46,7 +69,8 @@
           div.querySelector('.nama').textContent=b.aksi;
           div.querySelector('.ket').textContent=b.admin+' · '+b.waktu+' WIB'+(b.alasan?' · Alasan: '+b.alasan:'');
           var kartu=document.getElementById('audit-daftar');
-          kartu.insertBefore(div,kartu.children[1]||null);
+          var wadah=kartu.querySelector('.isi-bagian')||kartu;
+          wadah.insertBefore(div,wadah.children[1]||null);
         });
       }).catch(function(){});
   }

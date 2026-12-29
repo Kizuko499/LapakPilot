@@ -35,7 +35,7 @@ Route::post('/keluar', [AuthController::class, 'logout']);
 // Masuk penjual dan demo pemilik 1 klik.
 Route::get('/konsol/login', [AuthController::class, 'showSellerLogin']);
 Route::post('/konsol/login', [AuthController::class, 'sellerLogin']);
-Route::post('/konsol/login/demo', [AuthController::class, 'demoSellerLogin']);
+Route::post('/konsol/login/demo', [AuthController::class, 'demoSellerLogin'])->middleware('throttle:10,1');
 // Undangan staf sekali pakai kedaluwarsa, hash token saja yang disimpan server.
 Route::get('/staf/undangan/{token}', [StafController::class, 'terimaForm'])->where('token', '[A-Za-z0-9]+')->middleware('throttle:20,1');
 Route::post('/staf/undangan/{token}', [StafController::class, 'terima'])->where('token', '[A-Za-z0-9]+')->middleware('throttle:10,1');
@@ -479,7 +479,7 @@ Route::middleware(['admin.platform', 'admin.izin'])->group(function () {
     Route::post('/admin/moderasi/{laporan}/tugaskan', [\App\Http\Controllers\AdminPlatformController::class, 'tugaskanLaporan'])->whereNumber('laporan');
     Route::post('/admin/operasional/webhook', [\App\Http\Controllers\AdminPlatformController::class, 'simpanWebhookAdmin']);
     Route::post('/admin/operasional/ekspor-terjadwal', [\App\Http\Controllers\AdminPlatformController::class, 'simpanEksporTerjadwal']);
-    Route::get('/admin/bahasa/{bahasa}', [\App\Http\Controllers\AdminPlatformController::class, 'bahasa'])->whereIn('bahasa', ['id', 'en']);
+    Route::post('/admin/bahasa/{bahasa}', [\App\Http\Controllers\AdminPlatformController::class, 'bahasa'])->whereIn('bahasa', ['id', 'en']);
     Route::get('/admin/audit/terbaru', [\App\Http\Controllers\AdminPlatformController::class, 'auditTerbaru']);
     Route::post('/admin/operasional/simulasi', [\App\Http\Controllers\AdminPlatformController::class, 'simulasiDampak']);
     Route::post('/admin/operasional/api-token', [\App\Http\Controllers\AdminPlatformController::class, 'buatTokenApi']);
@@ -493,6 +493,14 @@ Route::middleware(['admin.platform', 'admin.izin'])->group(function () {
     Route::post('/admin/sistem/pemeliharaan', [\App\Http\Controllers\AdminPlatformController::class, 'modePemeliharaan']);
     Route::post('/admin/sistem/kata-terlarang', [\App\Http\Controllers\AdminPlatformController::class, 'simpanKataTerlarang']);
     Route::get('/admin/audit/ekspor.csv', [\App\Http\Controllers\AdminPlatformController::class, 'eksporAudit'])->middleware('throttle:5,10');
+    Route::post('/admin/operasional/api-token/cabut', [\App\Http\Controllers\AdminPlatformController::class, 'cabutTokenApi']);
+    Route::get('/admin/sengketa/{pengajuan}/bukti', [\App\Http\Controllers\AdminPlatformController::class, 'buktiSengketa'])->whereNumber('pengajuan');
+    Route::get('/admin/profil', [\App\Http\Controllers\AdminPlatformController::class, 'profil']);
+    Route::post('/admin/profil/kata-sandi', [\App\Http\Controllers\AdminPlatformController::class, 'profilKataSandi'])->middleware('throttle:10,1');
+    Route::post('/admin/profil/mulai-rotasi', [\App\Http\Controllers\AdminPlatformController::class, 'profilMulaiRotasi'])->middleware('throttle:10,1');
+    Route::post('/admin/profil/rotasi-2fa', [\App\Http\Controllers\AdminPlatformController::class, 'profilRotasiDuaFaktor'])->middleware('throttle:10,1');
+    Route::post('/admin/profil/kode-pemulihan', [\App\Http\Controllers\AdminPlatformController::class, 'profilKodePemulihan'])->middleware('throttle:10,1');
+    Route::post('/admin/profil/cabut-sesi', [\App\Http\Controllers\AdminPlatformController::class, 'profilCabutSesi']);
 });
 // Laporan pembeli ke antrean moderasi admin platform.
 Route::post('/toko/laporan-moderasi', [\App\Http\Controllers\LaporanModerasiController::class, 'store'])->middleware(['auth', 'pembeli', 'throttle:10,1']);

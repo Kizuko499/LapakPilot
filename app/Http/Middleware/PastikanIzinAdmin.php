@@ -16,7 +16,8 @@ class PastikanIzinAdmin
         $user = $request->user();
         if (! $user || ! $user->adminPlatform()) return $next($request);
         $path = $request->path();
-        if (in_array($path, ['admin/verifikasi', 'admin/atur-2fa', 'admin/keluar'], true)) return $next($request);
+        if (in_array($path, ['admin/verifikasi', 'admin/atur-2fa', 'admin/keluar'], true)
+            || str_starts_with($path, 'admin/profil')) return $next($request);
         if (str_starts_with($path, 'admin/database')) {
             if (! $user->pengelolaUtama()) abort(403, 'Penampil database hanya untuk Pengelola Utama.');
             return $next($request);
@@ -49,9 +50,21 @@ class PastikanIzinAdmin
         if (! $user->bolehTabAdmin($tab)) {
             abort(403, 'Tab ini belum diizinkan Pengelola Utama untuk akun adminmu.');
         }
-        // Pengaturan Raka dan kata terlarang hanya Pengelola Utama.
-        if (in_array($path, ['admin/ai/pengaturan', 'admin/sistem/kata-terlarang', 'admin/sistem/pemeliharaan', 'admin/sistem/backup'], true)
-            && ! $user->pengelolaUtama()) {
+        // Tindakan sensitif hanya Pengelola Utama: pengaturan Raka, kata
+        // terlarang, pemeliharaan, seluruh backup (buat dan unduh), antrean
+        // gagal (ulang dan hapus), kategori massal, kupon platform, token API,
+        // webhook, ekspor terjadwal, dan saklar dua admin.
+        $khususUtama = in_array($path, [
+            'admin/ai/pengaturan', 'admin/sistem/kata-terlarang', 'admin/sistem/pemeliharaan',
+            'admin/operasional/kategori', 'admin/operasional/kupon-platform',
+            'admin/operasional/api-token', 'admin/operasional/api-token/cabut',
+            'admin/operasional/webhook', 'admin/operasional/ekspor-terjadwal',
+            'admin/operasional/dua-admin',
+        ], true)
+            || str_starts_with($path, 'admin/sistem/backup')
+            || str_starts_with($path, 'admin/sistem/antrean/')
+            || preg_match('#^admin/operasional/kupon-platform/\d+/saklar$#', $path);
+        if ($khususUtama && ! $user->pengelolaUtama()) {
             abort(403, 'Tindakan ini hanya untuk Pengelola Utama.');
         }
         return $next($request);

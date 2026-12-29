@@ -20,6 +20,7 @@ class AdminPlatformTest extends TestCase {
         $admin->name = 'Admin Uji';
         $admin->email = 'admin-uji@lapakpilot.my.id';
         $admin->role = 'admin_platform';
+        $admin->admin_tingkat = 'head';
         $admin->password = bcrypt('kata-sandi-admin-uji');
         if ($dengan2fa) {
             $admin->two_factor_secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
@@ -30,7 +31,7 @@ class AdminPlatformTest extends TestCase {
         return $admin;
     }
     private function masukAdmin(User $admin) {
-        return $this->actingAs($admin)->withSession(['admin_2fa_terverifikasi' => true]);
+        return $this->actingAs($admin)->withSession(['admin_2fa_terverifikasi' => true, 'admin_2fa_pada' => time()]);
     }
 
     public function test_tamu_dan_pembeli_tidak_bisa_masuk_admin(): void {
@@ -282,7 +283,8 @@ class AdminPlatformTest extends TestCase {
             'password' => 'kata-sandi-undangan', 'password_confirmation' => 'kata-sandi-undangan',
         ])->assertSessionHasErrors('kode');
         // Cara 2 pilih akun terdaftar
-        $pembeli = User::where('email', 'pembeli@contoh.id')->firstOrFail();
+        $pembeli = User::create(['name' => 'Pembeli Calon Admin', 'email' => 'calon-admin@contoh.id',
+            'password' => bcrypt('kata-sandi-calon'), 'role' => 'buyer']);
         $this->masukAdmin($admin)->post('/admin/kelola-admin/pilih-akun', [
             'user_id' => $pembeli->id, 'tingkat' => 'admin', 'preset' => 'pantau', 'konfirmasi' => '1',
         ])->assertSessionHas('sukses');
@@ -349,7 +351,7 @@ class AdminPlatformTest extends TestCase {
         $kedua = new User();
         $kedua->name = 'Admin Kedua Uji'; $kedua->email = 'admin-kedua-uji@lapakpilot.my.id';
         $kedua->role = 'admin_platform'; $kedua->admin_tingkat = 'admin';
-        $kedua->admin_izin = ['ringkasan', 'operasional', 'moderasi'];
+        $kedua->admin_izin = ['ringkasan', 'operasional', 'moderasi', 'toko'];
         $kedua->password = bcrypt('kata-sandi-kedua-uji');
         $kedua->two_factor_secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
         $kedua->two_factor_recovery_codes = [hash('sha256', 'UVWXY-Z1234')];
@@ -370,14 +372,14 @@ class AdminPlatformTest extends TestCase {
         // API admin + bahasa + audit realtime
         $this->masukAdmin($admin)->post('/admin/operasional/api-token', ['konfirmasi' => '1'])->assertSessionHas('sukses');
         $token = 'token-api-uji-admin';
-        $admin->forceFill(['admin_api_token_hash' => hash('sha256', $token)])->save();
+        $admin->forceFill(['admin_api_token_hash' => hash('sha256', $token), 'admin_api_token_kedaluwarsa_pada' => now()->addDays(30)])->save();
         $this->withHeader('Authorization', 'Bearer ' . $token)->getJson('/api/admin/v1/ringkasan')->assertOk()->assertJson(['ok' => true]);
         $this->withHeader('Authorization', 'Bearer salah')->getJson('/api/admin/v1/ringkasan')->assertUnauthorized();
         $this->withHeader('Authorization', 'Bearer ' . $token)->postJson('/api/admin/v1/simulasi', [
             'aksi' => 'bekukan_toko', 'target_id' => $toko->id,
         ])->assertOk()->assertJson(['ok' => true]);
-        $this->masukAdmin($admin)->get('/admin/bahasa/en')->assertRedirect();
-        $this->masukAdmin($admin)->withSession(['admin_2fa_terverifikasi' => true, 'admin_bahasa' => 'en'])
+        $this->masukAdmin($admin)->post('/admin/bahasa/en')->assertRedirect();
+        $this->masukAdmin($admin)->withSession(['admin_2fa_terverifikasi' => true, 'admin_2fa_pada' => time(), 'admin_bahasa' => 'en'])
             ->get('/admin')->assertOk()->assertSee('Overview');
         $this->masukAdmin($admin)->getJson('/admin/audit/terbaru?sesudah=0')->assertOk()->assertJsonStructure(['baris']);
         // Webhook aman + ekspor terjadwal
@@ -412,5 +414,60 @@ class AdminPlatformTest extends TestCase {
         $this->masukAdmin($biasa)->get('/admin/database')->assertForbidden();
         $this->masukAdmin($biasa)->get('/admin/database/users')->assertForbidden();
         $this->masukAdmin($biasa)->get('/admin')->assertOk()->assertDontSee('/admin/database', false);
+    }
+
+    public function test_admin_biasa_dan_head_tidak_bisa_mengubah_akses_head_atau_dirinya(): void {
+        $head = $this->admin();
+        $head->forceFill(['admin_tingkat' => 'head'])->save();
+        $biasa = new User();
+        $biasa->name = 'Admin Biasa Uji'; $biasa->email = 'biasa-uji@lapakpilot.my.id';
+        $biasa->role = 'admin_platform'; $biasa->admin_tingkat = 'admin';
+        $biasa->admin_izin = ['ringkasan', 'pengguna', 'sistem', 'operasional'];
+        $biasa->password = bcrypt('kata-sandi-biasa-uji');
+        $biasa->two_factor_secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+        $biasa->two_factor_recovery_codes = [hash('sha256', 'PQRST-UVWXY')];
+        $biasa->two_factor_confirmed_at = now(); $biasa->save();
+
+        // Admin biasa: ubah Head, ubah dirinya, nonaktifkan, reset 2FA, tambah admin, semua 403.
+        foreach ([
+            ['/admin/kelola-admin/' . $head->id . '/akses', ['tingkat' => 'admin', 'izin' => ['ringkasan'], 'konfirmasi' => '1']],
+            ['/admin/kelola-admin/' . $biasa->id . '/akses', ['tingkat' => 'head', 'konfirmasi' => '1']],
+            ['/admin/kelola-admin/' . $head->id . '/nonaktifkan', ['alasan' => 'Uji kunci akses', 'konfirmasi' => '1']],
+            ['/admin/kelola-admin/' . $head->id . '/reset-2fa', ['alasan' => 'Uji kunci akses', 'konfirmasi' => '1']],
+            ['/admin/kelola-admin', ['name' => 'X', 'email' => 'x-uji@lapakpilot.my.id', 'password' => 'kata-sandi-x-uji', 'password_confirmation' => 'kata-sandi-x-uji', 'tingkat' => 'head', 'konfirmasi' => '1']],
+        ] as [$url, $data]) {
+            $this->masukAdmin($biasa)->post($url, $data)->assertForbidden();
+        }
+        $this->assertTrue($head->fresh()->pengelolaUtama());
+        $this->assertSame('admin', $biasa->fresh()->admin_tingkat);
+
+        // Head tidak bisa mengubah aksesnya sendiri, walau tetap head.
+        $this->masukAdmin($head)->post('/admin/kelola-admin/' . $head->id . '/akses', [
+            'tingkat' => 'head', 'izin' => ['ringkasan'], 'masa_hari' => 7, 'konfirmasi' => '1',
+        ])->assertSessionHas('gagal');
+        $this->assertNull($head->fresh()->admin_akses_sampai);
+        $this->masukAdmin($head)->post('/admin/kelola-admin/' . $head->id . '/reset-2fa', [
+            'alasan' => 'Uji kunci diri', 'konfirmasi' => '1',
+        ])->assertSessionHas('gagal');
+        $this->assertNotNull($head->fresh()->two_factor_confirmed_at);
+
+        // Menu Pengguna tidak bisa menyentuh akun admin.
+        $this->masukAdmin($biasa)->post('/admin/pengguna/' . $head->id . '/buka', [
+            'alasan' => 'Uji kunci pengguna', 'konfirmasi' => '1',
+        ])->assertSessionHas('gagal');
+
+        // Halaman operasional tidak 500 dan kolom petugas tersedia.
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('laporan_moderasi', 'ditugaskan_ke'));
+        $this->masukAdmin($head)->get('/admin/operasional')->assertOk()->assertSee('Analitik 14 hari');
+        $this->masukAdmin($head)->get('/admin/sistem')->assertOk()->assertSee('Disk bebas')
+            ->assertDontSee('8.589.934.592');
+        $this->masukAdmin($head)->get('/admin/kelola-admin')->assertOk()
+            ->assertSee('Detail akses admin')->assertSee('terkunci dan tidak bisa kamu ubah sendiri');
+        foreach (['/admin/toko' => 'Detail toko', '/admin/pengguna' => 'Detail pengguna',
+                  '/admin/produk' => 'Detail produk', '/admin/sengketa' => 'Sengketa refund dan retur',
+                  '/admin/pengumuman' => 'Buat pengumuman', '/admin/pantau' => 'Sambungan dan error',
+                  '/admin/ai' => 'Profil Raka'] as $url => $teks) {
+            $this->masukAdmin($head)->get($url)->assertOk()->assertSee($teks);
+        }
     }
 }

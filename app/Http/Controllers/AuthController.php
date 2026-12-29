@@ -124,8 +124,8 @@ class AuthController extends Controller
         if (! $demo) {
             return back()->withErrors(['email' => 'Akun demo penjual belum tersedia. Jalankan Atur Ulang Data Demo dulu.']);
         }
-        if ($demo->two_factor_secret) {
-            return back()->withErrors(['email' => 'Akun demo sedang dilindungi verifikasi dua langkah, masuk demo dimatikan demi keamanan.']);
+        if ($demo->two_factor_secret || $demo->role !== 'seller' || $demo->store_id === null || $demo->dibatasi()) {
+            return back()->withErrors(['email' => 'Akun demo penjual tidak dalam keadaan demo yang aman, masuk demo dimatikan demi keamanan.']);
         }
         Auth::login($demo);
         $request->session()->regenerate();
@@ -189,8 +189,8 @@ class AuthController extends Controller
         if (! $demo) {
             return back()->withErrors(['identitas' => 'Akun demo pembeli belum tersedia. Jalankan Atur Ulang Data Demo dulu.']);
         }
-        if ($demo->two_factor_secret) {
-            return back()->withErrors(['identitas' => 'Akun demo sedang dilindungi verifikasi dua langkah, masuk demo dimatikan demi keamanan.']);
+        if ($demo->two_factor_secret || $demo->role !== 'buyer' || $demo->store_id !== null || $demo->dibatasi()) {
+            return back()->withErrors(['identitas' => 'Akun demo pembeli tidak dalam keadaan demo yang aman, masuk demo dimatikan demi keamanan.']);
         }
         Auth::login($demo);
         $request->session()->regenerate();
@@ -247,6 +247,7 @@ class AuthController extends Controller
     // ---------- Buka Toko (pembeli naik kelas menjadi penjual) ----------
     public function showOpenStore()
     {
+        if (auth()->user()->adminPlatform()) abort(403, 'Akun admin platform tidak bisa membuka toko.');
         if (auth()->user()->store) {
             return redirect('/konsol');
         }
@@ -255,6 +256,7 @@ class AuthController extends Controller
 
     public function openStore(Request $request)
     {
+        if (auth()->user()->adminPlatform()) abort(403, 'Akun admin platform tidak bisa membuka toko.');
         if (auth()->user()->store) {
             return redirect('/konsol');
         }
