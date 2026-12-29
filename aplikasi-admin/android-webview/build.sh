@@ -8,8 +8,8 @@ BT=$SDK/build-tools/34.0.0
 APP=$HOME/workspace/lapakpilot/aplikasi-admin/android-webview
 KEYSTORE=$HOME/workspace/lapakpilot/aplikasi/android-twa/debug.keystore
 OUT=$HOME/workspace/lapakpilot/aplikasi-admin/rilis
-VERSION_CODE=1
-VERSION_NAME=1.0.0
+VERSION_CODE=2
+VERSION_NAME=1.1.0
 WORK=/tmp/lp-admin-webview-build
 rm -rf $WORK; mkdir -p $WORK/{compiled,gen,classes,dex}
 

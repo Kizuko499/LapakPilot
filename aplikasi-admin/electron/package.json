@@ -64,7 +64,7 @@
     "dist:win": "electron-builder --win portable zip",
     "start": "electron ."
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "homepage": "https://lapakpilot.my.id/admin/masuk",
   "desktopName": "id.my.lapakpilot.admin"
 }
