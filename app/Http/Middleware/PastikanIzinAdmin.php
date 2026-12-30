@@ -16,6 +16,14 @@ class PastikanIzinAdmin
         $user = $request->user();
         if (! $user || ! $user->adminPlatform()) return $next($request);
         $path = $request->path();
+        // Demo hanya baca diperiksa sebelum jalan pintas profil dan 2FA,
+        // supaya kata sandi dan 2FA akun demo bersama tidak bisa diubah.
+        if ($user->adminDemoBaca()
+            && ! in_array($request->method(), ['GET', 'HEAD'], true)
+            && $path !== 'admin/keluar'
+            && ! preg_match('#^admin/bahasa/(id|en)$#', $path)) {
+            abort(403, 'Akun demo administrator hanya baca. Tindakan mengubah data atau akses tidak diizinkan.');
+        }
         if (in_array($path, ['admin/verifikasi', 'admin/atur-2fa', 'admin/keluar'], true)
             || str_starts_with($path, 'admin/profil')) return $next($request);
         if (str_starts_with($path, 'admin/database')) {
@@ -25,6 +33,23 @@ class PastikanIzinAdmin
         if (str_starts_with($path, 'admin/kelola-admin')) {
             if (! $user->pengelolaUtama()) abort(403, 'Kelola admin hanya untuk Pengelola Utama.');
             return $next($request);
+        }
+        // Demo panitia hanya baca di semua tab: tidak memberi atau mengubah
+        // akses, tidak menulis data, tidak mengunduh berkas sensitif.
+        // Ditegakkan server untuk semua metode tulis, bukan tombol saja.
+        if ($user->adminDemoBaca()) {
+            $unduhanSensitif = $path === 'admin/audit/ekspor.csv'
+                || str_starts_with($path, 'admin/sistem/backup/')
+                || preg_match('#^admin/sengketa/\d+/bukti$#', $path)
+                || preg_match('#^admin/ai/chat/lampiran/\d+$#', $path);
+            if ($unduhanSensitif) {
+                abort(403, 'Akun demo hanya baca, unduhan sensitif tidak dibuka.');
+            }
+            $bolehTulis = $path === 'admin/keluar'
+                || preg_match('#^admin/bahasa/(id|en)$#', $path);
+            if (! in_array($request->method(), ['GET', 'HEAD'], true) && ! $bolehTulis) {
+                abort(403, 'Akun demo administrator hanya baca. Tindakan mengubah data atau akses tidak diizinkan.');
+            }
         }
         $tab = match (true) {
             $path === 'admin' => 'ringkasan',

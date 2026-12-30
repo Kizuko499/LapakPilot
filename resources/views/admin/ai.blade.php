@@ -9,9 +9,9 @@
 </p>
 
 
-<section class="kartu">
+<section class="kartu" style="background:linear-gradient(135deg,var(--kartu),var(--langit-lembut))">
   <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:center">
-    <img src="/images/raka/raka-full.gif" alt="Raka, AI admin LapakPilot" style="width:min(190px,100%);border-radius:20px;background:#bae6fd" onerror="this.onerror=null;this.src='/images/raka/raka-full.jpg'">
+    <img src="/images/raka/raka-bundaran.gif" alt="Raka, AI admin LapakPilot" style="width:132px;height:132px;border-radius:999px;object-fit:cover;background:#bae6fd;border:3px solid var(--garis);flex:none" onerror="this.onerror=null;this.src='/images/raka/raka-bundaran.jpg'">
     <div style="flex:1;min-width:240px">
       <span class="eyebrow">Profil Raka</span>
       <h2 style="font-size:24px;margin-top:10px">Raka, AI Admin Platform</h2>
@@ -28,6 +28,20 @@
       </div>
     </div>
   </div>
+</section>
+
+<section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Sumber agregat Raka</h2>
+  <p class="bantu">Sumber yang dimatikan atau tanpa izin tab tampil Mati, bukan nol palsu.</p></div></div>
+  <div class="deret-chip" style="margin-top:14px">
+    <span class="badge {{ $agregat['disertakan']['laporan'] ? 'hijau' : 'kuat' }}">Sumber laporan: {{ $agregat['disertakan']['laporan'] ? 'Aktif' : 'Mati' }}</span>
+    <span class="badge {{ $agregat['disertakan']['sengketa'] ? 'hijau' : 'kuat' }}">Sumber sengketa: {{ $agregat['disertakan']['sengketa'] ? 'Aktif' : 'Mati' }}</span>
+    <span class="badge {{ $agregat['disertakan']['pantau'] ? 'hijau' : 'kuat' }}">Sumber pantau: {{ $agregat['disertakan']['pantau'] ? 'Aktif' : 'Mati' }}</span>
+  </div>
+  @if(!empty($peringatanRaka))
+    <div class="kabar gagal" role="status"><strong>Peringatan ambang:</strong> {{ implode(' ', $peringatanRaka) }} Raka hanya menandai, tidak mengeksekusi.</div>
+  @endif
+  <p class="ket" style="margin-top:12px">Ambangmu: sengketa {{ $ambangRaka['ambang_sengketa'] }}, moderasi {{ $ambangRaka['ambang_moderasi'] }}. Briefing pagi otomatis {{ $ambangRaka['briefing_aktif'] ? 'aktif 07.00' : 'mati' }}.</p>
 </section>
 
 @if(auth()->user()?->pengelolaUtama())
@@ -58,26 +72,26 @@
 @endif
 
 <section class="statistik">
-  <div class="stat">
-    <div class="angka">{{ $agregat['laporan']['menunggu'] }}</div>
+  <a class="stat" href="/admin/moderasi">
+    <div class="angka">{{ $agregat['disertakan']['laporan'] ? $agregat['laporan']['menunggu'] : 'Mati' }}</div>
     <div class="label">Laporan menunggu</div>
-    <div class="label">{{ $agregat['laporan']['target_berulang'] }} target berulang</div>
-  </div>
-  <div class="stat">
-    <div class="angka">{{ $agregat['sengketa']['terbuka'] }}</div>
+    <div class="label">{{ $agregat['disertakan']['laporan'] ? $agregat['laporan']['target_berulang'] . ' target berulang' : 'Sumber laporan Mati' }}</div>
+  </a>
+  <a class="stat" href="/admin/sengketa">
+    <div class="angka">{{ $agregat['disertakan']['sengketa'] ? $agregat['sengketa']['terbuka'] : 'Mati' }}</div>
     <div class="label">Sengketa terbuka</div>
-    <div class="label">Nominal Rp{{ number_format($agregat['sengketa']['nominal_total'], 0, ',', '.') }}</div>
-  </div>
-  <div class="stat">
-    <div class="angka">{{ $agregat['sengketa']['refund_menunggu'] }}</div>
+    <div class="label">{{ $agregat['disertakan']['sengketa'] ? 'Nominal Rp' . number_format($agregat['sengketa']['nominal_total'], 0, ',', '.') : 'Sumber sengketa Mati' }}</div>
+  </a>
+  <a class="stat" href="/admin/sengketa?saring=menunggu">
+    <div class="angka">{{ $agregat['disertakan']['sengketa'] ? $agregat['sengketa']['refund_menunggu'] : 'Mati' }}</div>
     <div class="label">Refund menunggu toko</div>
-    <div class="label">{{ $agregat['sengketa']['menunggu_lebih_3_hari'] }} lebih dari 3 hari</div>
-  </div>
-  <div class="stat">
-    <div class="angka">{{ $agregat['pantau']['sambungan_bermasalah'] }}</div>
+    <div class="label">{{ $agregat['disertakan']['sengketa'] ? $agregat['sengketa']['menunggu_lebih_3_hari'] . ' lebih dari 3 hari' : 'Sumber sengketa Mati' }}</div>
+  </a>
+  <a class="stat" href="/admin/pantau">
+    <div class="angka">{{ $agregat['disertakan']['pantau'] ? $agregat['pantau']['sambungan_bermasalah'] : 'Mati' }}</div>
     <div class="label">Sambungan perlu perhatian</div>
-    <div class="label">{{ $agregat['pantau']['antrean_gagal'] }} antrean gagal</div>
-  </div>
+    <div class="label">{{ $agregat['disertakan']['pantau'] ? $agregat['pantau']['antrean_gagal'] . ' antrean gagal' : 'Sumber pantau Mati' }}</div>
+  </a>
 </section>
 
 <section class="kartu">
@@ -101,7 +115,7 @@
   @endif
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala">
     <div class="judul">
       <h2>Anomali dari aturan server</h2>
@@ -120,7 +134,7 @@
   @endforelse
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala">
     <div class="judul">
       <h2>Usul tindakan</h2>

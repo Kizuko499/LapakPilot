@@ -12,16 +12,19 @@
   <div class="stat"><div class="angka">{{ $persetujuan->where('status', 'menunggu')->count() }}</div><div class="label">Persetujuan dua admin menunggu</div></div>
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Analitik 14 hari</h2><p class="bantu">Laporan, pengguna, toko, dan produk baru per hari dari server.</p></div></div>
   @foreach(['laporan' => 'Laporan', 'pengguna' => 'Pengguna baru', 'toko' => 'Toko baru', 'produk' => 'Produk baru'] as $kunci => $label)
     <div class="baris">
       <div class="isi">
         <div class="nama">{{ $label }}</div>
-        <div style="display:flex;gap:3px;align-items:flex-end;height:42px;margin-top:8px">
-          @foreach($analitik[$kunci] as $nilai)
-            <span title="{{ $nilai }}" style="flex:1;background:var(--biru);border-radius:4px 4px 0 0;height:{{ max(6, min(42, 6 + $nilai * 6)) }}px;opacity:{{ $nilai ? 1 : .25 }}"></span>
+        <div style="display:flex;gap:3px;align-items:flex-end;height:64px;margin-top:10px;border-bottom:1px solid var(--garis)">
+          @foreach($analitik[$kunci] as $indeksHari => $nilai)
+            <span title="{{ now()->subDays(13 - $indeksHari)->translatedFormat('d M') }}: {{ $nilai }}" style="flex:1;background:linear-gradient(180deg,#7dd3fc,var(--biru));border-radius:5px 5px 0 0;height:{{ max(6, min(64, 6 + $nilai * 8)) }}px;opacity:{{ $nilai ? 1 : .25 }}"></span>
           @endforeach
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:750;color:var(--redup);margin-top:6px">
+          <span>{{ now()->subDays(13)->translatedFormat('d M') }}</span><span>{{ now()->subDays(7)->translatedFormat('d M') }}</span><span>Hari ini</span>
         </div>
       </div>
       <span class="badge">{{ $analitik[$kunci]->sum() }} total</span>
@@ -29,7 +32,7 @@
   @endforeach
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Simulasi dampak moderasi</h2><p class="bantu">Lihat dampak sebelum eksekusi. Simulasi tidak mengubah data apa pun.</p></div></div>
   <form class="form-aksi" method="post" action="/admin/operasional/simulasi" style="margin-top:16px">
     @csrf
@@ -50,7 +53,7 @@
   @endif
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Banding moderasi</h2><p class="bantu">Terima banding memulihkan toko, produk, atau akun. Tolak mempertahankan tindakan.</p></div></div>
   <div class="saring">
     <a href="/admin/operasional?status_banding=semua" class="{{ ($statusBanding ?? 'semua') === 'semua' ? 'aktif' : '' }}">Semua banding</a>
@@ -90,7 +93,7 @@
   @if(method_exists($banding, 'links')){{ $banding->links() }}@endif
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Persetujuan dua admin</h2><p class="bantu">Tindakan sensitif dieksekusi admin kedua, bukan peminta sendiri.</p></div>
     <span class="badge {{ $duaAdmin ? 'hijau' : '' }}">{{ $duaAdmin ? 'Aktif' : 'Mati' }}</span>
   </div>
@@ -127,7 +130,7 @@
 </section>
 
 @if(auth()->user()?->pengelolaUtama())
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Kupon platform</h2><p class="bantu">Berlaku semua toko, dipakai pembeli di checkout, kuota atomik server.</p></div></div>
   <form class="form-aksi" method="post" action="/admin/operasional/kupon-platform" style="margin-top:16px">
     @csrf
@@ -140,7 +143,7 @@
     <label>Nilai<input type="number" name="nilai" required min="1"></label>
     <label>Min. belanja<input type="number" name="min_belanja" min="0" value="0"></label>
     <label>Kuota total, kosongkan tanpa batas<input type="number" name="kuota_total" min="1"></label>
-    <label>Berlaku sampai<input type="datetime-local" name="berlaku_sampai" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px"></label>
+    <label>Berlaku sampai, roda tanggal jam<span class="roda-jadwal" data-roda="berlaku_sampai"></span></label>
     <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Kupon platform diterbitkan sekarang.</span></label>
     <div><button type="submit" class="tombol primer">Buat kupon platform</button></div>
   </form>
@@ -158,7 +161,7 @@
 @endif
 
 @if(auth()->user()?->pengelolaUtama())
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Kategori produk</h2><p class="bantu">Ganti atau gabung nama kategori semua produk sekaligus.</p></div>
     <a class="aksi" href="/admin/pengumuman">Banner dan jadwal pengumuman</a>
   </div>
@@ -177,7 +180,7 @@
 </section>
 @endif
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Template moderasi, daftar pantau, catatan internal</h2><p class="bantu">Template tampil di kartu laporan. Pantau dan catatan hanya terlihat admin.</p></div></div>
   <form class="form-aksi" method="post" action="/admin/operasional/template" style="margin-top:16px">
     @csrf
@@ -220,7 +223,7 @@
   @if(method_exists($catatan, 'links')){{ $catatan->links() }}@endif
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Log keamanan</h2><p class="bantu">Masuk, verifikasi, dan peristiwa keamanan akun terbaru.</p></div></div>
   @forelse($logKeamanan as $log)
     <div class="baris">
@@ -233,20 +236,37 @@
   @if(method_exists($logKeamanan, 'links')){{ $logKeamanan->links() }}@endif
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala"><div class="judul"><h2>Webhook, ekspor terjadwal, API admin</h2><p class="bantu">Webhook HTTPS bertanda tangan HMAC. API memakai token Bearer per admin, hanya baca dan simulasi.</p></div></div>
   @if(auth()->user()?->pengelolaUtama())
     <form class="form-aksi" method="post" action="/admin/operasional/webhook" style="margin-top:16px">
       @csrf
-      <label>URL webhook HTTPS, kosongkan untuk mematikan<input type="url" name="url" maxlength="300" value="{{ $webhook['url'] ?? '' }}" placeholder="https://contoh.com/hook"></label>
+      <label style="grid-column:1/-1">URL webhook HTTPS, kosongkan untuk mematikan<input type="url" style="width:100%" name="url" maxlength="300" value="{{ $webhook['url'] ?? '' }}" placeholder="https://contoh.com/hook"></label>
       <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Label tindakan audit dikirim bertanda tangan ke webhook ini.</span></label>
       <div><button type="submit" class="tombol primer">Simpan webhook</button></div>
     </form>
     <form class="form-aksi" method="post" action="/admin/operasional/ekspor-terjadwal" style="margin-top:16px">
       @csrf
       <label class="cek"><input type="checkbox" name="aktif" value="1" {{ ($eksporTerjadwal['aktif'] ?? false) ? 'checked' : '' }}><span>Ekspor audit terjadwal aktif</span></label>
-      <label>Hari, 0 Minggu sampai 6 Sabtu<input type="number" name="hari" min="0" max="6" value="{{ $eksporTerjadwal['hari'] ?? 1 }}" required></label>
-      <label>Jam WIB<input type="time" name="jam" value="{{ $eksporTerjadwal['jam'] ?? '07:00' }}" required style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px"></label>
+      <label>Hari
+        <select name="hari" required style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+          @foreach(['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'] as $indeksHari => $namaHari)
+            <option value="{{ $indeksHari }}" {{ ($eksporTerjadwal['hari'] ?? 1) == $indeksHari ? 'selected' : '' }}>{{ $namaHari }}</option>
+          @endforeach
+        </select>
+      </label>
+      <label>Jam WIB, roda scroll
+        <span style="display:flex;gap:6px">
+          <select id="ekspor-jam" size="4" aria-label="Jam" style="flex:1;height:96px;text-align:center;border:1px solid var(--garis);border-radius:12px;background:var(--isian);color:var(--ink);font:inherit">
+            @for($j=0;$j<24;$j++)<option value="{{ str_pad($j,2,'0',STR_PAD_LEFT) }}" {{ substr($eksporTerjadwal['jam'] ?? '07:00',0,2) == str_pad($j,2,'0',STR_PAD_LEFT) ? 'selected' : '' }}>{{ str_pad($j,2,'0',STR_PAD_LEFT) }}</option>@endfor
+          </select>
+          <select id="ekspor-menit" size="4" aria-label="Menit" style="flex:1;height:96px;text-align:center;border:1px solid var(--garis);border-radius:12px;background:var(--isian);color:var(--ink);font:inherit">
+            @for($m=0;$m<60;$m+=5)<option value="{{ str_pad($m,2,'0',STR_PAD_LEFT) }}" {{ substr($eksporTerjadwal['jam'] ?? '07:00',3,2) == str_pad($m,2,'0',STR_PAD_LEFT) ? 'selected' : '' }}>{{ str_pad($m,2,'0',STR_PAD_LEFT) }}</option>@endfor
+          </select>
+          <input type="hidden" name="jam" id="ekspor-jam-nilai" value="{{ $eksporTerjadwal['jam'] ?? '07:00' }}">
+        </span>
+      </label>
+      <script>(function(){var j=document.getElementById('ekspor-jam'),m=document.getElementById('ekspor-menit'),v=document.getElementById('ekspor-jam-nilai');function u(){v.value=j.value+':'+m.value;}j.addEventListener('change',u);m.addEventListener('change',u);})();</script>
       <label>Email ringkasan<input type="email" name="email" value="{{ $eksporTerjadwal['email'] ?? '' }}"></label>
       <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Jadwal ekspor disimpan.</span></label>
       <div><button type="submit" class="tombol primer">Simpan jadwal ekspor</button></div>

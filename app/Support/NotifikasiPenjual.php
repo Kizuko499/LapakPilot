@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\NegoLanjutan;
 use App\Models\Order;
 use App\Models\PengajuanRefund;
+use App\Models\PengumumanPlatform;
 use App\Models\Product;
 use App\Models\Review;
 use App\Models\Store;
@@ -191,7 +192,19 @@ class NotifikasiPenjual
                 });
         }
 
-        return $item
+        foreach (PengumumanPlatform::tayang('penjual') as $umum) {
+            $item->push([
+                'kunci' => 'pengumuman-' . $umum->id,
+                'jenis' => 'pengumuman',
+                'label' => 'Pengumuman',
+                'judul' => $umum->jenisLabel() . ': ' . $umum->judul,
+                'isi' => $umum->isi,
+                'waktu' => $umum->mulai_pada ?? $umum->created_at,
+                'url' => $umum->tautan ?: '/konsol',
+            ]);
+        }
+
+        return $item->unique('kunci')
             ->map(fn (array $x) => $x + ['belum' => ! array_key_exists($x['kunci'], $dibaca)])
             ->sortByDesc(fn (array $x) => $x['waktu']?->timestamp ?? 0)
             ->take($batas)

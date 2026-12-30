@@ -5,7 +5,7 @@
 <h1>Sambungan dan error</h1>
 <p class="subjudul">Keadaan sambungan semua toko dan error proses latar. Token dan kredensial tidak pernah ditampilkan di sini.</p>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala">
     <div class="judul">
       <h2>Sambungan per kanal</h2>
@@ -25,7 +25,7 @@
   @endforelse
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala">
     <div class="judul">
       <h2>Sambungan perlu perhatian</h2>
@@ -60,7 +60,7 @@
   @endforelse
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala">
     <div class="judul">
       <h2>Error terakhir</h2>
@@ -98,6 +98,45 @@
   @endforelse
   @if($jurnalGagal->isEmpty() && $antreanGagal['daftar']->isEmpty() && $errorAgen->isEmpty())
     <p class="kosong">Tidak ada error tercatat. Semua berjalan.</p>
+  @endif
+</section>
+
+<section class="kartu daftar-scroll">
+  <div class="kepala"><div class="judul"><h2>Sambungan admin dan perizinannya</h2>
+  <p class="bantu">Notifikasi agregat sengketa, moderasi, antrean, dan briefing Raka. Perintah dari sambungan hanya baca dan usul, eksekusi tetap konfirmasi manusia di web. Izin tab server tetap berlaku.</p></div></div>
+  <div class="deret-chip" style="margin-top:14px">
+    @foreach(['telegram'=>'Telegram','discord'=>'Discord','email'=>'Email','whatsapp'=>'WhatsApp','webpush'=>'Web Push','webhook'=>'Webhook','api'=>'API'] as $kunciKanal => $labelKanal)
+      <span class="badge {{ in_array($kunciKanal, $sambunganAdmin['kanal'] ?? []) ? 'hijau' : '' }}">{{ $labelKanal }}: {{ in_array($kunciKanal, $sambunganAdmin['kanal'] ?? []) ? 'Diizinkan' : 'Mati' }}</span>
+    @endforeach
+  </div>
+  <p class="ket" style="margin-top:12px">Kredensial tersimpan terenkripsi: {{ count($sambunganAdmin['kredensial_tersimpan'] ?? []) }} tersamar, tidak pernah ditampilkan. Jam tenang {{ $sambunganAdmin['jam_tenang_mulai'] ?? '22:00' }} sampai {{ $sambunganAdmin['jam_tenang_selesai'] ?? '06:00' }} WIB.</p>
+  @if(auth()->user()?->adminDemoBaca())
+    <p class="kosong">Mode demo hanya bisa melihat status tersamar ini.</p>
+  @else
+  <form class="form-aksi" method="post" action="/admin/pantau/sambungan-admin" style="margin-top:16px">
+    @csrf
+    <label style="grid-column:1/-1">Kanal yang diizinkan untuk akun adminmu
+      <span style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px">
+      @foreach(['telegram'=>'Telegram','discord'=>'Discord','email'=>'Email','whatsapp'=>'WhatsApp','webpush'=>'Web Push','webhook'=>'Webhook','api'=>'API'] as $kunciKanal => $labelKanal)
+        <label class="cek"><input type="checkbox" name="kanal[]" value="{{ $kunciKanal }}" {{ in_array($kunciKanal, $sambunganAdmin['kanal'] ?? []) ? 'checked' : '' }}><span>{{ $labelKanal }}</span></label>
+      @endforeach
+      </span>
+    </label>
+    <label style="grid-column:1/-1">Jenis notifikasi agregat
+      <span style="display:flex;flex-wrap:wrap;gap:12px;margin-top:6px">
+      @foreach(['sengketa'=>'Sengketa','moderasi'=>'Moderasi','antrean'=>'Antrean gagal','briefing'=>'Briefing Raka'] as $kunciJenis => $labelJenis)
+        <label class="cek"><input type="checkbox" name="jenis[]" value="{{ $kunciJenis }}" {{ in_array($kunciJenis, $sambunganAdmin['jenis'] ?? []) ? 'checked' : '' }}><span>{{ $labelJenis }}</span></label>
+      @endforeach
+      </span>
+    </label>
+    <label>Jam tenang mulai<input type="time" name="jam_tenang_mulai" value="{{ $sambunganAdmin['jam_tenang_mulai'] ?? '22:00' }}"></label>
+    <label>Jam tenang selesai<input type="time" name="jam_tenang_selesai" value="{{ $sambunganAdmin['jam_tenang_selesai'] ?? '06:00' }}"></label>
+    <label style="grid-column:1/-1">Kredensial sambungan, opsional, diisi di web dan disimpan terenkripsi
+      <input type="password" name="kredensial" autocomplete="off" placeholder="Token atau kunci kanal, tidak ditampilkan lagi">
+    </label>
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Perintah sambungan hanya baca dan usul, eksekusi konfirmasi manusia.</span></label>
+    <div><button type="submit" class="tombol primer">Simpan perizinan sambungan</button></div>
+  </form>
   @endif
 </section>
 @endsection

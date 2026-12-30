@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\AuditAdminPlatform;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Penampil database read-only khusus Pengelola Utama.
@@ -47,10 +50,21 @@ class AdminDatabaseController extends Controller
         $this->pastikanPengelolaUtama($request);
         $q = trim((string) $request->query('q', ''));
         $semua = $this->daftarTabel();
+        $kelompok = (string) $request->query('kelompok', 'semua');
+        $petaKelompok = [
+            'pengguna' => ['users', 'sessions', 'personal_access_tokens', 'password_reset_tokens'],
+            'toko' => ['stores', 'guardrails', 'sambungan_toko', 'catatans', 'kupons'],
+            'produk' => ['products', 'product_media', 'reviews'],
+            'transaksi' => ['orders', 'refund_requests', 'conversations', 'messages', 'approvals'],
+            'sistem' => ['migrations', 'jobs', 'failed_jobs', 'cache', 'audit_admin_platform', 'pengaturan_platform'],
+        ];
         $terfilter = $q === '' ? $semua : array_values(array_filter(
             $semua,
             fn (string $nama) => stripos($nama, $q) !== false
         ));
+        if (isset($petaKelompok[$kelompok])) {
+            $terfilter = array_values(array_intersect($terfilter, $petaKelompok[$kelompok]));
+        }
         // Jumlah baris di-cache 60 detik supaya membuka halaman ini tidak
         // menghitung ulang semua tabel setiap kali.
         $daftar = collect($terfilter)->map(function (string $nama) {
@@ -67,7 +81,46 @@ class AdminDatabaseController extends Controller
             'daftar' => $daftar,
             'totalTabel' => count($semua),
             'q' => $q,
+            'kelompok' => $kelompok,
+            'riwayatEdit' => $this->riwayatEdit(),
         ]);
+    }
+
+    private function riwayatEdit()
+    {
+        if (! Schema::hasTable('audit_admin_platform')) return collect();
+        try {
+            return DB::table('audit_admin_platform')
+                ->where('aksi', 'like', '%database%')
+                ->orderByDesc('id')->limit(10)->get(['aksi', 'alasan', 'created_at']);
+        } catch (\Throwable) { return collect(); }
+    }
+
+    /** Ekspor CSV khusus Pengelola Utama, kolom sensitif tetap tersamar. */
+    public function eksporCsv(Request $request, string $tabel)
+    {
+        $this->pastikanPengelolaUtama($request);
+        if (! in_array($tabel, $this->daftarTabel(), true)) abort(404);
+        $kolom = Schema::getColumnListing($tabel);
+        AuditAdminPlatform::catat($request->user(), 'Mengekspor CSV tabel database ' . $tabel, 'database', null, 'Kolom sensitif tersamar');
+        return response()->streamDownload(function () use ($tabel, $kolom) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $kolom, ';');
+            DB::table($tabel)->orderBy($kolom[0])->chunk(500, function ($baris) use ($out, $kolom) {
+                foreach ($baris as $item) {
+                    $nilai = [];
+                    foreach ($kolom as $nama) {
+                        $v = $item->{$nama} ?? null;
+                        if ($this->kolomSensitif($nama) && $v !== null && $v !== '') $v = '••••••••';
+                        if (is_string($v) && preg_match('/^[=+\-@]/', $v)) $v = "'" . $v;
+                        $nilai[] = $v;
+                    }
+                    fputcsv($out, $nilai, ';');
+                }
+            });
+            fclose($out);
+        }, $tabel . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function tabel(Request $request, string $tabel)
@@ -146,5 +199,132 @@ class AdminDatabaseController extends Controller
             'baris' => $baris,
             'q' => $q,
         ]);
+    }
+
+    private function tabelTerlarangEdit(string $tabel): bool
+    {
+        return in_array($tabel, ['migrations','sessions','cache','cache_locks','jobs','failed_jobs',
+            'job_batches','password_reset_tokens','personal_access_tokens','audit_admin_platform'], true);
+    }
+
+    private function kolomTerlarangEdit(string $kolom): bool
+    {
+        return $this->kolomSensitif($kolom) || in_array($kolom, ['id','created_at','updated_at',
+            'role','admin_tingkat','admin_izin','admin_demo_baca','admin_akses_sampai','email',
+            'two_factor_secret','two_factor_recovery_codes','two_factor_confirmed_at'], true);
+    }
+
+    private function infoKolom(string $tabel, string $kolom): ?array
+    {
+        foreach (Schema::getColumns($tabel) as $k) {
+            if ($k['name'] === $kolom) return $k;
+        }
+        return null;
+    }
+
+    /** Edit satu sel, khusus Pengelola Utama, backup terenkripsi sebelum ubah. */
+    public function ubah(Request $request, string $tabel)
+    {
+        $this->pastikanPengelolaUtama($request);
+        if (! in_array($tabel, $this->daftarTabel(), true)) abort(404, 'Tabel tidak ditemukan.');
+        if ($this->tabelTerlarangEdit($tabel)) {
+            return back()->with('gagal', 'Tabel sistem ini tidak bisa diedit dari Database.');
+        }
+        $data = $request->validate([
+            'baris_id' => ['required', 'integer', 'min:1'],
+            'kolom' => ['required', 'string', 'max:64'],
+            'nilai' => ['nullable', 'string', 'max:20000'],
+            'alasan' => ['required', 'string', 'min:5', 'max:300'],
+            'konfirmasi' => ['accepted'],
+        ]);
+        $info = $this->infoKolom($tabel, $data['kolom']);
+        if (! $info || $this->kolomTerlarangEdit($data['kolom'])) {
+            return back()->with('gagal', 'Kolom itu sensitif atau tidak bisa diedit dari Database.');
+        }
+        if (! Schema::hasColumn($tabel, 'id')) {
+            return back()->with('gagal', 'Tabel tanpa kolom id tidak bisa diedit dari Database.');
+        }
+        $baris = DB::table($tabel)->where('id', $data['baris_id'])->first();
+        if (! $baris) return back()->with('gagal', 'Baris tidak ditemukan.');
+        $tipe = strtolower((string) ($info['type_name'] ?? $info['type'] ?? ''));
+        $nilaiMentah = $data['nilai'] ?? null;
+        if ($nilaiMentah === '' || $nilaiMentah === null) {
+            if (! ($info['nullable'] ?? false)) {
+                return back()->withErrors(['nilai' => 'Kolom ini tidak boleh kosong.']);
+            }
+            $nilai = null;
+        } elseif (preg_match('/^(tinyint|smallint|mediumint|int|integer|bigint)$/', $tipe) && ! str_contains((string)($info['type'] ?? ''), '(1)')) {
+            if (! preg_match('/^-?\d+$/', trim($nilaiMentah))) return back()->withErrors(['nilai' => 'Nilai harus bilangan bulat.']);
+            $nilai = (int) trim($nilaiMentah);
+        } elseif (preg_match('/(decimal|float|double|real|numeric)/', $tipe)) {
+            if (! is_numeric(str_replace(',', '.', trim($nilaiMentah)))) return back()->withErrors(['nilai' => 'Nilai harus angka.']);
+            $nilai = str_replace(',', '.', trim($nilaiMentah));
+        } elseif ($tipe === 'boolean' || str_contains((string)($info['type'] ?? ''), 'tinyint(1)')) {
+            if (! in_array(trim($nilaiMentah), ['0','1'], true)) return back()->withErrors(['nilai' => 'Nilai boolean hanya 0 atau 1.']);
+            $nilai = (int) trim($nilaiMentah);
+        } elseif ($tipe === 'date') {
+            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($nilaiMentah))) return back()->withErrors(['nilai' => 'Tanggal harus format YYYY-MM-DD.']);
+            $nilai = trim($nilaiMentah);
+        } elseif (preg_match('/(datetime|timestamp)/', $tipe)) {
+            if (strtotime($nilaiMentah) === false) return back()->withErrors(['nilai' => 'Tanggal jam tidak valid.']);
+            $nilai = date('Y-m-d H:i:s', strtotime($nilaiMentah));
+        } elseif ($tipe === 'json') {
+            json_decode($nilaiMentah);
+            if (json_last_error() !== JSON_ERROR_NONE) return back()->withErrors(['nilai' => 'Nilai JSON tidak valid.']);
+            $nilai = $nilaiMentah;
+        } else {
+            $nilai = $nilaiMentah;
+            if (preg_match('/\((\d+)\)/', (string)($info['type'] ?? ''), $m) && mb_strlen($nilai) > (int)$m[1]) {
+                return back()->withErrors(['nilai' => 'Nilai melebihi panjang kolom ' . $m[1] . ' karakter.']);
+            }
+        }
+        // Backup baris sebelum ubah, terenkripsi di disk privat.
+        $namaBackup = 'database-backup/' . $tabel . '-' . $data['baris_id'] . '-' . now()->format('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.enc';
+        Storage::disk('local')->put($namaBackup, Crypt::encryptString(json_encode([
+            'tabel' => $tabel, 'baris_id' => $data['baris_id'], 'kolom' => $data['kolom'],
+            'baris_sebelum' => (array) $baris, 'pada' => now()->toIso8601String(),
+            'oleh' => $request->user()->id,
+        ])));
+        DB::table($tabel)->where('id', $data['baris_id'])->update([$data['kolom'] => $nilai]);
+        AuditAdminPlatform::catat($request->user(), 'Mengedit database ' . $tabel . ' baris #' . $data['baris_id'] . ' kolom ' . $data['kolom'],
+            'database', $data['baris_id'], $data['alasan'] . ' Backup: ' . $namaBackup);
+        return back()->with('sukses', 'Kolom ' . $data['kolom'] . ' baris #' . $data['baris_id'] . ' diubah. Backup sebelum ubah tersimpan terenkripsi.');
+    }
+
+    /** Lihat key sensitif sekali, step-up sandi dan 2FA segar, audit tanpa nilai. */
+    public function lihatKey(Request $request, string $tabel)
+    {
+        $this->pastikanPengelolaUtama($request);
+        if (! in_array($tabel, $this->daftarTabel(), true)) abort(404, 'Tabel tidak ditemukan.');
+        $data = $request->validate([
+            'baris_id' => ['required', 'integer', 'min:1'],
+            'kolom' => ['required', 'string', 'max:64'],
+            'password' => ['required', 'string'],
+            'kode_2fa' => ['required', 'string'],
+        ]);
+        if (! Hash::check($data['password'], $request->user()->password)) {
+            return response()->json(['pesan' => 'Kata sandi salah.'], 422);
+        }
+        $counter = \App\Support\Totp::counterCocok((string) $request->user()->two_factor_secret, trim($data['kode_2fa']));
+        if ($counter === null || ! $request->user()->konsumsiCounterTotp($counter)) {
+            return response()->json(['pesan' => 'Kode 2FA tidak cocok atau sudah pernah dipakai.'], 422);
+        }
+        $info = $this->infoKolom($tabel, $data['kolom']);
+        if (! $info || ! $this->kolomSensitif($data['kolom'])) {
+            return response()->json(['pesan' => 'Kolom itu bukan kolom key sensitif.'], 422);
+        }
+        if (! Schema::hasColumn($tabel, 'id')) {
+            return response()->json(['pesan' => 'Tabel tanpa kolom id tidak didukung.'], 422);
+        }
+        $nilai = DB::table($tabel)->where('id', $data['baris_id'])->value($data['kolom']);
+        if ($nilai === null || $nilai === '') {
+            return response()->json(['pesan' => 'Key kosong pada baris itu.'], 404);
+        }
+        $teks = (string) $nilai;
+        try { $teks = Crypt::decryptString($teks); } catch (\Throwable) { /* nilai mentah */ }
+        AuditAdminPlatform::catat($request->user(), 'Melihat key database ' . $tabel . ' baris #' . $data['baris_id'] . ' kolom ' . $data['kolom'],
+            'database', $data['baris_id'], 'Step-up kata sandi dan 2FA, nilai tidak dicatat');
+        return response()->json(['nilai' => $teks, 'tampil_detik' => 20])
+            ->header('Cache-Control', 'no-store, private');
     }
 }

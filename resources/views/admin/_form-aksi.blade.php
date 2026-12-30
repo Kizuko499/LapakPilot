@@ -3,10 +3,10 @@
   <summary>{{ $label }}</summary>
   <form class="form-aksi" method="post" action="{{ $url }}">
     @csrf
-    <label>Template moderasi
+    <label>{{ $templateLabel ?? 'Template moderasi' }}
       <select onchange="this.form.alasan.value=this.value" style="width:100%;font:inherit;font-size:13px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:10px 12px">
-        <option value="">Pilih template atau tulis sendiri</option>
-        @foreach(\App\Models\PengaturanPlatform::templateModerasi() as $template)
+        <option value="">Pilih alasan atau tulis sendiri</option>
+        @foreach(($templatePilihan ?? \App\Models\PengaturanPlatform::templateModerasi()) as $template)
           <option value="{{ $template }}">{{ $template }}</option>
         @endforeach
       </select>

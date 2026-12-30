@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Schema;
 class RakaChat extends Model {
     protected $table = 'raka_chat';
     protected $guarded = [];
+    protected $casts = ['meta' => 'array'];
     public static function siap(): bool {
         try { return Schema::hasTable('raka_chat'); } catch (\Throwable) { return false; }
     }

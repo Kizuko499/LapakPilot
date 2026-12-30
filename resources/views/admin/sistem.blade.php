@@ -33,6 +33,24 @@
 </section>
 
 <section class="kartu">
+  <div class="kepala"><div class="judul"><h2>Grafik antrean gagal 7 hari</h2>
+  <p class="bantu">Dihitung dari antrean gagal server per hari.</p></div></div>
+  @if($kesehatan['antrean_gagal'] >= $ambangAntrean)
+    <div class="kabar gagal" role="status"><strong>Peringatan Raka:</strong> antrean gagal {{ $kesehatan['antrean_gagal'] }} melewati ambang {{ $ambangAntrean }}. Raka hanya menandai, periksa penyebabnya lalu ulangi atau hapus dengan konfirmasi.</div>
+  @endif
+  <div class="grafik-batang">
+    @php $maksBatang = max(1, collect($grafikAntrean)->max('jumlah')); @endphp
+    @foreach($grafikAntrean as $titik)
+      <div class="kolom-batang">
+        <span class="label-batang">{{ $titik['jumlah'] }}</span>
+        <div class="batang" style="height:{{ max(4, (int) round($titik['jumlah'] / $maksBatang * 92)) }}px"></div>
+        <span class="label-batang">{{ $titik['label'] }}</span>
+      </div>
+    @endforeach
+  </div>
+</section>
+
+<section class="kartu daftar-scroll">
   <div class="kepala">
     <div class="judul">
       <h2>Antrean gagal</h2>
@@ -59,8 +77,8 @@
     </details>
     @if($utama)
     <div class="aksi-baris">
-      @include('admin._form-aksi', ['label' => 'Ulangi antrean', 'url' => '/admin/sistem/antrean/' . $item->id . '/ulang', 'bahaya' => false])
-      @include('admin._form-aksi', ['label' => 'Hapus antrean gagal', 'url' => '/admin/sistem/antrean/' . $item->id . '/hapus'])
+      @include('admin._form-aksi', ['label' => 'Ulangi antrean', 'url' => '/admin/sistem/antrean/' . $item->id . '/ulang', 'bahaya' => false, 'templateLabel' => 'Alasan mengulang antrean', 'templatePilihan' => ['Penyebab gagal sudah diperbaiki, antrean aman diulang.', 'Layanan tujuan sudah pulih, coba kirim ulang.', 'Data antrean sudah dicek, tidak ada duplikasi.']])
+      @include('admin._form-aksi', ['label' => 'Hapus antrean gagal', 'url' => '/admin/sistem/antrean/' . $item->id . '/hapus', 'templateLabel' => 'Alasan menghapus antrean', 'templatePilihan' => ['Antrean sudah tidak relevan dan aman dihapus.', 'Sudah ditangani manual, antrean tidak perlu diulang.', 'Antrean duplikat dari proses yang sama.']])
     </div>
     @endif
   @empty
@@ -76,7 +94,17 @@
       <p class="bantu">Backup privat di server, hanya Pengelola Utama yang bisa membuat dan mengunduh. Unduhan dibatasi 5 kali per 10 menit dan tercatat di audit.</p>
     </div>
   </div>
-  @include('admin._form-aksi', ['label' => 'Buat backup sekarang', 'url' => '/admin/sistem/backup', 'bahaya' => false])
+  <p class="ket" style="margin-top:10px">Backup otomatis tiap hari 02.30 WIB. Retensi {{ $jadwalBackup['retensi'] }} backup terakhir, yang lebih lama dihapus saat jadwal disimpan.</p>
+  <form class="form-aksi" method="post" action="/admin/sistem/jadwal" style="margin-top:12px">
+    @csrf
+    <label>Retensi backup, jumlah berkas
+      <input type="number" name="retensi" min="1" max="30" value="{{ $jadwalBackup['retensi'] }}">
+    </label>
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Simpan retensi dan hapus backup lebih lama dari batas ini.</span></label>
+    <div><button type="submit" class="tombol">Simpan retensi</button></div>
+  </form>
+  @include('admin._form-aksi', ['label' => 'Buat backup sekarang', 'url' => '/admin/sistem/backup', 'bahaya' => false, 'templateLabel' => 'Alasan membuat backup', 'templatePilihan' => ['Backup sebelum perubahan besar.', 'Backup rutin untuk arsip pemulihan.']])
+  <h3 style="margin-top:18px;font-size:14px">Riwayat backup</h3>
   @forelse($backup as $item)
     <div class="baris">
       <div class="isi">
@@ -132,6 +160,20 @@
       </form>
     </details>
   @endif
+  <form class="form-aksi" method="post" action="/admin/sistem/jadwal" style="margin-top:16px">
+    @csrf
+    <label>Pemeliharaan terjadwal mulai, roda tanggal jam
+      <span class="roda-jadwal" data-roda="pemeliharaan_mulai"></span>
+    </label>
+    <label>Selesai
+      <span class="roda-jadwal" data-roda="pemeliharaan_selesai"></span>
+    </label>
+    @if(!empty($jadwalPemeliharaan['mulai']))
+      <p class="ket" style="grid-column:1/-1">Jadwal tersimpan: {{ $jadwalPemeliharaan['mulai'] }} sampai {{ $jadwalPemeliharaan['selesai'] ?: 'tanpa batas' }}. Pengumuman pemeliharaan sudah diterbitkan otomatis.</p>
+    @endif
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Jadwalkan pemeliharaan dan terbitkan pengumuman otomatis ke semua pengguna.</span></label>
+    <div><button type="submit" class="tombol primer">Simpan jadwal pemeliharaan</button></div>
+  </form>
 </section>
 @endif
 
@@ -145,8 +187,16 @@
   </div>
   <form class="form-aksi" method="post" action="/admin/sistem/kata-terlarang" style="margin-top:16px">
     @csrf
-    <label>Daftar kata terlarang
-      <textarea name="daftar" rows="6" maxlength="4000" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px;outline:none" placeholder="contoh: judi online">{{ implode("\n", $kataTerlarang) }}</textarea>
+    <div class="chip-kata" id="chip-kata"></div>
+    <label>Tambah kata atau frasa
+      <span style="display:flex;gap:8px">
+        <input type="text" id="kata-baru" placeholder="contoh: judi online" style="flex:1;min-width:0">
+        <button type="button" class="tombol" id="tambah-kata">Tambah</button>
+      </span>
+      <span style="font-size:12px;color:var(--redup)"><span id="jumlah-kata">0</span> kata terlarang. Tekan × pada chip untuk menghapus.</span>
+    </label>
+    <label>Daftar kata terlarang, satu per baris
+      <textarea name="daftar" id="daftar-kata" rows="6" maxlength="4000" placeholder="contoh: judi online">{{ implode("\n", $kataTerlarang) }}</textarea>
     </label>
     <label class="cek">
       <input type="checkbox" name="konfirmasi" value="1" required>
@@ -156,4 +206,30 @@
   </form>
 </section>
 @endif
+<script>
+(function(){
+  var area=document.getElementById('daftar-kata');if(!area)return;
+  var wadah=document.getElementById('chip-kata'),jumlah=document.getElementById('jumlah-kata');
+  function daftar(){return area.value.split(/\n/).map(function(x){return x.trim();}).filter(Boolean);}
+  function gambar(){
+    var kata=daftar();wadah.innerHTML='';jumlah.textContent=kata.length;
+    kata.forEach(function(k,i){
+      var chip=document.createElement('span');chip.className='chip';
+      chip.appendChild(document.createTextNode(k));
+      var hapus=document.createElement('button');hapus.type='button';hapus.textContent='×';hapus.setAttribute('aria-label','Hapus kata '+k);
+      hapus.addEventListener('click',function(){var d=daftar();d.splice(i,1);area.value=d.join('\n');gambar();});
+      chip.appendChild(hapus);wadah.appendChild(chip);
+    });
+  }
+  function tambah(){
+    var input=document.getElementById('kata-baru');var k=input.value.trim().toLowerCase();
+    if(k.length<2)return;
+    var d=daftar();if(d.indexOf(k)===-1)d.push(k);
+    area.value=d.join('\n');input.value='';gambar();input.focus();
+  }
+  document.getElementById('tambah-kata').addEventListener('click',tambah);
+  document.getElementById('kata-baru').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();tambah();}});
+  area.addEventListener('input',gambar);gambar();
+})();
+</script>
 @endsection

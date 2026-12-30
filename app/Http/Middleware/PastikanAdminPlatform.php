@@ -34,6 +34,12 @@ class PastikanAdminPlatform
         if ($user->aksesAdminKedaluwarsa()) {
             abort(403, 'Akses admin sementaramu sudah berakhir. Minta Pengelola Utama memperpanjang bila masih diperlukan.');
         }
+        // Demo panitia bersama hanya baca dan berumur pendek, jadi tidak
+        // mengikat 2FA ke satu orang. Semua aksi tulis tetap ditolak
+        // middleware izin, dan masa aksesnya ditegakkan di atas.
+        if ($user->adminDemoBaca()) {
+            return $next($request);
+        }
         if (! $user->two_factor_confirmed_at || ! $user->two_factor_secret) {
             if ($request->is('admin/atur-2fa') || $request->is('admin/atur-2fa/*')) {
                 return $next($request);
@@ -58,7 +64,7 @@ class PastikanAdminPlatform
                 'admin/ai/pengaturan', 'admin/operasional/webhook',
                 'admin/operasional/ekspor-terjadwal', 'admin/operasional/api-token',
                 'admin/operasional/api-token/cabut', 'admin/profil/kata-sandi',
-                'admin/profil/rotasi-2fa', 'admin/profil/kode-pemulihan', 'admin/audit/ekspor.csv'], true);
+                'admin/profil/rotasi-2fa', 'admin/profil/kode-pemulihan', 'admin/profil/matikan-2fa', 'admin/audit/ekspor.csv'], true);
         if ($sensitif && ! $request->is('admin/verifikasi')) {
             $terakhir = (int) $request->session()->get('admin_2fa_pada', 0);
             if ($terakhir === 0 || time() - $terakhir > 600) {

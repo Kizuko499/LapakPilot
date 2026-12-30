@@ -22,3 +22,19 @@ Schedule::command('lapakpilot:jadwal-sambungan')->everyMinute()->withoutOverlapp
 Schedule::job(new \App\Jobs\MulaiWhatsappTautWorker)->everyMinute()->withoutOverlapping();
 Schedule::command('lapakpilot:ekspor-audit-terjadwal')->everyMinute()->withoutOverlapping();
 Schedule::command('lapakpilot:pantau-harga')->everyFiveMinutes()->withoutOverlapping();
+
+Schedule::command('lapakpilot:raka-briefing-pagi')->dailyAt('07:00')->withoutOverlapping();
+Schedule::command('lapakpilot:raka-retensi')->dailyAt('03:15')->withoutOverlapping();
+
+Schedule::command('lapakpilot:db-audit --backup')->dailyAt('02:30')->withoutOverlapping();
+Artisan::command('lapakpilot:pemeliharaan-terjadwal', function () {
+    $jadwal = \App\Models\PengaturanPlatform::ambil('jadwal_pemeliharaan', ['mulai' => null, 'selesai' => null]);
+    if (! empty($jadwal['mulai']) && now()->gte($jadwal['mulai']) && ! app()->isDownForMaintenance()) {
+        Artisan::call('down', ['--render' => 'errors::503']);
+    }
+    if (! empty($jadwal['selesai']) && now()->gte($jadwal['selesai']) && app()->isDownForMaintenance()) {
+        Artisan::call('up');
+        \App\Models\PengaturanPlatform::simpan('jadwal_pemeliharaan', ['mulai' => null, 'selesai' => null]);
+    }
+})->purpose('Nyalakan dan matikan pemeliharaan sesuai jadwal admin');
+Schedule::command('lapakpilot:pemeliharaan-terjadwal')->everyMinute()->withoutOverlapping();

@@ -1360,7 +1360,10 @@ class ShopController extends Controller {
         foreach ($balasan as $m) $item->push(['kunci' => 'chat-' . $m->id, 'jenis' => 'chat', 'judul' => 'Balasan agen',
             'isi' => strlen($m->body) > 110 ? substr($m->body, 0, 110) . '…' : $m->body,
             'waktu' => $m->created_at, 'url' => '/toko/chat/' . $m->conversation_id, 'aksi' => 'Buka chat', 'gambar' => null]);
-        $item = $item->reject(fn ($x) => in_array($x['kunci'], $diarsip, true))
+        foreach (\App\Models\PengumumanPlatform::tayang('pembeli') as $umum) $item->push(['kunci' => 'pengumuman-' . $umum->id, 'jenis' => 'pengumuman',
+            'judul' => $umum->jenisLabel() . ': ' . $umum->judul, 'isi' => $umum->isi,
+            'waktu' => $umum->mulai_pada ?? $umum->created_at, 'url' => $umum->tautan ?: '/toko', 'aksi' => $umum->label_tombol ?: 'Lihat beranda', 'gambar' => null]);
+        $item = $item->unique('kunci')->reject(fn ($x) => in_array($x['kunci'], $diarsip, true))
             ->map(fn ($x) => $x + ['belum' => ! $terakhirDibaca || $x['waktu']->gt($terakhirDibaca)])
             ->sortByDesc('waktu')->values();
         $saring = (string) request()->query('jenis', 'semua');
@@ -1381,6 +1384,9 @@ class ShopController extends Controller {
         if (preg_match('/^peringatan-(\d+)-/', $kunci, $m)) return \App\Models\PeringatanProduk::whereKey($m[1])->where('user_id', $uid)->exists();
         if (preg_match('/^nego-lanjutan-(\d+)-/', $kunci, $m)) return \App\Models\NegoLanjutan::whereKey($m[1])->where('user_id', $uid)->exists();
         if (preg_match('/^beli-ulang-\d+-(\d+)$/', $kunci, $m)) return Order::whereKey($m[1])->where('user_id', $uid)->exists();
+        if (preg_match('/^pengumuman-(\d+)$/', $kunci, $m)) {
+            return \App\Models\PengumumanPlatform::tayang('pembeli')->contains('id', (int) $m[1]);
+        }
         if (preg_match('/^promo-(\d+)$/', $kunci, $m)) {
             $kupon = \App\Models\Kupon::find($m[1]);
             return $kupon && Order::where('user_id', $uid)->where('store_id', $kupon->store_id)->exists();

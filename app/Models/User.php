@@ -48,7 +48,14 @@ class User extends Authenticatable
     }
     public function tingkatAdminLabel(): string
     {
+        if ($this->adminDemoBaca()) return 'Admin Demo, hanya baca';
         return $this->pengelolaUtama() ? 'Pengelola Utama' : 'Admin';
+    }
+    /** Demo sementara panitia: Admin biasa semua tab, hanya baca, bukan Head. */
+    public function adminDemoBaca(): bool
+    {
+        return $this->adminPlatform() && ! $this->pengelolaUtama()
+            && (bool) ($this->admin_demo_baca ?? false);
     }
     /** Izin tab admin biasa. Pengelola Utama selalu semua tab. */
     public function izinAdmin(): array
@@ -87,7 +94,7 @@ class User extends Authenticatable
     public static function emailDemo(?string $email): bool
     {
         return in_array(strtolower(trim((string) $email)),
-            ['pemilik@berkahsneakers.id', 'pembeli@contoh.id'], true);
+            ['pemilik@berkahsneakers.id', 'pembeli@contoh.id', 'demo-panitia@lapakpilot.my.id'], true);
     }
 
     /** Cabut semua sesi dan token API akun ini, kecuali sesi yang disebut. */
@@ -211,6 +218,7 @@ class User extends Authenticatable
             'password_changed_at' => 'datetime',
             'dibatasi_pada' => 'datetime',
             'admin_izin' => 'array',
+            'admin_demo_baca' => 'boolean',
             'admin_akses_sampai' => 'datetime',
             'admin_api_token_dibuat_pada' => 'datetime',
             'admin_api_token_kedaluwarsa_pada' => 'datetime',

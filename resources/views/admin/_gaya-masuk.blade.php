@@ -51,12 +51,12 @@ html.gelap .logo b{color:var(--biru-muda)}
 .chip svg{width:14px;height:14px}
 .panel h2{font-family:Sora,sans-serif;font-size:44px;font-weight:800;line-height:1.08;letter-spacing:-.035em;margin-top:16px;max-width:430px;position:relative;z-index:1}
 .panel>p{color:var(--panel-lembut);font-size:16px;line-height:1.65;margin-top:12px;max-width:430px;position:relative;z-index:1}
-.raka{margin-top:34px;padding:16px 18px;display:flex;align-items:center;gap:16px;position:relative;z-index:1;background:var(--kaca);border:1px solid var(--kaca-garis);border-radius:24px;backdrop-filter:blur(10px);box-shadow:0 14px 32px rgba(18,48,94,.14)}
-.raka .avatar{position:relative;flex:none;width:76px;height:76px}
-.raka .crop{display:block;width:76px;height:76px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 10px 24px rgba(18,48,94,.25);background:#bfe9fd}
-.raka img{width:142%;height:142%;max-width:none;object-fit:cover;transform:translate(-15%,-15%);display:block}
-.raka .status{position:absolute;right:2px;bottom:4px;width:16px;height:16px;border-radius:50%;background:var(--hijau);border:3px solid #fff;box-shadow:0 2px 8px rgba(18,48,94,.3)}
-.raka .info{min-width:0}
+.raka{margin-top:34px;padding:16px 18px;display:flex;align-items:center;gap:16px;position:relative;z-index:1;max-width:100%;overflow:hidden;background:var(--kaca);border:1px solid var(--kaca-garis);border-radius:24px;backdrop-filter:blur(10px);box-shadow:0 14px 32px rgba(18,48,94,.14)}
+.raka .avatar{position:relative;flex:0 0 auto;width:76px;height:76px}
+.raka .crop{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 10px 24px rgba(18,48,94,.25);background:#bfe9fd}
+.raka img{width:100%;height:100%;max-width:100%;object-fit:cover;object-position:center;display:block}
+.raka .status{position:absolute;right:2px;bottom:4px;z-index:1;width:16px;height:16px;border-radius:50%;background:var(--hijau);border:3px solid #fff;box-shadow:0 2px 8px rgba(18,48,94,.3)}
+.raka .info{flex:1 1 auto;min-width:0;overflow-wrap:break-word}
 .raka .baris-nama{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .raka .nama{font-family:Sora,sans-serif;font-weight:800;font-size:19px;letter-spacing:-.01em;line-height:1.15;color:var(--panel-teks)}
 .raka .siap{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(74,222,128,.22);border:1px solid rgba(74,222,128,.55);color:#14532d;font-size:10.5px;font-weight:800;letter-spacing:.04em}
@@ -99,6 +99,23 @@ button.keluar{font:inherit;font-size:13.5px;font-weight:700;background:none;bord
 .sukses{margin-top:18px;background:#e7f8ee;color:#15803d;border:1px solid #86efac;border-radius:14px;padding:13px 16px;font-size:13.5px;font-weight:700;line-height:1.6}
 .kunci{margin-top:18px;background:var(--input-bg);border:1px dashed var(--biru-muda);border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.7;word-break:break-all;color:var(--teks)}
 :focus-visible{outline:3px solid rgba(125,211,252,.75);outline-offset:2px}
+@media(min-width:761px){
+  body{padding:36px 28px}
+  .kartu{width:min(1120px,100%);border-radius:24px;grid-template-columns:1fr 1fr;box-shadow:0 18px 48px rgba(30,64,175,.12)}
+  .panel{padding:48px;background:linear-gradient(160deg,#172554,#1e40af 68%,#2563eb);color:#fff}
+  .panel::after{width:220px;height:220px;opacity:.45}
+  .panel .logo,.panel h2{color:#fff}.panel>p{color:#bfdbfe}
+  .panel h2{font-size:38px;line-height:1.14;max-width:400px}
+  .panel>p{font-size:15px}
+  .chip{margin-top:26px;background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.3);color:#fff}
+  .raka{margin-top:26px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);border-radius:20px;box-shadow:none}
+  .raka .nama{color:#fff}.raka .peran{color:#bfdbfe}.raka .peran b{color:#fff}
+  .titik-fokus span{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);color:#fff}
+  .form{padding:48px}
+  .form h1{font-size:28px}
+  input{min-height:52px;border-radius:14px}
+  button[type=submit].masuk,.form form>button[type=submit]{min-height:52px;border-radius:14px}
+}
 @media(max-width:760px){
   body{padding:0;place-items:stretch;background:var(--kartu)}
   .kartu{grid-template-columns:1fr;border:0;border-radius:0;box-shadow:none;min-height:100dvh;grid-template-rows:auto 1fr}
@@ -114,7 +131,7 @@ button.keluar{font:inherit;font-size:13.5px;font-weight:700;background:none;bord
   .panel h2{font-size:32px;line-height:1.12;margin-top:13px;max-width:13ch}
   .panel>p{font-size:15px;line-height:1.6;margin-top:10px}
   .raka{margin-top:22px;padding:15px;border-radius:22px;gap:14px;box-shadow:0 14px 30px rgba(30,64,175,.14),inset 0 1px 0 rgba(255,255,255,.75)}
-  .raka .avatar,.raka .crop{width:62px;height:62px}
+  .raka .avatar{width:62px;height:62px}
   .raka .status{width:13px;height:13px;border-width:2.5px;right:0;bottom:2px}
   .raka .nama{font-size:17px}
   .raka .peran{font-size:12.5px;margin-top:3px}
@@ -128,6 +145,13 @@ button.keluar{font:inherit;font-size:13.5px;font-weight:700;background:none;bord
   .aman{margin-top:18px;padding:13px 15px}
   .tautan{margin-top:18px;justify-content:space-between;gap:4px 14px}
   .gagal,.sukses{margin-top:14px;padding:11px 13px}
+}
+@media(max-width:380px){
+  .raka{padding:13px;gap:11px}
+  .raka .avatar{width:54px;height:54px}
+  .raka .status{width:12px;height:12px;border-width:2px;right:0;bottom:1px}
+  .raka .nama{font-size:16px}
+  .raka .peran{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>

@@ -21,6 +21,35 @@ class PengumumanPlatform extends Model {
             ->latest()->limit(3)->get();
     }
     public function pembuat() { return $this->belongsTo(User::class, 'dibuat_oleh'); }
+    public function jenisLabel(): string {
+        return ['info' => 'Info', 'pemeliharaan' => 'Pemeliharaan', 'penting' => 'Penting'][$this->jenis ?? 'info'] ?? 'Info';
+    }
+    /** Warna banner palet biru menurut jenis. */
+    public function warna(): array {
+        return match ($this->jenis ?? 'info') {
+            'penting' => ['latar' => '#dbeafe', 'garis' => '#93c5fd', 'teks' => '#172554', 'aksen' => '#1e40af'],
+            'pemeliharaan' => ['latar' => '#e0f2fe', 'garis' => '#7dd3fc', 'teks' => '#172554', 'aksen' => '#0369a1'],
+            default => ['latar' => '#e3f2fd', 'garis' => '#bae6fd', 'teks' => '#172554', 'aksen' => '#1d4ed8'],
+        };
+    }
+    public function mediaUrl(): ?string {
+        return $this->media_path ? '/pengumuman-media/' . $this->id : null;
+    }
+    /** Catat pembaca unik untuk statistik agregat, tanpa membuka siapa. */
+    public function catatDibaca(?int $userId): void {
+        if (! $userId || ! Schema::hasTable('pengumuman_dibaca')) return;
+        try {
+            \Illuminate\Support\Facades\DB::table('pengumuman_dibaca')->insertOrIgnore([
+                'pengumuman_id' => $this->id, 'user_id' => $userId,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        } catch (\Throwable) {}
+    }
+    public function jumlahDibaca(): int {
+        if (! Schema::hasTable('pengumuman_dibaca')) return 0;
+        return (int) \Illuminate\Support\Facades\DB::table('pengumuman_dibaca')
+            ->where('pengumuman_id', $this->id)->count();
+    }
     public function sasaranLabel(): string {
         return ['semua' => 'Semua', 'pembeli' => 'Pembeli', 'penjual' => 'Penjual'][$this->sasaran] ?? (string) $this->sasaran;
     }

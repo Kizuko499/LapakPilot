@@ -6,6 +6,19 @@
 <p class="subjudul">Hanya Pengelola Utama yang bisa membuka halaman ini. Admin biasa tidak bisa mengubah akses Head Admin maupun aksesnya sendiri, dan aksesmu sendiri terkunci dari halaman ini. Semua ditegakkan server, bukan hanya tampilan.</p>
 
 <section class="kartu">
+  <div class="kepala"><div class="judul">
+    <h2>Kepastian 2FA administrator</h2>
+    <p class="bantu">Status tiap admin dicek dari server. Yang belum diatur wajib mengatur 2FA saat masuk berikutnya, dashboard tidak terbuka sebelum aktif. Demo hanya baca memang tanpa 2FA dan berumur pendek.</p>
+  </div></div>
+  <div class="deret-chip" style="margin-top:14px">
+    <span class="badge">{{ $daftar->count() }} admin platform</span>
+    <span class="badge hijau">{{ $daftar->filter(fn ($a) => $a->two_factor_secret && $a->two_factor_confirmed_at)->count() }} dengan 2FA aktif</span>
+    <span class="badge kuat">{{ $daftar->filter(fn ($a) => ! $a->adminDemoBaca() && ! ($a->two_factor_secret && $a->two_factor_confirmed_at))->count() }} 2FA belum diatur</span>
+    <span class="badge">{{ $daftar->filter(fn ($a) => $a->adminDemoBaca())->count() }} demo hanya baca, tanpa 2FA</span>
+  </div>
+</section>
+
+<section class="kartu">
   <div class="kepala">
     <div class="judul">
       <h2>Admin aktif</h2>
@@ -15,7 +28,9 @@
   @forelse($daftar as $admin)
     <article class="laporan">
       <div class="laporan-atas">
-        @if($admin->two_factor_confirmed_at)
+        @if($admin->adminDemoBaca())
+          <span class="badge">Demo hanya baca, tanpa 2FA</span>
+        @elseif($admin->two_factor_secret && $admin->two_factor_confirmed_at)
           <span class="badge hijau">2FA aktif</span>
         @else
           <span class="badge kuat">2FA belum diatur</span>
@@ -34,7 +49,8 @@
           <dl class="rincian-grid">
             <div><dt>Tingkat</dt><dd>{{ $admin->tingkatAdminLabel() }}</dd></div>
             <div><dt>Masa akses</dt><dd>{{ $admin->pengelolaUtama() || ! $admin->admin_akses_sampai ? 'Permanen' : 'Sampai ' . $admin->admin_akses_sampai->format('d M Y') }}</dd></div>
-            <div><dt>Verifikasi dua langkah</dt><dd>{{ $admin->two_factor_confirmed_at ? 'Aktif sejak ' . $admin->two_factor_confirmed_at->format('d M Y') : 'Belum diatur' }}</dd></div>
+            <div><dt>Verifikasi dua langkah</dt><dd>{{ $admin->adminDemoBaca() ? 'Demo hanya baca, tanpa 2FA' : ($admin->two_factor_secret && $admin->two_factor_confirmed_at ? '2FA aktif sejak ' . $admin->two_factor_confirmed_at->format('d M Y') : '2FA belum diatur, wajib mengatur 2FA saat masuk berikutnya') }}</dd></div>
+            <div><dt>Kode pemulihan tersisa</dt><dd>{{ $admin->adminDemoBaca() ? 'Tidak ada untuk demo' : count((array) $admin->two_factor_recovery_codes) . ' kode' }}</dd></div>
             <div><dt>Terdaftar</dt><dd>{{ $admin->created_at?->format('d M Y') }}</dd></div>
           </dl>
           <div class="deret-chip">
@@ -55,7 +71,7 @@
         <form class="form-aksi" method="post" action="/admin/kelola-admin/{{ $admin->id }}/akses">
           @csrf
           <label>Tingkat admin
-            <select name="tingkat" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+            <select name="tingkat" id="tingkat-admin" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
               <option value="admin" {{ ! $admin->pengelolaUtama() ? 'selected' : '' }}>Admin, tab terbatas</option>
               <option value="head" {{ $admin->pengelolaUtama() ? 'selected' : '' }}>Pengelola Utama, akses penuh</option>
             </select>
@@ -69,7 +85,7 @@
             @endforeach
           </div>
           <label>Preset akses
-            <select name="preset" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+            <select name="preset" id="preset-admin" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
               @foreach(\App\Models\User::PRESET_ADMIN as $kunci => $preset)
                 <option value="{{ $kunci }}" {{ $kunci === 'kustom' ? 'selected' : '' }}>{{ $preset['label'] }}</option>
               @endforeach
@@ -85,7 +101,32 @@
           <div><button type="submit" class="tombol primer">Simpan akses</button></div>
         </form>
       </details>
-        @include('admin._form-aksi', ['label' => 'Atur ulang verifikasi dua langkah', 'url' => '/admin/kelola-admin/' . $admin->id . '/reset-2fa'])
+        @unless($admin->adminDemoBaca())
+        <details class="aksi-detail">
+          <summary>Matikan 2FA admin ini</summary>
+          <form class="form-aksi" method="post" action="/admin/kelola-admin/{{ $admin->id }}/reset-2fa">
+            @csrf
+            <div class="kabar gagal" style="margin-top:0">
+              <strong>Peringatan mematikan 2FA.</strong>
+              Akun ini kehilangan lapisan authenticator. Semua sesi dan token API-nya dicabut.
+              Ia wajib mengatur ulang 2FA saat masuk berikutnya dan dashboard tidak terbuka sebelum 2FA baru aktif.
+              Hanya Pengelola Utama yang bisa melakukan ini, tercatat di audit log.
+            </div>
+            <label>Alasan, tercatat di audit
+              <input type="text" name="alasan" required minlength="5" maxlength="300" placeholder="Misalnya authenticator hilang, sudah diverifikasi pemiliknya">
+            </label>
+            <label>kata sandi Pengelola Utama
+              <input type="password" name="password" required autocomplete="current-password">
+            </label>
+            <label>kode 2FA Pengelola Utama saat ini
+              <input type="text" name="kode_2fa" required inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+            </label>
+            <label class="cek"><input type="checkbox" name="paham_risiko" value="1" required><span>Saya paham risiko mematikan 2FA admin ini.</span></label>
+            <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Saya sudah meninjau dan yakin menjalankan tindakan ini.</span></label>
+            <div><button type="submit" class="tombol bahaya">Matikan 2FA, cabut sesi</button></div>
+          </form>
+        </details>
+        @endunless
         @include('admin._form-aksi', ['label' => 'Nonaktifkan admin', 'url' => '/admin/kelola-admin/' . $admin->id . '/nonaktifkan'])
       @endif
     </article>
@@ -116,17 +157,20 @@
     </label>
 
     <label>Preset akses
-      <select name="preset" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+      <select name="preset" id="preset-admin" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
         @foreach(\App\Models\User::PRESET_ADMIN as $kunci => $preset)
           <option value="{{ $kunci }}" {{ $kunci === 'moderator' ? 'selected' : '' }}>{{ $preset['label'] }}</option>
         @endforeach
       </select>
     </label>
-    <label>Masa akses sementara, hari. Kosongkan untuk permanen
-      <input type="number" name="masa_hari" min="1" max="365" placeholder="Contoh 30">
+    <label>Masa akses sementara, roda hari. Kosongkan untuk permanen
+      <select name="masa_hari" size="4" style="height:96px;text-align:center">
+        <option value="">Permanen</option>
+        @foreach([1,3,7,14,30,60,90,180,365] as $hariPilihan)<option value="{{ $hariPilihan }}">{{ $hariPilihan }} hari</option>@endforeach
+      </select>
     </label>
     <label>Tingkat admin
-      <select name="tingkat" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+      <select name="tingkat" id="tingkat-admin" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
         <option value="admin" selected>Admin, tab terbatas sesuai izin di bawah</option>
         <option value="head">Pengelola Utama, akses penuh dan kelola admin</option>
       </select>
@@ -142,6 +186,8 @@
         @endforeach
       </div>
     </div>
+    <div style="grid-column:1/-1" class="catatan" id="pratinjau-izin-admin">Pratinjau izin: preset Moderator, tab terbatas sesuai centang.</div>
+    <div style="grid-column:1/-1" class="kabar gagal" id="peringatan-head" hidden>Pengelola Utama bisa mengakses semua tab, kelola admin, database, backup, dan pemeliharaan. Berikan hanya ke orang yang benar benar dipercaya.</div>
     <label class="cek">
       <input type="checkbox" name="konfirmasi" value="1" required>
       <span>Saya yakin memberi akses admin platform ke orang ini.</span>
@@ -218,12 +264,17 @@
   </form>
 </section>
 
-<section class="kartu">
+<section class="kartu daftar-scroll">
   <div class="kepala">
     <div class="judul">
       <h2>Undangan admin</h2>
       <p class="bantu">Cabut undangan yang belum dipakai bila salah kirim. Semua tercatat di audit.</p>
     </div>
+  </div>
+  <div class="saring">
+    @foreach(['semua'=>'Semua','menunggu'=>'Menunggu dipakai','dipakai'=>'Sudah dipakai','dicabut'=>'Dicabut','kedaluwarsa'=>'Kedaluwarsa'] as $kunciStatus => $labelStatus)
+      <a href="/admin/kelola-admin?status_undangan={{ $kunciStatus }}" class="{{ ($statusUndangan ?? 'semua') === $kunciStatus ? 'aktif' : '' }}">{{ $labelStatus }}</a>
+    @endforeach
   </div>
   @forelse($undangan as $item)
     <div class="baris">
@@ -249,4 +300,29 @@
   @if(method_exists($undangan, 'links')){{ $undangan->links() }}@endif
 </section>
 
+<section class="kartu daftar-scroll">
+  <div class="kepala"><div class="judul"><h2>Riwayat perubahan izin admin</h2>
+  <p class="bantu">Dari audit log, tanpa kata sandi atau token.</p></div></div>
+  @forelse($riwayatIzin ?? [] as $riwayat)
+    <div class="baris"><div class="isi"><div class="nama" style="white-space:normal">{{ $riwayat->aksi }}</div>
+    <div class="ket">{{ $riwayat->created_at }}{{ $riwayat->alasan ? ' · ' . $riwayat->alasan : '' }}</div></div></div>
+  @empty
+    <p class="kosong">Belum ada riwayat perubahan izin.</p>
+  @endforelse
+</section>
+<script>
+(function(){
+  var preset=document.getElementById('preset-admin'),tingkat=document.getElementById('tingkat-admin');
+  if(!preset||!tingkat)return;
+  var labelPreset={moderator:'Moderator: ringkasan, moderasi, laporan, toko, produk, pengguna',sengketa:'Penangan Sengketa: ringkasan, sengketa, laporan',pantau:'Pemantau Sistem: ringkasan, pantau, sistem, audit',lengkap:'Admin Lengkap: semua tab operasional, tetap bukan Pengelola Utama',kustom:'Kustom: tab sesuai centang izin di bawah'};
+  function perbarui(){
+    var kotak=document.getElementById('pratinjau-izin-admin');
+    kotak.textContent=tingkat.value==='head'
+      ? 'Pratinjau izin: Pengelola Utama, akses penuh semua tab dan kelola admin.'
+      : 'Pratinjau izin: '+(labelPreset[preset.value]||preset.value)+'.';
+    document.getElementById('peringatan-head').hidden=tingkat.value!=='head';
+  }
+  preset.addEventListener('change',perbarui);tingkat.addEventListener('change',perbarui);perbarui();
+})();
+</script>
 @endsection

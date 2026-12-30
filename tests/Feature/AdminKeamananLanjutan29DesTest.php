@@ -54,7 +54,9 @@ class AdminKeamananLanjutan29DesTest extends TestCase {
             'admin_api_token_kedaluwarsa_pada' => now()->addDays(30)])->save();
         $this->buatSesi($target, 'sesi-target-1');
         $this->masuk($head)->post('/admin/kelola-admin/' . $target->id . '/reset-2fa',
-            ['alasan' => 'uji reset', 'konfirmasi' => '1'])->assertSessionHas('sukses');
+            ['alasan' => 'uji reset', 'konfirmasi' => '1', 'paham_risiko' => '1',
+             'password' => 'kata-sandi-admin-uji', 'kode_2fa' => Totp::kode('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP')])
+            ->assertSessionHas('sukses');
         $this->assertDatabaseMissing('sessions', ['id' => 'sesi-target-1']);
         $this->assertNull($target->fresh()->admin_api_token_hash);
         $target->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',

@@ -45,7 +45,14 @@
         </dl></div>
       </details>
       @if($pengguna->adminPlatform())
-        <p class="kunci-akses">Akun admin platform. Aksesnya hanya diatur Pengelola Utama di Kelola Admin, tidak dari sini.</p>
+        @if($pengguna->pengelolaUtama())
+          <p class="kunci-akses">Pengelola Utama. Akses penuh semua tab dan tindakan admin platform.</p>
+        @endif
+        @if(auth()->user()?->pengelolaUtama())
+          <div class="aksi-baris"><a class="tombol primer" href="/admin/kelola-admin">Atur akses di Kelola Admin</a></div>
+        @elseif(! $pengguna->pengelolaUtama())
+          <p class="kunci-akses">Akun admin platform. Aksesnya hanya diatur Pengelola Utama di Kelola Admin.</p>
+        @endif
       @endif
       @if(! $pengguna->adminPlatform())
         @if($pengguna->dibatasi_pada)

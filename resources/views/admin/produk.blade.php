@@ -16,6 +16,7 @@
 <section class="kartu">
   @forelse($daftar as $produk)
     <article class="laporan">
+      @if($produk->image)<img class="produk-foto" src="{{ $produk->image }}" alt="Foto {{ $produk->name }}" loading="lazy" onerror="this.remove()">@endif
       <div class="laporan-atas">
         @if($produk->disembunyikan_admin_pada)
           <span class="badge kuat">Disembunyikan admin</span>
@@ -35,6 +36,7 @@
           <br>Alasan sembunyi: {{ $produk->alasan_sembunyi_admin }}
         @endif
       </p>
+      <div class="produk-aksi">
       <details class="rincian">
         <summary>Detail produk</summary>
         <div class="rincian-isi"><dl class="rincian-grid">
@@ -53,6 +55,7 @@
       @else
         @include('admin._form-aksi', ['label' => 'Sembunyikan produk', 'url' => '/admin/produk/' . $produk->id . '/sembunyikan'])
       @endif
+      </div>
     </article>
   @empty
     <p class="kosong">Tidak ada produk yang cocok.</p>

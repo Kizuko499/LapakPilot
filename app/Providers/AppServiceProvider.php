@@ -24,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Tanggal di seluruh aplikasi memakai nama bulan Indonesia (Des, Jan, dst).
         \Illuminate\Support\Carbon::setLocale('id');
+        \Illuminate\Pagination\Paginator::defaultView('vendor.pagination.lapak');
+        \Illuminate\Pagination\Paginator::defaultSimpleView('vendor.pagination.lapak');
         // Di balik proxy HTTPS (Railway), URL aset harus dipaksa https agar tidak diblokir browser sebagai mixed content.
         if ($this->app->environment('production')) {
             URL::forceScheme('https');

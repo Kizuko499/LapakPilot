@@ -33,7 +33,7 @@
     @include('admin._kartu-laporan', ['laporan' => $laporan])
   @empty
     <div style="text-align:center;padding:18px 10px 6px">
-      <img src="/images/raka/raka-full.jpg" alt="Raka, AI admin LapakPilot" style="width:min(300px,80%);border-radius:22px" onerror="this.style.display='none'">
+      <img class="raka-kosong-img" src="/images/raka/raka-bundaran.jpg" alt="Raka, AI admin LapakPilot" onerror="this.style.display='none'">
       <p class="kosong">Tidak ada laporan menunggu. Platform bersih, kata Raka.</p>
     </div>
   @endforelse

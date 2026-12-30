@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 class UndanganAdmin extends Model {
     protected $table = 'undangan_admin';
     protected $guarded = [];
-    protected $casts = ['izin' => 'array', 'berlaku_sampai' => 'datetime', 'akses_sampai' => 'datetime',
+    protected $casts = ['izin' => 'array', 'demo_baca' => 'boolean', 'berlaku_sampai' => 'datetime', 'akses_sampai' => 'datetime',
         'dipakai_pada' => 'datetime', 'dicabut_pada' => 'datetime'];
     public static function siap(): bool {
         try { return Schema::hasTable('undangan_admin'); } catch (\Throwable) { return false; }

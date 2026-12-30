@@ -446,6 +446,8 @@ Route::middleware(['admin.platform', 'admin.izin'])->group(function () {
     Route::post('/admin/sengketa/{pengajuan}/tandai', [\App\Http\Controllers\AdminPlatformController::class, 'tandaiSengketa'])->whereNumber('pengajuan');
     Route::post('/admin/sengketa/{pengajuan}/putuskan', [\App\Http\Controllers\AdminPlatformController::class, 'putuskanSengketa'])->whereNumber('pengajuan');
     Route::get('/admin/pantau', [\App\Http\Controllers\AdminPlatformController::class, 'pantau']);
+    Route::get('/pengumuman-media/{pengumuman}', [\App\Http\Controllers\AdminPlatformController::class, 'mediaPengumuman'])->whereNumber('pengumuman');
+    Route::post('/admin/pantau/sambungan-admin', [\App\Http\Controllers\AdminPlatformController::class, 'simpanSambunganAdmin']);
     Route::get('/admin/pengumuman', [\App\Http\Controllers\AdminPlatformController::class, 'pengumuman']);
     Route::post('/admin/pengumuman', [\App\Http\Controllers\AdminPlatformController::class, 'simpanPengumuman']);
     Route::post('/admin/pengumuman/{pengumuman}/saklar', [\App\Http\Controllers\AdminPlatformController::class, 'saklarPengumuman'])->whereNumber('pengumuman');
@@ -461,9 +463,15 @@ Route::middleware(['admin.platform', 'admin.izin'])->group(function () {
     Route::get('/admin/ai', [\App\Http\Controllers\AdminPlatformController::class, 'ai']);
     Route::post('/admin/ai/ringkas', [\App\Http\Controllers\AdminPlatformController::class, 'ringkasAi'])->middleware('throttle:10,1');
     Route::post('/admin/ai/pengaturan', [\App\Http\Controllers\AdminPlatformController::class, 'simpanPengaturanRaka']);
+    Route::get('/admin/ai/panel', [\App\Http\Controllers\AdminPlatformController::class, 'panelRaka']);
     Route::get('/admin/ai/chat', [\App\Http\Controllers\AdminPlatformController::class, 'chatRaka']);
     Route::post('/admin/ai/chat/baru', [\App\Http\Controllers\AdminPlatformController::class, 'chatRakaBaru']);
     Route::post('/admin/ai/chat/kirim', [\App\Http\Controllers\AdminPlatformController::class, 'chatRakaKirim'])->middleware('throttle:20,1');
+    Route::post('/admin/ai/chat/kelola/{chat}', [\App\Http\Controllers\AdminPlatformController::class, 'kelolaChatRaka'])->whereNumber('chat');
+    Route::post('/admin/ai/chat/hapus-riwayat', [\App\Http\Controllers\AdminPlatformController::class, 'hapusRiwayatRaka']);
+    Route::post('/admin/ai/chat/pin/{pesan}', [\App\Http\Controllers\AdminPlatformController::class, 'pinRaka'])->whereNumber('pesan');
+    Route::post('/admin/ai/chat/ambang', [\App\Http\Controllers\AdminPlatformController::class, 'simpanAmbangRaka']);
+    Route::get('/admin/ai/chat/ekspor', [\App\Http\Controllers\AdminPlatformController::class, 'eksporRaka']);
     Route::get('/admin/ai/chat/lampiran/{pesan}', [\App\Http\Controllers\AdminPlatformController::class, 'lampiranRaka'])->whereNumber('pesan');
     Route::get('/admin/operasional', [\App\Http\Controllers\AdminPlatformController::class, 'operasional']);
     Route::post('/admin/operasional/banding/{banding}/putuskan', [\App\Http\Controllers\AdminPlatformController::class, 'putuskanBanding'])->whereNumber('banding');
@@ -479,18 +487,23 @@ Route::middleware(['admin.platform', 'admin.izin'])->group(function () {
     Route::post('/admin/moderasi/{laporan}/tugaskan', [\App\Http\Controllers\AdminPlatformController::class, 'tugaskanLaporan'])->whereNumber('laporan');
     Route::post('/admin/operasional/webhook', [\App\Http\Controllers\AdminPlatformController::class, 'simpanWebhookAdmin']);
     Route::post('/admin/operasional/ekspor-terjadwal', [\App\Http\Controllers\AdminPlatformController::class, 'simpanEksporTerjadwal']);
+    Route::post('/admin/profil/personalisasi', [\App\Http\Controllers\AdminPlatformController::class, 'personalisasi']);
     Route::post('/admin/bahasa/{bahasa}', [\App\Http\Controllers\AdminPlatformController::class, 'bahasa'])->whereIn('bahasa', ['id', 'en']);
     Route::get('/admin/audit/terbaru', [\App\Http\Controllers\AdminPlatformController::class, 'auditTerbaru']);
     Route::post('/admin/operasional/simulasi', [\App\Http\Controllers\AdminPlatformController::class, 'simulasiDampak']);
     Route::post('/admin/operasional/api-token', [\App\Http\Controllers\AdminPlatformController::class, 'buatTokenApi']);
     Route::get('/admin/sistem', [\App\Http\Controllers\AdminPlatformController::class, 'sistem']);
     Route::get('/admin/database', [\App\Http\Controllers\AdminDatabaseController::class, 'index'])->middleware('throttle:60,1');
+    Route::post('/admin/database/{tabel}/ubah', [\App\Http\Controllers\AdminDatabaseController::class, 'ubah'])->where('tabel', '[A-Za-z0-9_]+')->middleware('throttle:10,1');
+    Route::post('/admin/database/{tabel}/lihat-key', [\App\Http\Controllers\AdminDatabaseController::class, 'lihatKey'])->where('tabel', '[A-Za-z0-9_]+')->middleware('throttle:5,1');
+    Route::get('/admin/database/{tabel}/ekspor-csv', [\App\Http\Controllers\AdminDatabaseController::class, 'eksporCsv'])->where('tabel', '[A-Za-z0-9_]+')->middleware('throttle:5,10');
     Route::get('/admin/database/{tabel}', [\App\Http\Controllers\AdminDatabaseController::class, 'tabel'])->where('tabel', '[A-Za-z0-9_]+')->middleware('throttle:60,1');
     Route::post('/admin/sistem/antrean/{id}/ulang', [\App\Http\Controllers\AdminPlatformController::class, 'antreanGagalUlang'])->whereNumber('id');
     Route::post('/admin/sistem/antrean/{id}/hapus', [\App\Http\Controllers\AdminPlatformController::class, 'antreanGagalHapus'])->whereNumber('id');
     Route::post('/admin/sistem/backup', [\App\Http\Controllers\AdminPlatformController::class, 'buatBackup'])->middleware('throttle:3,10');
     Route::get('/admin/sistem/backup/{nama}', [\App\Http\Controllers\AdminPlatformController::class, 'unduhBackup'])->middleware('throttle:5,10');
     Route::post('/admin/sistem/pemeliharaan', [\App\Http\Controllers\AdminPlatformController::class, 'modePemeliharaan']);
+    Route::post('/admin/sistem/jadwal', [\App\Http\Controllers\AdminPlatformController::class, 'simpanJadwalSistem']);
     Route::post('/admin/sistem/kata-terlarang', [\App\Http\Controllers\AdminPlatformController::class, 'simpanKataTerlarang']);
     Route::get('/admin/audit/ekspor.csv', [\App\Http\Controllers\AdminPlatformController::class, 'eksporAudit'])->middleware('throttle:5,10');
     Route::post('/admin/operasional/api-token/cabut', [\App\Http\Controllers\AdminPlatformController::class, 'cabutTokenApi']);
@@ -500,6 +513,8 @@ Route::middleware(['admin.platform', 'admin.izin'])->group(function () {
     Route::post('/admin/profil/mulai-rotasi', [\App\Http\Controllers\AdminPlatformController::class, 'profilMulaiRotasi'])->middleware('throttle:10,1');
     Route::post('/admin/profil/rotasi-2fa', [\App\Http\Controllers\AdminPlatformController::class, 'profilRotasiDuaFaktor'])->middleware('throttle:10,1');
     Route::post('/admin/profil/kode-pemulihan', [\App\Http\Controllers\AdminPlatformController::class, 'profilKodePemulihan'])->middleware('throttle:10,1');
+    Route::post('/admin/profil/matikan-2fa', [\App\Http\Controllers\AdminPlatformController::class, 'profilMatikanDuaFaktor'])->middleware('throttle:10,1');
+    Route::post('/admin/profil/cabut-sesi-satu', [\App\Http\Controllers\AdminPlatformController::class, 'profilCabutSesiSatu']);
     Route::post('/admin/profil/cabut-sesi', [\App\Http\Controllers\AdminPlatformController::class, 'profilCabutSesi']);
 });
 // Laporan pembeli ke antrean moderasi admin platform.
