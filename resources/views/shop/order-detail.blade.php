@@ -186,14 +186,14 @@
     </div>
 @endif
 
-<div class="sticky bottom-[calc(92px+env(safe-area-inset-bottom))] z-10 mt-6 flex gap-3 md:bottom-4">
+<div class="mt-6 flex flex-col items-stretch gap-3 sm:flex-row">
     @if ($o->product && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
-        <form method="POST" action="/toko/chat" class="flex-1">@csrf
+        <form method="POST" action="/toko/chat" class="min-w-0 flex-1">@csrf
             <input type="hidden" name="buyer_name" value="{{ auth()->user()->name }}">
             <input type="hidden" name="product_id" value="{{ $o->product->id }}">
             @once
             <style>
-            .lp-chat-bila{position:relative;width:100%;border:0;cursor:pointer;text-align:left;display:flex;align-items:center;gap:14px;overflow:hidden;border-radius:24px;padding:12px 16px 12px 12px;color:#fff;background:linear-gradient(100deg,#172554 0%,#1e40af 38%,#1d4ed8 68%,#38bdf8 115%);box-shadow:0 18px 36px rgb(29 78 216/.42),inset 0 1px 0 rgb(255 255 255/.45)}
+            .lp-chat-bila{position:relative;width:100%;min-height:76px;border:0;cursor:pointer;text-align:left;display:flex;align-items:center;gap:14px;overflow:hidden;border-radius:24px;padding:12px 16px 12px 12px;color:#fff;background:linear-gradient(100deg,#172554 0%,#1e40af 38%,#1d4ed8 68%,#38bdf8 115%);box-shadow:0 18px 36px rgb(29 78 216/.42),inset 0 1px 0 rgb(255 255 255/.45)}
             .lp-chat-bila::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgb(255 255 255/.28) 47%,transparent 62%);pointer-events:none}
             .lp-chat-bila .bila-avatar{border:3px solid rgb(255 255 255/.9);box-shadow:0 8px 18px rgb(2 6 23/.35)}
             .lp-chat-bila-teks{flex:1;min-width:0}
@@ -215,10 +215,10 @@
         </form>
     @endif
     @if ($o->status === 'created' && ! $o->deal_checkout_at && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
-        <a href="/toko/pesanan/{{ $o->id }}/checkout" class="btn-press flex-1 rounded-2xl bg-lp-primary py-3.5 text-center font-semibold text-white">Bayar Sekarang</a>
+        <a href="/toko/pesanan/{{ $o->id }}/checkout" class="btn-press flex min-h-[76px] flex-1 items-center justify-center rounded-2xl bg-lp-primary px-4 py-3.5 text-center font-semibold text-white">Bayar Sekarang</a>
     @elseif (in_array($o->status, ['done', 'cancelled'], true) && $o->product && $o->product->stock > 0 && ! (auth()->user()?->pemilikToko($o->store_id) ?? false))
-        <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" data-keranjang class="flex-1">@csrf
-            <button class="btn-press w-full rounded-2xl bg-lp-primary py-3.5 font-semibold text-white">Beli lagi</button>
+        <form method="POST" action="/toko/keranjang/{{ $o->product->id }}" data-keranjang class="min-w-0 flex-1">@csrf
+            <button class="btn-press flex min-h-[76px] w-full items-center justify-center rounded-2xl bg-lp-primary px-4 py-3.5 font-semibold text-white">Beli lagi</button>
         </form>
     @endif
 </div>

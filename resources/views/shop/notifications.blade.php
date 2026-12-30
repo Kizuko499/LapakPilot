@@ -9,7 +9,9 @@
         'keamanan' => 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6zM9.5 12l2 2 3.5-4',
     ];
     $labelJenis = ['semua' => 'Semua', 'pesanan' => 'Pesanan', 'chat' => 'Chat agen', 'promo' => 'Promo', 'harga' => 'Harga dan stok', 'keamanan' => 'Keamanan'];
-    $tampil = ($saring ?? 'semua') === 'semua' ? ($item ?? collect()) : ($item ?? collect())->where('jenis', $saring);
+    $tampilPenuh = ($saring ?? 'semua') === 'semua' ? ($item ?? collect()) : ($item ?? collect())->where('jenis', $saring);
+    $batasTampil = max(20, min(200, (int) request()->query('tampil', 20)));
+    $tampil = $tampilPenuh->take($batasTampil);
     $grup = ['Hari ini' => collect(), 'Minggu ini' => collect(), 'Lebih lama' => collect()];
     foreach ($tampil as $x) $grup[$x['waktu']->isToday() ? 'Hari ini' : ($x['waktu']->gte(now()->subDays(7)) ? 'Minggu ini' : 'Lebih lama')]->push($x);
     $saklarMati = collect(['notif_pesanan', 'notif_chat', 'notif_promo', 'notif_peringatan_harga', 'notif_keamanan'])
@@ -42,9 +44,17 @@
                 <h2 class="font-display text-sm font-bold text-lp-ink">Pantauan Harga aktif</h2>
                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-lp-positif">{{ $pantauAktif->count() }} aktif</span>
             </div>
-            @foreach ($pantauAktif as $pantau)
+            @foreach ($pantauAktif->take(3) as $pantau)
                 @include('partials.pantau-harga', ['product' => $pantau->product, 'pantauHarga' => $pantau, 'konteks' => 'notifikasi'])
             @endforeach
+            @if ($pantauAktif->count() > 3)
+                <details class="mt-2"><summary class="cursor-pointer rounded-full border border-lp-primary px-4 py-2 text-center text-xs font-semibold text-lp-deep">Lihat {{ $pantauAktif->count() - 3 }} pantauan lain</summary>
+                <div class="max-h-[70dvh] overflow-y-auto overscroll-contain pr-1">
+                @foreach ($pantauAktif->skip(3) as $pantau)
+                    @include('partials.pantau-harga', ['product' => $pantau->product, 'pantauHarga' => $pantau, 'konteks' => 'notifikasi'])
+                @endforeach
+                </div></details>
+            @endif
         </section>
     @endif
     <div class="sticky top-[117px] z-[9] -mx-1 mt-3 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain scroll-smooth bg-lp-bg/95 px-1 py-2 [scrollbar-width:none] backdrop-blur-md [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden md:top-[68px]" aria-label="Saring notifikasi">
@@ -68,7 +78,7 @@
                 <div class="min-w-0 flex-1">
                     <p class="flex items-start gap-2 text-sm font-semibold text-lp-ink"><span class="min-w-0 flex-1">{{ $x['judul'] }}</span>
                         @if ($x['belum'])<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-lp-primary" aria-label="Belum dibaca"></span>@endif</p>
-                    <p class="mt-0.5 text-[13px] leading-relaxed text-slate-600">{{ $x['isi'] }}</p>
+                    <p class="mt-0.5 text-[13px] leading-relaxed break-words text-slate-600">{{ $x['isi'] }}</p>
                     <p class="mt-1 text-[11px] text-slate-400">{{ $x['waktu']->diffForHumans() }} · {{ $x['waktu']->translatedFormat('d M Y H:i') }}</p>
                     <div class="mt-2.5 flex flex-wrap gap-2">
                         <a href="{{ $x['url'] }}" class="btn-press rounded-full bg-lp-primary px-3.5 py-1.5 text-xs font-semibold text-white">{{ $x['aksi'] }}</a>
@@ -82,6 +92,9 @@
         </div>
         @endif
     @endforeach
+    @if ($tampilPenuh->count() > $tampil->count())
+        <p class="mt-5 text-center"><a class="btn-press inline-block rounded-full border border-lp-primary px-5 py-2.5 text-sm font-semibold text-lp-deep" href="/toko/notifikasi?{{ http_build_query(array_filter(['jenis' => ($saring ?? 'semua') !== 'semua' ? $saring : null, 'tampil' => $batasTampil + 20])) }}">Tampilkan lebih banyak ({{ $tampil->count() }} dari {{ $tampilPenuh->count() }})</a></p>
+    @endif
     @if (collect($grup)->flatten(1)->isEmpty())
         <div class="mt-4 rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-sm shadow-slate-100">
             @include('partials.bila-avatar', ['jenis' => 'full', 'lebar' => 140])

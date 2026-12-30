@@ -829,6 +829,7 @@ try{if(localStorage.getItem('lp-tema')==='gelap'||(!localStorage.getItem('lp-tem
       <p class="raka-panel-catatan">Satu pintu Raka di semua tab admin. Agregat anonim, ringkas dan usul saja, eksekusi selalu konfirmasi manusia. Lampiran privat maksimal 5 MB, isi gambar dan PDF tidak dibaca Raka.</p>
     </div>
   </aside>
+  @endunless
 </div>
 @unless(request()->is('admin/ai/chat'))
 <a class="raka-bundaran lp-uiverse-denyut" data-buka-raka href="/admin/ai/chat" aria-label="Buka Raka, Penjaga Platform, chat AI admin">

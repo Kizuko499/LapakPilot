@@ -4254,3 +4254,11 @@ body.mode-chat-bila .isi-ruang-bar-bawah{padding-bottom:calc(24px + env(safe-are
 body.mode-chat-bila .kaki-ruang-bar-bawah{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){.lp-back-melayang{animation:none;transition:none}}
+
+/* Notifikasi banyak 30 Des: panel penjual terkunci viewport desktop dan HP. */
+.konsol-notif-panel{max-height:calc(100dvh - 96px);display:flex;flex-direction:column}
+.konsol-notif-kepala{flex:none}
+.konsol-notif-daftar{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.konsol-notif-teks strong,.konsol-notif-isi{overflow-wrap:anywhere}
+.konsol-notif-meta{flex-wrap:wrap}
+@media(max-width:639px){.konsol-notif-panel{max-height:calc(100dvh - 132px)}.konsol-notif-kepala{padding:13px 13px 10px}.konsol-notif-semua{padding:6px 9px}}

@@ -10,7 +10,7 @@
         || $jalurBila === 'toko/checkout'
         || $jalurBila === 'toko/keranjang'
         || str_starts_with($jalurBila, 'toko/chat')
-        || (bool) preg_match('#^toko/pesanan/\d+/checkout$#', $jalurBila);
+        || (bool) preg_match('#^toko/pesanan/\d+(/checkout)?$#', $jalurBila);
 @endphp
 @unless ($sembunyiBila)
 @once
