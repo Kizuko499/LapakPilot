@@ -305,7 +305,9 @@ Route::get('/catatan-bersama/{token}/lampiran/{lampiran}', [CatatanController::c
 Route::get('/cara-pakai', [DemoController::class, 'index']);
 Route::get('/privacy', [ShopController::class, 'pemberitahuanPrivasi']);
 Route::get('/terms', [ShopController::class, 'syarat']);
-Route::get('/developers', fn () => view('developers', ['title' => 'API Publik']));
+Route::get('/developers', [\App\Http\Controllers\DevelopersController::class, 'index']);
+Route::post('/developers/api-key', [\App\Http\Controllers\DevelopersController::class, 'buatKey'])->middleware(['auth','throttle:10,1']);
+Route::post('/developers/api-key/{key}/cabut', [\App\Http\Controllers\DevelopersController::class, 'cabutKey'])->middleware(['auth','throttle:20,1']);
 Route::get('/offline', fn () => view('offline'));
 
 Route::redirect('/toko', '/');

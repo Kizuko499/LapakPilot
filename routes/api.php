@@ -10,6 +10,16 @@ Route::middleware('throttle:60,1')->prefix('v1')->group(function () {
     Route::get('/produk/{product}', [ApiController::class, 'produk']);
 });
 
+// API per toko untuk agen AI luar, API key izin sempit, usul wajib konfirmasi manusia.
+Route::middleware('throttle:60,1')->prefix('v1/toko-saya')->group(function () {
+    Route::get('/katalog', [\App\Http\Controllers\ApiTokoController::class, 'katalog']);
+    Route::get('/stok', [\App\Http\Controllers\ApiTokoController::class, 'stok']);
+    Route::get('/pesanan', [\App\Http\Controllers\ApiTokoController::class, 'pesanan']);
+    Route::get('/ringkasan', [\App\Http\Controllers\ApiTokoController::class, 'ringkasan']);
+    Route::post('/usul', [\App\Http\Controllers\ApiTokoController::class, 'usul'])->middleware('throttle:10,1');
+});
+Route::post('/mcp', [\App\Http\Controllers\ApiTokoController::class, 'mcp'])->middleware('throttle:60,1');
+
 // Webhook sambungan penjual. Telegram memakai secret header bila diatur,
 // WhatsApp memakai kredensial Meta per toko, tanda tangan webhook wajib sah.
 Route::post('/webhook/discord', [\App\Http\Controllers\SambunganWebhookController::class, 'discord'])->middleware('throttle:60,1');
