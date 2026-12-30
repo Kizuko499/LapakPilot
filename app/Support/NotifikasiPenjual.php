@@ -204,6 +204,20 @@ class NotifikasiPenjual
             ]);
         }
 
+        // Staf non-Admin hanya menerima notifikasi menu yang diizinkan
+        // pemilik. Pemilik dan Admin penuh, pengumuman platform untuk semua.
+        $staf = $pengguna && ! $pengguna->penjual() ? $pengguna->keanggotaanStaf() : null;
+        if ($staf && ! $staf->admin()) {
+            $petaIzin = ['persetujuan' => 'persetujuan', 'pesanan' => 'pesanan',
+                'bukti_bayar' => 'pesanan', 'refund' => 'pesanan', 'nego' => 'kotak',
+                'chat' => 'kotak', 'ulasan' => 'ulasan', 'stok' => 'katalog'];
+            $item = $item->filter(fn (array $x) => $x['jenis'] === 'pengumuman'
+                || (isset($petaIzin[$x['jenis']]) && $staf->boleh($petaIzin[$x['jenis']])));
+        } elseif ($pengguna && ! $pengguna->penjual() && ! $staf) {
+            // Akun tanpa keanggotaan hidup tidak menerima data toko apa pun.
+            $item = $item->filter(fn (array $x) => $x['jenis'] === 'pengumuman');
+        }
+
         return $item->unique('kunci')
             ->map(fn (array $x) => $x + ['belum' => ! array_key_exists($x['kunci'], $dibaca)])
             ->sortByDesc(fn (array $x) => $x['waktu']?->timestamp ?? 0)

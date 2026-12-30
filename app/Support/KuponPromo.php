@@ -70,9 +70,18 @@ class KuponPromo {
     /** Kuota kupon kembali saat pesanan batal, sekali saja per pesanan. */
     public static function pulihkanKuota(Order $order): void {
         if (! $order->kupon_id || (int) $order->diskon_kupon <= 0) return;
-        $masihAda = Order::where('kupon_id', $order->kupon_id)->where('user_id', $order->user_id)
-            ->where('id', '!=', $order->id)->where('status', '!=', 'cancelled')->exists();
-        if ($masihAda) return;
+        // Pesanan yang tercatat di event pakai adalah pesanan yang
+        // mengonsumsi satu kuota checkout itu, jadi pembatalannya
+        // memulihkan kuota walau pembeli punya checkout lain berkupon
+        // sama. Pesanan tanpa event pakai (item lain satu checkout)
+        // hanya memulihkan bila tidak ada pesanan berkupon tersisa.
+        $punyaEventPakai = KuponEvent::where('kupon_id', $order->kupon_id)
+            ->where('order_id', $order->id)->where('jenis_event', 'pakai')->exists();
+        if (! $punyaEventPakai) {
+            $masihAda = Order::where('kupon_id', $order->kupon_id)->where('user_id', $order->user_id)
+                ->where('id', '!=', $order->id)->where('status', '!=', 'cancelled')->exists();
+            if ($masihAda) return;
+        }
         $sudah = KuponEvent::where('kupon_id', $order->kupon_id)->where('order_id', $order->id)
             ->where('jenis_event', 'batal')->exists();
         if ($sudah) return;

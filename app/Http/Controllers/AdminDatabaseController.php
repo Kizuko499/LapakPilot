@@ -40,9 +40,23 @@ class AdminDatabaseController extends Controller
         return $tabel;
     }
 
-    private function kolomSensitif(string $kolom): bool
+    private function kolomSensitif(string $kolom, ?string $tabel = null): bool
     {
-        return preg_match('/(password|passwd|token|secret|credential|api[_-]?key|private[_-]?key|remember|recovery|otp|pin|auth|session|cookie|payload|_hash$|^hash$)/i', $kolom) === 1;
+        if ($tabel === 'pengaturan_platform' && $kolom === 'nilai') return true;
+        if ($tabel === 'sessions' && in_array($kolom, ['id', 'payload'], true)) return true;
+        if ($tabel === 'cache' && $kolom === 'value') return true;
+        if ($tabel === 'failed_jobs' && in_array($kolom, ['payload', 'exception'], true)) return true;
+        return preg_match('/(password|passwd|token|secret|credential|kredensial|encrypted|webhook|api[_-]?key|private[_-]?key|remember|recovery|otp|pin|auth|session|cookie|payload|_hash$|^hash$|^qr$|_qr$)/i', $kolom) === 1;
+    }
+
+    /** Kredensial autentikasi tidak pernah dibuka lewat lihat key. */
+    private function kolomTerlarangLihatKey(string $tabel, string $kolom): bool
+    {
+        if (in_array($tabel, ['sessions', 'cache', 'cache_locks', 'password_reset_tokens',
+            'personal_access_tokens', 'undangan_admin', 'pengaturan_platform'], true)) return true;
+        return in_array($kolom, ['password', 'two_factor_secret', 'two_factor_recovery_codes',
+            'remember_token', 'payload', 'value', 'exception'], true)
+            || preg_match('/(_hash$|token|secret|recovery)/i', $kolom) === 1;
     }
 
     public function index(Request $request)
@@ -112,7 +126,7 @@ class AdminDatabaseController extends Controller
                     $nilai = [];
                     foreach ($kolom as $nama) {
                         $v = $item->{$nama} ?? null;
-                        if ($this->kolomSensitif($nama) && $v !== null && $v !== '') $v = '••••••••';
+                        if ($this->kolomSensitif($nama, $tabel) && $v !== null && $v !== '') $v = '••••••••';
                         if (is_string($v) && preg_match('/^[=+\-@]/', $v)) $v = "'" . $v;
                         $nilai[] = $v;
                     }
@@ -135,7 +149,7 @@ class AdminDatabaseController extends Controller
             'boleh_kosong' => (bool) ($k['nullable'] ?? false),
             'bawaan' => $k['default'] ?? null,
             'auto_increment' => (bool) ($k['auto_increment'] ?? false),
-            'sensitif' => $this->kolomSensitif($k['name']),
+            'sensitif' => $this->kolomSensitif($k['name'], $tabel),
         ])->values();
         $indeks = [];
         try {
@@ -204,7 +218,8 @@ class AdminDatabaseController extends Controller
     private function tabelTerlarangEdit(string $tabel): bool
     {
         return in_array($tabel, ['migrations','sessions','cache','cache_locks','jobs','failed_jobs',
-            'job_batches','password_reset_tokens','personal_access_tokens','audit_admin_platform'], true);
+            'job_batches','password_reset_tokens','personal_access_tokens','audit_admin_platform',
+            'pengaturan_platform','undangan_admin'], true);
     }
 
     private function kolomTerlarangEdit(string $kolom): bool
@@ -302,19 +317,22 @@ class AdminDatabaseController extends Controller
             'password' => ['required', 'string'],
             'kode_2fa' => ['required', 'string'],
         ]);
+        // Validasi kolom dan baris dulu, kode 2FA baru dikonsumsi sesudah
+        // semuanya sah, supaya kode tidak hangus untuk permintaan ditolak.
+        $info = $this->infoKolom($tabel, $data['kolom']);
+        if (! $info || ! $this->kolomSensitif($data['kolom'], $tabel)
+            || $this->kolomTerlarangLihatKey($tabel, $data['kolom'])) {
+            return response()->json(['pesan' => 'Kolom itu tidak boleh dibuka lewat lihat key. Kredensial autentikasi tidak pernah ditampilkan.'], 422);
+        }
+        if (! Schema::hasColumn($tabel, 'id')) {
+            return response()->json(['pesan' => 'Tabel tanpa kolom id tidak didukung.'], 422);
+        }
         if (! Hash::check($data['password'], $request->user()->password)) {
             return response()->json(['pesan' => 'Kata sandi salah.'], 422);
         }
         $counter = \App\Support\Totp::counterCocok((string) $request->user()->two_factor_secret, trim($data['kode_2fa']));
         if ($counter === null || ! $request->user()->konsumsiCounterTotp($counter)) {
             return response()->json(['pesan' => 'Kode 2FA tidak cocok atau sudah pernah dipakai.'], 422);
-        }
-        $info = $this->infoKolom($tabel, $data['kolom']);
-        if (! $info || ! $this->kolomSensitif($data['kolom'])) {
-            return response()->json(['pesan' => 'Kolom itu bukan kolom key sensitif.'], 422);
-        }
-        if (! Schema::hasColumn($tabel, 'id')) {
-            return response()->json(['pesan' => 'Tabel tanpa kolom id tidak didukung.'], 422);
         }
         $nilai = DB::table($tabel)->where('id', $data['baris_id'])->value($data['kolom']);
         if ($nilai === null || $nilai === '') {

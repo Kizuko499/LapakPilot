@@ -39,6 +39,8 @@ class PastikanIzinAdmin
         // Ditegakkan server untuk semua metode tulis, bukan tombol saja.
         if ($user->adminDemoBaca()) {
             $unduhanSensitif = $path === 'admin/audit/ekspor.csv'
+                || $path === 'admin/audit/terbaru'
+                || $path === 'admin/ai/chat/ekspor'
                 || str_starts_with($path, 'admin/sistem/backup/')
                 || preg_match('#^admin/sengketa/\d+/bukti$#', $path)
                 || preg_match('#^admin/ai/chat/lampiran/\d+$#', $path);

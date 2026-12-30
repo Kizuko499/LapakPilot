@@ -59,11 +59,34 @@ class SambunganService {
             $periode = $j['jenis'] . ':' . ($j['jenis'] === 'rekap_mingguan' ? $kini->format('o-\WW') : $kini->toDateString());
             if (($j['terakhir'] ?? null) === $periode) continue;
             if (\App\Support\BatasanNara::penolakan($s->store, 'notifikasi')) continue;
+            // Klaim periode atomik sebelum kirim: kunci baris, cek ulang,
+            // tandai. Scheduler ganda tidak bisa mengirim dobel. Bila
+            // kirim gagal, klaim dilepas supaya periode bisa dicoba lagi.
+            $diklaim = \Illuminate\Support\Facades\DB::transaction(function () use ($s, $periode) {
+                $segar = SambunganToko::whereKey($s->id)->lockForUpdate()->first();
+                if (! $segar) return false;
+                $p = $segar->pengaturan ?? [];
+                if (($p['jadwal_terakhir'] ?? null) === $periode) return false;
+                $p['jadwal_terakhir'] = $periode;
+                $segar->update(['pengaturan' => $p]);
+                $s->pengaturan = $p;
+                return true;
+            });
+            if (! $diklaim) continue;
             $teks = $this->isiJadwal($s->store, $j['jenis'], $kini);
             $hasil = $this->kirim($s, $teks, null, false, 'rekap');
+            if (empty($hasil['ok'])) {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($s, $periode) {
+                    $segar = SambunganToko::whereKey($s->id)->lockForUpdate()->first();
+                    $p = $segar?->pengaturan ?? [];
+                    if (($p['jadwal_terakhir'] ?? null) === $periode) {
+                        unset($p['jadwal_terakhir']);
+                        $segar->update(['pengaturan' => $p]);
+                    }
+                });
+            }
             if (! empty($hasil['ok'])) {
-                $p = $s->pengaturan ?? []; $p['jadwal_terakhir'] = $periode;
-                $s->update(['pengaturan' => $p]); $terkirim++;
+                $terkirim++;
                 $this->jurnal($s, 'jadwal_sambungan', 'ok', 'Jadwal ' . self::JADWAL_JENIS[$j['jenis']] . ' terkirim ke ' . ucfirst($s->channel) . '.');
                 if ($s->channel === 'telegram' && $this->telegramPengaturan($s)['file_jadwal']
                     && in_array($j['jenis'], ['rekap_harian', 'rekap_mingguan'], true)) {

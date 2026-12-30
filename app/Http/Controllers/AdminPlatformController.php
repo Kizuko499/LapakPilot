@@ -687,12 +687,14 @@ class AdminPlatformController extends Controller
             'kredensial' => ['nullable', 'string', 'max:500'],
             'konfirmasi' => ['accepted'],
         ]);
+        // Pengiriman nyata sambungan admin belum terhubung, jadi
+        // kredensial tidak diterima dan tidak dikumpulkan. Perizinan
+        // kanal dan jenis notifikasi tetap bisa diatur.
+        if (! empty($data['kredensial'])) {
+            return back()->withInput()->with('gagal', 'Kredensial sambungan admin belum diterima karena pengiriman nyata belum terhubung. Jangan tempel token di sini dulu.');
+        }
         $lama = \App\Models\PengaturanPlatform::ambil('sambungan_admin_' . $request->user()->id, ['kredensial_tersimpan' => []]);
         $tersimpan = $lama['kredensial_tersimpan'] ?? [];
-        if (! empty($data['kredensial'])) {
-            $tersimpan[] = \Illuminate\Support\Facades\Crypt::encryptString($data['kredensial']);
-            $tersimpan = array_slice($tersimpan, -7);
-        }
         \App\Models\PengaturanPlatform::simpan('sambungan_admin_' . $request->user()->id, [
             'kanal' => $data['kanal'] ?? [],
             'jenis' => $data['jenis'] ?? [],
@@ -807,6 +809,18 @@ class AdminPlatformController extends Controller
     public function mediaPengumuman(PengumumanPlatform $pengumuman)
     {
         abort_unless($pengumuman->media_path, 404);
+        // Publik hanya media yang sedang tayang sesuai sasaran. Admin
+        // platform boleh pratinjau draft dari panelnya.
+        $pengguna = request()->user();
+        if (! $pengguna?->adminPlatform()) {
+            $tayang = $pengumuman->aktif
+                && (! $pengumuman->mulai_pada || $pengumuman->mulai_pada->lte(now()))
+                && (! $pengumuman->selesai_pada || $pengumuman->selesai_pada->gte(now()));
+            abort_unless($tayang, 404);
+            if ($pengumuman->sasaran === 'penjual') {
+                abort_unless($pengguna && $pengguna->akunPenjual(), 404);
+            }
+        }
         $disk = \Illuminate\Support\Facades\Storage::disk('public');
         $path = $pengumuman->media_path;
         $lebar = (int) request()->query('w', 0);

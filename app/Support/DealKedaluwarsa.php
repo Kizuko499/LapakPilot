@@ -42,6 +42,33 @@ class DealKedaluwarsa {
                     . number_format($batal->product->price ?? 0, 0, ',', '.') . '. Kalau masih mau, kita nego lagi ya, Kak.']);
             $n++;
         }
+        // QRIS manual belum dibayar atau bukti ditolak lewat 24 jam sejak
+        // checkout: batal, stok dan kuota kembali, kode unik bebas lagi.
+        $qris = Order::where('status', 'created')->where('payment_method', 'qris_manual')
+            ->whereIn('payment_status', ['menunggu_bayar', 'ditolak'])
+            ->whereNotNull('deal_checkout_at')
+            ->where('deal_checkout_at', '<=', now()->subHours(24));
+        if ($userId) $qris->where('user_id', $userId);
+        if ($conversationId) $qris->where('conversation_id', $conversationId);
+        foreach ($qris->pluck('id') as $orderId) {
+            $batal = DB::transaction(function () use ($orderId) {
+                $o = Order::whereKey($orderId)->lockForUpdate()->first();
+                if (! $o || $o->status !== 'created' || $o->payment_method !== 'qris_manual'
+                    || ! in_array($o->payment_status, ['menunggu_bayar', 'ditolak'], true)
+                    || ! $o->deal_checkout_at || $o->deal_checkout_at->gt(now()->subHours(24))) {
+                    return null;
+                }
+                $o->update(['status' => 'cancelled']);
+                \App\Support\KuponPromo::pulihkanKuota($o);
+                $produk = $o->product_id ? Product::whereKey($o->product_id)->lockForUpdate()->first() : null;
+                if ($produk) {
+                    $produk->increment('stock', $o->qty);
+                    $produk->decrement('sold_count', min($o->qty, max(0, $produk->sold_count)));
+                }
+                return $o;
+            });
+            if ($batal) $n++;
+        }
         return $n;
     }
 }

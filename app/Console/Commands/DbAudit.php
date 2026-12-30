@@ -95,11 +95,15 @@ class DbAudit extends Command
             ? DB::table('password_reset_tokens')->where('created_at', '<', now()->subDay())->delete() : 0;
         $hasil['perubahan_kontak_kedaluwarsa'] = Schema::hasTable('perubahan_kontak')
             ? DB::table('perubahan_kontak')->whereNull('disetujui_at')->where('kedaluwarsa_at', '<', now()->subDays(7))->delete() : 0;
-        // Penghitung kupon diselaraskan dari pesanan berkupon yang tidak dibatalkan.
+        // Penghitung kupon diselaraskan dari event pakai dikurangi batal.
+        // Satu checkout batch multi produk hanya satu pemakaian, bukan
+        // sebanyak pesanan di batch itu.
         $kuponDiperbaiki = 0;
-        if (Schema::hasTable('kupons') && Schema::hasTable('orders') && Schema::hasColumn('orders', 'kupon_id')) {
+        if (Schema::hasTable('kupons') && Schema::hasTable('kupon_events')) {
             foreach (DB::table('kupons')->select('id', 'terpakai_count')->get() as $k) {
-                $nyata = DB::table('orders')->where('kupon_id', $k->id)->where('status', '!=', 'cancelled')->count();
+                $pakai = DB::table('kupon_events')->where('kupon_id', $k->id)->where('jenis_event', 'pakai')->count();
+                $batal = DB::table('kupon_events')->where('kupon_id', $k->id)->where('jenis_event', 'batal')->count();
+                $nyata = max(0, $pakai - $batal);
                 if ((int) $k->terpakai_count !== $nyata) {
                     DB::table('kupons')->where('id', $k->id)->update(['terpakai_count' => $nyata]);
                     $kuponDiperbaiki++;

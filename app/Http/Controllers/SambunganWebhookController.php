@@ -87,6 +87,11 @@ class SambunganWebhookController extends Controller {
                 return response()->json(['ok' => true]);
             }
             if (! preg_match('/^(setuju|tolak):(\d+)$/', $data, $m)) return response()->json(['ok' => true]);
+            if ($penolakan = \App\Support\BatasanNara::penolakan($s->store, 'sambungan')) {
+                $svc->jurnal($s, 'keputusan_telegram', 'ditolak', 'Tombol keputusan ditahan Batasan Nara.');
+                $svc->kirimBalasanTelegram($s, $penolakan);
+                return response()->json(['ok' => true]);
+            }
             $approval = Approval::where('store_id', $s->store_id)->find((int) $m[2]);
             if (! $approval || $approval->status !== 'pending') {
                 $svc->jurnal($s, 'keputusan_telegram', 'ditolak', 'Antrean tidak ditemukan atau sudah diputuskan.');
@@ -245,6 +250,10 @@ class SambunganWebhookController extends Controller {
             }
             if (! preg_match('/^(setuju|tolak):(\d+)$/', $custom, $m)) {
                 return $balas('Tombol hanya sah untuk pemilik Discord terhubung.');
+            }
+            if ($penolakan = \App\Support\BatasanNara::penolakan($s->store, 'sambungan')) {
+                $svc->jurnal($s, 'keputusan_discord', 'ditolak', 'Tombol keputusan ditahan Batasan Nara.');
+                return $balas($penolakan);
             }
             $approval = Approval::where('store_id', $s->store_id)->find((int) $m[2]);
             if (! $approval || $approval->status !== 'pending') {

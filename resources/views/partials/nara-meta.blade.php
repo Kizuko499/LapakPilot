@@ -12,7 +12,7 @@
 {{-- Hasil visual Nara: diagram, grafik, kanvas, aksi cepat. Semua aksi ubah data menunggu klik persetujuan. --}}
 @php $meta = $meta ?? []; $pesanId = $pesanId ?? null; @endphp
 @if (! empty($meta['diagram']))
-    @php $d = $meta['diagram']; @endphp
+    @php $d = \App\Support\NaraDiagram::bersihkanMeta($meta)['diagram']; @endphp
     <div class="nara-diagram" data-nara-diagram data-judul="{{ $d['judul'] }}">
         <div class="nara-diagram-svg">{!! $d['svg'] !!}</div>
         <div class="nara-alat">

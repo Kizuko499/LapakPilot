@@ -57,20 +57,20 @@ class PembayaranQris
      * Kode unik 3 digit untuk membedakan transfer antar pesanan toko yang
      * sama dengan nominal dasar sama. Dipilih di dalam transaksi checkout.
      */
-    public static function kodeUnikBaru(int $storeId, int $nominalDasar): int
+    public static function kodeUnikBaru(int $storeId, int $nominalDasar): ?int
     {
-        $terpakai = Order::where('store_id', $storeId)
+        // Nominal total persis tidak boleh kembar antar pesanan QRIS aktif
+        // toko yang sama, termasuk lintas nominal dasar. Pemanggil wajib
+        // mengunci baris toko di transaksi yang sama.
+        $totalTerpakai = Order::where('store_id', $storeId)
             ->where('payment_method', 'qris_manual')
             ->where('status', 'created')
-            ->whereNotNull('payment_unique_code')
-            ->get(['payment_total', 'payment_unique_code'])
-            ->filter(fn ($o) => (int) $o->payment_total - (int) $o->payment_unique_code === $nominalDasar)
-            ->map(fn ($o) => (int) $o->payment_unique_code)
-            ->all();
+            ->whereNotNull('payment_total')
+            ->pluck('payment_total')->map(fn ($t) => (int) $t)->all();
         for ($kode = 101; $kode <= 999; $kode++) {
-            if (! in_array($kode, $terpakai, true)) return $kode;
+            if (! in_array($nominalDasar + $kode, $totalTerpakai, true)) return $kode;
         }
-        return 100;
+        return null;
     }
 
     public static function labelStatusBayar(Order $order): ?string

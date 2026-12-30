@@ -343,7 +343,11 @@ class PembayaranPengirimanController extends Controller
         if ($pengajuan->jenis === 'retur' && ! $pengajuan->retur_diterima_pada) {
             return back()->with('gagal', 'Barang retur belum ditandai diterima toko, dana belum bisa dicatat selesai.');
         }
-        $pengajuan->update(['status' => 'selesai_manual', 'refund_selesai_pada' => now()]);
+        // Update bersyarat atomik: klik ganda atau race hanya satu yang
+        // mencatat selesai dan menulis audit.
+        $berubah = PengajuanRefund::whereKey($pengajuan->id)->where('status', 'disetujui')
+            ->update(['status' => 'selesai_manual', 'refund_selesai_pada' => now()]);
+        if ($berubah !== 1) return back()->with('gagal', 'Refund ini sudah dicatat selesai sebelumnya.');
         PembayaranQris::audit($pengajuan->order, 'refund:selesai_manual',
             'Toko mencatat dana Rp' . number_format($pengajuan->nominal, 0, ',', '.')
             . ' sudah dikembalikan manual ke pembeli.');

@@ -22,6 +22,11 @@ Schedule::command('lapakpilot:jadwal-sambungan')->everyMinute()->withoutOverlapp
 Schedule::job(new \App\Jobs\MulaiWhatsappTautWorker)->everyMinute()->withoutOverlapping();
 Schedule::command('lapakpilot:ekspor-audit-terjadwal')->everyMinute()->withoutOverlapping();
 Schedule::command('lapakpilot:pantau-harga')->everyFiveMinutes()->withoutOverlapping();
+Artisan::command('lapakpilot:deal-kedaluwarsa', function () {
+    $n = \App\Support\DealKedaluwarsa::cek();
+    $this->comment('Deal dan QRIS kedaluwarsa dibersihkan: ' . $n);
+})->purpose('Batalkan deal lewat 24 jam dan QRIS belum dibayar lewat 24 jam, stok dan kuota kembali');
+Schedule::command('lapakpilot:deal-kedaluwarsa')->everyFiveMinutes()->withoutOverlapping();
 
 Schedule::command('lapakpilot:raka-briefing-pagi')->dailyAt('07:00')->withoutOverlapping();
 Schedule::command('lapakpilot:raka-retensi')->dailyAt('03:15')->withoutOverlapping();

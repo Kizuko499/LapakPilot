@@ -44,11 +44,22 @@ class BuatPesanan {
                 ->whereIn('status', ['created', 'waiting_approval'])->whereNull('deal_checkout_at')
                 ->where(fn ($q) => $q->whereNull('deal_expires_at')->orWhere('deal_expires_at', '>', now()))
                 ->lockForUpdate()->first();
-            if ($dealAktif) {
+            if ($dealAktif && (int) $dealAktif->qty === $qty && (int) $dealAktif->final_price === $total) {
                 return ['ok' => true, 'needs_approval' => $dealAktif->status === 'waiting_approval',
                     'waiting_approval' => $dealAktif->status === 'waiting_approval', 'order' => $dealAktif,
                     'total' => (int) $dealAktif->final_price,
                     'reason' => 'Deal aktif #' . $dealAktif->id . ' sudah ada di chat ini, tidak dibuat dobel.'];
+            }
+            if ($dealAktif) {
+                // Kesepakatan baru beda qty atau harga: deal lama batal,
+                // stok dan kuota kembali, lalu deal baru dibuat di bawah.
+                $dealAktif->update(['status' => 'cancelled']);
+                \App\Support\KuponPromo::pulihkanKuota($dealAktif);
+                if ($produk) {
+                    $produk->increment('stock', $dealAktif->qty);
+                    $produk->decrement('sold_count', min($dealAktif->qty, max(0, $produk->sold_count)));
+                    $produk->refresh();
+                }
             }
             if (! $produk || ! $produk->is_active || $produk->archived_at || ! $store->is_active || $produk->stock < $qty) {
                 $sisa = $produk->stock ?? 0;
@@ -57,6 +68,20 @@ class BuatPesanan {
             }
             $kupon = $kuponData['kupon'] ?? null;
             $diskonKupon = $kupon ? max(0, min($qty * $unitPrice, (int) ($kuponData['diskon'] ?? 0))) : 0;
+            if ($kupon && $diskonKupon > 0) {
+                // Kunci dan cek ulang kupon di transaksi: aktif, masa
+                // berlaku, kuota per pembeli. Balapan dua chat tidak bisa
+                // melewati kuota per pembeli.
+                $kuponSegar = \App\Models\Kupon::whereKey($kupon->id)->where('store_id', $store->id)
+                    ->lockForUpdate()->first();
+                $masihSah = $kuponSegar && $kuponSegar->aktif && ! $kuponSegar->kedaluwarsa()
+                    && ! $kuponSegar->belumMulai()
+                    && (($kuponSegar->kuota_per_pembeli ?? null) === null
+                        || \App\Support\KuponPromo::pakaiOleh($kuponSegar, $conv->user_id) < (int) $kuponSegar->kuota_per_pembeli);
+                if (! $masihSah) {
+                    $kupon = null; $diskonKupon = 0; $total = $qty * $unitPrice;
+                }
+            }
             if ($kupon && $diskonKupon > 0) {
                 // Kuota kupon counter dikonsumsi sekali saat deal terbentuk.
                 $naik = \App\Models\Kupon::whereKey($kupon->id)->where('store_id', $store->id)

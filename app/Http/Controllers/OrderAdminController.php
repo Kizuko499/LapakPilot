@@ -223,7 +223,9 @@ class OrderAdminController extends Controller
             StatusPesanan::labelPesanan($o), PesananPenjual::labelMetode($o->payment_method),
             $o->kupon_kode ?? '', PesananPenjual::umur($o), $o->seller_note ?? '',
         ])->all();
-        $total = ['', '', '', '', 'TOTAL ' . $orders->count() . ' pesanan', (int) $orders->sum('qty'),
+        $total = ['', '', '', '', 'TOTAL ' . $orders->count() . ' pesanan'
+            . ($orders->count() >= 1000 ? ' (batas ekspor 1000 terbaru, saring rentang tanggal untuk sisanya)' : ''),
+            (int) $orders->sum('qty'),
             (int) $orders->sum('final_price'), (int) $orders->sum(fn ($o) => PesananPenjual::hemat($o)),
             '', '', '', '', '', ''];
         return ['pesanan-' . $store->slug . '-' . now()->format('Ymd-Hi'), $kolom, $baris, $total];

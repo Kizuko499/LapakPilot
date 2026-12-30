@@ -410,6 +410,10 @@ class ShopController extends Controller {
             \App\Models\ReviewHelpful::where('review_id', $review->id)->where('user_id', auth()->id())->delete();
             abort(403, 'Pemilik tidak bisa menandai ulasan produk toko sendiri sebagai membantu.');
         }
+        if ((int) ($review->user_id ?? 0) === (int) auth()->id()) {
+            \App\Models\ReviewHelpful::where('review_id', $review->id)->where('user_id', auth()->id())->delete();
+            abort(403, 'Ulasan sendiri tidak bisa ditandai membantu.');
+        }
         $ada = \App\Models\ReviewHelpful::where('review_id', $review->id)->where('user_id', auth()->id())->first();
         if ($ada) { $ada->delete(); return back()->with('sukses', 'Tanda membantu dibatalkan.'); }
         \App\Models\ReviewHelpful::create(['review_id' => $review->id, 'user_id' => auth()->id()]);
@@ -553,6 +557,10 @@ class ShopController extends Controller {
         }
         $berhasil = DB::transaction(function () use ($order, $data) {
             $o = \App\Models\Order::whereKey($order->id)->lockForUpdate()->first();
+            if ($o) {
+                // Kunci toko agar kode unik QRIS tidak kembar dengan checkout lain.
+                \App\Models\Store::whereKey($o->store_id)->lockForUpdate()->first(['id']);
+            }
             if (! $o || $o->user_id !== auth()->id() || $o->status !== 'created' || $o->deal_checkout_at) {
                 return false;
             }
@@ -565,6 +573,10 @@ class ShopController extends Controller {
             // Ongkir deal dihitung ulang di dalam transaksi dari produk dan
             // toko segar, kota dari alamat pilihan atau isian pembeli.
             $o->load(['product', 'store.zonaOngkir']);
+            if (! $o->product?->is_active || $o->product?->archived_at
+                || ! empty($o->product?->disembunyikan_admin_pada) || ! $o->store?->is_active) {
+                return false;
+            }
             $rincian = \App\Support\OngkirToko::hitung($o->store,
                 [['product' => $o->product, 'qty' => (int) $o->qty, 'total' => (int) $o->final_price]],
                 $alamatPilih?->kota ?? ($data['kota'] ?? null) ?? $pengguna?->city,
@@ -574,6 +586,7 @@ class ShopController extends Controller {
             $dasar = (int) $o->final_price + $ongkir;
             $kode = $data['metode'] === 'qris_manual'
                 ? \App\Support\PembayaranQris::kodeUnikBaru($o->store_id, $dasar) : null;
+            if ($data['metode'] === 'qris_manual' && $kode === null) return false;
             $o->update([
                 'buyer_name' => $data['buyer_name'],
                 'deal_checkout_at' => now(),
@@ -609,6 +622,7 @@ class ShopController extends Controller {
         abort_unless($conversation->user_id !== null && $conversation->user_id === auth()->id(), 403);
         abort_if($conversation->channel !== 'penjual' && auth()->user()?->pemilikToko($conversation->store_id),
             403, 'Pemilik tidak bisa menawar produk toko sendiri.');
+        \App\Support\DealKedaluwarsa::cek(auth()->id(), $conversation->id);
         $data = $request->validate(['body' => ['required', 'string', 'max:1000']]);
         $menungguNego = \App\Models\NegoLanjutan::where('conversation_id', $conversation->id)->where('status', 'pending')->exists();
         if ($menungguNego && $conversation->channel !== 'penjual') {
@@ -1078,7 +1092,9 @@ class ShopController extends Controller {
         if (! session('checkout_token') || ! hash_equals((string) session('checkout_token'), (string) ($data['checkout_token'] ?? ''))) {
             return redirect('/toko/checkout')->with('gagal', 'Checkout ini sudah terkirim atau kedaluwarsa. Periksa Pesanan Saya, jangan kirim dua kali.');
         }
-        session()->forget('checkout_token');
+        // Token baru hangus sesudah pesanan benar benar dibuat. Bila kupon,
+        // QRIS, atau stok gagal, pembeli bisa memperbaiki lalu kirim ulang
+        // dari form yang sama tanpa token mati.
         [$items] = $this->isiKeranjang(true, true);
         if ($items === []) return redirect('/toko/keranjang');
         foreach ($items as $it) $this->tolakProdukTokoSendiri($it['product']);
@@ -1111,8 +1127,16 @@ class ShopController extends Controller {
         $ongkir = $this->ongkirPerToko($items, $kotaTujuan, $data['tujuan'] ?? null, $provinsiTujuan, $kurirPerToko);
         // Transaksi + kunci baris produk: stok dicek ulang di dalam kunci,
         // jadi dua checkout bersamaan tidak bisa membuat stok minus.
+        try {
         $hasil = DB::transaction(function () use ($items, $data, $user, $kupon, $kotaTujuan, $provinsiTujuan, $kurirPerToko) {
             $dibuat = [];
+            // Kunci baris toko lebih dulu (urut id, anti deadlock) supaya
+            // kode unik QRIS dua checkout bersamaan tidak kembar.
+            $idToko = collect($items)->map(fn ($it) => (int) $it['product']->store_id)
+                ->unique()->sort()->values()->all();
+            if ($idToko !== []) {
+                \App\Models\Store::whereIn('id', $idToko)->orderBy('id')->lockForUpdate()->get(['id']);
+            }
             // Kunci baris kupon dan produk: kuota, syarat, dan potongan
             // dihitung ulang dari data terkunci, jadi checkout bersamaan
             // tidak bisa melewati kuota atau memakai potongan basi.
@@ -1168,6 +1192,9 @@ class ShopController extends Controller {
                 $dasarBayar = $subtotalItem - $diskon + $ongkirPesanan;
                 $kodeUnik = $data['metode'] === 'qris_manual'
                     ? \App\Support\PembayaranQris::kodeUnikBaru($produk->store_id, $dasarBayar) : null;
+                if ($data['metode'] === 'qris_manual' && $kodeUnik === null) {
+                    throw new \RuntimeException('Kode unik QRIS toko ini sedang penuh. Coba lagi nanti atau pilih metode lain.');
+                }
                 $order = Order::create([
                     'store_id' => $produk->store_id, 'user_id' => $user?->id, 'conversation_id' => null,
                     'product_id' => $produk->id, 'buyer_name' => $data['buyer_name'],
@@ -1198,7 +1225,11 @@ class ShopController extends Controller {
             }
             return ['dibuat' => $dibuat, 'total_ongkir' => array_sum(array_column($ongkir, 'fee'))];
         });
-        if (isset($hasil['gagal'])) return back()->with('gagal', $hasil['gagal']);
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->with('gagal', $e->getMessage());
+        }
+        if (isset($hasil['gagal'])) return back()->withInput()->with('gagal', $hasil['gagal']);
+        session()->forget('checkout_token');
         $dibuat = $hasil['dibuat'];
         $totalOngkir = (int) ($hasil['total_ongkir'] ?? 0);
         // Alamat checkout pertama disimpan ke profil agar checkout berikutnya terisi sendiri.

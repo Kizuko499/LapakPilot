@@ -113,7 +113,7 @@ class AgenChatService {
                 'konteks' => $p->konteks,
                 'mesin' => $p->mesin,
                 'catatan_id' => $p->catatan_id,
-                'meta' => $p->meta,
+                'meta' => NaraDiagram::bersihkanMeta($p->meta),
                 'balas_id' => $p->balas_id,
                 'reaksi' => $p->reaksi ?? [],
                 'berkas' => $p->berkas && ! $p->berkas->kedaluwarsa()

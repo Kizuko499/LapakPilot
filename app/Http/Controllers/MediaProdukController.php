@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Storage;
 class MediaProdukController extends Controller {
     public function show(ProductMedia $media) {
         $product = $media->product;
-        $publik = $product && $product->is_active && $product->store?->is_active;
+        $publik = $product && $product->is_active && ! $product->archived_at
+            && empty($product->disembunyikan_admin_pada) && $product->store?->is_active;
         $pemilik = auth()->check() && auth()->user()->store_id !== null
             && (int) auth()->user()->store_id === (int) $media->store_id;
         abort_unless($publik || $pemilik, 404);

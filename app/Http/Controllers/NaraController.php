@@ -334,6 +334,12 @@ class NaraController extends Controller {
             }
         }
         $toko = $this->tokoAktif();
+        // Kunci per toko mengelilingi cek kuota dan simpan berkas, supaya
+        // unggahan paralel tidak sama sama lolos menembus kuota.
+        $kunciLampiran = \Illuminate\Support\Facades\Cache::lock('nara-lampiran-' . $toko->id, 120);
+        if (! $kunciLampiran->acquire()) {
+            return response()->json(['pesan' => 'Unggahan lampiran lain sedang diproses untuk toko ini. Coba lagi sebentar ya.'], 422);
+        }
         // Kuota disk lampiran per toko: bersihkan yang kedaluwarsa dulu,
         // lalu tolak unggahan yang menembus total aktif 50 MB atau 100
         // berkas, sebelum berkas baru ditulis ke disk.
@@ -348,6 +354,7 @@ class NaraController extends Controller {
         $totalBaru = collect($files)->sum(fn ($f) => (int) $f->getSize());
         if ((clone $aktifLampiran)->count() + count($files) > 100
             || (int) (clone $aktifLampiran)->sum('ukuran') + $totalBaru > 50 * 1024 * 1024) {
+            $kunciLampiran->release();
             return response()->json(['pesan' => 'Kuota lampiran Nara tokomu penuh, maksimal 100 berkas aktif atau total 50 MB selama 7 hari. Tunggu lampiran lama kedaluwarsa, lalu unggah lagi.'], 422);
         }
         $chat = AgenChatService::pastikan($toko, $request->input('chat_id'), $request->input('konteks') ?: 'Nara');
@@ -437,6 +444,7 @@ class NaraController extends Controller {
         $meta['lampiran'] = collect($lampiranModel)->map(fn ($l) => $l->kartu())->all();
         // Simpan kartu lampiran ke meta pesan agar riwayat bisa mengunduh lagi.
         \App\Models\AgenChatPesan::where('id', $id)->update(['meta' => json_encode($meta)]);
+        $kunciLampiran->release();
         return response()->json(['teks' => $teks, 'meta' => $meta,
             'pesan_id' => $id, 'chat_id' => $chat?->id, 'chats' => AgenChatService::daftar($toko)]);
     }
@@ -506,8 +514,8 @@ class NaraController extends Controller {
         $judul = is_scalar($diagram['judul'] ?? null) ? trim((string) $diagram['judul']) : '';
         if ($judul === '') $judul = 'Diagram Nara';
         $jenis = is_scalar($diagram['jenis'] ?? null) ? (string) $diagram['jenis'] : 'flowchart';
-        $svg = is_string($diagram['svg'] ?? null) ? $diagram['svg'] : '';
-        if ($svg === '' && $langkah !== []) $svg = NaraDiagram::svg($jenis, $judul, $langkah);
+        // SVG tersimpan tidak dipercaya, selalu render ulang dari langkah.
+        $svg = $langkah !== [] ? NaraDiagram::svg($jenis, $judul, $langkah) : '';
         if ($langkah === [] && $svg === '') {
             return response('Diagram ini sudah tidak tersedia. Buat diagram baru lewat chat Nara.', 404, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }

@@ -138,12 +138,38 @@ class KeputusanPersetujuan {
                 return $this->selesai($approval, 'Deal disetujui, pesanan #' . ($order->id ?? '-') . ' lanjut ke checkout.');
             }
             if ($approval->type === 'refund') {
-                $this->pesanAgen($conv, 'Pemilik sudah menyetujui pengembalian dana untuk pesananmu, Kak. Dana dikembalikan lewat metode pembayaran awal dalam 1 sampai 3 hari kerja. Mohon maaf atas ketidaknyamanannya.' . $tambahanSyarat, $approval, 'refund disetujui pemilik secara manual');
-                return $this->selesai($approval, 'Refund disetujui pemilik, pembeli sudah dikabari.');
+                // Buat catatan pengajuan resmi berstatus disetujui dari
+                // pesanan terbayar terbaru pembeli ini di toko dan produk
+                // yang sama, supaya pengembalian manual punya antrean
+                // tindak lanjut dan bisa diaudit. Dana belum bergerak.
+                $pengajuan = null;
+                $pesanan = \App\Models\Order::where('store_id', $approval->store_id)
+                    ->when($conv->user_id, fn ($q) => $q->where('user_id', $conv->user_id))
+                    ->when($conv->product_id, fn ($q) => $q->where('product_id', $conv->product_id))
+                    ->whereIn('status', ['paid', 'packed', 'shipped', 'done'])
+                    ->latest('id')->first();
+                if ($pesanan && \App\Support\PembayaranQris::bolehRefund($pesanan)
+                    && ! \App\Models\PengajuanRefund::where('order_id', $pesanan->id)
+                        ->whereIn('status', ['diajukan', 'disetujui'])->exists()) {
+                    $nominal = \App\Support\PembayaranQris::sisaRefund($pesanan);
+                    if ($nominal > 0) {
+                        $pengajuan = \App\Models\PengajuanRefund::create([
+                            'order_id' => $pesanan->id, 'store_id' => $approval->store_id,
+                            'user_id' => $conv->user_id, 'jenis' => 'refund',
+                            'alasan' => 'Disetujui pemilik dari antrean persetujuan chat.',
+                            'nominal' => $nominal, 'status' => 'disetujui',
+                            'diputuskan_pada' => now(),
+                        ]);
+                    }
+                }
+                $this->pesanAgen($conv, 'Pemilik sudah menyetujui pengembalian dana untuk pesananmu, Kak. Pengembaliannya diproses manual oleh toko, kamu dikabari lagi sesudah dana benar benar terkirim. Mohon maaf atas ketidaknyamanannya.' . $tambahanSyarat, $approval, 'refund disetujui pemilik, menunggu pengembalian manual');
+                return $this->selesai($approval, $pengajuan
+                    ? 'Refund disetujui dan tercatat sebagai pengajuan #' . $pengajuan->id . ' menunggu pengembalian manual toko.'
+                    : 'Refund disetujui pemilik, pembeli dikabari menunggu pengembalian manual. Pesanan terbayar yang cocok tidak ditemukan, jadi belum ada catatan pengajuan.');
             }
             if ($approval->type === 'complaint') {
-                $this->pesanAgen($conv, 'Pemilik sudah membaca komplainmu dan menyetujui pengiriman barang pengganti, Kak. Penggantinya kami kirim hari ini juga. Mohon maaf atas ketidaknyamanannya.' . $tambahanSyarat, $approval, 'komplain disetujui pemilik, barang pengganti dikirim');
-                return $this->selesai($approval, 'Komplain disetujui, barang pengganti dijanjikan hari ini.');
+                $this->pesanAgen($conv, 'Pemilik sudah membaca komplainmu dan menyetujui penanganan barang pengganti, Kak. Toko akan mengabari jadwal kirimnya, belum terkirim sekarang. Mohon maaf atas ketidaknyamanannya.' . $tambahanSyarat, $approval, 'komplain disetujui pemilik, pengganti menunggu jadwal kirim');
+                return $this->selesai($approval, 'Komplain disetujui, barang pengganti menunggu jadwal kirim toko.');
             }
             $this->pesanAgen($conv, 'Usulan kamu sudah disetujui pemilik, Kak. Saya lanjutkan prosesnya ya.' . $tambahanSyarat, $approval, 'disetujui pemilik');
             $conv->update(['status' => 'agent']);

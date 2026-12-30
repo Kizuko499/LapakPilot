@@ -28,6 +28,9 @@ use App\Http\Controllers\StafController;
 use App\Http\Controllers\OngkirController;
 use Illuminate\Support\Facades\Route;
 Route::get('/', [ShopController::class, 'index']);
+// Media pengumuman publik hanya untuk pengumuman yang sedang tayang,
+// diperiksa di controller. Bukan di grup admin agar banner pembeli jalan.
+Route::get('/pengumuman-media/{pengumuman}', [\App\Http\Controllers\AdminPlatformController::class, 'mediaPengumuman'])->whereNumber('pengumuman');
 // Pintu lama diarahkan ke pintu baru.
 Route::get('/masuk', [AuthController::class, 'showLogin']);
 Route::get('/daftar', [AuthController::class, 'showRegister']);
@@ -446,7 +449,6 @@ Route::middleware(['admin.platform', 'admin.izin'])->group(function () {
     Route::post('/admin/sengketa/{pengajuan}/tandai', [\App\Http\Controllers\AdminPlatformController::class, 'tandaiSengketa'])->whereNumber('pengajuan');
     Route::post('/admin/sengketa/{pengajuan}/putuskan', [\App\Http\Controllers\AdminPlatformController::class, 'putuskanSengketa'])->whereNumber('pengajuan');
     Route::get('/admin/pantau', [\App\Http\Controllers\AdminPlatformController::class, 'pantau']);
-    Route::get('/pengumuman-media/{pengumuman}', [\App\Http\Controllers\AdminPlatformController::class, 'mediaPengumuman'])->whereNumber('pengumuman');
     Route::post('/admin/pantau/sambungan-admin', [\App\Http\Controllers\AdminPlatformController::class, 'simpanSambunganAdmin']);
     Route::get('/admin/pengumuman', [\App\Http\Controllers\AdminPlatformController::class, 'pengumuman']);
     Route::post('/admin/pengumuman', [\App\Http\Controllers\AdminPlatformController::class, 'simpanPengumuman']);

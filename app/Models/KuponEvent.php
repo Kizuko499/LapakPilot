@@ -9,7 +9,9 @@ class KuponEvent extends Model {
             static::create(['kupon_id' => $kupon->id, 'user_id' => $userId, 'order_id' => $orderId,
                 'jenis_event' => $jenis, 'potongan' => max(0, $potongan), 'omzet' => max(0, $omzet)]);
         } catch (\Throwable $e) {
-            // Pencatatan statistik tidak boleh menggagalkan belanja pembeli.
+            // Event pakai dan batal adalah catatan kuota, kegagalannya
+            // harus menggagalkan transaksi agar kuota tidak bocor.
+            if (in_array($jenis, ['pakai', 'batal'], true)) throw $e;
         }
     }
 }

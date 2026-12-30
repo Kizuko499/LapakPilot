@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'bot_token', 'webhook_secret', 'webhook_url', 'access_token',
             'app_secret', 'verify_token', 'client_secret', 'smtp_password',
             'password', 'password_confirmation', 'current_password', 'kata_sandi_lama', 'kode', 'token',
+            'kredensial', 'kode_2fa', 'secret', 'api_key',
         ]);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

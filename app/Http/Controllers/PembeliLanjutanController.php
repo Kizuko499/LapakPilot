@@ -83,6 +83,7 @@ class PembeliLanjutanController extends Controller {
         abort_unless($conversation->product && $conversation->product->negotiable
             && $conversation->product->is_active && ! $conversation->product->archived_at
             && $conversation->store?->is_active, 403);
+        \App\Support\DealKedaluwarsa::cek(auth()->id(), $conversation->id);
         $aktif = Order::where('conversation_id', $conversation->id)
             ->whereIn('status', ['waiting_approval', 'created', 'paid', 'packed', 'shipped'])->exists();
         if ($aktif) return back()->with('gagal', 'Masih ada pesanan aktif dari nego ini, selesaikan dulu sebelum mengajukan lanjut nego.');

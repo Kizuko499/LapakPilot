@@ -3,6 +3,22 @@ namespace App\Support;
 
 /** Diagram visual Nara: flowchart, mind map, organisasi, timeline. SVG server, teks selalu di-escape. */
 class NaraDiagram {
+    /** SVG tersimpan tidak pernah dipercaya: render ulang dari jenis, judul, langkah. */
+    public static function bersihkanMeta($meta) {
+        if (! is_array($meta) || ! is_array($meta['diagram'] ?? null)) return $meta;
+        $d = $meta['diagram'];
+        $jenis = is_scalar($d['jenis'] ?? null) ? (string) $d['jenis'] : 'flowchart';
+        if (! in_array($jenis, ['flowchart', 'mindmap', 'organisasi', 'timeline'], true)) $jenis = 'flowchart';
+        $judul = is_scalar($d['judul'] ?? null) ? mb_substr(trim((string) $d['judul']), 0, 160) : 'Diagram Nara';
+        $langkah = is_array($d['langkah'] ?? null)
+            ? array_slice(array_values(array_filter(array_map(
+                fn ($x) => is_scalar($x) ? mb_substr(trim((string) $x), 0, 200) : '', $d['langkah']),
+                fn ($x) => $x !== '')), 0, 24) : [];
+        $meta['diagram'] = ['jenis' => $jenis, 'judul' => $judul ?: 'Diagram Nara',
+            'langkah' => $langkah, 'svg' => self::svg($jenis, $judul ?: 'Diagram Nara', $langkah)];
+        return $meta;
+    }
+
     public static function jenis(string $pesan): ?string {
         $p = mb_strtolower($pesan);
         if (preg_match('/mind ?map|peta pikiran|peta konsep/', $p)) return 'mindmap';
