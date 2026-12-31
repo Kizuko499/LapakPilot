@@ -3,7 +3,7 @@
 // jadi deploy web langsung tampil di aplikasi tanpa update aplikasi.
 // Hanya aset ber-hash dan ikon yang boleh dari cache. Halaman offline jujur
 // dipakai bila jaringan benar-benar putus, bukan salinan UI lama.
-const CACHE = 'lapakpilot-shell-v15';
+const CACHE = 'lapakpilot-shell-v16';
 const STATIS = ['/offline', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-192.png', '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png', '/favicon.svg'];
 
 self.addEventListener('install', (e) => {
