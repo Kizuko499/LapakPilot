@@ -3954,9 +3954,9 @@ html.gelap .lp-pantau-lipat{background:#11223d;border-color:#31537f;color:#d8e5f
 .lp-pantau-ringkas b{display:block;font-size:13.5px}.lp-pantau-ringkas small{display:block;color:#71839c;font-size:12px;margin-top:3px;line-height:1.5}
 .lp-pantau-buka{flex:none;border:1px solid #c8dff3;background:#fff;color:#1e40af;border-radius:999px;padding:10px 14px;font-size:12.5px;font-weight:850}
 html.gelap .lp-pantau-ringkas{background:#0d1d35;border-color:#243d63}html.gelap .lp-pantau-buka{background:#11223d;border-color:#31537f;color:#7dd3fc}
-.lp-footer-versi{display:inline-flex;align-items:center;gap:8px;background:#f3f8fd;border:1px solid #dbeaf6;border-radius:999px;padding:7px 13px;font-size:11.5px;color:#71839c}
-.lp-footer-versi b{color:#1e40af}.lp-footer-versi i{width:4px;height:4px;border-radius:999px;background:#7dd3fc}
-html.gelap .lp-footer-versi{background:#0d1d35;border-color:#243d63;color:#a9bdd8}html.gelap .lp-footer-versi b{color:#7dd3fc}
+.lp-footer-versi{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;border-radius:999px;padding:2px 4px;font-size:11px;color:#94a3b8}
+.lp-footer-versi b{color:#64748b;font-weight:650}.lp-footer-versi i{width:3px;height:3px;border-radius:999px;background:#cbd5e1}
+html.gelap .lp-footer-versi{color:#7c8da6}html.gelap .lp-footer-versi b{color:#a9bdd8}
 @media(prefers-reduced-motion:reduce){.lp-pantau-lipat svg,.lp-kartu-toko-detail{transition:none}}
 
 /* Batasan bisa dilipat, tanggal roda asli tanpa overlap, kartu pemilik sidebar */

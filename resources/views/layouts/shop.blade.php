@@ -162,7 +162,7 @@
             <span>Kembali</span>
         </a>
     @endif
-    <footer class="kaki-ruang-bar-bawah mt-10 border-t border-slate-200/70 px-5 pt-6 md:px-8">
+    <footer class="kaki-ruang-bar-bawah mt-6 border-t border-slate-200/70 px-5 pt-5 md:px-8">
         <div class="mx-auto flex max-w-4xl flex-col items-center gap-3 text-center">
             <a href="/" class="flex items-center gap-2">@include('partials.logo')<span class="font-display text-sm font-bold"><span class="text-lp-deep">Lapak</span><span class="text-lp-sky">Pilot</span></span></a>
             <nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs font-semibold text-lp-deep">

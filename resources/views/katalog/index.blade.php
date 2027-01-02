@@ -297,10 +297,11 @@
             fetch('/katalog/' + input.dataset.produk + '/inline', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
-                body: JSON.stringify({ field: input.dataset.inline, value: input.value === '' ? null : parseInt(input.value, 10) })
+                body: JSON.stringify({ field: input.dataset.inline, value: input.value === '' ? null : parseInt(input.value, 10), nilai_awal: input.dataset.awal === '' ? null : parseInt(input.dataset.awal, 10) })
             }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
             .then(function (hasil) {
                 if (hasil.ok && hasil.j.ok) {
+                    if (hasil.j.value !== null && hasil.j.value !== undefined) input.value = hasil.j.value;
                     input.dataset.awal = input.value;
                     status.textContent = 'Tersimpan dan tercatat di riwayat.';
                 } else {

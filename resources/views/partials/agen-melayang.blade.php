@@ -1214,6 +1214,7 @@
         var mengirimPenuh = false;
         function kirimPenuh(pesan, tampilkanPengguna) {
             if (mengirimPenuh) return;
+            inputPenuh.value = ''; sessionStorage.removeItem(KUNCI_DRAFT_PENUH);
             var bolehGulir = dekatBawahPenuh();
             if (tampilkanPengguna && (pesan || window.naraAntrean.penuh.length)) bubblePenuh('kamu', pesan || ('Lampiran: ' + window.naraAntrean.penuh.map(function (f) { return f.name; }).join(', ')), null, metaKutipanAktif(), null);
             var berpikir = berpikirPenuh();

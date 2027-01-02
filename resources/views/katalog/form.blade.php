@@ -102,7 +102,7 @@
             <div class="lp-form-stok">
                 <label class="lp-isian-produk">
                     <span class="lp-label-form">Stok</span>
-                    <span class="lp-input-satuan lp-input-satuan-akhir"><input type="text" name="stock" required inputmode="numeric" autocomplete="off" data-angka value="{{ $angkaForm(old('stock', $product->stock)) }}" placeholder="0"><span aria-hidden="true">pcs</span></span>
+                    <span class="lp-input-satuan lp-input-satuan-akhir"><input type="hidden" name="stok_awal" value="{{ $product->stock ?? 0 }}"><input type="text" name="stock" required inputmode="numeric" autocomplete="off" data-angka value="{{ $angkaForm(old('stock', $product->stock)) }}" placeholder="0"><span aria-hidden="true">pcs</span></span>
                     <span class="lp-bantu-form">Jumlah siap dijual.</span>
                 </label>
                 <label class="lp-isian-produk">
