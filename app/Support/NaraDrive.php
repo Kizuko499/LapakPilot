@@ -12,17 +12,11 @@ class NaraDrive {
         if (! $adaLink && str_contains($p, 'status sambungan') && preg_match('/telegram|whatsapp|email/', $p)) return null;
         if (! $adaLink && ! preg_match('/\b(drive|folder bersama)\b/', $p)) return null;
 
-        // Konfirmasi eksplisit pemilik, biasanya dari tombol usulan di
-        // bawah. Hanya kalimat persetujuan ini yang menyimpan folder.
+        // Pola kalimat chat tidak lagi menyimpan folder. Penyimpanan
+        // wajib lewat tombol usulan bertoken sekali pakai dari server,
+        // jadi kalimat persetujuan yang diketik siapa pun tidak cukup.
         if ($adaLink && preg_match('/^setujui,? simpan folder drive bersama ini\b/', $p)) {
-            $hasil = $drive->simpanFolder($store, $pesan);
-            if (! ($hasil['ok'] ?? false)) return ['teks' => $hasil['pesan'], 'meta' => []];
-            $teks = $hasil['pesan'] . "\n\nSekarang bilang ke Nara: **lihat daftar file Drive**, **cari file Drive stok**, **buat dokumen Drive SOP: isi**, atau unggah lampiran lalu tulis **upload lampiran ini ke Drive**.";
-            if (! $drive->status($store)['terhubung']) $teks .= "\n\nGoogle belum terhubung. Hubungkan Google sekali di Sambungan, sesudah itu semua operasi folder lewat Nara.";
-            return ['teks' => $teks, 'meta' => ['aksi' => [
-                ['jenis' => 'pesan', 'label' => 'Lihat daftar file Drive', 'pesan' => 'Lihat daftar file Drive'],
-                ['jenis' => 'tautan', 'label' => 'Hubungkan Google sekali', 'url' => '/sambungan'],
-            ]]];
+            return ['teks' => 'Folder Drive tidak disimpan dari pola kalimat chat. Tempel link foldernya saja, nanti saya buat usulan bertombol persetujuan yang hanya berlaku sekali.', 'meta' => []];
         }
         // Tempel link saja belum mengubah data apa pun, jadi usulan dulu.
         if ($adaLink && preg_match('/folder|pakai|gunakan|simpan|ini/', $p)
@@ -36,8 +30,8 @@ class NaraDrive {
                 . "\n\nFolder belum disimpan dan folder lama belum diganti sebelum kamu menekan persetujuan di bawah."
                 . "\n\nPeringatan, link siapa pun bisa edit berarti siapa pun yang punya link dapat mengubah atau menghapus isi folder. Jangan taruh data sensitif di sana. Operasi Nara sesudah ini dibatasi ke folder ini dan file yang dibuat LapakPilot untuk tokomu.",
                 'meta' => ['aksi' => [
-                    ['jenis' => 'pesan', 'label' => 'Setujui, simpan folder Drive bersama ini',
-                        'pesan' => 'Setujui, simpan folder Drive bersama ini ' . $link],
+                    ['jenis' => 'drive_folder', 'label' => 'Setujui, simpan folder Drive bersama ini',
+                        'payload' => ['jenis' => 'drive_folder', 'link' => $link, 'file_id' => $folderId]],
                     ['jenis' => 'tautan', 'label' => 'Hubungkan Google sekali', 'url' => '/sambungan'],
                 ]]];
         }

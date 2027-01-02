@@ -67,26 +67,48 @@ class KuponPromo {
         return max(0, $pakai - $batal);
     }
 
-    /** Kuota kupon kembali saat pesanan batal, sekali saja per pesanan. */
+    /**
+     * Kuota kupon kembali saat seluruh pesanan satu checkout batal,
+     * tepat sekali per konsumsi kuota. Event pakai adalah penanda
+     * konsumsi: pembatalan berurutan pesanan pesanan satu checkout
+     * hanya memulihkan satu kali, diklaim di dalam kunci baris kupon.
+     */
     public static function pulihkanKuota(Order $order): void {
         if (! $order->kupon_id || (int) $order->diskon_kupon <= 0) return;
-        // Pesanan yang tercatat di event pakai adalah pesanan yang
-        // mengonsumsi satu kuota checkout itu, jadi pembatalannya
-        // memulihkan kuota walau pembeli punya checkout lain berkupon
-        // sama. Pesanan tanpa event pakai (item lain satu checkout)
-        // hanya memulihkan bila tidak ada pesanan berkupon tersisa.
-        $punyaEventPakai = KuponEvent::where('kupon_id', $order->kupon_id)
-            ->where('order_id', $order->id)->where('jenis_event', 'pakai')->exists();
-        if (! $punyaEventPakai) {
-            $masihAda = Order::where('kupon_id', $order->kupon_id)->where('user_id', $order->user_id)
-                ->where('id', '!=', $order->id)->where('status', '!=', 'cancelled')->exists();
-            if ($masihAda) return;
-        }
-        $sudah = KuponEvent::where('kupon_id', $order->kupon_id)->where('order_id', $order->id)
-            ->where('jenis_event', 'batal')->exists();
-        if ($sudah) return;
-        Kupon::whereKey($order->kupon_id)->where('terpakai_count', '>', 0)->decrement('terpakai_count');
-        KuponEvent::catat(Kupon::find($order->kupon_id), 'batal', $order->user_id, (int) $order->diskon_kupon, 0, $order->id);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
+            $kupon = Kupon::whereKey($order->kupon_id)->lockForUpdate()->first();
+            if (! $kupon) return;
+            $segar = Order::whereKey($order->id)->lockForUpdate()->first();
+            if (! $segar || $segar->status !== 'cancelled') return;
+            // Kelompok satu checkout: pembeli, kupon, dan waktu buat yang
+            // sama. Selama masih ada pesanan kelompok yang belum batal,
+            // kuota belum kembali karena checkout itu belum batal penuh.
+            $kelompok = Order::where('kupon_id', $segar->kupon_id)
+                ->when($segar->user_id, fn ($q) => $q->where('user_id', $segar->user_id),
+                    fn ($q) => $q->whereNull('user_id')->where('conversation_id', $segar->conversation_id))
+                ->where('created_at', $segar->created_at)
+                ->orderBy('id')->lockForUpdate()->get();
+            if ($kelompok->isEmpty()) $kelompok = collect([$segar]);
+            if ($kelompok->contains(fn ($o) => $o->status !== 'cancelled')) return;
+            $idKelompok = $kelompok->pluck('id')->all();
+            // Event pakai checkout ini. Jalur lama mencatatnya di pesanan
+            // pertama checkout walau pesanan itu tanpa potongan, jadi
+            // pesanan sewaktu dari pembeli yang sama ikut diperiksa.
+            $idSewaktu = Order::when($segar->user_id, fn ($q) => $q->where('user_id', $segar->user_id),
+                    fn ($q) => $q->whereNull('user_id')->where('conversation_id', $segar->conversation_id))
+                ->where('created_at', $segar->created_at)->pluck('id')->all();
+            $pakai = KuponEvent::where('kupon_id', $segar->kupon_id)
+                ->where('jenis_event', 'pakai')
+                ->whereIn('order_id', array_values(array_unique(array_merge($idKelompok, $idSewaktu))))
+                ->orderBy('id')->lockForUpdate()->first();
+            if (! $pakai) return; // Tanpa catatan konsumsi, tidak ada yang dipulihkan.
+            $sudah = KuponEvent::where('kupon_id', $segar->kupon_id)
+                ->where('jenis_event', 'batal')->where('order_id', $pakai->order_id)->exists();
+            if ($sudah) return;
+            Kupon::whereKey($kupon->id)->where('terpakai_count', '>', 0)->decrement('terpakai_count');
+            // Event batal terikat ke pesanan event pakai, penanda klaimnya.
+            KuponEvent::catat($kupon, 'batal', $segar->user_id, (int) $segar->diskon_kupon, 0, (int) $pakai->order_id);
+        });
     }
 
     /**
@@ -204,6 +226,26 @@ class KuponPromo {
         if ($jenis === 'gratis_ongkir') $batasAkhir = min($batasAkhir, max(0, $ongkirToko));
         if ($diskon > $batasAkhir) {
             $alokasi = self::pangkasAlokasi($alokasi, $batasAkhir);
+            $diskon = array_sum($alokasi);
+        }
+        // Kupon platform (tanpa toko pemilik) tidak boleh menembus lantai
+        // efektif atau modal toko mana pun. Potongan dipangkas per produk
+        // sampai harga akhir tepat di lantai, bukan disubsidi diam diam.
+        // Kupon milik toko sendiri tetap keputusan pemilik toko itu.
+        if ($k->store_id === null && $diskon > 0) {
+            $batasPerProduk = [];
+            foreach ($layak as $it) {
+                $produk = $it['product'];
+                $lantai = $produk instanceof Product
+                    ? AntreanPersetujuan::lantaiEfektif($produk, $produk->store ?? null)
+                    : max((int) ($produk->floor_price ?? 0), (int) ($produk->cost_price ?? 0));
+                $batasPerProduk[$produk->id] = ($batasPerProduk[$produk->id] ?? 0)
+                    + max(0, (int) $it['total'] - $lantai * max(1, (int) $it['qty']));
+            }
+            foreach ($alokasi as $pid => $potongan) {
+                $alokasi[$pid] = min((int) $potongan, (int) ($batasPerProduk[$pid] ?? 0));
+                if ($alokasi[$pid] <= 0) unset($alokasi[$pid]);
+            }
             $diskon = array_sum($alokasi);
         }
         return [(int) $diskon, $alokasi];

@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
 class UsulanAksiNara {
     public const MENIT_BERLAKU = 30;
     public const JENIS_UBAH_DATA = ['catatan', 'tugas', 'kupon', 'produk', 'pesanan',
-        'drive_buat', 'drive_upload', 'drive_rename', 'drive_pindah', 'drive_hapus'];
+        'drive_folder', 'drive_buat', 'drive_upload', 'drive_rename', 'drive_pindah', 'drive_hapus'];
 
     public static function tersedia(): bool {
         try { return Schema::hasTable('nara_usulan_aksi'); }
