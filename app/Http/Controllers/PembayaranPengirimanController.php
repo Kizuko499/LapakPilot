@@ -43,6 +43,18 @@ class PembayaranPengirimanController extends Controller
         return $order;
     }
 
+    /** Yang berhak memutuskan bukti bayar dan refund: pemilik, Admin, Kasir toko ini. */
+    private function bolehPutuskanUang(int $storeId): bool {
+        $user = auth()->user();
+        if (! $user) return false;
+        if ($user->pemilikToko($storeId) || $user->adminToko()) {
+            return (int) $user->store_id === $storeId;
+        }
+        $staf = $user->keanggotaanStaf();
+        return $staf && (int) $user->store_id === $storeId
+            && \App\Models\IzinStafToko::peranNormal($staf->peran) === 'kasir';
+    }
+
     private function sajikanPrivat(?string $path)
     {
         abort_unless($path && Storage::disk('local')->exists($path), 404);
@@ -56,6 +68,7 @@ class PembayaranPengirimanController extends Controller
 
     public function qrisSimpan(Request $request)
     {
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'ganti QRIS toko')) return $redirect;
         $store = $this->tokoAktif();
         $data = $request->validate([
             'qris_receiver_name' => ['nullable', 'string', 'max:120'],
@@ -128,11 +141,11 @@ class PembayaranPengirimanController extends Controller
         return back()->with('sukses', 'Bukti bayar terkirim. Status pesanan sekarang Menunggu verifikasi pembayaran, toko memeriksa nominal persis dan nama penerima.');
     }
 
-    /** Bukti bayar hanya untuk pembeli pemilik pesanan atau penjual pemilik toko. */
+    /** Bukti bayar untuk pembeli pemilik pesanan dan yang berhak memutuskannya. */
     public function buktiLihat(Order $order)
     {
         $user = auth()->user();
-        $boleh = $user && ((int) $order->user_id === (int) $user->id || $user->pemilikToko($order->store_id));
+        $boleh = $user && ((int) $order->user_id === (int) $user->id || $this->bolehPutuskanUang((int) $order->store_id));
         abort_unless($boleh, 403);
         return $this->sajikanPrivat($order->payment_proof_path);
     }
@@ -140,6 +153,7 @@ class PembayaranPengirimanController extends Controller
     public function buktiPutuskan(Request $request, Order $order, SambunganService $sambungan)
     {
         $this->pastikanMilikToko($order);
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'keputusan bukti bayar')) return $redirect;
         $data = $request->validate([
             'keputusan' => ['required', 'in:terima,tolak'],
             'alasan' => ['nullable', 'string', 'max:500'],
@@ -230,7 +244,7 @@ class PembayaranPengirimanController extends Controller
     public function refundBuktiLihat(PengajuanRefund $pengajuan)
     {
         $user = auth()->user();
-        $boleh = $user && ((int) $pengajuan->user_id === (int) $user->id || $user->pemilikToko($pengajuan->store_id));
+        $boleh = $user && ((int) $pengajuan->user_id === (int) $user->id || $this->bolehPutuskanUang((int) $pengajuan->store_id));
         abort_unless($boleh, 403);
         return $this->sajikanPrivat($pengajuan->bukti_path);
     }
@@ -238,6 +252,7 @@ class PembayaranPengirimanController extends Controller
     public function refundPutuskan(Request $request, PengajuanRefund $pengajuan)
     {
         $this->pastikanMilikToko($pengajuan);
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'keputusan refund')) return $redirect;
         $data = $request->validate([
             'keputusan' => ['required', 'in:setujui,tolak'],
             'catatan' => ['nullable', 'string', 'max:500'],
@@ -293,9 +308,10 @@ class PembayaranPengirimanController extends Controller
         return back()->with('sukses', 'Resi retur tersimpan. Toko memeriksa barang yang tiba sebelum dana dikembalikan manual.');
     }
 
-    public function returDiterima(PengajuanRefund $pengajuan)
+    public function returDiterima(Request $request, PengajuanRefund $pengajuan)
     {
         $this->pastikanMilikToko($pengajuan);
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'keputusan refund')) return $redirect;
         abort_unless($pengajuan->jenis === 'retur' && $pengajuan->status === 'disetujui'
             && $pengajuan->retur_resi && ! $pengajuan->retur_diterima_pada, 403);
         // Barang fisik sudah kembali ke toko, jadi stok dan sold_count
@@ -336,9 +352,10 @@ class PembayaranPengirimanController extends Controller
     }
 
     /** Catat dana sudah dikembalikan manual oleh toko, bukan transfer otomatis. */
-    public function refundSelesaiManual(PengajuanRefund $pengajuan)
+    public function refundSelesaiManual(Request $request, PengajuanRefund $pengajuan)
     {
         $this->pastikanMilikToko($pengajuan);
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'keputusan refund')) return $redirect;
         abort_unless($pengajuan->status === 'disetujui', 403);
         if ($pengajuan->jenis === 'retur' && ! $pengajuan->retur_diterima_pada) {
             return back()->with('gagal', 'Barang retur belum ditandai diterima toko, dana belum bisa dicatat selesai.');

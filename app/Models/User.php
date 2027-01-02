@@ -75,7 +75,13 @@ class User extends Authenticatable
     public static function izinDariPreset(?string $preset, ?array $izinKustom): array
     {
         if ($preset && $preset !== 'kustom' && isset(self::PRESET_ADMIN[$preset])) {
-            return self::PRESET_ADMIN[$preset]['izin'];
+            // Tanpa centang terkirim (mis. undangan), preset berlaku penuh.
+            // Bila centang dikirim, yang dilepas dihormati: hasil irisan
+            // preset dengan centang, tidak pernah menambah tab di luar preset.
+            if ($izinKustom === null) {
+                return self::PRESET_ADMIN[$preset]['izin'];
+            }
+            return array_values(array_intersect(self::PRESET_ADMIN[$preset]['izin'], $izinKustom));
         }
         return array_values(array_intersect($izinKustom ?? ['ringkasan', 'moderasi', 'laporan', 'ai'], array_keys(self::TAB_ADMIN)));
     }

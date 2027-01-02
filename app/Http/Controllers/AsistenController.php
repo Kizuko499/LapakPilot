@@ -169,23 +169,7 @@ class AsistenController extends Controller {
             $hasil = ['teks' => \App\Support\IzinAsisten::pesanMinta('ai_keranjang'), 'produk' => collect(),
                 'minta_izin' => ['kemampuan' => 'ai_keranjang', 'pesan' => $pesan]];
         } elseif (preg_match('/(masukkan|tambah|taruh).*(keranjang)/i', $pesan)) {
-            $produk = \App\Models\Product::with('store')->where('is_active', true)->whereNull('archived_at')
-                ->whereHas('store', fn ($t) => $t->where('is_active', true))->where('stock', '>', 0)->get()
-                ->first(fn ($x) => str_contains(strtolower($pesan), strtolower($x->name))
-                    || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
-                        ->every(fn ($w) => str_contains(strtolower($pesan), $w)));
-            if ($produk && auth()->user()?->pemilikToko($produk->store_id)) {
-                $hasil = ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi tidak saya masukkan ke keranjang. Kelola lewat Edit produk di katalog.',
-                    'produk' => collect([$produk->load('store')])];
-            } elseif ($produk) {
-                $cart = session('cart', []);
-                $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, $produk->stock);
-                session(['cart' => $cart]);
-                $hasil = ['teks' => $produk->name . ' sudah saya masukkan ke keranjangmu. Buka menu Keranjang untuk checkout, atau lanjut cari barang lain.',
-                    'produk' => collect([$produk->load('store')])];
-            } else {
-                $hasil = $asisten->jawabPembeli($pesan);
-            }
+            $hasil = $this->masukkanKeranjangBila($pesan, $asisten);
         } else {
             $hasil = $asisten->jawabPembeli($pesan);
         }
@@ -217,5 +201,68 @@ class AsistenController extends Controller {
             ]);
         }
         return redirect('/toko/asisten');
+    }
+
+    /**
+     * Masukkan ke keranjang dari perintah Bila dengan identitas produk
+     * yang pasti. Rujukan "yang tadi" memakai ID produk terakhir yang
+     * ditampilkan server, bukan mencocokkan nama dari memori. Nama yang
+     * sama di beberapa toko tidak dipilih sembarang, dan stok nol tidak
+     * pernah masuk keranjang.
+     */
+    private function masukkanKeranjangBila(string $pesan, AsistenToko $asisten): array {
+        $riwayatProduk = collect($this->aktif('pembeli')['riwayat'] ?? [])
+            ->flatMap(fn ($r) => collect($r['produk'] ?? []))
+            ->filter(fn ($x) => ! empty($x['id']));
+        $idMemori = (int) ($riwayatProduk->last()['id'] ?? 0);
+        $produk = null;
+        if ($idMemori > 0 && preg_match('/\b(yang tadi|tadi|itu|tersebut|yang itu)\b/i', $pesan)) {
+            $produk = \App\Models\Product::with('store')->find($idMemori);
+        }
+        if (! $produk) {
+            $semua = \App\Models\Product::with('store')->where('is_active', true)->whereNull('archived_at')
+                ->whereHas('store', fn ($t) => $t->where('is_active', true))->get()
+                ->filter(fn ($x) => str_contains(strtolower($pesan), strtolower($x->name))
+                    || collect(explode(' ', strtolower($x->name)))->filter(fn ($w) => strlen($w) > 3)
+                        ->every(fn ($w) => str_contains(strtolower($pesan), $w)));
+            $tersedia = $semua->where('stock', '>', 0)->values();
+            if ($semua->isNotEmpty() && $tersedia->isEmpty()) {
+                $nama = $semua->first()->name;
+                return ['teks' => 'Stok ' . $nama . ' sedang habis, jadi tidak saya masukkan ke keranjang. Mau saya carikan yang mirip dari toko lain?',
+                    'produk' => $semua->take(4)->values()];
+            }
+            if ($tersedia->count() > 1) {
+                // Nama sama atau mirip di beberapa toko: produk yang baru
+                // ditampilkan ke pembeli yang menang, selain itu tanya dulu.
+                $produk = $tersedia->firstWhere('id', $idMemori);
+                if (! $produk && $tersedia->pluck('store_id')->unique()->count() > 1
+                    && $tersedia->pluck('name')->map(fn ($n) => strtolower($n))->unique()->count() === 1) {
+                    return ['teks' => 'Ada ' . $tersedia->first()->name . ' di beberapa toko: '
+                        . $tersedia->map(fn ($x) => $x->store->name)->unique()->implode(', ')
+                        . '. Sebut nama tokonya ya, supaya tidak salah masuk keranjang.',
+                        'produk' => $tersedia->take(4)->values()];
+                }
+                $produk = $produk ?: $tersedia->first();
+            } else {
+                $produk = $tersedia->first();
+            }
+        }
+        if (! $produk) {
+            return $asisten->jawabPembeli($pesan);
+        }
+        if (! $produk->is_active || $produk->archived_at || ! $produk->store?->is_active || $produk->stock < 1) {
+            return ['teks' => 'Stok ' . $produk->name . ' di ' . ($produk->store->name ?? 'toko itu')
+                . ' sedang habis atau tidak dijual, jadi tidak saya masukkan ke keranjang.',
+                'produk' => collect([$produk])];
+        }
+        if (auth()->user()?->pemilikToko($produk->store_id)) {
+            return ['teks' => $produk->name . ' adalah produk toko kamu sendiri, jadi tidak saya masukkan ke keranjang. Kelola lewat Edit produk di katalog.',
+                'produk' => collect([$produk])];
+        }
+        $cart = session('cart', []);
+        $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, (int) $produk->stock);
+        session(['cart' => $cart]);
+        return ['teks' => $produk->name . ' dari ' . $produk->store->name . ' sudah saya masukkan ke keranjangmu. Buka menu Keranjang untuk checkout, atau lanjut cari barang lain.',
+            'produk' => collect([$produk])];
     }
 }

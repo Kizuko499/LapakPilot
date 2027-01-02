@@ -304,6 +304,22 @@ class AgentService {
             && (! $batalPada || ($m->created_at && $m->created_at->gte($batalPada))))->values();
     }
 
+    /** Pesan pembeli episode berjalan, sesudah deal lama ditutup. */
+    private function pesanPembeliEpisode(Conversation $conv): \Illuminate\Support\Collection {
+        $tutup = \App\Models\Order::where('conversation_id', $conv->id)
+            ->where(fn ($q) => $q->where('status', 'cancelled')->orWhereNotNull('deal_checkout_at'))
+            ->latest('id')->first();
+        $kueri = $conv->messages()->where('sender', 'buyer');
+        if ($tutup) {
+            $batasId = (int) ($conv->messages()->where('sender', 'agent')->orderByDesc('id')->get()
+                ->first(fn ($m) => (int) ($m->meta['order_id'] ?? 0) === (int) $tutup->id)?->id ?? 0);
+            $tutupPada = $tutup->deal_checkout_at ?? $tutup->status_diubah_pada ?? $tutup->updated_at;
+            $kueri->where('id', '>', $batasId)
+                ->when($tutupPada, fn ($q) => $q->where('created_at', '>=', $tutupPada));
+        }
+        return $kueri->latest('id')->limit(5)->pluck('body');
+    }
+
     private function negotiate(Conversation $conv, $store, int $offer): array {
         $product = $conv->product;
         if (!$product) {
@@ -316,7 +332,10 @@ class AgentService {
         if ($product->stock < 1) {
             return ["Maaf Kak, stok {$product->name} sedang kosong, jadi belum bisa saya tawarkan. Mau saya carikan produk lain yang mirip?", [], []];
         }
-        $pesanPembeli = $conv->messages()->where('sender', 'buyer')->latest('id')->limit(5)->pluck('body');
+        // Qty hanya dari episode nego berjalan. Deal lama yang batal atau
+        // sudah checkout menutup episode, jumlah dari pesan pesan lama itu
+        // tidak terbawa ke deal baru.
+        $pesanPembeli = $this->pesanPembeliEpisode($conv);
         $qty = 1;
         foreach ($pesanPembeli as $pesanTerakhir) {
             if (preg_match('/(\d+)\s*(pcs|buah|biji|pasang)/i', (string) $pesanTerakhir, $mq)) { $qty = max(1, (int) $mq[1]); break; }

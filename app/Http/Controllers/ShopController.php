@@ -1173,6 +1173,7 @@ class ShopController extends Controller {
                 if ($naik !== 1) return ['gagal' => 'Kuota kupon ' . $kuponSegar->kode . ' baru saja habis dipakai pembeli lain.'];
             }
             $omzetTokoKupon = 0;
+            $pesananKuponPertama = null;
             $ongkirTerpakai = [];
             foreach ($produkTerkunci as $it) {
                 $produk = $it['product'];
@@ -1213,6 +1214,7 @@ class ShopController extends Controller {
                     'kupon_kode' => $diskon > 0 ? $kuponSegar->kode : null, 'diskon_kupon' => $diskon,
                     'kupon_id' => $diskon > 0 ? $kuponSegar->id : null,
                 ]);
+                if ($diskon > 0 && $pesananKuponPertama === null) $pesananKuponPertama = $order->id;
                 if ($kuponSegar && (int) $produk->store_id === (int) $kuponSegar->store_id) {
                     $omzetTokoKupon += $subtotalItem - $diskon;
                 }
@@ -1221,7 +1223,7 @@ class ShopController extends Controller {
                 $dibuat[] = $order->id;
             }
             if ($kuponSegar && $diskonTotal > 0) {
-                \App\Models\KuponEvent::catat($kuponSegar, 'pakai', $user?->id, $diskonTotal, $omzetTokoKupon, $dibuat[0] ?? null);
+                \App\Models\KuponEvent::catat($kuponSegar, 'pakai', $user?->id, $diskonTotal, $omzetTokoKupon, $pesananKuponPertama ?? $dibuat[0] ?? null);
             }
             return ['dibuat' => $dibuat, 'total_ongkir' => array_sum(array_column($ongkir, 'fee'))];
         });

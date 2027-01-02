@@ -75,7 +75,7 @@ class IzinStaf
             $izin = $this->izinUntuk($path, $segmen, $request);
             if ($izin === null) {
                 // Rute konsol tak dikenal: gagal tertutup untuk staf.
-                if (! in_array($segmen, ['konsol', 'notifikasi-penjual'], true)) {
+                if (! in_array($segmen, ['konsol', 'notifikasi-penjual', 'verifikasi-segar'], true)) {
                     abort(403, 'Bagian konsol ini belum dibuka untuk staf. Hubungi pemilik toko.');
                 }
             } elseif (! collect((array) $izin)->contains(fn ($i) => $staf->boleh($i))) {

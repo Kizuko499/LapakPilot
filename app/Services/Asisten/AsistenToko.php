@@ -230,8 +230,11 @@ class AsistenToko {
                             'produk' => collect([$produk])];
                     }
                     if (preg_match('/masukkan|beli/', strtolower($pesan))) {
+                        if ((int) $produk->stock < 1) {
+                            return ['teks' => $produk->name . ' stoknya habis, jadi tidak saya masukkan ke keranjang.', 'produk' => collect([$produk])];
+                        }
                         $cart = session('cart', []);
-                        $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, max($produk->stock, 1));
+                        $cart[$produk->id] = min(($cart[$produk->id] ?? 0) + 1, (int) $produk->stock);
                         session(['cart' => $cart]);
                         return ['teks' => $produk->name . ' yang tadi sudah saya masukkan ke keranjangmu.', 'produk' => collect([$produk])];
                     }
@@ -292,8 +295,71 @@ class AsistenToko {
         $kataGemini = array_values(array_filter(array_map(fn ($w) => strtolower(trim((string) $w)), $kataGemini),
             fn ($w) => strlen($w) >= 3 && ! in_array($w, $kataUmum, true)));
         $kata = array_values(array_unique(array_merge($kata, $kataGemini)));
-        $produk = Product::with('store')->where('is_active', true)->whereNull('archived_at')->where('stock', '>', 0)
-            ->whereHas('store', fn ($q) => $q->where('is_active', true))->get()
+        // Saring, beri skor, urutkan, dan batasi di database supaya katalog
+        // utuh tidak dimuat ke memori. Rumus skor database sama dengan rumus
+        // PHP di bawah, jadi enam hasil teratasnya sama. PHP tetap menghitung
+        // ulang skor enam baris itu sebagai penentu akhir.
+        $polaKata = array_map(fn ($w) => '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $w) . '%', $kata);
+        $skorDb = '0 + 0';
+        $ikatSkor = [];
+        foreach ($polaKata as $pola) {
+            $skorDb .= " + (CASE WHEN LOWER(products.name) LIKE ? ESCAPE '!' OR LOWER(COALESCE(products.description, '')) LIKE ? ESCAPE '!' THEN 2 ELSE 0 END)";
+            $ikatSkor[] = $pola;
+            $ikatSkor[] = $pola;
+        }
+        if ($kategori) {
+            $skorDb .= ' + (CASE WHEN (SELECT stores.category FROM stores WHERE stores.id = products.store_id) = ? COLLATE BINARY THEN 4 ELSE 0 END)';
+            $ikatSkor[] = $kategori;
+        }
+        if ($anggaran) {
+            if ($anggaran > 0) {
+                // Sama dengan 3 - int((harga - anggaran) / anggaran * 10),
+                // dibatasi bawah 0, tanpa pembagian di database.
+                $skorDb .= ' + (CASE WHEN products.price * 10 < ? THEN 3 WHEN products.price * 10 < ? THEN 2 WHEN products.price * 10 < ? THEN 1 ELSE 0 END)';
+                array_push($ikatSkor, $anggaran * 11, $anggaran * 12, $anggaran * 13);
+            } else {
+                $skorDb .= ' + (CASE WHEN products.price <= ? THEN 3 ELSE 0 END)';
+                $ikatSkor[] = $anggaran;
+            }
+        }
+        if ($mintaMurah) {
+            $skorDb .= ' + (CASE WHEN products.price < 100000 THEN 4 WHEN products.price < 200000 THEN 3 WHEN products.price < 300000 THEN 2 WHEN products.price < 400000 THEN 1 ELSE 0 END)';
+        }
+        $kueriProduk = Product::with('store')->where('products.is_active', true)->whereNull('products.archived_at')
+            ->where('products.stock', '>', 0)
+            ->whereHas('store', fn ($q) => $q->where('is_active', true));
+        if ($kata !== []) {
+            // Barang spesifik wajib cocok kata, sama seperti saringan PHP.
+            $kueriProduk->where(function ($q) use ($polaKata) {
+                foreach ($polaKata as $pola) {
+                    $q->orWhereRaw("(LOWER(products.name) LIKE ? ESCAPE '!' OR LOWER(COALESCE(products.description, '')) LIKE ? ESCAPE '!')", [$pola, $pola]);
+                }
+            });
+        } elseif ($kategori || $anggaran || $mintaMurah) {
+            // Tanpa kata, hanya baris berskor positif yang bisa lolos. Kasus
+            // minta murah saja semua baris berskor minimal 1 di PHP, jadi
+            // tidak disaring dan cukup diambil enam termurah di bawah.
+            if ($kategori || $anggaran) {
+                $kueriProduk->where(function ($q) use ($kategori, $anggaran, $mintaMurah) {
+                    if ($kategori) {
+                        $q->orWhereRaw('(SELECT stores.category FROM stores WHERE stores.id = products.store_id) = ? COLLATE BINARY', [$kategori]);
+                    }
+                    if ($anggaran) {
+                        if ($anggaran > 0) $q->orWhereRaw('products.price * 10 < ?', [$anggaran * 13]);
+                        else $q->orWhere('products.price', '<=', $anggaran);
+                    }
+                    if ($mintaMurah) $q->orWhere('products.price', '<', 400000);
+                });
+            }
+        } else {
+            $kueriProduk->whereRaw('1 = 0');
+        }
+        if ($mintaMurah && ! $anggaran) {
+            $kueriProduk->orderBy('products.price');
+        } else {
+            $kueriProduk->orderByRaw('(' . $skorDb . ') DESC', $ikatSkor);
+        }
+        $produk = $kueriProduk->orderBy('products.id')->limit(6)->get()
             ->map(function ($x) use ($kata, $anggaran, $kategori, $mintaMurah) {
                 $skor = 0;
                 foreach ($kata as $w) if (str_contains(strtolower($x->name . ' ' . $x->description), $w)) $skor += 2;

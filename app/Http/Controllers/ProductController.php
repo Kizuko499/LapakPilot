@@ -113,8 +113,22 @@ class ProductController extends Controller {
         $this->pastikanMilikToko($product);
         $data = $this->validasi($request, $product);
         $media = $this->validasiMedia($request, $product);
-        $sebelum = \App\Support\KatalogPenjual::potret($product);
-        $product->update($data);
+        $stokAwal = $request->input('stok_awal');
+        $stokAwal = is_numeric($stokAwal) ? (int) $stokAwal : null;
+        $sebelum = \Illuminate\Support\Facades\DB::transaction(function () use ($product, $data, $stokAwal) {
+            // Kunci baris yang sama dengan checkout. Stok diterapkan
+            // sebagai delta dari nilai saat form dibuka, jadi checkout
+            // yang terjadi selama form terbuka tidak tertimpa absolut.
+            $terkunci = Product::whereKey($product->id)->where('store_id', $product->store_id)
+                ->lockForUpdate()->firstOrFail();
+            $sebelum = \App\Support\KatalogPenjual::potret($terkunci);
+            if ($stokAwal !== null) {
+                $data['stock'] = max(0, (int) $terkunci->stock + ((int) $data['stock'] - $stokAwal));
+            }
+            $terkunci->update($data);
+            $product->refresh();
+            return $sebelum;
+        });
         \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'form');
         $this->terapkanMedia($product, $media);
         return redirect('/katalog')->with('sukses', 'Produk ' . $product->name . ' diperbarui.');
@@ -188,33 +202,48 @@ class ProductController extends Controller {
         $data = $request->validate([
             'field' => ['required', 'in:price,floor_price,stock'],
             'value' => ['nullable', 'integer'],
+            'nilai_awal' => ['nullable', 'integer'],
         ]);
         $field = $data['field'];
         if ($field === 'floor_price' && ! $this->bolehLantai()) {
             return response()->json(['ok' => false, 'pesan' => 'Harga lantai hanya diubah pemilik atau Admin.'], 403);
         }
         $nilai = $data['value'] ?? null;
-        $pesan = null;
-        if ($field === 'price' && ($nilai === null || $nilai < 1000)) $pesan = 'Harga jual minimal Rp1.000.';
-        if ($field === 'price' && $product->floor_price && $nilai !== null && $nilai < $product->floor_price) {
-            $pesan = $this->bolehLantai()
-                ? 'Harga jual tidak boleh di bawah harga lantai Rp' . number_format($product->floor_price, 0, ',', '.') . '. Turunkan harga lantai dulu.'
-                : 'Harga jual itu di bawah batas aman toko. Minta pemilik atau Admin yang mengubahnya.';
-        }
-        if ($field === 'floor_price' && $nilai !== null && ($nilai < 0 || $nilai > $product->price)) {
-            $pesan = 'Harga lantai harus antara Rp0 dan harga jual Rp' . number_format($product->price, 0, ',', '.') . '.';
-        }
-        if ($field === 'floor_price' && $nilai !== null && $product->cost_price && $nilai < $product->cost_price) {
-            $pesan = 'Harga lantai tidak boleh di bawah harga modal Rp' . number_format($product->cost_price, 0, ',', '.') . '.';
-        }
-        if ($field === 'stock' && ($nilai === null || $nilai < 0)) $pesan = 'Stok tidak boleh negatif.';
-        if ($pesan) return response()->json(['ok' => false, 'pesan' => $pesan], 422);
-        $sebelum = \App\Support\KatalogPenjual::potret($product);
-        $ubah = [$field => $nilai];
-        if ($field === 'floor_price' && empty($nilai)) $ubah['negotiable'] = false;
-        $product->update($ubah);
-        \App\Support\KatalogPenjual::catatRiwayat($product->fresh(), $sebelum, 'inline');
-        return response()->json(['ok' => true, 'field' => $field, 'value' => $nilai,
+        $hasil = \Illuminate\Support\Facades\DB::transaction(function () use ($product, $field, $nilai, $data) {
+            // Kunci baris yang sama dengan checkout dan validasi terhadap
+            // nilai terkunci, bukan salinan basi dari daftar katalog.
+            $p = Product::whereKey($product->id)->where('store_id', $product->store_id)
+                ->lockForUpdate()->firstOrFail();
+            $pesan = null;
+            if ($field === 'price' && ($nilai === null || $nilai < 1000)) $pesan = 'Harga jual minimal Rp1.000.';
+            if ($field === 'price' && $p->floor_price && $nilai !== null && $nilai < $p->floor_price) {
+                $pesan = $this->bolehLantai()
+                    ? 'Harga jual tidak boleh di bawah harga lantai Rp' . number_format($p->floor_price, 0, ',', '.') . '. Turunkan harga lantai dulu.'
+                    : 'Harga jual itu di bawah batas aman toko. Minta pemilik atau Admin yang mengubahnya.';
+            }
+            if ($field === 'floor_price' && $nilai !== null && ($nilai < 0 || $nilai > $p->price)) {
+                $pesan = 'Harga lantai harus antara Rp0 dan harga jual Rp' . number_format($p->price, 0, ',', '.') . '.';
+            }
+            if ($field === 'floor_price' && $nilai !== null && $p->cost_price && $nilai < $p->cost_price) {
+                $pesan = 'Harga lantai tidak boleh di bawah harga modal Rp' . number_format($p->cost_price, 0, ',', '.') . '.';
+            }
+            if ($field === 'stock' && ($nilai === null || $nilai < 0)) $pesan = 'Stok tidak boleh negatif.';
+            if ($pesan) return ['ok' => false, 'pesan' => $pesan];
+            $sebelum = \App\Support\KatalogPenjual::potret($p);
+            $nilaiAkhir = $nilai;
+            if ($field === 'stock' && ($data['nilai_awal'] ?? null) !== null) {
+                // Delta dari nilai yang dilihat pengguna, diterapkan ke
+                // stok terkunci agar checkout bersamaan tidak tertimpa.
+                $nilaiAkhir = max(0, (int) $p->stock + ((int) $nilai - (int) $data['nilai_awal']));
+            }
+            $ubah = [$field => $nilaiAkhir];
+            if ($field === 'floor_price' && empty($nilaiAkhir)) $ubah['negotiable'] = false;
+            $p->update($ubah);
+            return ['ok' => true, 'sebelum' => $sebelum, 'produk' => $p->fresh(), 'nilai' => $nilaiAkhir];
+        });
+        if (! $hasil['ok']) return response()->json(['ok' => false, 'pesan' => $hasil['pesan']], 422);
+        \App\Support\KatalogPenjual::catatRiwayat($hasil['produk'], $hasil['sebelum'], 'inline');
+        return response()->json(['ok' => true, 'field' => $field, 'value' => $hasil['nilai'],
             'pesan' => 'Tersimpan.']);
     }
     /** Saklar aktif dan bisa nego dari daftar katalog. */

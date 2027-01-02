@@ -496,6 +496,7 @@ class OptimasiController extends Controller
             if ($harga === null || $harga < 1000) $salah[] = 'harga_jual harus angka bulat minimal 1000';
             if ($lantai === false || ($lantai !== null && $harga !== null && ($lantai < 0 || $lantai > $harga))) $salah[] = 'harga_lantai harus antara 0 dan harga_jual';
             if ($modal === false || ($modal !== null && $modal < 0)) $salah[] = 'harga_modal tidak boleh negatif';
+            if ($lantai !== null && $lantai !== false && $modal !== null && $modal !== false && $lantai < $modal) $salah[] = 'harga_lantai tidak boleh di bawah harga_modal';
             if ($stok === null || $stok < 0) $salah[] = 'stok harus angka bulat tidak negatif';
             if ($nego && empty($lantai)) $salah[] = 'bisa_nego ya wajib mengisi harga_lantai';
             if ($salah) {
@@ -541,6 +542,8 @@ class OptimasiController extends Controller
         $dilewati = 0;
         DB::transaction(function () use ($impor, $toko, &$dibuat, &$dilewati) {
             foreach ($impor['valid'] as $r) {
+                if (($r['floor_price'] ?? null) !== null && ($r['cost_price'] ?? null) !== null
+                    && (int) $r['floor_price'] < (int) $r['cost_price']) { $dilewati++; continue; }
                 $sudahAda = Product::where('store_id', $toko->id)
                     ->whereRaw('LOWER(name) = ?', [Str::lower($r['name'])])->exists();
                 if ($sudahAda) { $dilewati++; continue; }
@@ -627,10 +630,28 @@ class OptimasiController extends Controller
         if ($zip->open($path) !== true) {
             throw new \RuntimeException('berkas XLSX rusak atau bukan XLSX asli.');
         }
+        // Batas dekompresi: berkas unggahan maks 1 MB, isi terurai tidak
+        // boleh meledak. Periksa metadata zip sebelum membaca isinya.
+        if ($zip->numFiles > 100) {
+            $zip->close();
+            throw new \RuntimeException('berkas XLSX berisi terlalu banyak bagian, maksimal 100.');
+        }
+        $totalTerurai = 0;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            $ukuran = (int) ($stat['size'] ?? 0);
+            $totalTerurai += $ukuran;
+            if ($ukuran > 5 * 1024 * 1024 || $totalTerurai > 10 * 1024 * 1024) {
+                $zip->close();
+                throw new \RuntimeException('isi XLSX sesudah diurai terlalu besar, maksimal 10 MB. Bagi katalognya jadi berkas lebih kecil.');
+            }
+        }
         $shared = [];
         $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
         if ($sharedXml !== false) {
+            if (strlen($sharedXml) > 5 * 1024 * 1024) throw new \RuntimeException('isi XLSX sesudah diurai terlalu besar.');
             foreach ($this->xmlAman($sharedXml)->si ?? [] as $si) {
+                if (count($shared) >= 5000) throw new \RuntimeException('teks bersama XLSX terlalu banyak, maksimal 5000.');
                 $teks = '';
                 foreach ($si->xpath('.//*[local-name()="t"]') ?: [] as $t) $teks .= (string) $t;
                 $shared[] = $teks;
@@ -650,10 +671,13 @@ class OptimasiController extends Controller
         if ($sheetXml === false) {
             throw new \RuntimeException('lembar kerja XLSX tidak ditemukan.');
         }
+        if (strlen($sheetXml) > 5 * 1024 * 1024) throw new \RuntimeException('isi XLSX sesudah diurai terlalu besar.');
         $sheet = $this->xmlAman($sheetXml);
         $kepala = null;
         $hasil = [];
+        $jumlahBaris = 0;
         foreach ($sheet->xpath('//*[local-name()="row"]') ?: [] as $row) {
+            if (++$jumlahBaris > 1000) throw new \RuntimeException('baris XLSX terlalu banyak, sekali impor maksimal 200 produk.');
             $sel = [];
             foreach ($row->xpath('./*[local-name()="c"]') ?: [] as $c) {
                 $ref = (string) $c['r'];
@@ -673,6 +697,8 @@ class OptimasiController extends Controller
                 } else {
                     $nilai = (string) ($c->v ?? '');
                 }
+                if ($kolom > 31) throw new \RuntimeException('kolom XLSX terlalu banyak, pakai kepala kolom template impor.');
+                if (mb_strlen($nilai) > 5000) throw new \RuntimeException('satu sel XLSX terlalu panjang.');
                 $sel[$kolom] = trim($nilai);
             }
             if ($sel === [] || collect($sel)->every(fn ($s) => trim((string) $s) === '')) continue;
@@ -804,8 +830,9 @@ class OptimasiController extends Controller
     }
 
     /** Backup JSON toko aktif. Tanpa kata sandi, token, kunci API, atau data toko lain. */
-    public function backupJson()
+    public function backupJson(Request $request)
     {
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'unduh backup JSON toko')) return $redirect;
         $toko = $this->tokoAktif();
         $batas = 1000;
         $data = [

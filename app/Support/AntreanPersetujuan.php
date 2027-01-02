@@ -72,6 +72,34 @@ class AntreanPersetujuan {
             default => 0,
         };
     }
+    /**
+     * Lantai efektif produk: tertinggi dari harga lantai, modal, dan
+     * batas diskon pagar toko. Produk harga pas lantainya harga katalog.
+     * Sama dengan dasar HitungTawaran, ditambah modal agar keputusan
+     * staf tidak pernah menjual di bawah modal.
+     */
+    public static function lantaiEfektif(?Product $produk, $store = null): int {
+        if (! $produk) return 0;
+        if (! $produk->negotiable) return (int) $produk->price;
+        $guardrail = $store?->guardrail ?? $produk->store?->guardrail;
+        $cap = $guardrail
+            ? (int) round((int) $produk->price * (100 - (int) $guardrail->max_discount_percent) / 100, -3)
+            : (int) $produk->price;
+        return max((int) ($produk->floor_price ?? $produk->price), (int) ($produk->cost_price ?? 0), $cap);
+    }
+
+    /** Harga satuan yang benar benar berlaku dari opsi keputusan ini. */
+    public static function hargaBerlaku(Approval $a, array $opsi = []): int {
+        if ((int) ($opsi['counter_harga'] ?? 0) > 0) return (int) $opsi['counter_harga'];
+        if ((int) ($opsi['edit_harga'] ?? 0) > 0) return (int) $opsi['edit_harga'];
+        return self::hargaSatuan($a);
+    }
+
+    /** Jenis keputusan yang menetapkan harga jual ke pembeli. */
+    public static function jenisHarga(string $type): bool {
+        return in_array($type, ['below_floor', 'over_limit', 'deal_approval', 'margin'], true);
+    }
+
     public static function qty(Approval $a): int {
         $p = $a->payload ?? [];
         return max(1, (int) ($p['qty'] ?? $p['order_qty'] ?? $p['suggested_qty'] ?? 1));
@@ -223,7 +251,7 @@ class AntreanPersetujuan {
         $produk = self::produk($a);
         $harga = self::hargaSatuan($a);
         if ($produk && $harga > 0 && in_array($a->type, ['deal_approval', 'margin'], true)
-            && $harga < (int) $produk->floor_price) {
+            && $harga < self::lantaiEfektif($produk, $a->store)) {
             return 'Harga di bawah harga lantai wajib manusia.';
         }
         $dampak = self::dampak($a);

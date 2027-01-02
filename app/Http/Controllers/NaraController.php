@@ -58,7 +58,7 @@ class NaraController extends Controller {
         }
         // Payload server tetap divalidasi ulang sebelum token diklaim.
         $data = \Illuminate\Support\Facades\Validator::make($periksa['payload'], [
-            'jenis' => 'required|in:catatan,tugas,kupon,produk,pesanan,drive_buat,drive_upload,drive_rename,drive_pindah,drive_hapus',
+            'jenis' => 'required|in:catatan,tugas,kupon,produk,pesanan,drive_folder,drive_buat,drive_upload,drive_rename,drive_pindah,drive_hapus',
             'judul' => 'nullable|string|max:200',
             'isi' => 'nullable|string|max:20000',
             'tugas' => 'nullable|array|max:12',
@@ -75,6 +75,7 @@ class NaraController extends Controller {
             'nama' => 'nullable|string|max:160',
             'harga' => 'nullable|integer|min:0|max:100000000',
             'file_id' => 'nullable|string|max:200',
+            'link' => 'nullable|string|max:500',
             'tujuan_id' => 'nullable|string|max:200',
             'format' => 'nullable|in:dokumen,spreadsheet,presentasi,teks',
             'lampiran_ids' => 'nullable|array|max:5',
@@ -94,7 +95,10 @@ class NaraController extends Controller {
         $pesan = ''; $url = null;
         if (str_starts_with($data['jenis'], 'drive_')) {
             $drive = app(\App\Services\Sambungan\DriveNaraService::class);
-            if ($data['jenis'] === 'drive_buat') {
+            if ($data['jenis'] === 'drive_folder') {
+                // Hanya sampai sini sesudah token usulan sekali pakai diklaim.
+                $hasil = $drive->simpanFolder($toko, (string) ($data['link'] ?? ''));
+            } elseif ($data['jenis'] === 'drive_buat') {
                 $mime = match ($data['format'] ?? 'dokumen') {
                     'spreadsheet' => 'application/vnd.google-apps.spreadsheet',
                     'presentasi' => 'application/vnd.google-apps.presentation',

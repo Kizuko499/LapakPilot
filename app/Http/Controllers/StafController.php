@@ -31,6 +31,7 @@ class StafController extends Controller
     public function undang(Request $request)
     {
         $this->pastikanSiap();
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'undang staf')) return $redirect;
         $data = $request->validate([
             'email' => ['required', 'email', 'max:160'],
             'peran' => ['required', 'in:' . implode(',', array_merge(array_keys(IzinStafToko::PERAN), array_keys(IzinStafToko::PERAN_LAMA)))],
@@ -90,6 +91,7 @@ class StafController extends Controller
     public function kirimUlang(Request $request, int $staf)
     {
         $this->pastikanSiap();
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'undang ulang staf')) return $redirect;
         $baris = IzinStafToko::where('store_id', $this->tokoAktif()->id)->findOrFail($staf);
         if ($baris->aksesHidup()) {
             return back()->with('gagal', 'Staf ' . $baris->email . ' sudah aktif, tidak perlu undangan baru.');
@@ -113,8 +115,10 @@ class StafController extends Controller
     public function cabut(Request $request, int $staf)
     {
         $this->pastikanSiap();
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'cabut staf')) return $redirect;
         $baris = IzinStafToko::where('store_id', $this->tokoAktif()->id)->findOrFail($staf);
         $baris->update(['aktif' => false, 'dicabut_pada' => now(), 'token_hash' => null, 'token_kedaluwarsa_at' => null]);
+        $this->hapusPushStaf($baris);
         IzinStafToko::audit($baris->store_id, 'dicabut',
             $request->user()->name . ' (' . $request->user()->peranKonsolLabel() . ')',
             'Akses staf ' . $baris->peranLabel() . ' dicabut dari ' . $baris->store->name);
@@ -125,7 +129,9 @@ class StafController extends Controller
     public function hapus(Request $request, int $staf)
     {
         $this->pastikanSiap();
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'hapus staf')) return $redirect;
         $baris = IzinStafToko::where('store_id', $this->tokoAktif()->id)->findOrFail($staf);
+        $this->hapusPushStaf($baris);
         $email = $baris->email;
         $label = $baris->peranLabel();
         $storeId = $baris->store_id;
@@ -135,6 +141,17 @@ class StafController extends Controller
             $request->user()->name . ' (' . $request->user()->peranKonsolLabel() . ')',
             'Staf ' . $label . ' dihapus dari daftar ' . $namaToko);
         return back()->with('sukses', 'Staf ' . $email . ' dihapus dari daftar toko ini.');
+    }
+
+    /** Langganan WebPush peran penjual staf dicabut ikut dihapus. */
+    private function hapusPushStaf(IzinStafToko $baris): void {
+        if (! $baris->user_id) return;
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('web_push_langganan')) {
+                \App\Models\WebPushLangganan::where('user_id', $baris->user_id)
+                    ->where('peran', 'penjual')->delete();
+            }
+        } catch (\Throwable) {}
     }
 
     private function barisDariToken(string $token): ?IzinStafToko

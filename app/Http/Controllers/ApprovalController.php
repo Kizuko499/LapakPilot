@@ -124,6 +124,7 @@ class ApprovalController extends Controller {
 
     public function approve(Request $request, Approval $approval) {
         $this->pastikanMilikToko($approval);
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'keputusan antrean persetujuan')) return $redirect;
         $data = $request->validate([
             'edit_harga' => ['nullable', 'integer', 'min:1000'],
             'edit_qty' => ['nullable', 'integer', 'min:1', 'max:10000'],
@@ -145,13 +146,22 @@ class ApprovalController extends Controller {
                 return back()->withErrors(['edit_harga' => 'Harga edit di bawah harga lantai toko sendiri.'])->withInput();
             }
         }
-        $hasil = $this->keputusan->setujui($approval, $data + ['via' => 'manual']);
+        // Counter dan approve staf wajib di atau di atas lantai efektif.
+        // Pemilik adalah manusia yang berhak memutuskan di bawah lantai.
+        if ($this->hargaDiBawahLantaiStaf($approval, $data)) {
+            $kunci = ! empty($data['counter_harga']) ? 'counter_harga' : 'edit_harga';
+            return back()->withErrors([$kunci => 'Harga itu di bawah lantai efektif toko. Staf tidak bisa menyetujui atau counter di bawah lantai, minta pemilik yang memutuskan.'])->withInput();
+        }
+        $aktor = $this->aktor();
+        $hasil = $this->keputusan->setujui($approval, $data + ['via' => 'manual',
+            'diputuskan_oleh' => $aktor['label'], 'aktor_pemilik' => $aktor['pemilik']]);
         return redirect($request->input('kembali') === 'fokus' ? '/persetujuan?mode=fokus' : '/persetujuan')
             ->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
     }
 
     public function reject(Request $request, Approval $approval) {
         $this->pastikanMilikToko($approval);
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'keputusan antrean persetujuan')) return $redirect;
         $data = $request->validate([
             'alasan' => ['nullable', 'string', 'max:300'],
             'pola_id' => ['nullable', 'integer'],
@@ -171,13 +181,16 @@ class ApprovalController extends Controller {
                 ['store_id' => $approval->store_id, 'template' => $alasan],
                 ['label' => mb_substr($alasan, 0, 60), 'active' => true]);
         }
-        $hasil = $this->keputusan->tolak($approval, ['alasan' => $alasan, 'catatan' => $data['catatan'] ?? null, 'via' => 'manual']);
+        $aktor = $this->aktor();
+        $hasil = $this->keputusan->tolak($approval, ['alasan' => $alasan, 'catatan' => $data['catatan'] ?? null, 'via' => 'manual',
+            'diputuskan_oleh' => $aktor['label'], 'aktor_pemilik' => $aktor['pemilik']]);
         return redirect($request->input('kembali') === 'fokus' ? '/persetujuan?mode=fokus' : '/persetujuan')
             ->with($hasil['ok'] ? 'sukses' : 'gagal', $hasil['pesan']);
     }
 
     /** Bulk dengan konfirmasi eksplisit. Bulk setujui melewati yang sensitif. */
     public function bulk(Request $request) {
+        if ($redirect = \App\Support\VerifikasiSegar::wajib($request, 'keputusan antrean persetujuan')) return $redirect;
         $store = $this->tokoAktif();
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:50'],
@@ -201,9 +214,15 @@ class ApprovalController extends Controller {
                 $dilewati++; $alasanLewat[] = '#' . $a->id . ' alasan memuat harga lantai';
                 continue;
             }
+            if ($data['aksi'] === 'setujui' && $this->hargaDiBawahLantaiStaf($a, [])) {
+                $dilewati++; $alasanLewat[] = '#' . $a->id . ' di bawah lantai efektif, wajib pemilik';
+                continue;
+            }
+            $aktor = $this->aktor();
             $hasil = $data['aksi'] === 'setujui'
-                ? $this->keputusan->setujui($a, ['via' => 'bulk'])
-                : $this->keputusan->tolak($a, ['via' => 'bulk', 'alasan' => trim((string) ($data['alasan'] ?? ''))]);
+                ? $this->keputusan->setujui($a, ['via' => 'bulk', 'diputuskan_oleh' => $aktor['label'], 'aktor_pemilik' => $aktor['pemilik']])
+                : $this->keputusan->tolak($a, ['via' => 'bulk', 'alasan' => trim((string) ($data['alasan'] ?? '')),
+                    'diputuskan_oleh' => $aktor['label'], 'aktor_pemilik' => $aktor['pemilik']]);
             $hasil['ok'] ? $berhasil++ : $dilewati++;
         }
         $pesan = $berhasil . ' keputusan bulk dijalankan' . ($dilewati ? ', ' . $dilewati . ' dilewati (' . implode('; ', array_slice($alasanLewat, 0, 3)) . ').' : '.');
@@ -300,6 +319,23 @@ class ApprovalController extends Controller {
             return redirect('/kotak-masuk/' . $conv->id)->with('sukses', 'Chat diambil alih. Agen berhenti menjawab sampai kamu mengembalikannya.');
         }
         return back();
+    }
+
+    /** Aktor keputusan untuk audit: staf tercatat namanya, bukan Pemilik. */
+    private function aktor(): array {
+        $user = auth()->user();
+        if ($user && $user->penjual()) return ['label' => 'Pemilik', 'pemilik' => true];
+        $label = $user ? $user->name . ' (' . $user->peranKonsolLabel() . ')' : 'Pengguna konsol';
+        return ['label' => $label, 'pemilik' => false];
+    }
+
+    /** Staf tidak boleh menetapkan harga di bawah lantai efektif toko. */
+    private function hargaDiBawahLantaiStaf(Approval $approval, array $opsi): bool {
+        if ($this->aktor()['pemilik'] || ! AntreanPersetujuan::jenisHarga($approval->type)) return false;
+        $produk = AntreanPersetujuan::produk($approval);
+        if (! $produk) return false;
+        $harga = AntreanPersetujuan::hargaBerlaku($approval, $opsi);
+        return $harga > 0 && $harga < AntreanPersetujuan::lantaiEfektif($produk, $approval->store);
     }
 
     /**
