@@ -83,7 +83,7 @@ class FiturPembeliTest extends TestCase {
         $this->assertTrue($alamat->utama);
         $p = $this->runner();
         $this->actingAs($this->pembeli())->post('/toko/keranjang/' . $p->id);
-        $this->actingAs($this->pembeli())->get('/toko/checkout')->assertOk()->assertSee('Kos')->assertSee('Kupon promo toko');
+        $this->actingAs($this->pembeli())->get('/toko/checkout')->assertOk()->assertSee('Kos')->assertSee('Punya kode kupon?');
         $this->actingAs($this->pembeli())->post('/toko/checkout', [
             'buyer_name' => 'Rani', 'alamat' => 'abaikan', 'alamat_id' => $alamat->id, 'metode' => 'cod',
         ])->assertRedirect();

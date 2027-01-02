@@ -84,11 +84,11 @@
     </div>
 </div>
 {{-- Seputar LapakPilot --}}
-<p class="font-display mt-4 text-base font-semibold text-lp-ink">Seputar LapakPilot</p>
-<div class="mt-2 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-5 shadow-sm shadow-slate-100">
+<p class="font-display mt-5 text-base font-semibold text-lp-ink">Seputar LapakPilot</p>
+<div class="mt-2 divide-y divide-slate-100 rounded-3xl border border-slate-200/80 bg-white px-4 shadow-sm shadow-slate-100">
     @foreach ($seputar as [$url, $judul, $ikon])
-        <a href="{{ $url }}" class="flex items-center gap-4 py-4">
-            @include('partials.ikon-pengaturan', ['nama' => $ikon, 'class' => 'h-10 w-10'])
+        <a href="{{ $url }}" class="flex items-center gap-3 py-3.5">
+            @include('partials.ikon-pengaturan', ['nama' => $ikon, 'class' => 'h-9 w-9'])
             <span class="min-w-0 flex-1 font-semibold text-lp-ink">{{ $judul }}</span>
             <span class="text-slate-300">@include('partials.ikon-dropdown', ['nama' => 'kanan', 'kelas' => 'ikon-chevron-tautan'])</span>
         </a>
@@ -97,12 +97,12 @@
 @auth
     @include('partials.bar-keluar')
 @else
-    <a href="/toko/masuk" class="flex items-center gap-4 py-4 font-semibold text-lp-ink">
-        <svg class="h-7 w-7 text-slate-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15 4h4v16h-4M10 8l4 4-4 4M14 12H3"/></svg>
+    <a href="/toko/masuk" class="mt-3 flex items-center gap-3 rounded-3xl border border-slate-200/80 bg-white px-4 py-3.5 font-semibold text-lp-ink shadow-sm shadow-slate-100">
+        <svg class="h-6 w-6 shrink-0 text-lp-deep" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15 4h4v16h-4M10 8l4 4-4 4M14 12H3"/></svg>
         Masuk akun
     </a>
 @endauth
-<p class="pb-2 text-center"><span class="lp-footer-versi">LapakPilot <b>versi 1.0</b><i></i>Demo Liga GDGoC</span></p>
+<p class="mt-3 text-center"><span class="lp-footer-versi">LapakPilot <b>versi 1.0</b><i></i>Demo Liga GDGoC</span></p>
 </div>
 <script>
 document.getElementById('bersih-cache').addEventListener('click', async function () {

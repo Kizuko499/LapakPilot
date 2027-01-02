@@ -219,6 +219,7 @@
         if (mengirim) return;
         var data = new FormData(form);
         var pesan = String(data.get('pesan') || '').trim();
+        if (input && form.contains(input)) { input.value = ''; sessionStorage.removeItem(KUNCI_DRAFT); }
         var bolehGulir = dekatBawah();
         if (tampilkanPengguna && pesan) bubblePengguna(pesan);
         var berpikir = bubbleBerpikir();

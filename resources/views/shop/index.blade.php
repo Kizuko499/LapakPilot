@@ -545,8 +545,8 @@ function animasiRuang(){cancelAnimationFrame(bingkai);var mulai=performance.now(
 function langkah(kini){sesuaikanRuang();if(kini-mulai<340)bingkai=requestAnimationFrame(langkah)}
 bingkai=requestAnimationFrame(langkah)}
 function cek(){tunggu=false;var atas=penanda.getBoundingClientRect().top;
-if(!ringkas&&atas<64){tinggiBesar=bar.offsetHeight;ringkas=true;bar.classList.add('ringkas');sesuaikanRuang();animasiRuang();if(kategori&&innerWidth<768)kategori.style.display='none'}
-else if(ringkas&&atas>130){ringkas=false;bar.classList.remove('ringkas');sesuaikanRuang();animasiRuang();if(kategori)kategori.style.display=''}}
+if(!ringkas&&atas<64){tinggiBesar=bar.offsetHeight;ringkas=true;bar.classList.add('ringkas');sesuaikanRuang();animasiRuang();if(kategori&&innerWidth<768){kategori.style.display='none';if(kategori.parentElement)kategori.parentElement.style.display='none'}}
+else if(ringkas&&atas>130){ringkas=false;bar.classList.remove('ringkas');sesuaikanRuang();animasiRuang();if(kategori){kategori.style.display='';if(kategori.parentElement)kategori.parentElement.style.display=''}}}
 addEventListener('scroll',function(){if(!tunggu){tunggu=true;requestAnimationFrame(cek)}},{passive:true});
 addEventListener('resize',function(){if(!ringkas)tinggiBesar=bar.offsetHeight;else sesuaikanRuang()});cek();
 /* Seret mouse untuk geser bar ringkas, sentuh memakai gulir bawaan */

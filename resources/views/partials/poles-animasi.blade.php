@@ -292,7 +292,8 @@
 
     /* 3. Pemilih tanggal roda hari bulan tahun.
        Input asli tetap ada sebagai fallback ketik, nilai dikirim apa adanya. */
-    var namaBulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var enTanggal = document.documentElement.lang === 'en';
+    var namaBulan = enTanggal ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] : ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     function dua(n) { return String(n).padStart(2, '0'); }
     function uraiNilai(input) {
         var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(input.value || '');
@@ -300,7 +301,7 @@
         return { tahun: +m[1], bulan: +m[2], hari: +m[3], jam: m[4] || '09', menit: m[5] || '00' };
     }
     function labelTanggal(v) {
-        if (!v) return 'Pilih tanggal';
+        if (!v) return enTanggal ? 'Choose date' : 'Pilih tanggal';
         return v.hari + ' ' + namaBulan[v.bulan - 1] + ' ' + v.tahun;
     }
     document.querySelectorAll('.konsol-isi input[type="date"], .konsol-isi input[type="datetime-local"]').forEach(function (input) {
@@ -321,25 +322,58 @@
         var fallback = document.createElement('button');
         fallback.type = 'button';
         fallback.className = 'lp-tanggal-fallback-tombol';
-        fallback.textContent = 'Ketik tanggal';
+        fallback.textContent = enTanggal ? 'Type date' : 'Ketik tanggal';
         fallback.setAttribute('aria-expanded', 'false');
         bungkus.appendChild(pill);
         bungkus.appendChild(fallback);
+        var ketik = document.createElement('input');
+        ketik.type = 'text';
+        ketik.className = 'lp-tanggal-ketik';
+        ketik.placeholder = 'dd/mm/yyyy';
+        ketik.inputMode = 'numeric';
+        ketik.autocomplete = 'off';
+        ketik.hidden = true;
+        ketik.setAttribute('aria-label', status + (enTanggal ? ', type date dd/mm/yyyy' : ', ketik tanggal dd/mm/yyyy'));
+        bungkus.appendChild(ketik);
         input.classList.add('lp-tanggal-asli');
         input.hidden = true;
         bungkus.appendChild(input);
         function segarPill() {
             var v = uraiNilai(input);
             pill.querySelector('.lp-tanggal-nilai').textContent = labelTanggal(v) + (v && input.type === 'datetime-local' ? ' · ' + v.jam + '.' + v.menit : '');
-            pill.setAttribute('aria-label', status + ': ' + pill.querySelector('.lp-tanggal-nilai').textContent + '. Buka pemilih tanggal roda');
+            pill.setAttribute('aria-label', status + ': ' + pill.querySelector('.lp-tanggal-nilai').textContent + (enTanggal ? '. Open date wheel picker' : '. Buka pemilih tanggal roda'));
         }
         segarPill();
         input.addEventListener('change', segarPill);
         fallback.addEventListener('click', function () {
-            input.hidden = !input.hidden;
-            fallback.setAttribute('aria-expanded', input.hidden ? 'false' : 'true');
-            fallback.textContent = input.hidden ? 'Ketik tanggal' : 'Sembunyikan input';
-            if (!input.hidden) input.focus();
+            ketik.hidden = !ketik.hidden;
+            fallback.setAttribute('aria-expanded', ketik.hidden ? 'false' : 'true');
+            fallback.textContent = ketik.hidden ? (enTanggal ? 'Type date' : 'Ketik tanggal') : (enTanggal ? 'Hide input' : 'Sembunyikan input');
+            if (!ketik.hidden) {
+                var v = uraiNilai(input);
+                ketik.value = v ? dua(v.hari) + '/' + dua(v.bulan) + '/' + v.tahun : '';
+                ketik.focus(); ketik.select();
+            }
+        });
+        function terapkanKetik() {
+            var m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(ketik.value.trim());
+            if (!m) { ketik.setAttribute('aria-invalid', 'true'); return; }
+            var hari = +m[1], bulan = +m[2], tahun = +m[3];
+            var cek = new Date(tahun, bulan - 1, hari);
+            if (cek.getFullYear() !== tahun || cek.getMonth() !== bulan - 1 || cek.getDate() !== hari) {
+                ketik.setAttribute('aria-invalid', 'true'); return;
+            }
+            ketik.removeAttribute('aria-invalid');
+            var jamLama = uraiNilai(input);
+            input.value = tahun + '-' + dua(bulan) + '-' + dua(hari)
+                + (input.type === 'datetime-local' ? 'T' + (jamLama ? jamLama.jam + ':' + jamLama.menit : '09:00') : '');
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            segarPill();
+        }
+        ketik.addEventListener('change', terapkanKetik);
+        ketik.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); terapkanKetik(); }
+            if (e.key === 'Escape') { ketik.hidden = true; fallback.focus(); }
         });
         pill.addEventListener('click', function () { bukaRoda(input, status, segarPill, pill); });
     });
@@ -356,17 +390,17 @@
         var latar = document.createElement('div');
         latar.className = 'lp-roda-latar';
         latar.innerHTML =
-            '<div class="lp-roda-kotak" role="dialog" aria-modal="true" aria-label="Pemilih tanggal ' + status + '">' +
-            '<p class="lp-roda-judul"></p><p class="lp-roda-sub">Geser roda atau pakai panah atas bawah, lalu Simpan tanggal.</p>' +
+            '<div class="lp-roda-kotak" role="dialog" aria-modal="true" aria-label="' + (enTanggal ? 'Date picker ' : 'Pemilih tanggal ') + status + '">' +
+            '<p class="lp-roda-judul"></p><p class="lp-roda-sub">' + (enTanggal ? 'Scroll the wheel or use the up and down arrows, then Save date.' : 'Geser roda atau pakai panah atas bawah, lalu Simpan tanggal.') + '</p>' +
             '<div class="lp-roda-kolom">' +
-            '<div><p class="lp-roda-label">Hari</p><div class="lp-roda" data-roda="hari" role="listbox" aria-label="Hari" tabindex="0"></div></div>' +
-            '<div><p class="lp-roda-label">Bulan</p><div class="lp-roda" data-roda="bulan" role="listbox" aria-label="Bulan" tabindex="0"></div></div>' +
-            '<div><p class="lp-roda-label">Tahun</p><div class="lp-roda" data-roda="tahun" role="listbox" aria-label="Tahun" tabindex="0"></div></div>' +
+            '<div><p class="lp-roda-label">' + (enTanggal ? 'Day' : 'Hari') + '</p><div class="lp-roda" data-roda="hari" role="listbox" aria-label="' + (enTanggal ? 'Day' : 'Hari') + '" tabindex="0"></div></div>' +
+            '<div><p class="lp-roda-label">' + (enTanggal ? 'Month' : 'Bulan') + '</p><div class="lp-roda" data-roda="bulan" role="listbox" aria-label="' + (enTanggal ? 'Month' : 'Bulan') + '" tabindex="0"></div></div>' +
+            '<div><p class="lp-roda-label">' + (enTanggal ? 'Year' : 'Tahun') + '</p><div class="lp-roda" data-roda="tahun" role="listbox" aria-label="' + (enTanggal ? 'Year' : 'Tahun') + '" tabindex="0"></div></div>' +
             '</div>' +
-            (input.type === 'datetime-local' ? '<label class="lp-roda-waktu">Jam <input type="time" data-roda-jam value="' + awal.jam + ':' + awal.menit + '"></label>' : '') +
-            '<div class="lp-roda-aksi"><button type="button" class="lp-roda-batal">Batal</button>' +
-            '<button type="button" class="lp-roda-simpan">Simpan tanggal</button>' +
-            (input.required ? '' : '<button type="button" class="lp-roda-hapus">Kosongkan tanggal</button>') +
+            (input.type === 'datetime-local' ? '<label class="lp-roda-waktu">' + (enTanggal ? 'Time' : 'Jam') + ' <input type="time" data-roda-jam value="' + awal.jam + ':' + awal.menit + '"></label>' : '') +
+            '<div class="lp-roda-aksi"><button type="button" class="lp-roda-batal">' + (enTanggal ? 'Cancel' : 'Batal') + '</button>' +
+            '<button type="button" class="lp-roda-simpan">' + (enTanggal ? 'Save date' : 'Simpan tanggal') + '</button>' +
+            (input.required ? '' : '<button type="button" class="lp-roda-hapus">' + (enTanggal ? 'Clear date' : 'Kosongkan tanggal') + '</button>') +
             '</div></div>';
         latar.querySelector('.lp-roda-judul').textContent = status;
         document.body.appendChild(latar);

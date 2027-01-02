@@ -58,6 +58,9 @@ Route::middleware('auth')->group(function () {
 // Konsol penjual: pemilik penuh, staf dibatasi izin per menu oleh middleware izin.staf.
 Route::middleware(['penjual', 'izin.staf'])->group(function () {
     Route::get('/konsol', [DashboardController::class, 'index']);
+    Route::get('/verifikasi-segar', [\App\Http\Controllers\VerifikasiSegarController::class, 'form']);
+    Route::post('/verifikasi-segar', [\App\Http\Controllers\VerifikasiSegarController::class, 'verifikasi'])->middleware('throttle:10,1');
+    Route::get('/verifikasi-segar/lanjutkan', [\App\Http\Controllers\VerifikasiSegarController::class, 'lanjutkan']);
     Route::get('/notifikasi-penjual', [NotifikasiPenjualController::class, 'index']);
     Route::post('/notifikasi-penjual/tandai', [NotifikasiPenjualController::class, 'tandai']);
     // Satu menu Rekap dan Optimasi, route lama diarahkan ke tab yang benar.
@@ -517,8 +520,10 @@ Route::middleware(['admin.platform', 'admin.izin'])->group(function () {
     Route::post('/admin/profil/mulai-rotasi', [\App\Http\Controllers\AdminPlatformController::class, 'profilMulaiRotasi'])->middleware('throttle:10,1');
     Route::post('/admin/profil/rotasi-2fa', [\App\Http\Controllers\AdminPlatformController::class, 'profilRotasiDuaFaktor'])->middleware('throttle:10,1');
     Route::post('/admin/profil/kode-pemulihan', [\App\Http\Controllers\AdminPlatformController::class, 'profilKodePemulihan'])->middleware('throttle:10,1');
+    Route::get('/admin/profil/matikan-2fa', fn () => redirect('/admin/profil')->with('gagal', 'Matikan 2FA hanya lewat tombol di Profil Keamanan dengan kata sandi dan kode 2FA. Tautan langsung tidak menjalankan apa pun.'));
     Route::post('/admin/profil/matikan-2fa', [\App\Http\Controllers\AdminPlatformController::class, 'profilMatikanDuaFaktor'])->middleware('throttle:10,1');
     Route::post('/admin/profil/cabut-sesi-satu', [\App\Http\Controllers\AdminPlatformController::class, 'profilCabutSesiSatu']);
+    Route::post('/admin/profil/cabut-sesi-terpilih', [\App\Http\Controllers\AdminPlatformController::class, 'profilCabutSesiTerpilih']);
     Route::post('/admin/profil/cabut-sesi', [\App\Http\Controllers\AdminPlatformController::class, 'profilCabutSesi']);
 });
 // Laporan pembeli ke antrean moderasi admin platform.
