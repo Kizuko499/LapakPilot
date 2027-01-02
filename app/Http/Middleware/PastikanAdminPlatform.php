@@ -16,7 +16,9 @@ class PastikanAdminPlatform
     public function handle(Request $request, Closure $next): Response
     {
         $bahasa = $request->session()->get('admin_bahasa', 'id');
-        app()->setLocale(in_array($bahasa, ['id', 'en'], true) ? $bahasa : 'id');
+        $lokal = in_array($bahasa, ['id', 'en'], true) ? $bahasa : 'id';
+        app()->setLocale($lokal);
+        \Illuminate\Support\Carbon::setLocale($lokal);
         $user = $request->user();
         if (! $user) {
             return redirect('/admin/masuk');
@@ -68,11 +70,31 @@ class PastikanAdminPlatform
         if ($sensitif && ! $request->is('admin/verifikasi')) {
             $terakhir = (int) $request->session()->get('admin_2fa_pada', 0);
             if ($terakhir === 0 || time() - $terakhir > 600) {
-                $request->session()->put('admin_tujuan_sesudah_verifikasi', '/' . $path);
+                // Isian form dan method disimpan, tidak dibuang. Sesudah
+                // verifikasi, form asal dipulihkan lewat old input dan
+                // pengguna mengirim ulang, bukan dieksekusi diam diam.
+                $request->session()->put('admin_tujuan_sesudah_verifikasi', '/' . $path
+                    . ($request->getQueryString() ? '?' . $request->getQueryString() : ''));
+                $request->session()->put('admin_aksi_sesudah_verifikasi', [
+                    'method' => $request->method(),
+                    'path' => '/' . $path,
+                    'input' => $request->except(['_token', 'password', 'password_confirmation', 'kode', 'kode_2fa']),
+                    'ada_berkas' => $request->allFiles() !== [],
+                    'kembali' => $this->pathLokal($request->headers->get('referer')) ?: '/admin',
+                ]);
                 return redirect('/admin/verifikasi')
-                    ->with('gagal', 'Tindakan sensitif wajib verifikasi dua langkah lagi. Masukkan kode terbaru.');
+                    ->with('gagal', 'Tindakan sensitif wajib verifikasi dua langkah lagi. Masukkan kode terbaru, isian formmu tersimpan.');
             }
         }
         return $next($request);
+    }
+
+    private function pathLokal(?string $url): ?string
+    {
+        if (! $url) return null;
+        $path = parse_url($url, PHP_URL_PATH);
+        if (! is_string($path) || ! str_starts_with($path, '/admin')) return null;
+        $query = parse_url($url, PHP_URL_QUERY);
+        return $path . ($query ? '?' . $query : '');
     }
 }

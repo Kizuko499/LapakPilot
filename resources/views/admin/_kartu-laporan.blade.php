@@ -2,7 +2,8 @@
   <div class="laporan-atas">
     <span class="badge kuat">{{ $laporan->jenisLabel() }}</span>
     <span class="badge">{{ $laporan->statusLabel() }}</span>
-    <span class="badge {{ $laporan->skorRisiko() >= 70 ? 'kuat' : '' }}">{{ $laporan->labelRisiko() }} {{ $laporan->skorRisiko() }}</span>
+    @php $skorKartu = $laporan->skorRisiko(); @endphp
+    <span class="badge {{ $skorKartu >= 70 ? 'kuat' : '' }}">{{ $skorKartu >= 70 ? 'Risiko tinggi' : ($skorKartu >= 45 ? 'Risiko sedang' : 'Risiko rendah') }} {{ $skorKartu }}</span>
     <span class="badge {{ $laporan->lewatSla() ? 'kuat' : '' }}">SLA {{ $laporan->slaJam() }} jam{{ $laporan->lewatSla() ? ', lewat SLA' : '' }}</span>
     <span class="badge">{{ $laporan->petugas ? 'Petugas ' . $laporan->petugas->name : 'Belum ditugaskan' }}</span>
     <span class="waktu">{{ $laporan->created_at?->diffForHumans() }}</span>
@@ -29,7 +30,7 @@
       @csrf
       <select name="ditugaskan_ke" style="flex:1;min-width:180px;font:inherit;font-size:13px;color:var(--ink);background:var(--kartu);border:1px solid var(--garis);border-radius:12px;padding:9px 12px">
         <option value="">Belum ditugaskan</option>
-        @foreach(\App\Models\User::where('role', 'admin_platform')->orderBy('name')->get(['id', 'name']) as $petugas)
+        @foreach($daftarPetugas ?? \App\Models\User::where('role', 'admin_platform')->orderBy('name')->get(['id', 'name']) as $petugas)
           <option value="{{ $petugas->id }}" {{ $laporan->ditugaskan_ke === $petugas->id ? 'selected' : '' }}>{{ $petugas->name }}</option>
         @endforeach
       </select>

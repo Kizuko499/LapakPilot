@@ -4,7 +4,7 @@
 <span class="eyebrow">Sengketa refund</span>
 <h1>Sengketa refund dan retur</h1>
 <p class="subjudul">Keputusan sengketa oleh admin manusia. Nominal tetap dari server dan dana tetap dikembalikan manual oleh toko, admin tidak memegang uang pembeli.</p>
-<section class="statistik" style="grid-template-columns:repeat(3,1fr)">
+<section class="statistik statistik-tiga">
   <div class="stat"><div class="angka">{{ $menua['lebih_3_hari'] }}</div><div class="label">Sengketa lebih dari 3 hari</div></div>
   <div class="stat"><div class="angka">{{ $menua['lebih_7_hari'] }}</div><div class="label">Sengketa lebih dari 7 hari</div></div>
   <div class="stat"><div class="angka">{{ $menua['tertua_hari'] }} hari</div><div class="label">Sengketa terbuka tertua</div></div>

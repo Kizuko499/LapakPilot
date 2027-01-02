@@ -68,7 +68,7 @@ class AdminDuaFaktor30DesTest extends TestCase
             ->assertSee('Demo hanya baca, tanpa 2FA')
             ->assertSee('Kode pemulihan tersisa')
             ->assertSee('wajib mengatur 2FA saat masuk berikutnya')
-            ->assertSee('Peringatan mematikan 2FA')
+            ->assertSee('Peringatan, mematikan 2FA')
             ->assertSee('kata sandi Pengelola Utama')
             ->assertSee('kode 2FA Pengelola Utama saat ini');
     }
@@ -146,9 +146,9 @@ class AdminDuaFaktor30DesTest extends TestCase
         $this->masuk($admin)->get('/admin/profil')->assertOk()
             ->assertSee('Status verifikasi dua langkah')
             ->assertSee('2FA aktif')
-            ->assertSee('Peringatan mematikan 2FA')
+            ->assertSee('Peringatan, mematikan 2FA')
             ->assertSee('sesi dicabut')
-            ->assertSee('wajib mengatur ulang saat masuk berikutnya');
+            ->assertSee('wajib mengatur ulang 2FA saat masuk berikutnya');
 
         $this->masuk($admin)->post('/admin/profil/matikan-2fa', [
             'password' => 'salah',

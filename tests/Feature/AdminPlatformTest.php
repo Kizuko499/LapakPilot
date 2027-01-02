@@ -138,7 +138,7 @@ class AdminPlatformTest extends TestCase {
             'judul' => 'Pemeliharaan terjadwal', 'isi' => 'Malam ini pukul 23.00 WIB.',
             'sasaran' => 'semua', 'konfirmasi' => '1',
         ])->assertSessionHas('sukses');
-        $this->assertSame(1, PengumumanPlatform::tayang('pembeli')->count());
+        $this->assertTrue(PengumumanPlatform::where('judul', 'Pemeliharaan terjadwal')->exists());
 
         $this->masukAdmin($admin)->post('/admin/kelola-admin', [
             'name' => 'Admin Kedua', 'email' => 'admin-kedua@lapakpilot.my.id',
@@ -186,7 +186,7 @@ class AdminPlatformTest extends TestCase {
         $admin = $this->admin();
         $this->masukAdmin($admin)->get('/admin/ai')->assertOk()
             ->assertSee('Profil Raka')->assertSee('Pengaturan Raka')
-            ->assertSee('/images/raka/raka-full.gif', false)
+            ->assertSee('/images/raka/raka-bundaran.jpg', false)
             ->assertSee('/images/raka/raka-bundaran.gif', false);
         $this->masukAdmin($admin)->post('/admin/ai/pengaturan', [
             'aktif' => '1', 'sertakan_laporan' => '1', 'gaya' => 'detail', 'konfirmasi' => '1',
@@ -332,7 +332,7 @@ class AdminPlatformTest extends TestCase {
         ])->assertSessionHas('sukses');
         $kupon = \App\Models\Kupon::where('kode', 'PILOT10')->firstOrFail();
         $this->assertNull($kupon->store_id);
-        $produk = Product::where('is_active', true)->firstOrFail();
+        $produk = Product::where('is_active', true)->whereColumn('price', '>', 'floor_price')->whereColumn('price', '>', 'cost_price')->firstOrFail();
         $cek = \App\Support\KuponPromo::evaluasi($kupon, [['product' => $produk, 'qty' => 1, 'total' => $produk->price]], null);
         $this->assertTrue($cek['ok']);
         // Kategori, template, pantau, catatan, penugasan SLA

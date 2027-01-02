@@ -32,6 +32,7 @@
   @endif
 </section>
 
+<div class="kartu-grid-rapi">
 <section class="kartu">
   <div class="kepala"><div class="judul"><h2>Grafik antrean gagal 7 hari</h2>
   <p class="bantu">Dihitung dari antrean gagal server per hari.</p></div></div>
@@ -50,13 +51,14 @@
   </div>
 </section>
 
-<section class="kartu daftar-scroll">
+<section class="kartu">
   <div class="kepala">
     <div class="judul">
       <h2>Antrean gagal</h2>
-      <p class="bantu">Ulangi sesudah penyebabnya beres, atau hapus bila sudah tidak relevan. Detail teknis hanya di log server.</p>
+      <p class="bantu">Ulangi sesudah penyebabnya beres, atau hapus bila sudah tidak relevan. Detail teknis hanya di log server.@if($kesehatan['antrean_gagal'] > $gagal->count()) Daftar menampilkan {{ $gagal->count() }} terbaru dari total {{ number_format($kesehatan['antrean_gagal'], 0, ',', '.') }} antrean gagal.@endif</p>
     </div>
   </div>
+  <div class="daftar-scroll daftar-dalam-scroll" tabindex="0" aria-label="Daftar antrean gagal, dapat digulir">
   @forelse($gagal as $item)
     <div class="baris">
       <div class="isi">
@@ -84,7 +86,9 @@
   @empty
     <p class="kosong">Tidak ada antrean gagal. Proses latar berjalan.</p>
   @endforelse
+  </div>
 </section>
+</div>
 
 @if($utama)
 <section class="kartu" data-lipat="tutup">
@@ -95,8 +99,9 @@
     </div>
   </div>
   <p class="ket" style="margin-top:10px">Backup otomatis tiap hari 02.30 WIB. Retensi {{ $jadwalBackup['retensi'] }} backup terakhir, yang lebih lama dihapus saat jadwal disimpan.</p>
-  <form class="form-aksi" method="post" action="/admin/sistem/jadwal" style="margin-top:12px">
+  <form class="form-aksi form-admin-rapi" method="post" action="/admin/sistem/jadwal" style="margin-top:12px">
     @csrf
+    <input type="hidden" name="bagian" value="retensi">
     <label>Retensi backup, jumlah berkas
       <input type="number" name="retensi" min="1" max="30" value="{{ $jadwalBackup['retensi'] }}">
     </label>
@@ -130,7 +135,7 @@
   @if($kesehatan['pemeliharaan'])
     <details class="aksi-detail">
       <summary>Matikan mode pemeliharaan</summary>
-      <form class="form-aksi" method="post" action="/admin/sistem/pemeliharaan">
+      <form class="form-aksi form-admin-rapi" method="post" action="/admin/sistem/pemeliharaan">
         @csrf
         <input type="hidden" name="aksi" value="matikan">
         <label>Alasan, tercatat di audit
@@ -146,7 +151,7 @@
   @else
     <details class="aksi-detail">
       <summary>Nyalakan mode pemeliharaan</summary>
-      <form class="form-aksi" method="post" action="/admin/sistem/pemeliharaan">
+      <form class="form-aksi form-admin-rapi" method="post" action="/admin/sistem/pemeliharaan">
         @csrf
         <input type="hidden" name="aksi" value="nyalakan">
         <label>Alasan, tercatat di audit
@@ -160,18 +165,22 @@
       </form>
     </details>
   @endif
-  <form class="form-aksi" method="post" action="/admin/sistem/jadwal" style="margin-top:16px">
+  <form class="form-aksi form-admin-rapi pemeliharaan-jadwal" method="post" action="/admin/sistem/jadwal" style="margin-top:16px">
     @csrf
-    <label>Pemeliharaan terjadwal mulai, roda tanggal jam
-      <span class="roda-jadwal" data-roda="pemeliharaan_mulai"></span>
+    <input type="hidden" name="bagian" value="pemeliharaan">
+    <label>Mulai pemeliharaan terjadwal, roda tanggal dan jam
+      <span class="roda-jadwal" data-roda="pemeliharaan_mulai" data-awal="{{ $jadwalPemeliharaan['mulai'] ?? '' }}" data-geser-jam="1" @if(empty($jadwalPemeliharaan['mulai'])) data-roda-opsional="1" @endif></span>
     </label>
-    <label>Selesai
-      <span class="roda-jadwal" data-roda="pemeliharaan_selesai"></span>
+    <label>Selesai pemeliharaan terjadwal, roda tanggal dan jam
+      <span class="roda-jadwal" data-roda="pemeliharaan_selesai" data-awal="{{ $jadwalPemeliharaan['selesai'] ?? '' }}" data-geser-jam="3" @if(empty($jadwalPemeliharaan['selesai'])) data-roda-opsional="1" @endif></span>
     </label>
+    @if(!empty($jadwalPemeliharaan['mulai']))
+      <label class="cek" style="grid-column:1/-1"><input type="checkbox" name="kosongkan_jadwal" value="1"><span>Kosongkan jadwal pemeliharaan dan nonaktifkan pengumuman otomatisnya</span></label>
+    @endif
     @if(!empty($jadwalPemeliharaan['mulai']))
       <p class="ket" style="grid-column:1/-1">Jadwal tersimpan: {{ $jadwalPemeliharaan['mulai'] }} sampai {{ $jadwalPemeliharaan['selesai'] ?: 'tanpa batas' }}. Pengumuman pemeliharaan sudah diterbitkan otomatis.</p>
     @endif
-    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>Jadwalkan pemeliharaan dan terbitkan pengumuman otomatis ke semua pengguna.</span></label>
+    <label class="cek"><input type="checkbox" name="konfirmasi" value="1" required><span>{{ !empty($jadwalPemeliharaan['mulai']) ? 'Simpan jadwal pemeliharaan ini, atau kosongkan bila centang kosongkan dipilih.' : 'Jadwalkan pemeliharaan dan terbitkan pengumuman otomatis ke semua pengguna. Roda yang belum dipilih berarti tidak ada jadwal.' }}</span></label>
     <div><button type="submit" class="tombol primer">Simpan jadwal pemeliharaan</button></div>
   </form>
 </section>
@@ -185,7 +194,7 @@
       <p class="bantu">Satu kata atau frasa per baris. Laporan yang mengandungnya ditandai spam dan skor risikonya naik. Tidak menghapus konten otomatis, keputusan tetap manusia.</p>
     </div>
   </div>
-  <form class="form-aksi" method="post" action="/admin/sistem/kata-terlarang" style="margin-top:16px">
+  <form class="form-aksi form-admin-rapi" method="post" action="/admin/sistem/kata-terlarang" style="margin-top:16px">
     @csrf
     <div class="chip-kata" id="chip-kata"></div>
     <label>Tambah kata atau frasa

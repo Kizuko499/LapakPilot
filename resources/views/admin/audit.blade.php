@@ -5,9 +5,9 @@
   <div>
     <span class="eyebrow">Keamanan</span>
     <h1>Audit log admin</h1>
-    <p class="subjudul">Semua tindakan admin platform, siapa, kapan, dan alasannya. Ekspor CSV ikut tercatat sebagai tindakan.</p>
+    <p class="subjudul">Semua tindakan admin platform, siapa, kapan, dan alasannya. Ekspor CSV mengikuti saringan aktif, maksimal 1.000 baris terbaru. Bila hasil saringan lebih dari itu, persempit tanggal atau kata kunci supaya tidak terpotong. Ekspor ikut tercatat sebagai tindakan.</p>
   </div>
-  <a class="tombol primer" href="/admin/audit/ekspor.csv?dari={{ $saring['dari'] ?? '' }}&sampai={{ $saring['sampai'] ?? '' }}" style="margin-left:auto">Ekspor CSV</a>
+  <a class="tombol primer" href="/admin/audit/ekspor.csv?{{ http_build_query(array_filter($saring ?? [])) }}" style="margin-left:auto">Ekspor CSV</a>
 </div>
 <form class="cari konsol-isi" method="get" action="/admin/audit" style="margin:12px 0;flex-wrap:wrap">
   <label>Admin
@@ -33,7 +33,7 @@
 </form>
 <section class="kartu" id="audit-daftar">
   <div class="kepala"><div class="judul"><h2>Tindakan admin tercatat</h2><p class="bantu">Terbaru di atas, baris baru muncul otomatis.</p></div></div>
-  <p class="ket" style="font-size:12.5px;color:var(--redup)">Audit real time aktif, baris baru muncul otomatis tiap 10 detik tanpa muat ulang.</p>
+  <p class="ket" style="font-size:12.5px;color:var(--redup)">{{ ($auditHalaman ?? 1) > 1 ? 'Kamu di halaman ' . $auditHalaman . ', baris baru tidak disisipkan di sini supaya urutan halaman tidak bergeser. Kembali ke halaman pertama untuk real time.' : 'Audit real time aktif di halaman pertama dengan saringan ini, baris baru muncul otomatis tiap 10 detik tanpa muat ulang.' }}</p>
   @forelse($daftar as $audit)
     <div class="baris">
       <div class="isi">
@@ -53,24 +53,41 @@
     <p class="kosong">Belum ada tindakan admin tercatat.</p>
   @endforelse
   @if(method_exists($daftar, 'links'))
-    {{ $daftar->links() }}
+    <div id="audit-pagination">{{ $daftar->links() }}</div>
   @endif
 </section>
 <script>
 (function(){
-  var terakhir={{ $daftar->first()?->id ?? 0 }};
+  var halaman={{ (int) ($auditHalaman ?? 1) }};
+  if(halaman>1)return;
+  var terakhir={{ (int) ($auditTerakhirId ?? 0) }};
+  var saring=@json(array_filter($saring ?? []));
   function cek(){
-    fetch('/admin/audit/terbaru?sesudah='+terakhir,{headers:{'Accept':'application/json'}})
+    var params=new URLSearchParams(saring);
+    params.set('sesudah',terakhir);
+    params.set('page',halaman);
+    fetch('/admin/audit/terbaru?'+params.toString(),{headers:{'Accept':'application/json'}})
       .then(function(r){return r.json()}).then(function(d){
         (d.baris||[]).slice().reverse().forEach(function(b){
           terakhir=Math.max(terakhir,b.id);
           var div=document.createElement('div');div.className='baris';
           div.innerHTML='<div class="isi"><div class="nama" style="white-space:normal"></div><div class="ket"></div></div>';
           div.querySelector('.nama').textContent=b.aksi;
-          div.querySelector('.ket').textContent=b.admin+' · '+b.waktu+' WIB'+(b.alasan?' · Alasan: '+b.alasan:'');
+          var en=document.documentElement.lang==='en';
+          div.querySelector('.ket').textContent=b.admin+' · '+b.waktu+' WIB'+(b.alasan?' · '+(en?'Reason: ':'Alasan: ')+b.alasan:'');
+          if(b.target_jenis){var badge=document.createElement('span');badge.className='badge';badge.textContent=b.target_jenis+' #'+b.target_id;div.appendChild(badge);}
           var kartu=document.getElementById('audit-daftar');
           var wadah=kartu.querySelector('.isi-bagian')||kartu;
-          wadah.insertBefore(div,wadah.children[1]||null);
+          var barisPertama=wadah.querySelector('.baris');
+          if(barisPertama)wadah.insertBefore(div,barisPertama);else wadah.appendChild(div);
+          var kosong=wadah.querySelector('.kosong');if(kosong)kosong.remove();
+          // Halaman tetap 30 baris, yang tergeser ke halaman berikut dibuang dari tampilan.
+          var semua=wadah.querySelectorAll('.baris');
+          for(var i=30;i<semua.length;i++)semua[i].remove();
+          var pag=document.getElementById('audit-pagination');
+          if(pag){var teks=pag.textContent;var m=teks.match(/(\d+)\s*(?:to|sampai|until)\s*(\d+)\s*(?:of|dari)\s*(\d+)/i);
+            if(m){var total=+m[3]+1;
+              pag.querySelectorAll('*').forEach(function(el){if(el.children.length===0&&el.textContent.indexOf(m[0])!==-1){el.textContent=el.textContent.replace(m[0],en?('Showing '+m[1]+' to '+m[2]+' of '+total):('Menampilkan '+m[1]+' sampai '+m[2]+' dari '+total));}});}}
         });
       }).catch(function(){});
   }

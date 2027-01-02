@@ -1,2 +1,2 @@
 <?php
-return ['ringkasan'=>'Overview','moderasi'=>'Moderation','toko'=>'Stores','produk'=>'Products','pengguna'=>'Users','laporan'=>'Reports','pengumuman'=>'Announcements','operasional'=>'Platform Operations','keluar'=>'Sign out'];
+return ['ringkasan'=>'Overview','moderasi'=>'Moderation','toko'=>'Stores','produk'=>'Products','pengguna'=>'Users','laporan'=>'Reports','sengketa'=>'Refund Disputes','pengumuman'=>'Announcements','ai'=>'AI Admin','pantau'=>'Connections and Errors','sistem'=>'System Health','database'=>'Database','audit'=>'Audit Log','operasional'=>'Platform Operations','kelola'=>'Manage Admins','profil'=>'Security Profile','keluar'=>'Sign out'];

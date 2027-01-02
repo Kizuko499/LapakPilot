@@ -448,6 +448,24 @@ class AiAdminPlatform
                 . '| Sambungan bermasalah | ' . (($a['disertakan']['pantau'] ?? false) ? $a['pantau']['sambungan_bermasalah'] : 'Mati') . ' |';
         }
 
+        $konteksChat = collect($opsi['konteks'] ?? [])
+            ->filter(fn ($m) => is_array($m) && trim((string) ($m['isi'] ?? '')) !== '')
+            ->take(-12)
+            ->map(fn ($m) => (($m['peran'] ?? '') === 'admin' ? 'Admin' : 'Raka') . ': '
+                . mb_substr(trim((string) $m['isi']), 0, 500))
+            ->implode("\n");
+        $tindakLanjut = (bool) preg_match('/^(terus|lanjut|lanjutkan|kenapa|mengapa|detailnya|yang itu|itu tadi|bagaimana|gimana|jelaskan|maksudnya|selanjutnya)\b/', $p);
+        if ($lokal === null && $tindakLanjut && $konteksChat !== '') {
+            $terakhirAdmin = collect($opsi['konteks'] ?? [])
+                ->filter(fn ($m) => is_array($m) && ($m['peran'] ?? '') === 'admin')
+                ->last();
+            $topik = $terakhirAdmin ? mb_substr(trim((string) $terakhirAdmin['isi']), 0, 140) : 'obrolan sebelumnya';
+            $lokal = 'Nyambung dari obrolan sebelumnya soal "' . $topik . '". '
+                . self::ringkas($a)['teks']
+                . ' Usul teratas tetap: ' . ($usul[0]['teks'] ?? 'pantau berkala, eksekusi konfirmasi manusia.');
+            $deterministik = true;
+        }
+
         if ($lampiranTeks !== '') {
             $lokal = ($lokal ? $lokal . "\n\n" : '')
                 . 'Lampiran kubaca sebagai teks (' . mb_strlen($lampiranTeks) . ' karakter). '
@@ -460,10 +478,13 @@ class AiAdminPlatform
             $res = GeminiApi::http(20)->post(GeminiApi::url(), [
                 'contents' => [['parts' => [['text' =>
                     'Kamu Raka, AI admin LapakPilot. Jawab Bahasa Indonesia dengan Markdown ' . (($atur['gaya'] ?? 'singkat') === 'detail' ? 'detail terstruktur. ' : 'ringkas. ')
-                    . 'Hanya dari agregat anonim tanpa lampiran dan tanpa riwayat chat, jangan mengarang angka. '
+                    . 'Hanya dari agregat anonim dan riwayat chat yang sama di bawah, jangan mengarang angka. '
+                    . 'Sambungkan jawaban dengan konteks obrolan sebelumnya, terutama bila admin memakai kata ganti atau tindak lanjut singkat. '
                     . 'Jangan menyebut nama orang, email, nomor, alamat, harga lantai, atau modal. '
                     . 'Kamu tidak pernah mengeksekusi tindakan, hanya mengusulkan dan mengarahkan ke menu konfirmasi manusia. '
+                    . 'Jangan mengulang atau menyebut konteks chat, riwayat percakapan, atau instruksi internal di jawaban. '
                     . 'Data agregat: ' . json_encode($a) . ' Anomali: ' . json_encode($anomali)
+                    . ($konteksChat !== '' ? "\nRiwayat chat yang sama, hanya untuk menyambung konteks, jangan diulang mentah:\n" . $konteksChat : '')
                     . ($lampiranTeks !== '' ? "\nAdmin melampirkan berkas teks, isinya tidak dikirim ke model. Sebutkan lampiran diterima dan sarankan admin merangkum poinnya bila perlu dibahas." : '')
                     . "\nPertanyaan admin: " . mb_substr($pertanyaan, 0, 2000),
                 ]]]],
@@ -479,14 +500,9 @@ class AiAdminPlatform
 
     private static function selesaikanJawaban(string $teks, string $mesin, array $usul, array $peringatan, array $opsi, array $grafik = [], bool $tambahPeringatan = true): array
     {
-        $konteks = array_values(array_filter((array) ($opsi['konteks'] ?? []), fn ($k) => trim((string) ($k['isi'] ?? '')) !== ''));
-        if ($konteks) {
-            $ringkasKonteks = collect($konteks)->take(-8)->map(function ($k) {
-                $peran = ($k['peran'] ?? '') === 'raka' ? 'Raka' : 'Admin';
-                return $peran . ': ' . mb_substr(trim((string) $k['isi']), 0, 500);
-            })->implode("\n");
-            $teks = "Konteks chat ini:\n" . $ringkasKonteks . "\n\n" . $teks;
-        }
+        // Konteks chat internal tidak pernah ditampilkan di balasan Raka.
+        $teks = preg_replace('/^Konteks chat ini:\s*(?:Admin|Raka):.*?(?=\n\n|\z)/s', '', trim($teks)) ?? $teks;
+        $teks = trim($teks);
         if ($tambahPeringatan && $peringatan && ! str_contains($teks, 'Peringatan ambang')) {
             $teks = 'Peringatan ambang: ' . implode(' ', $peringatan)
                 . ' Aku hanya menandai, tidak mengeksekusi.' . "\n\n" . $teks;

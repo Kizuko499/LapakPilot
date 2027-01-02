@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Penampil database read-only khusus Pengelola Utama.
- * Tidak ada SQL bebas dan tidak ada jalur ubah atau hapus data dari sini.
+ * Database khusus Pengelola Utama.
+ * Bukan read-only murni: tidak ada SQL bebas dan tidak ada hapus data,
+ * tetapi satu sel non-sensitif bisa diedit dengan alasan, konfirmasi,
+ * dan backup terenkripsi. Tabel sistem dan kolom sensitif terkunci.
  */
 class AdminDatabaseController extends Controller
 {
@@ -110,31 +112,73 @@ class AdminDatabaseController extends Controller
         } catch (\Throwable) { return collect(); }
     }
 
-    /** Ekspor CSV khusus Pengelola Utama, kolom sensitif tetap tersamar. */
+    /** Pencarian isi yang sama untuk halaman tabel dan ekspor CSV. */
+    private function terapkanPencarian($kueri, string $tabel, string $q)
+    {
+        if ($q === '') return $kueri;
+        $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+        $kolomCari = collect(Schema::getColumns($tabel))
+            ->reject(fn (array $k) => $this->kolomSensitif($k['name'], $tabel))
+            ->reject(fn (array $k) => preg_match('/(blob|binary|geometry)/i', (string) ($k['type'] ?? '')) === 1)
+            ->pluck('name')->all();
+        if ($kolomCari !== []) {
+            $kueri->where(function ($sub) use ($kolomCari, $like) {
+                foreach ($kolomCari as $nama) {
+                    $sub->orWhere($nama, 'like', $like);
+                }
+            });
+        }
+        return $kueri;
+    }
+
+    /**
+     * Ekspor CSV khusus Pengelola Utama, kolom sensitif tetap tersamar.
+     * Menghormati pencarian isi yang sama dengan halaman tabel dan
+     * dibatasi 5.000 baris terbaru. Batas diberitahukan di halaman,
+     * header respons, dan catatan audit bila hasil terpotong.
+     */
     public function eksporCsv(Request $request, string $tabel)
     {
         $this->pastikanPengelolaUtama($request);
         if (! in_array($tabel, $this->daftarTabel(), true)) abort(404);
         $kolom = Schema::getColumnListing($tabel);
-        AuditAdminPlatform::catat($request->user(), 'Mengekspor CSV tabel database ' . $tabel, 'database', null, 'Kolom sensitif tersamar');
-        return response()->streamDownload(function () use ($tabel, $kolom) {
+        $q = trim(mb_substr((string) $request->query('q', ''), 0, 100));
+        $batas = 5000;
+        $kueri = $this->terapkanPencarian(DB::table($tabel), $tabel, $q);
+        if (in_array('id', $kolom, true)) {
+            $kueri->orderByDesc('id');
+        } elseif (in_array('created_at', $kolom, true)) {
+            $kueri->orderByDesc('created_at');
+        } elseif ($kolom !== []) {
+            $kueri->orderBy($kolom[0]);
+        }
+        $totalCocok = (clone $kueri)->count();
+        $terpotong = $totalCocok > $batas;
+        AuditAdminPlatform::catat($request->user(), 'Mengekspor CSV tabel database ' . $tabel, 'database', null,
+            'Kolom sensitif tersamar, ' . min($totalCocok, $batas) . ' dari ' . $totalCocok . ' baris'
+            . ($q !== '' ? ' cocok pencarian isi' : '')
+            . ($terpotong ? ', terpotong batas ' . $batas . ' baris terbaru' : ''));
+        return response()->streamDownload(function () use ($kueri, $tabel, $kolom, $batas) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, $kolom, ';');
-            DB::table($tabel)->orderBy($kolom[0])->chunk(500, function ($baris) use ($out, $kolom) {
-                foreach ($baris as $item) {
-                    $nilai = [];
-                    foreach ($kolom as $nama) {
-                        $v = $item->{$nama} ?? null;
-                        if ($this->kolomSensitif($nama, $tabel) && $v !== null && $v !== '') $v = '••••••••';
-                        if (is_string($v) && preg_match('/^[=+\-@]/', $v)) $v = "'" . $v;
-                        $nilai[] = $v;
-                    }
-                    fputcsv($out, $nilai, ';');
+            foreach ($kueri->limit($batas)->cursor() as $item) {
+                $nilai = [];
+                foreach ($kolom as $nama) {
+                    $v = $item->{$nama} ?? null;
+                    if ($this->kolomSensitif($nama, $tabel) && $v !== null && $v !== '') $v = '••••••••';
+                    if (is_string($v) && preg_match('/^[\t\r ]*[=+\-@]/', $v)) $v = "'" . $v;
+                    $nilai[] = $v;
                 }
-            });
+                fputcsv($out, $nilai, ';');
+            }
             fclose($out);
-        }, $tabel . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $tabel . '.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'X-Ekspor-Batas' => (string) $batas,
+            'X-Ekspor-Total-Cocok' => (string) $totalCocok,
+            'X-Ekspor-Terpotong' => $terpotong ? '1' : '0',
+        ]);
     }
 
     public function tabel(Request $request, string $tabel)
@@ -162,20 +206,7 @@ class AdminDatabaseController extends Controller
         } catch (\Throwable) {
         }
         $q = trim(mb_substr((string) $request->query('q', ''), 0, 100));
-        $kueri = DB::table($tabel);
-        if ($q !== '') {
-            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
-            $kolomCari = $kolom->reject(fn (array $k) => $k['sensitif'])
-                ->reject(fn (array $k) => preg_match('/(blob|binary|geometry)/i', (string) $k['tipe']) === 1)
-                ->pluck('nama')->all();
-            if ($kolomCari !== []) {
-                $kueri->where(function ($sub) use ($kolomCari, $like) {
-                    foreach ($kolomCari as $nama) {
-                        $sub->orWhere($nama, 'like', $like);
-                    }
-                });
-            }
-        }
+        $kueri = $this->terapkanPencarian(DB::table($tabel), $tabel, $q);
         if ($kolom->contains('nama', 'id')) {
             $kueri->orderByDesc('id');
         } elseif ($kolom->contains('nama', 'created_at')) {
@@ -327,16 +358,19 @@ class AdminDatabaseController extends Controller
         if (! Schema::hasColumn($tabel, 'id')) {
             return response()->json(['pesan' => 'Tabel tanpa kolom id tidak didukung.'], 422);
         }
+        // Cek kosong dulu, sebelum kata sandi diperiksa dan sebelum
+        // kode 2FA dikonsumsi. Kode segar tidak boleh hangus hanya
+        // karena key pada baris itu ternyata kosong.
+        $nilai = DB::table($tabel)->where('id', $data['baris_id'])->value($data['kolom']);
+        if ($nilai === null || $nilai === '') {
+            return response()->json(['pesan' => 'Key kosong pada baris itu. Kode 2FA kamu belum dipakai.'], 404);
+        }
         if (! Hash::check($data['password'], $request->user()->password)) {
             return response()->json(['pesan' => 'Kata sandi salah.'], 422);
         }
         $counter = \App\Support\Totp::counterCocok((string) $request->user()->two_factor_secret, trim($data['kode_2fa']));
         if ($counter === null || ! $request->user()->konsumsiCounterTotp($counter)) {
             return response()->json(['pesan' => 'Kode 2FA tidak cocok atau sudah pernah dipakai.'], 422);
-        }
-        $nilai = DB::table($tabel)->where('id', $data['baris_id'])->value($data['kolom']);
-        if ($nilai === null || $nilai === '') {
-            return response()->json(['pesan' => 'Key kosong pada baris itu.'], 404);
         }
         $teks = (string) $nilai;
         try { $teks = Crypt::decryptString($teks); } catch (\Throwable) { /* nilai mentah */ }

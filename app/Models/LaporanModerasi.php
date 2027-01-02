@@ -7,6 +7,11 @@ class LaporanModerasi extends Model {
     protected $table = 'laporan_moderasi';
     protected $guarded = [];
     protected $casts = ['ditinjau_pada' => 'datetime'];
+    // Cache per instance dan preset hasil query batch dari controller,
+    // supaya kartu laporan tidak mengulang query yang sama (N+1).
+    public ?string $namaTargetSiap = null;
+    public ?array $sinyalSpamSiap = null;
+    private ?int $skorRisikoCache = null;
 
     public static function siap(): bool {
         try { return Schema::hasTable('laporan_moderasi'); } catch (\Throwable) { return false; }
@@ -23,7 +28,8 @@ class LaporanModerasi extends Model {
 
     /** Nama target untuk tampilan admin, tanpa membuka data sensitif. */
     public function namaTarget(): string {
-        return match ($this->jenis) {
+        if ($this->namaTargetSiap !== null) return $this->namaTargetSiap;
+        return $this->namaTargetSiap = match ($this->jenis) {
             'produk' => Product::whereKey($this->target_id)->value('name') ?: 'Produk sudah tidak ada',
             'toko' => Store::whereKey($this->target_id)->value('name') ?: 'Toko sudah tidak ada',
             'pengguna' => User::whereKey($this->target_id)->value('name') ?: 'Pengguna sudah tidak ada',
@@ -35,6 +41,11 @@ class LaporanModerasi extends Model {
     }
     /** Skor risiko 0 sampai 100 dari aturan server, bukan tebakan model. */
     public function skorRisiko(): int {
+        // Skor dari query SQL (urut prioritas) dipakai apa adanya.
+        if (isset($this->attributes['skor_risiko_sql'])) {
+            return $this->skorRisikoCache = max(0, min(100, (int) $this->attributes['skor_risiko_sql']));
+        }
+        if ($this->skorRisikoCache !== null) return $this->skorRisikoCache;
         $skor = ['pengguna' => 25, 'toko' => 20, 'produk' => 15][$this->jenis] ?? 10;
         $targetSama = static::where('jenis', $this->jenis)->where('target_id', $this->target_id)
             ->where('status', 'menunggu')->count();
@@ -46,7 +57,7 @@ class LaporanModerasi extends Model {
             if (str_contains($alasan, $kata)) { $skor += 15; break; }
         }
         if (PengaturanPlatform::kataTerlarangDi($alasan . ' ' . $this->namaTarget())) $skor += 10;
-        return min(100, $skor);
+        return $this->skorRisikoCache = min(100, $skor);
     }
     public function labelRisiko(): string {
         $skor = $this->skorRisiko();
@@ -54,6 +65,7 @@ class LaporanModerasi extends Model {
     }
     /** Sinyal spam atau duplikat dari aturan server. */
     public function sinyalSpam(): array {
+        if ($this->sinyalSpamSiap !== null) return $this->sinyalSpamSiap;
         $sinyal = [];
         if ($this->pelapor_id) {
             $dariPelapor = static::where('pelapor_id', $this->pelapor_id)
@@ -68,7 +80,7 @@ class LaporanModerasi extends Model {
         if ($targetSama >= 3) $sinyal[] = 'Target dilaporkan ' . $targetSama . ' kali dan masih menunggu';
         $terlarang = PengaturanPlatform::kataTerlarangDi((string) $this->alasan . ' ' . (string) $this->keterangan . ' ' . $this->namaTarget());
         if ($terlarang) $sinyal[] = 'Mengandung kata terlarang: ' . implode(', ', $terlarang);
-        return $sinyal;
+        return $this->sinyalSpamSiap = $sinyal;
     }
     public function statusLabel(): string {
         return ['menunggu' => 'Menunggu tinjauan', 'selesai' => 'Selesai ditinjau', 'diabaikan' => 'Diabaikan'][$this->status] ?? (string) $this->status;

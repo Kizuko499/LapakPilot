@@ -1,13 +1,22 @@
 @extends('layouts.admin')
 @section('judul', 'Ringkasan Admin')
 @section('isi')
+@php
+  $bolehToko = auth()->user()->bolehTabAdmin('toko');
+  $bolehProduk = auth()->user()->bolehTabAdmin('produk');
+  $bolehPengguna = auth()->user()->bolehTabAdmin('pengguna');
+  $bolehLaporan = auth()->user()->bolehTabAdmin('laporan');
+  $bolehSengketa = auth()->user()->bolehTabAdmin('sengketa');
+  $bolehModerasi = auth()->user()->bolehTabAdmin('moderasi') || $bolehLaporan;
+  $bolehAudit = auth()->user()->bolehTabAdmin('audit');
+@endphp
 <div class="kepala-atas">
   <div>
     <span class="eyebrow">Khusus admin platform</span>
     <h1>Halo, {{ auth()->user()->name }}. Platform aman terkendali.</h1>
     <p class="subjudul">
-      {{ $statistik['laporan_menunggu'] }} laporan menunggu ditinjau,
-      {{ $statistik['sengketa'] }} sengketa refund terbuka.
+      @if($bolehLaporan){{ $statistik['laporan_menunggu'] }} laporan menunggu ditinjau. @endif
+      @if($bolehSengketa){{ $statistik['sengketa'] }} sengketa refund terbuka. @endif
       Semua tindakan moderasi tercatat di audit log, tidak ada yang berubah diam-diam.
     </p>
   </div>
@@ -19,24 +28,48 @@
 
 <section class="statistik">
   <div class="stat">
-    <div class="angka">{{ number_format($statistik['toko_aktif'], 0, ',', '.') }}</div>
-    <div class="label">Toko aktif</div>
-    <div class="label">{{ $statistik['toko_terverifikasi'] }} terverifikasi · {{ $statistik['toko_beku'] }} dibekukan</div>
+    @if($bolehToko)
+      <div class="angka">{{ number_format($statistik['toko_aktif'], 0, ',', '.') }}</div>
+      <div class="label">Toko aktif</div>
+      <div class="label">{{ $statistik['toko_terverifikasi'] }} terverifikasi · {{ $statistik['toko_beku'] }} dibekukan</div>
+    @else
+      <div class="angka">—</div>
+      <div class="label">Toko aktif</div>
+      <div class="label"><span class="badge">Tab Toko tidak diizinkan</span></div>
+    @endif
   </div>
   <div class="stat">
-    <div class="angka">{{ number_format($statistik['produk_tayang'], 0, ',', '.') }}</div>
-    <div class="label">Produk tayang</div>
-    <div class="label">{{ $statistik['produk_sembunyi'] }} disembunyikan admin</div>
+    @if($bolehProduk)
+      <div class="angka">{{ number_format($statistik['produk_tayang'], 0, ',', '.') }}</div>
+      <div class="label">Produk tayang</div>
+      <div class="label">{{ $statistik['produk_sembunyi'] }} disembunyikan admin</div>
+    @else
+      <div class="angka">—</div>
+      <div class="label">Produk tayang</div>
+      <div class="label"><span class="badge">Tab Produk tidak diizinkan</span></div>
+    @endif
   </div>
   <div class="stat">
-    <div class="angka">{{ number_format($statistik['pengguna'], 0, ',', '.') }}</div>
-    <div class="label">Pengguna terdaftar</div>
-    <div class="label">{{ $statistik['pengguna_dibatasi'] }} akun dibatasi</div>
+    @if($bolehPengguna)
+      <div class="angka">{{ number_format($statistik['pengguna'], 0, ',', '.') }}</div>
+      <div class="label">Pengguna terdaftar</div>
+      <div class="label">{{ $statistik['pengguna_dibatasi'] }} akun dibatasi</div>
+    @else
+      <div class="angka">—</div>
+      <div class="label">Pengguna terdaftar</div>
+      <div class="label"><span class="badge">Tab Pengguna tidak diizinkan</span></div>
+    @endif
   </div>
   <div class="stat">
-    <div class="angka">{{ number_format($statistik['laporan_menunggu'], 0, ',', '.') }}</div>
-    <div class="label">Laporan menunggu</div>
-    <div class="label">{{ $statistik['refund_menunggu'] }} refund menunggu toko</div>
+    @if($bolehLaporan)
+      <div class="angka">{{ number_format($statistik['laporan_menunggu'], 0, ',', '.') }}</div>
+      <div class="label">Laporan menunggu</div>
+      <div class="label">@if($bolehSengketa){{ $statistik['refund_menunggu'] }} refund menunggu toko @else<span class="badge">Tab Sengketa tidak diizinkan</span>@endif</div>
+    @else
+      <div class="angka">—</div>
+      <div class="label">Laporan menunggu</div>
+      <div class="label"><span class="badge">Tab Laporan tidak diizinkan</span></div>
+    @endif
   </div>
 </section>
 
@@ -82,8 +115,11 @@
     @empty
     @endforelse
     @if($hasilCari['toko']->isEmpty() && $hasilCari['produk']->isEmpty() && $hasilCari['pengguna']->isEmpty())
-      <p class="kosong">Tidak ada yang cocok. Coba kata lain.</p>
+      <p class="kosong">Tidak ada yang cocok pada tab yang diizinkan untuk akunmu. Coba kata lain.</p>
     @endif
+    @unless($bolehToko && $bolehProduk && $bolehPengguna)
+      <p class="kosong">Sebagian tab tidak diizinkan untuk akunmu, hasil dari tab itu tidak ditampilkan.</p>
+    @endunless
   </section>
 @endif
 
@@ -94,14 +130,17 @@
         <h2>Antrean moderasi</h2>
         <p class="bantu">Paling lama menunggu tampil duluan.</p>
       </div>
-      <a class="aksi" href="/admin/moderasi">Lihat semua</a>
+      @if($bolehModerasi)<a class="aksi" href="/admin/moderasi">Lihat semua</a>@else<span class="badge">Tab Moderasi tidak diizinkan</span>@endif
     </div>
+    @if(! $bolehModerasi)
+      <p class="kosong">Tab Moderasi dan Laporan tidak diizinkan untuk akunmu.</p>
+    @endif
     @forelse($antrean as $laporan)
       @include('admin._kartu-laporan', ['laporan' => $laporan])
     @empty
       <div style="text-align:center;padding:10px 0 4px">
         <img class="raka-kosong-img" src="/images/raka/raka-bundaran.jpg" alt="Raka, AI admin LapakPilot" loading="lazy">
-        <p class="kosong">Tidak ada laporan menunggu. Platform bersih, kata Raka.</p>
+        @if($bolehModerasi)<p class="kosong">Tidak ada laporan menunggu. Platform bersih, kata Raka.</p>@endif
       </div>
     @endforelse
   </section>
@@ -112,8 +151,9 @@
           <h2>Toko terbaru</h2>
           <p class="bantu">Baru bergabung di LapakPilot.</p>
         </div>
-        <a class="aksi" href="/admin/toko">Semua toko</a>
+        @if($bolehToko)<a class="aksi" href="/admin/toko">Semua toko</a>@else<span class="badge">Tab Toko tidak diizinkan</span>@endif
       </div>
+      <div class="daftar-scroll toko-terbaru-scroll" tabindex="0" aria-label="Daftar toko terbaru, dapat digulir">
       @forelse($tokoTerbaru as $toko)
         <div class="baris">
           <div class="avatar">{{ mb_strtoupper(mb_substr($toko->name, 0, 1)) }}</div>
@@ -129,8 +169,9 @@
           @endif
         </div>
       @empty
-        <p class="kosong">Belum ada toko.</p>
+        <p class="kosong">{{ $bolehToko ? 'Belum ada toko.' : 'Tab Toko tidak diizinkan untuk akunmu.' }}</p>
       @endforelse
+      </div>
     </section>
     <section class="kartu">
       <div class="kepala">
@@ -138,7 +179,7 @@
           <h2>Audit terakhir</h2>
           <p class="bantu">Siapa melakukan apa, kapan, dan alasannya.</p>
         </div>
-        <a class="aksi" href="/admin/audit">Audit log</a>
+        @if($bolehAudit)<a class="aksi" href="/admin/audit">Audit log</a>@else<span class="badge">Tab Audit Log tidak diizinkan</span>@endif
       </div>
       @forelse($auditTerakhir as $audit)
         <div class="baris">
@@ -153,7 +194,7 @@
           </div>
         </div>
       @empty
-        <p class="kosong">Belum ada tindakan admin tercatat.</p>
+        <p class="kosong">{{ $bolehAudit ? 'Belum ada tindakan admin tercatat.' : 'Tab Audit Log tidak diizinkan untuk akunmu.' }}</p>
       @endforelse
     </section>
   </div>

@@ -54,7 +54,7 @@ class AdminPlatformController extends Controller
         RateLimiter::clear($kunciAkun);
         Auth::login($user);
         $request->session()->regenerate();
-        $request->session()->forget(['admin_2fa_terverifikasi', 'admin_2fa_pada']);
+        $request->session()->forget(['admin_2fa_terverifikasi', 'admin_2fa_pada', 'admin_tab_awal_dipakai']);
         $request->session()->put('admin_masuk_pada', time());
         \App\Models\AktivitasKeamanan::catat($user, 'Masuk ke admin platform', $request);
         return redirect('/admin');
@@ -112,6 +112,17 @@ class AdminPlatformController extends Controller
         \App\Models\AktivitasKeamanan::catat($user, 'Verifikasi dua langkah admin berhasil', $request);
         $tujuan = (string) $request->session()->pull('admin_tujuan_sesudah_verifikasi', '/admin');
         if (! str_starts_with($tujuan, '/admin')) $tujuan = '/admin';
+        $aksi = $request->session()->pull('admin_aksi_sesudah_verifikasi');
+        if (is_array($aksi) && ! in_array($aksi['method'] ?? 'GET', ['GET', 'HEAD'], true)) {
+            $kembali = is_string($aksi['kembali'] ?? null) && str_starts_with($aksi['kembali'], '/admin')
+                ? $aksi['kembali'] : '/admin';
+            return redirect($kembali)
+                ->withInput(is_array($aksi['input'] ?? null) ? $aksi['input'] : [])
+                ->with('sukses', 'Verifikasi berhasil. Isian form ' . ($aksi['method'] ?? 'POST') . ' '
+                    . ($aksi['path'] ?? '') . ' dipulihkan'
+                    . (! empty($aksi['ada_berkas']) ? ', pilih ulang berkasnya' : '')
+                    . ', lalu kirim lagi dalam 10 menit.');
+        }
         return redirect($tujuan)->with('sukses', 'Selamat datang di admin platform, ' . $user->name . '.');
     }
 
@@ -196,6 +207,18 @@ class AdminPlatformController extends Controller
     public function ringkasan(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
+        // Tab pintasan awal dari Profil Keamanan dibaca saat masuk admin,
+        // sekali per sesi atau sesudah disimpan ulang, agar menu Ringkasan
+        // tetap bisa dibuka sesudahnya.
+        $tabAwal = (string) $request->session()->get('admin_tab_awal', '');
+        if ($q === '' && $tabAwal !== '' && $tabAwal !== 'ringkasan'
+            && isset(User::TAB_ADMIN[$tabAwal])
+            && ! $request->session()->get('admin_tab_awal_dipakai')
+            && $request->user()->bolehTabAdmin($tabAwal)) {
+            $request->session()->put('admin_tab_awal_dipakai', true);
+            $request->session()->reflash();
+            return redirect('/admin/' . $tabAwal);
+        }
         $hasilCari = null;
         if ($q !== '') {
             $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $q) . '%';
@@ -226,13 +249,134 @@ class AdminPlatformController extends Controller
             'antrean' => LaporanModerasi::siap() && ($adminRingkasan->bolehTabAdmin('moderasi') || $adminRingkasan->bolehTabAdmin('laporan'))
                 ? LaporanModerasi::with('pelapor:id,name')->where('status', 'menunggu')->oldest()->limit(5)->get()
                 : collect(),
-            'tokoTerbaru' => $adminRingkasan->bolehTabAdmin('toko') ? Store::latest()->limit(6)->get() : collect(),
+            'tokoTerbaru' => $adminRingkasan->bolehTabAdmin('toko') ? Store::latest()->limit(20)->get() : collect(),
             'auditTerakhir' => AuditAdminPlatform::siap() && $adminRingkasan->bolehTabAdmin('audit')
                 ? AuditAdminPlatform::with('admin:id,name')->latest('id')->limit(6)->get()
                 : collect(),
             'q' => $q,
             'hasilCari' => $hasilCari,
         ]);
+    }
+
+
+    private function laporanAdaPetugas(): bool
+    {
+        static $ada = null;
+        return $ada ??= Schema::hasColumn('laporan_moderasi', 'ditugaskan_ke');
+    }
+
+    /**
+     * Ekspresi SQL skor risiko, cerminan LaporanModerasi::skorRisiko().
+     * Diurutkan dan dipaginasi di query supaya laporan ke-201 dan
+     * seterusnya tetap muncul, bukan jendela 200 terlama di PHP.
+     * @return array{0:string,1:array}
+     */
+    private function ekspresiSkorRisiko(): array
+    {
+        $mysql = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+        $gabung = fn (array $bagian) => $mysql
+            ? 'CONCAT(' . implode(', ', $bagian) . ')'
+            : '(' . implode(' || ', $bagian) . ')';
+        $kecil = fn (string $expr) => $mysql ? "LOWER($expr)" : "LOWER($expr)";
+        $min = fn ($a, $b) => $mysql ? "LEAST($a, $b)" : "MIN($a, $b)";
+        $maks = fn ($a, $b) => $mysql ? "GREATEST($a, $b)" : "MAX($a, $b)";
+        $bindings = [];
+        $like = function (string $teksExpr, array $kata) use (&$bindings) {
+            $syarat = [];
+            foreach ($kata as $k) {
+                $syarat[] = "$teksExpr LIKE ?";
+                $bindings[] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $k) . '%';
+            }
+            return $syarat ? '(' . implode(' OR ', $syarat) . ')' : '0';
+        };
+        $targetSama = "(SELECT COUNT(*) FROM laporan_moderasi lm2"
+            . " WHERE lm2.jenis = laporan_moderasi.jenis"
+            . " AND lm2.target_id = laporan_moderasi.target_id"
+            . " AND lm2.status = 'menunggu')";
+        // Waktu aplikasi sebagai binding, bukan NOW() server, supaya
+        // umur hari sama dengan hitungan PHP walau zona server beda.
+        $bindings[] = now()->toDateTimeString();
+        $umurHari = $mysql
+            ? $maks('0', 'DATEDIFF(?, laporan_moderasi.created_at)')
+            : $maks('0', "CAST(julianday(?) - julianday(laporan_moderasi.created_at) AS INTEGER)");
+        $teksAlasan = $kecil($gabung(["COALESCE(laporan_moderasi.alasan, '')", "' '", "COALESCE(laporan_moderasi.keterangan, '')"]));
+        $namaTarget = "(CASE laporan_moderasi.jenis"
+            . " WHEN 'produk' THEN COALESCE((SELECT name FROM products WHERE products.id = laporan_moderasi.target_id), 'Produk sudah tidak ada')"
+            . " WHEN 'toko' THEN COALESCE((SELECT name FROM stores WHERE stores.id = laporan_moderasi.target_id), 'Toko sudah tidak ada')"
+            . " WHEN 'pengguna' THEN COALESCE((SELECT name FROM users WHERE users.id = laporan_moderasi.target_id), 'Pengguna sudah tidak ada')"
+            . " ELSE laporan_moderasi.jenis END)";
+        $teksPenuh = $kecil($gabung(["COALESCE(laporan_moderasi.alasan, '')", "' '", "COALESCE(laporan_moderasi.keterangan, '')", "' '", $namaTarget]));
+        $kataBahaya = $like($teksAlasan, ['penipuan', 'tipu', 'palsu', 'ilegal', 'berbahaya', 'ancaman', 'anak']);
+        $kataTerlarang = \App\Models\PengaturanPlatform::kataTerlarang();
+        $terlarang = $kataTerlarang ? $like($teksPenuh, $kataTerlarang) : '0';
+        $skor = "(CASE laporan_moderasi.jenis WHEN 'pengguna' THEN 25 WHEN 'toko' THEN 20 WHEN 'produk' THEN 15 ELSE 10 END)"
+            . ' + ' . $min('35', $maks('0', "($targetSama - 1) * 12"))
+            . ' + ' . $min('20', "($umurHari) * 4")
+            . " + (CASE WHEN $kataBahaya THEN 15 ELSE 0 END)"
+            . " + (CASE WHEN $terlarang THEN 10 ELSE 0 END)";
+        return [$min('100', "($skor)"), $bindings];
+    }
+
+    /**
+     * Siapkan kartu laporan satu halaman dengan query batch: petugas,
+     * pelapor, peninjau, nama target, dan sinyal spam. Tanpa ini tiap
+     * kartu memicu query sendiri-sendiri (N+1).
+     */
+    private function siapkanKartuLaporan($daftar): void
+    {
+        $items = new \Illuminate\Database\Eloquent\Collection(
+            $daftar instanceof \Illuminate\Pagination\AbstractPaginator ? $daftar->items() : collect($daftar)->all()
+        );
+        if ($items->isEmpty()) return;
+        $relasi = ['pelapor:id,name', 'peninjau:id,name'];
+        if ($this->laporanAdaPetugas()) $relasi[] = 'petugas:id,name';
+        $items->load($relasi);
+        // Nama target per jenis, satu query per jenis.
+        $namaPerJenis = [];
+        foreach (['produk' => Product::class, 'toko' => Store::class, 'pengguna' => User::class] as $jenis => $model) {
+            $ids = $items->where('jenis', $jenis)->pluck('target_id')->unique()->values();
+            $namaPerJenis[$jenis] = $ids->isEmpty() ? collect() : $model::whereIn('id', $ids)->pluck('name', 'id');
+        }
+        $kosongTarget = ['produk' => 'Produk sudah tidak ada', 'toko' => 'Toko sudah tidak ada', 'pengguna' => 'Pengguna sudah tidak ada'];
+        foreach ($items as $l) {
+            $l->namaTargetSiap = $namaPerJenis[$l->jenis][$l->target_id]
+                ?? ($kosongTarget[$l->jenis] ?? ucfirst((string) $l->jenis));
+        }
+        // Sinyal spam batch.
+        $pelaporIds = $items->pluck('pelapor_id')->filter()->unique()->values();
+        $dariPelapor = $pelaporIds->isEmpty() ? collect() : LaporanModerasi::whereIn('pelapor_id', $pelaporIds)
+            ->where('created_at', '>=', now()->subDay())
+            ->selectRaw('pelapor_id, COUNT(*) as jumlah')->groupBy('pelapor_id')->pluck('jumlah', 'pelapor_id');
+        $teksSama = LaporanModerasi::where('status', 'menunggu')
+            ->whereIn('alasan', $items->pluck('alasan')->unique()->values())
+            ->selectRaw('alasan, keterangan, COUNT(*) as jumlah')->groupBy('alasan', 'keterangan')->get()
+            ->mapWithKeys(fn ($r) => [$r->alasan . "\0" . ($r->keterangan === null ? "\0NULL" : $r->keterangan) => (int) $r->jumlah]);
+        $targetSama = LaporanModerasi::where('status', 'menunggu')
+            ->where(function ($q) use ($items) {
+                foreach ($items->groupBy('jenis') as $jenis => $grup) {
+                    $q->orWhere(fn ($w) => $w->where('jenis', $jenis)
+                        ->whereIn('target_id', $grup->pluck('target_id')->unique()->values()));
+                }
+            })
+            ->selectRaw('jenis, target_id, COUNT(*) as jumlah')->groupBy('jenis', 'target_id')->get()
+            ->mapWithKeys(fn ($r) => [$r->jenis . ':' . $r->target_id => (int) $r->jumlah]);
+        $kataTerlarang = \App\Models\PengaturanPlatform::kataTerlarang();
+        foreach ($items as $l) {
+            $sinyal = [];
+            $jumlahPelapor = (int) ($dariPelapor[$l->pelapor_id] ?? 0);
+            if ($l->pelapor_id && $jumlahPelapor >= 5) {
+                $sinyal[] = 'Pelapor mengirim ' . $jumlahPelapor . ' laporan dalam 24 jam';
+            }
+            $kunciTeks = $l->alasan . "\0" . ($l->keterangan === null ? "\0NULL" : $l->keterangan);
+            $jumlahTeks = (int) ($teksSama[$kunciTeks] ?? 0) - ($l->status === 'menunggu' ? 1 : 0);
+            if ($jumlahTeks >= 2) $sinyal[] = 'Teks laporan sama dengan ' . $jumlahTeks . ' laporan menunggu lain';
+            $jumlahTarget = (int) ($targetSama[$l->jenis . ':' . $l->target_id] ?? 0);
+            if ($jumlahTarget >= 3) $sinyal[] = 'Target dilaporkan ' . $jumlahTarget . ' kali dan masih menunggu';
+            $teksRendah = mb_strtolower((string) $l->alasan . ' ' . (string) $l->keterangan . ' ' . $l->namaTargetSiap);
+            $terlarang = array_values(array_filter($kataTerlarang, fn ($k) => $k !== '' && str_contains($teksRendah, $k)));
+            if ($terlarang) $sinyal[] = 'Mengandung kata terlarang: ' . implode(', ', $terlarang);
+            $l->sinyalSpamSiap = $sinyal;
+        }
     }
 
     public function moderasi(Request $request)
@@ -243,13 +387,17 @@ class AdminPlatformController extends Controller
         $q = trim((string) $request->query('q', ''));
         $antrean = collect();
         if (LaporanModerasi::siap()) {
-            $kueri = LaporanModerasi::with('pelapor:id,name')->where('status', 'menunggu');
+            [$skorSql, $skorBindings] = $this->ekspresiSkorRisiko();
+            $kueri = LaporanModerasi::query()
+                ->select('laporan_moderasi.*')
+                ->selectRaw("($skorSql) as skor_risiko_sql", $skorBindings)
+                ->where('status', 'menunggu');
             if (in_array($jenis, ['produk', 'toko', 'pengguna', 'ulasan'], true)) {
                 $kueri->where('jenis', $jenis);
             }
-            if ($petugas === 'saya' && Schema::hasColumn('laporan_moderasi', 'ditugaskan_ke')) {
+            if ($petugas === 'saya' && $this->laporanAdaPetugas()) {
                 $kueri->where('ditugaskan_ke', $request->user()->id);
-            } elseif ($petugas === 'belum' && Schema::hasColumn('laporan_moderasi', 'ditugaskan_ke')) {
+            } elseif ($petugas === 'belum' && $this->laporanAdaPetugas()) {
                 $kueri->whereNull('ditugaskan_ke');
             }
             if ($q !== '') {
@@ -257,22 +405,17 @@ class AdminPlatformController extends Controller
                 $kueri->where(fn ($w) => $w->where('alasan', 'like', $like)->orWhere('keterangan', 'like', $like));
             }
             if ($urut === 'lama') {
-                $antrean = $kueri->oldest()->paginate(20)->withQueryString();
+                $kueri->oldest()->oldest('id');
             } else {
-                // Skor risiko dihitung di PHP, ambil jendela 200 terlama lalu
-                // urutkan dan paginasi manual supaya halaman berikutnya ada.
-                $semua = $kueri->oldest()->limit(200)->get()
-                    ->sortByDesc(fn ($l) => $l->skorRisiko())->values();
-                $halaman = max(1, (int) $request->query('page', 1));
-                $antrean = new \Illuminate\Pagination\LengthAwarePaginator(
-                    $semua->forPage($halaman, 20)->values(), $semua->count(), 20, $halaman,
-                    ['path' => $request->url(), 'query' => $request->query()]
-                );
+                $kueri->orderByRaw('skor_risiko_sql DESC')->oldest()->oldest('id');
             }
+            $antrean = $kueri->paginate(20)->withQueryString();
+            $this->siapkanKartuLaporan($antrean);
         }
         return view('admin.moderasi', [
             'statistik' => $this->statistik(),
             'antrean' => $antrean,
+            'daftarPetugas' => User::where('role', 'admin_platform')->orderBy('name')->get(['id', 'name']),
             'urut' => $urut, 'jenis' => $jenis, 'petugas' => $petugas, 'q' => $q,
         ]);
     }
@@ -280,15 +423,23 @@ class AdminPlatformController extends Controller
     public function laporan(Request $request)
     {
         $status = (string) $request->query('status', 'semua');
-        $kueri = LaporanModerasi::siap()
-            ? LaporanModerasi::with(['pelapor:id,name', 'peninjau:id,name'])->latest()
-            : null;
-        if ($kueri && in_array($status, ['menunggu', 'selesai', 'diabaikan'], true)) {
-            $kueri->where('status', $status);
+        $daftar = collect();
+        if (LaporanModerasi::siap()) {
+            [$skorSql, $skorBindings] = $this->ekspresiSkorRisiko();
+            $kueri = LaporanModerasi::query()
+                ->select('laporan_moderasi.*')
+                ->selectRaw("($skorSql) as skor_risiko_sql", $skorBindings)
+                ->latest();
+            if (in_array($status, ['menunggu', 'selesai', 'diabaikan'], true)) {
+                $kueri->where('status', $status);
+            }
+            $daftar = $kueri->paginate(20)->withQueryString();
+            $this->siapkanKartuLaporan($daftar);
         }
         return view('admin.laporan', [
             'statistik' => $this->statistik(),
-            'daftar' => $kueri ? $kueri->paginate(20)->withQueryString() : collect(),
+            'daftar' => $daftar,
+            'daftarPetugas' => User::where('role', 'admin_platform')->orderBy('name')->get(['id', 'name']),
             'status' => $status,
         ]);
     }
@@ -355,29 +506,51 @@ class AdminPlatformController extends Controller
         return view('admin.pengguna', ['statistik' => $this->statistik(), 'daftar' => $daftar, 'q' => $q, 'saring' => $saring, 'urut' => $urut]);
     }
 
-    public function audit(Request $request)
+    /** Saringan audit dari query, dipakai halaman, realtime, dan ekspor. */
+    private function saringAudit(Request $request): array
     {
-        $saring = [
+        $tanggal = function (string $nilai): string {
+            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $nilai)
+                && checkdate((int) substr($nilai, 5, 2), (int) substr($nilai, 8, 2), (int) substr($nilai, 0, 4))
+                ? $nilai : '';
+        };
+        return [
             'admin_id' => (string) $request->query('admin_id', ''),
             'aksi' => trim((string) $request->query('aksi', '')),
             'target' => (string) $request->query('target', ''),
-            'dari' => (string) $request->query('dari', ''),
-            'sampai' => (string) $request->query('sampai', ''),
+            'dari' => $tanggal((string) $request->query('dari', '')),
+            'sampai' => $tanggal((string) $request->query('sampai', '')),
         ];
+    }
+
+    private function terapkanSaringAudit($kueri, array $saring)
+    {
+        if ($saring['admin_id'] !== '') $kueri->where('admin_id', (int) $saring['admin_id']);
+        if ($saring['aksi'] !== '') $kueri->where('aksi', 'like', $this->likeAman($saring['aksi']));
+        if ($saring['target'] !== '') $kueri->where('target_jenis', $saring['target']);
+        if ($saring['dari'] !== '') $kueri->whereDate('created_at', '>=', $saring['dari']);
+        if ($saring['sampai'] !== '') $kueri->whereDate('created_at', '<=', $saring['sampai']);
+        return $kueri;
+    }
+
+    public function audit(Request $request)
+    {
+        $saring = $this->saringAudit($request);
         $daftar = collect();
+        $terakhirId = 0;
         if (AuditAdminPlatform::siap()) {
-            $kueri = AuditAdminPlatform::with('admin:id,name')->latest('id');
-            if ($saring['admin_id'] !== '') $kueri->where('admin_id', (int) $saring['admin_id']);
-            if ($saring['aksi'] !== '') $kueri->where('aksi', 'like', $this->likeAman($saring['aksi']));
-            if ($saring['target'] !== '') $kueri->where('target_jenis', $saring['target']);
-            if ($saring['dari'] !== '') $kueri->whereDate('created_at', '>=', $saring['dari']);
-            if ($saring['sampai'] !== '') $kueri->whereDate('created_at', '<=', $saring['sampai']);
+            $kueri = $this->terapkanSaringAudit(AuditAdminPlatform::with('admin:id,name')->latest('id'), $saring);
             $daftar = $kueri->paginate(30)->withQueryString();
+            // Titik awal realtime: id audit terbesar saat halaman dimuat,
+            // supaya baris lama yang cocok saringan tidak membanjiri panel.
+            $terakhirId = (int) AuditAdminPlatform::max('id');
         }
         return view('admin.audit', [
             'statistik' => $this->statistik(),
             'daftar' => $daftar,
             'saring' => $saring,
+            'auditTerakhirId' => $terakhirId,
+            'auditHalaman' => max(1, (int) $request->query('page', 1)),
             'daftarAdmin' => User::where('role', 'admin_platform')->orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -599,19 +772,23 @@ class AdminPlatformController extends Controller
         $data = $request->validate(['keputusan' => ['required', 'in:pembeli,toko']]);
         $alasan = $this->alasanKonfirmasi($request);
         $admin = $request->user();
-        DB::transaction(function () use ($pengajuan, $data, $alasan) {
-            $p = PengajuanRefund::whereKey($pengajuan->id)->lockForUpdate()->first();
-            if (! $p || $p->status === 'selesai_manual') {
-                return;
-            }
-            $p->update([
-                'status' => $data['keputusan'] === 'pembeli' ? 'disetujui' : 'ditolak',
-                'sengketa_pada' => $p->sengketa_pada ?: now(),
-                'keputusan_admin' => ($data['keputusan'] === 'pembeli' ? 'Memihak pembeli: ' : 'Memihak toko: ') . $alasan,
-                'diputuskan_admin_pada' => now(),
-                'diputuskan_pada' => now(),
-            ]);
+        $terklaim = DB::transaction(function () use ($pengajuan, $data, $alasan) {
+            // Klaim bersyarat atomik: tab basi tidak memutuskan ulang
+            // sengketa yang sudah diputuskan admin lain.
+            return PengajuanRefund::whereKey($pengajuan->id)
+                ->whereNull('diputuskan_admin_pada')
+                ->where('status', '!=', 'selesai_manual')
+                ->update([
+                    'status' => $data['keputusan'] === 'pembeli' ? 'disetujui' : 'ditolak',
+                    'sengketa_pada' => $pengajuan->sengketa_pada ?: now(),
+                    'keputusan_admin' => ($data['keputusan'] === 'pembeli' ? 'Memihak pembeli: ' : 'Memihak toko: ') . $alasan,
+                    'diputuskan_admin_pada' => now(),
+                    'diputuskan_pada' => now(),
+                ]);
         });
+        if ($terklaim !== 1) {
+            return back()->with('gagal', 'Sengketa refund pesanan #' . $pengajuan->order_id . ' sudah diputuskan sebelumnya, keputusan lama tidak diubah.');
+        }
         AuditAdminPlatform::catat($admin, 'Memutuskan sengketa refund pesanan #' . $pengajuan->order_id
             . ($data['keputusan'] === 'pembeli' ? ' memihak pembeli' : ' memihak toko'), 'pengguna', $pengajuan->user_id, $alasan);
         return back()->with('sukses', 'Sengketa refund pesanan #' . $pengajuan->order_id . ' diputuskan admin. '
@@ -672,11 +849,22 @@ class AdminPlatformController extends Controller
     }
 
     // ---------- Pengumuman ----------
-    /** Sambungan admin per admin: perizinan kanal, jenis, jam tenang. Kredensial terenkripsi, tersamar. */
+    /**
+     * Sambungan admin per admin: perizinan kanal, jenis, jam tenang.
+     * Pengiriman nyata belum terhubung, jadi kredensial tidak
+     * dikumpulkan sama sekali. Bila ada yang menempel token lewat
+     * permintaan buatan, tolak sebelum validasi dan jangan pernah
+     * mem-flash token itu ke sesi (old input).
+     */
     public function simpanSambunganAdmin(Request $request)
     {
         abort_if($request->user()->adminDemoBaca(), 403, 'Demo hanya bisa melihat status sambungan.');
         abort_unless($request->user()->bolehTabAdmin('pantau'), 403);
+        if ($request->filled('kredensial')) {
+            return back()
+                ->withInput($request->except('kredensial'))
+                ->with('gagal', 'Kredensial sambungan admin tidak diterima karena pengiriman nyata belum terhubung. Token yang kamu tempel tidak disimpan dan tidak diteruskan ke mana pun. Hapus token itu dari sumbernya bila sempat terkirim ke tempat lain.');
+        }
         $data = $request->validate([
             'kanal' => ['nullable', 'array'],
             'kanal.*' => ['in:telegram,discord,email,whatsapp,webpush,webhook,api'],
@@ -684,15 +872,8 @@ class AdminPlatformController extends Controller
             'jenis.*' => ['in:sengketa,moderasi,antrean,briefing'],
             'jam_tenang_mulai' => ['nullable', 'date_format:H:i'],
             'jam_tenang_selesai' => ['nullable', 'date_format:H:i'],
-            'kredensial' => ['nullable', 'string', 'max:500'],
             'konfirmasi' => ['accepted'],
         ]);
-        // Pengiriman nyata sambungan admin belum terhubung, jadi
-        // kredensial tidak diterima dan tidak dikumpulkan. Perizinan
-        // kanal dan jenis notifikasi tetap bisa diatur.
-        if (! empty($data['kredensial'])) {
-            return back()->withInput()->with('gagal', 'Kredensial sambungan admin belum diterima karena pengiriman nyata belum terhubung. Jangan tempel token di sini dulu.');
-        }
         $lama = \App\Models\PengaturanPlatform::ambil('sambungan_admin_' . $request->user()->id, ['kredensial_tersimpan' => []]);
         $tersimpan = $lama['kredensial_tersimpan'] ?? [];
         \App\Models\PengaturanPlatform::simpan('sambungan_admin_' . $request->user()->id, [
@@ -705,7 +886,7 @@ class AdminPlatformController extends Controller
         ]);
         AuditAdminPlatform::catat($request->user(), 'Mengatur perizinan sambungan admin', null, null,
             'Kanal ' . implode(',', $data['kanal'] ?? []) . ', perintah baca dan usul saja');
-        return back()->with('sukses', 'Perizinan sambungan admin disimpan. Perintah tetap hanya baca dan usul, eksekusi konfirmasi manusia.');
+        return back()->with('sukses', 'Perizinan sambungan admin disimpan. Pengiriman nyata belum terhubung, jadi belum ada notifikasi terkirim. Perintah tetap hanya baca dan usul, eksekusi konfirmasi manusia.');
     }
 
     public function pengumuman()
@@ -729,9 +910,16 @@ class AdminPlatformController extends Controller
             'label_tombol' => ['nullable', 'string', 'max:60'],
             'media' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,mp4,webm', 'max:10240'],
             'mulai_pada' => ['nullable', 'date'],
-            'selesai_pada' => ['nullable', 'date', 'after_or_equal:mulai_pada'],
+            // Selesai tayang wajib masa depan, juga bila mulai kosong.
+            // Tanpa ini pengumuman yang sudah lewat masa diterima diam diam
+            // dan tidak pernah tayang.
+            'selesai_pada' => ['nullable', 'date', 'after:now', 'after_or_equal:mulai_pada'],
             'konfirmasi' => ['accepted'],
-        ], ['konfirmasi.accepted' => 'Centang konfirmasi dulu sebelum pengumuman diterbitkan.']);
+        ], [
+            'konfirmasi.accepted' => 'Centang konfirmasi dulu sebelum pengumuman diterbitkan.',
+            'selesai_pada.after' => 'Selesai tayang harus di masa depan. Pengumuman yang selesai di masa lalu tidak akan pernah tayang.',
+            'selesai_pada.after_or_equal' => 'Selesai tayang tidak boleh sebelum mulai tayang.',
+        ]);
         $mediaPath = null; $mediaJenis = null;
         if ($request->hasFile('media')) {
             $berkas = $request->file('media');
@@ -912,7 +1100,7 @@ class AdminPlatformController extends Controller
         $adminBaru->role = 'admin_platform';
         $adminBaru->admin_tingkat = ($data['tingkat'] ?? 'admin') === 'head' ? 'head' : 'admin';
         $adminBaru->admin_izin = $adminBaru->admin_tingkat === 'head' ? null
-            : User::izinDariPreset($data['preset'] ?? null, $data['izin'] ?? null);
+            : User::izinDariPreset($data['preset'] ?? null, $data['izin'] ?? []);
         $adminBaru->admin_akses_sampai = $adminBaru->admin_tingkat === 'head' || empty($data['masa_hari'])
             ? null : now()->addDays((int) $data['masa_hari']);
         $adminBaru->store_id = null;
@@ -945,13 +1133,19 @@ class AdminPlatformController extends Controller
             return back()->with('gagal', 'Pengelola Utama terakhir tidak bisa diturunkan. Angkat Pengelola Utama lain dulu.');
         }
         $tingkatLama = $pengguna->admin_tingkat;
+        // Masa kosong saat edit mempertahankan masa lama, bukan permanen.
+        // Nilai 0 eksplisit berarti permanen, di atas 0 berarti dari sekarang.
+        $masaHari = $data['masa_hari'] ?? null;
+        $aksesSampai = $data['tingkat'] === 'head' ? null
+            : ($masaHari === null ? $pengguna->admin_akses_sampai
+                : ((int) $masaHari === 0 ? null : now()->addDays((int) $masaHari)));
         $pengguna->forceFill([
             'admin_tingkat' => $data['tingkat'],
             'admin_izin' => $data['tingkat'] === 'head' ? null
                 : User::izinDariPreset($data['preset'] ?? 'kustom', $data['izin'] ?? []),
-            'admin_akses_sampai' => $data['tingkat'] === 'head' || empty($data['masa_hari'])
-                ? null : now()->addDays((int) $data['masa_hari']),
-            'admin_demo_baca' => false,
+            'admin_akses_sampai' => $aksesSampai,
+            // Status demo hanya baca dipertahankan, kecuali naik jadi Head.
+            'admin_demo_baca' => $data['tingkat'] === 'head' ? false : (bool) $pengguna->admin_demo_baca,
         ])->save();
         if ($tingkatLama !== $data['tingkat']) $pengguna->cabutSesiDanToken();
         AuditAdminPlatform::catat($request->user(), 'Mengatur akses ' . $pengguna->name . ' menjadi ' . $pengguna->tingkatAdminLabel(),
@@ -1085,7 +1279,7 @@ class AdminPlatformController extends Controller
             'kode' => ['nullable', 'string', 'max:30'],
             'name' => ['nullable', 'string', 'max:80'],
             'email' => ['required', 'email', 'max:120'],
-            'password' => ['required', 'string', 'min:12'],
+            'password' => ['required', 'string'],
             'password_confirmation' => ['nullable', 'string'],
         ]);
         $rahasia = trim((string) ($data['kode'] ?? '')) !== '' ? strtoupper(trim($data['kode'])) : trim((string) ($data['token'] ?? ''));
@@ -1104,7 +1298,7 @@ class AdminPlatformController extends Controller
                 return back()->withErrors(['password' => 'Akun sudah ada, masukkan kata sandi akun itu yang benar. Akun toko tidak bisa jadi admin.']);
             }
         } else {
-            if (empty($data['name']) || ($data['password_confirmation'] ?? '') !== $data['password']) {
+            if (empty($data['name']) || mb_strlen($data['password']) < 12 || ($data['password_confirmation'] ?? '') !== $data['password']) {
                 return back()->withErrors(['password' => 'Akun baru wajib nama dan ulangi kata sandi yang sama, minimal 12 karakter.']);
             }
             $pengguna = new User();
@@ -1203,18 +1397,23 @@ class AdminPlatformController extends Controller
     // ---------- Ekspor audit ----------
     public function eksporAudit(Request $request)
     {
-        $dari = (string) $request->query('dari', '');
-        $sampai = (string) $request->query('sampai', '');
+        // Ekspor menghormati semua saringan halaman audit, bukan tanggal
+        // saja. Batas 1.000 baris terbaru diberitahukan di halaman,
+        // header respons, dan catatan audit bila hasil terpotong.
+        $saring = $this->saringAudit($request);
+        $batas = 1000;
         $baris = collect();
+        $totalCocok = 0;
         if (AuditAdminPlatform::siap()) {
-            $kueri = AuditAdminPlatform::with('admin:id,name,email')->latest('id');
-            if ($dari !== '') $kueri->whereDate('created_at', '>=', $dari);
-            if ($sampai !== '') $kueri->whereDate('created_at', '<=', $sampai);
-            if ($dari === '' && $sampai === '') $kueri->where('created_at', '>=', now()->subDays(30));
-            $baris = $kueri->limit(1000)->get();
+            $kueri = $this->terapkanSaringAudit(AuditAdminPlatform::with('admin:id,name,email')->latest('id'), $saring);
+            $totalCocok = (clone $kueri)->count();
+            $baris = $kueri->limit($batas)->get();
         }
+        $terpotong = $totalCocok > $baris->count();
         $samarkan = ! $request->user()->pengelolaUtama();
-        AuditAdminPlatform::catat(auth()->user(), 'Mengekspor audit log admin ke CSV', null, null, $baris->count() . ' baris');
+        AuditAdminPlatform::catat(auth()->user(), 'Mengekspor audit log admin ke CSV', null, null,
+            $baris->count() . ' dari ' . $totalCocok . ' baris cocok saringan'
+            . ($terpotong ? ', terpotong batas ' . $batas . ' baris terbaru' : ''));
         $csv = [['Tanggal', 'Jam', 'Admin', 'Email Admin', 'Tindakan', 'Jenis Target', 'ID Target', 'Alasan']];
         foreach ($baris as $b) {
             $emailAdmin = $b->admin?->email;
@@ -1227,7 +1426,12 @@ class AdminPlatformController extends Controller
         }
         return response()->streamDownload(function () use ($csv) {
             echo \App\Support\EksporSpreadsheet::buatCsvBaris($csv);
-        }, 'audit-admin-lapakpilot-' . now()->format('Ymd-His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'audit-admin-lapakpilot-' . now()->format('Ymd-His') . '.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'X-Ekspor-Batas' => (string) $batas,
+            'X-Ekspor-Total-Cocok' => (string) $totalCocok,
+            'X-Ekspor-Terpotong' => $terpotong ? '1' : '0',
+        ]);
     }
 
     // ---------- AI admin: ringkas dan usul saja ----------
@@ -1303,11 +1507,15 @@ class AdminPlatformController extends Controller
         $riwayat = \App\Models\RakaChat::where('admin_id', $admin->id)
             ->latest('updated_at')->limit(30)->get();
         $chat = null;
-        if ($request->query('chat')) {
+        if ($request->query('chat') === 'kosong') {
+            // Sengaja tanpa chat aktif, misalnya sesudah hapus riwayat.
+            // Chat pin yang dipertahankan tidak dibuka otomatis.
+            $chat = null;
+        } elseif ($request->query('chat')) {
             $chat = \App\Models\RakaChat::where('admin_id', $admin->id)
                 ->whereKey((int) $request->query('chat'))->with('pesan')->first();
         }
-        if (! $chat) {
+        if (! $chat && $request->query('chat') !== 'kosong') {
             $chat = $riwayat->first()?->load('pesan');
         }
         $agregat = \App\Support\AiAdminPlatform::agregat($admin);
@@ -1495,8 +1703,9 @@ class AdminPlatformController extends Controller
         $chats = \App\Models\RakaChat::with('pesan')
             ->where('admin_id', $request->user()->id)->get();
         $terhapus = 0;
+        $tersisaPin = 0;
         foreach ($chats as $chat) {
-            if ($chat->pesan->contains(fn ($pesan) => (bool) ($pesan->meta['pin'] ?? false))) continue;
+            if ($chat->pesan->contains(fn ($pesan) => (bool) ($pesan->meta['pin'] ?? false))) { $tersisaPin++; continue; }
             foreach ($chat->pesan as $pesan) {
                 if ($pesan->lampiran_path) {
                     \Illuminate\Support\Facades\Storage::disk('local')->delete($pesan->lampiran_path);
@@ -1505,9 +1714,11 @@ class AdminPlatformController extends Controller
             $chat->delete();
             $terhapus++;
         }
-        AuditAdminPlatform::catat($request->user(), 'Menghapus riwayat chat Raka sendiri', null, null, $terhapus . ' chat');
-        if ($request->expectsJson()) return response()->json(['terhapus' => $terhapus]);
-        return redirect('/admin/ai/chat')->with('sukses', 'Riwayat chat Raka kamu terhapus.');
+        AuditAdminPlatform::catat($request->user(), 'Menghapus riwayat chat Raka sendiri', null, null,
+            $terhapus . ' chat, ' . $tersisaPin . ' chat pin dipertahankan');
+        if ($request->expectsJson()) return response()->json(['terhapus' => $terhapus, 'tersisa_pin' => $tersisaPin]);
+        return redirect('/admin/ai/chat?chat=kosong')->with('sukses',
+            'Riwayat chat Raka kamu terhapus.' . ($tersisaPin ? ' ' . $tersisaPin . ' chat berisi jawaban dipin dipertahankan dan tidak dibuka otomatis.' : ''));
     }
 
     /** Kelola riwayat chat sendiri: hapus, ganti nama, pin chat, arsip. */
@@ -1579,57 +1790,76 @@ class AdminPlatformController extends Controller
             'chat' => ['nullable', 'integer'],
         ]);
         $admin = $request->user();
-        $briefing = \App\Support\AiAdminPlatform::briefingPagi($admin);
-        $pinQuery = \App\Models\RakaChatPesan::whereHas('chat', fn ($q) => $q->where('admin_id', $admin->id))
-            ->where('peran', 'raka')->latest('id')->limit(100);
-        if (! empty($data['chat'])) $pinQuery->where('raka_chat_id', (int) $data['chat']);
-        $pin = $pinQuery->get()->filter(fn ($pesan) => (bool) ($pesan->meta['pin'] ?? false))->values();
+        // Ekspor adalah transkrip chat aktif milik admin ini. Tanpa
+        // parameter chat (tautan panel), pakai chat terakhirnya.
+        $chat = ! empty($data['chat'])
+            ? \App\Models\RakaChat::where('admin_id', $admin->id)->whereKey((int) $data['chat'])->first()
+            : \App\Models\RakaChat::where('admin_id', $admin->id)->latest('updated_at')->first();
+        if (! empty($data['chat']) && ! $chat) abort(404, 'Chat Raka itu tidak ditemukan di akunmu.');
         $bersihkan = function (string $teks): string {
             $teks = preg_replace('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', '[email disamarkan]', $teks);
             $teks = preg_replace('/(?<!\d)(?:\+?62|0)8\d{7,13}(?!\d)/', '[nomor disamarkan]', $teks);
             return trim((string) $teks);
         };
+        $batasPesan = 2000;
+        $totalPesan = $chat ? $chat->pesan()->count() : 0;
+        $pesan = $chat
+            ? $chat->pesan()->reorder('id', 'desc')->limit($batasPesan)->get()->reverse()->values()
+            : collect();
         $baris = [
-            ['Ringkasan Raka', 'Dibuat ' . now()->format('d/m/Y H:i') . ' WIB, agregat anonim, usul saja'],
-            ['Bagian', 'Isi'],
-            ['Briefing pagi', $bersihkan($briefing['teks'])],
-            ['Peringatan ambang', $briefing['peringatan'] ? implode(' ', $briefing['peringatan']) : 'Tidak ada peringatan ambang.'],
+            ['Transkrip chat Raka', 'Dibuat ' . now()->format('d/m/Y H:i') . ' WIB, agregat anonim, usul saja'],
+            ['Judul chat', $chat ? $bersihkan((string) $chat->judul) : 'Belum ada chat'],
+            ['Waktu', 'Pengirim', 'Isi', 'Lampiran', 'Dipin'],
         ];
-        foreach ($briefing['usul'] as $usul) {
-            $baris[] = ['Usul Raka', $bersihkan($usul['teks']) . ' (' . $usul['url'] . ')'];
+        if ($totalPesan > $pesan->count()) {
+            $baris[] = ['', 'Sistem', 'Transkrip terpotong: hanya ' . $pesan->count() . ' pesan terakhir dari ' . $totalPesan . ' pesan yang diekspor.', '', ''];
         }
-        foreach ($pin as $pesan) {
-            $baris[] = ['Jawaban dipin ' . $pesan->created_at?->format('d/m/Y H:i'), $bersihkan($pesan->isi)];
+        foreach ($pesan as $m) {
+            $baris[] = [
+                $m->created_at?->format('d/m/Y H:i'),
+                $m->peran === 'admin' ? 'Admin' : 'Raka',
+                $bersihkan((string) $m->isi),
+                $m->lampiran_nama ? $bersihkan((string) $m->lampiran_nama) : '',
+                ($m->meta['pin'] ?? false) ? 'Ya' : '',
+            ];
         }
-        AuditAdminPlatform::catat($admin, 'Mengekspor ringkasan Raka ' . strtoupper($data['format']), null, null, 'Tanpa data pribadi');
+        if ($pesan->isEmpty()) {
+            $baris[] = ['', 'Sistem', 'Chat ini belum berisi pesan.', '', ''];
+        }
+        AuditAdminPlatform::catat($admin, 'Mengekspor transkrip chat Raka ' . strtoupper($data['format']), null, $chat?->id,
+            $pesan->count() . ' pesan, tanpa data pribadi');
+        $namaBerkas = 'transkrip-raka-' . now()->format('Ymd-His');
         if ($data['format'] === 'xlsx') {
-            $xlsx = \App\Support\EksporSpreadsheet::buatXlsx('Ringkasan Raka',
-                [['label' => 'Bagian', 'jenis' => 'teks'], ['label' => 'Isi', 'jenis' => 'teks']],
-                array_slice($baris, 2));
+            $xlsx = \App\Support\EksporSpreadsheet::buatXlsx('Transkrip Raka',
+                [['label' => 'Waktu', 'jenis' => 'teks'], ['label' => 'Pengirim', 'jenis' => 'teks'],
+                 ['label' => 'Isi', 'jenis' => 'teks'], ['label' => 'Lampiran', 'jenis' => 'teks'],
+                 ['label' => 'Dipin', 'jenis' => 'teks']],
+                array_slice($baris, 3));
             return response($xlsx, 200, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Content-Disposition' => 'attachment; filename="ringkasan-raka-' . now()->format('Ymd-His') . '.xlsx"',
+                'Content-Disposition' => 'attachment; filename="' . $namaBerkas . '.xlsx"',
             ]);
         }
         if ($data['format'] === 'csv') {
             return response(\App\Support\EksporSpreadsheet::buatCsvBaris($baris), 200, [
                 'Content-Type' => 'text/csv; charset=UTF-8',
-                'Content-Disposition' => 'attachment; filename="ringkasan-raka-' . now()->format('Ymd-His') . '.csv"',
+                'Content-Disposition' => 'attachment; filename="' . $namaBerkas . '.csv"',
             ]);
         }
         $html = '<!doctype html><html lang="id"><head><meta charset="utf-8"><style>'
             . 'body{font-family:DejaVu Sans,sans-serif;color:#172554;font-size:12px;line-height:1.6}'
             . 'h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #dcebf7;padding:8px;vertical-align:top}'
-            . 'th{background:#172554;color:#fff;text-align:left}td:first-child{width:26%}td{word-wrap:break-word;overflow-wrap:anywhere}.kepala{background:#172554;color:#fff;padding:16px;border-radius:12px}footer{margin-top:14px;color:#52627a;font-size:11px}'
-            . '</style></head><body><div class="kepala"><h1>Ringkasan Raka</h1><p>Agregat anonim, usul saja, eksekusi konfirmasi manusia.</p></div>'
+            . 'th{background:#172554;color:#fff;text-align:left}td{word-wrap:break-word;overflow-wrap:anywhere}.kepala{background:#172554;color:#fff;padding:16px;border-radius:12px}footer{margin-top:14px;color:#52627a;font-size:11px}'
+            . '</style></head><body><div class="kepala"><h1>Transkrip chat Raka</h1><p>' . e($baris[1][1]) . '</p></div>'
             . '<p>Dibuat ' . now()->format('d/m/Y H:i') . ' WIB. Tanpa nama, email, nomor, alamat, harga lantai, atau modal.</p><table>'
-            . '<thead><tr><th>Bagian</th><th>Isi</th></tr></thead><tbody>';
-        foreach (array_slice($baris, 2) as $b) {
-            $html .= '<tr><td><strong>' . e($b[0]) . '</strong></td><td>' . nl2br(e($b[1])) . '</td></tr>';
+            . '<thead><tr><th>Waktu</th><th>Pengirim</th><th>Isi</th><th>Lampiran</th><th>Dipin</th></tr></thead><tbody>';
+        foreach (array_slice($baris, 3) as $b) {
+            $html .= '<tr><td>' . e((string) $b[0]) . '</td><td><strong>' . e((string) $b[1]) . '</strong></td><td>'
+                . nl2br(e((string) $b[2])) . '</td><td>' . e((string) $b[3]) . '</td><td>' . e((string) $b[4]) . '</td></tr>';
         }
-        $html .= '</tbody></table><footer>LapakPilot, Ringkasan Raka, dibuat ' . now()->format('d/m/Y H:i') . ' WIB. Agregat anonim, usul saja.</footer></body></html>';
+        $html .= '</tbody></table><footer>LapakPilot, transkrip chat Raka, dibuat ' . now()->format('d/m/Y H:i') . ' WIB. Agregat anonim, usul saja.</footer></body></html>';
         return \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)->setPaper('a4')
-            ->download('ringkasan-raka-' . now()->format('Ymd-His') . '.pdf');
+            ->download($namaBerkas . '.pdf');
     }
 
     public function lampiranRaka(Request $request, int $pesan)
@@ -1664,6 +1894,11 @@ class AdminPlatformController extends Controller
                         fn ($b) => $b->where('status', $request->query('status_banding')))
                     ->latest()->paginate(10, ['*'], 'banding_page')->withQueryString() : collect(),
             'statusBanding' => (string) $request->query('status_banding', 'semua'),
+            // Statistik dari query total, bukan halaman pagination ini.
+            'bandingMenunggu' => \App\Models\BandingModerasi::siap()
+                ? \App\Models\BandingModerasi::where('status', 'menunggu')->count() : 0,
+            'persetujuanMenunggu' => \App\Models\PersetujuanDuaAdmin::siap()
+                ? \App\Models\PersetujuanDuaAdmin::where('status', 'menunggu')->count() : 0,
             'kategori' => Product::whereNotNull('category')->where('category', '!=', '')
                 ->selectRaw('category, COUNT(*) as jumlah')->groupBy('category')->orderByDesc('jumlah')->get(),
             'kuponPlatform' => Schema::hasTable('kupons')
@@ -1687,9 +1922,9 @@ class AdminPlatformController extends Controller
             ],
             'sla' => [
                 'lewat' => LaporanModerasi::siap() ? LaporanModerasi::where('status', 'menunggu')->oldest()->limit(200)->get()->filter(fn ($l) => $l->lewatSla())->count() : 0,
-                'ditugaskan_saya' => LaporanModerasi::siap() && Schema::hasColumn('laporan_moderasi', 'ditugaskan_ke')
+                'ditugaskan_saya' => LaporanModerasi::siap() && $this->laporanAdaPetugas()
                     ? LaporanModerasi::where('status', 'menunggu')->where('ditugaskan_ke', auth()->id())->count() : 0,
-                'belum_ditugaskan' => LaporanModerasi::siap() && Schema::hasColumn('laporan_moderasi', 'ditugaskan_ke')
+                'belum_ditugaskan' => LaporanModerasi::siap() && $this->laporanAdaPetugas()
                     ? LaporanModerasi::where('status', 'menunggu')->whereNull('ditugaskan_ke')->count() : 0,
             ],
             'webhook' => $request->user()->adminDemoBaca() ? ['url' => ''] : \App\Models\PengaturanPlatform::ambil('webhook_admin', ['url' => '']),
@@ -1704,16 +1939,22 @@ class AdminPlatformController extends Controller
         if (! $request->user()->bolehTabAdmin($tabBanding)) abort(403, 'Tab ' . $tabBanding . ' belum diizinkan untuk aksi banding ini.');
         $data = $request->validate(['keputusan' => ['required', 'in:terima,tolak']]);
         $alasan = $this->alasanKonfirmasi($request);
-        if ($banding->status !== 'menunggu') return back()->with('gagal', 'Banding ini sudah diputuskan.');
-        DB::transaction(function () use ($banding, $data, $alasan, $request) {
+        $terklaim = DB::transaction(function () use ($banding, $data, $alasan, $request) {
+            // Klaim bersyarat atomik dulu: tab basi tidak memutuskan ulang
+            // dan tidak memulihkan target untuk kedua kalinya.
+            $menang = \App\Models\BandingModerasi::whereKey($banding->id)
+                ->where('status', 'menunggu')
+                ->update(['status' => $data['keputusan'] === 'terima' ? 'diterima' : 'ditolak',
+                    'keputusan' => $alasan, 'ditinjau_oleh' => $request->user()->id, 'ditinjau_pada' => now()]);
+            if ($menang !== 1) return false;
             if ($data['keputusan'] === 'terima') {
                 if ($banding->jenis === 'toko') Store::whereKey($banding->target_id)->update(['is_active' => true, 'dibekukan_pada' => null, 'alasan_beku' => null]);
                 if ($banding->jenis === 'produk') Product::whereKey($banding->target_id)->update(['is_active' => true, 'disembunyikan_admin_pada' => null, 'alasan_sembunyi_admin' => null]);
                 if ($banding->jenis === 'pengguna') User::whereKey($banding->target_id)->update(['dibatasi_pada' => null, 'alasan_dibatasi' => null]);
             }
-            $banding->update(['status' => $data['keputusan'] === 'terima' ? 'diterima' : 'ditolak',
-                'keputusan' => $alasan, 'ditinjau_oleh' => $request->user()->id, 'ditinjau_pada' => now()]);
+            return true;
         });
+        if (! $terklaim) return back()->with('gagal', 'Banding ini sudah diputuskan sebelumnya, keputusan lama tidak diubah.');
         AuditAdminPlatform::catat($request->user(), 'Memutuskan banding ' . $banding->jenis . ' ' . $banding->namaTarget()
             . ' ' . ($data['keputusan'] === 'terima' ? 'diterima' : 'ditolak'), $banding->jenis, $banding->target_id, $alasan);
         return back()->with('sukses', 'Banding ' . ($data['keputusan'] === 'terima' ? 'diterima, tindakan moderasi dipulihkan.' : 'ditolak, tindakan moderasi tetap.'));
@@ -1840,7 +2081,7 @@ class AdminPlatformController extends Controller
         $data = $request->validate(['ditugaskan_ke' => ['nullable', 'integer', 'exists:users,id']]);
         $petugas = ! empty($data['ditugaskan_ke']) ? User::whereKey($data['ditugaskan_ke'])->where('role', 'admin_platform')->first() : null;
         if (! empty($data['ditugaskan_ke']) && ! $petugas) return back()->with('gagal', 'Petugas harus admin platform.');
-        if (! Schema::hasColumn('laporan_moderasi', 'ditugaskan_ke')) {
+        if (! $this->laporanAdaPetugas()) {
             return back()->with('gagal', 'Kolom petugas laporan belum tersedia di database. Jalankan migrasi terbaru dulu.');
         }
         $laporan->update(['ditugaskan_ke' => $petugas?->id]);
@@ -1898,6 +2139,7 @@ class AdminPlatformController extends Controller
         }
         session(['admin_bahasa' => $data['bahasa'], 'admin_tema' => $data['tema'],
             'admin_kepadatan' => $data['kepadatan'], 'admin_tab_awal' => $data['tab_awal']]);
+        session()->forget('admin_tab_awal_dipakai');
         return back()->with('sukses', 'Personalisasi tampilan tersimpan untuk akunmu.');
     }
 
@@ -1909,13 +2151,21 @@ class AdminPlatformController extends Controller
 
     public function auditTerbaru(Request $request)
     {
+        // Realtime hanya untuk halaman pertama dan menghormati saringan
+        // yang sama dengan halaman audit.
+        if (max(1, (int) $request->query('page', 1)) > 1 || ! AuditAdminPlatform::siap()) {
+            return response()->json(['baris' => []]);
+        }
         $sesudah = (int) $request->query('sesudah', 0);
-        $baris = AuditAdminPlatform::siap()
-            ? AuditAdminPlatform::with('admin:id,name')->where('id', '>', $sesudah)->orderBy('id')->limit(30)->get()
-            : collect();
+        $kueri = $this->terapkanSaringAudit(
+            AuditAdminPlatform::with('admin:id,name')->where('id', '>', $sesudah)->orderBy('id'),
+            $this->saringAudit($request)
+        );
+        $baris = $kueri->limit(30)->get();
         return response()->json(['baris' => $baris->map(fn ($b) => [
             'id' => $b->id, 'aksi' => $b->aksi, 'admin' => $b->admin?->name ?? 'Sistem',
             'waktu' => $b->created_at?->format('d M Y H:i'), 'alasan' => $b->alasan,
+            'target_jenis' => $b->target_jenis, 'target_id' => $b->target_id,
         ])->values()]);
     }
 
@@ -1962,6 +2212,7 @@ class AdminPlatformController extends Controller
 
     public function buatTokenApi(Request $request)
     {
+        $this->wajibPengelolaUtama($request);
         $data = $request->validate(['konfirmasi' => ['accepted'],
             'masa_hari' => ['nullable', 'integer', 'min:1', 'max:365']]);
         $masa = (int) ($data['masa_hari'] ?? 90);
@@ -1980,6 +2231,7 @@ class AdminPlatformController extends Controller
 
     public function cabutTokenApi(Request $request)
     {
+        $this->wajibPengelolaUtama($request);
         $request->validate(['konfirmasi' => ['accepted']]);
         $isi = ['admin_api_token_hash' => null];
         if (Schema::hasColumn('users', 'admin_api_token_kedaluwarsa_pada')) {
@@ -2000,12 +2252,13 @@ class AdminPlatformController extends Controller
         $backup = ! $utama ? collect() : collect(is_dir($dirBackup) ? glob($dirBackup . '/*') : [])
             ->filter(fn ($f) => is_file($f))->sortByDesc(fn ($f) => filemtime($f))->take(10)
             ->map(fn ($f) => ['nama' => basename($f), 'ukuran' => filesize($f), 'waktu' => date('d M Y H:i', filemtime($f))])->values();
-        $gagal = collect(); $jobs = 0;
+        $gagal = collect(); $gagalTotal = 0; $jobs = 0;
         if (Schema::hasTable('failed_jobs')) {
             try {
                 $kolomGagal = ['id', 'queue', 'failed_at'];
                 if (Schema::hasColumn('failed_jobs', 'uuid')) $kolomGagal[] = 'uuid';
                 if (Schema::hasColumn('failed_jobs', 'connection')) $kolomGagal[] = 'connection';
+                $gagalTotal = DB::table('failed_jobs')->count();
                 $gagal = DB::table('failed_jobs')->orderByDesc('failed_at')->limit(20)->get($kolomGagal);
             } catch (\Throwable) {}
         }
@@ -2032,7 +2285,7 @@ class AdminPlatformController extends Controller
                 'disk_bebas_label' => $diskMasukAkal ? $formatDisk($diskBebas) : 'Tidak terukur',
                 'disk_total_label' => $diskMasukAkal ? $formatDisk($diskTotal) : null,
                 'disk_persen_bebas' => $diskMasukAkal ? (int) round($diskBebas / $diskTotal * 100) : null,
-                'antrean_menunggu' => $jobs, 'antrean_gagal' => $gagal->count(),
+                'antrean_menunggu' => $jobs, 'antrean_gagal' => $gagalTotal,
                 'pemeliharaan' => app()->isDownForMaintenance(),
             ],
             'gagal' => $gagal,
@@ -2062,35 +2315,62 @@ class AdminPlatformController extends Controller
     public function simpanJadwalSistem(Request $request)
     {
         $this->wajibPengelolaUtama($request);
+        // Dua form berbeda memakai endpoint yang sama. Bagian menentukan
+        // pesan sukses dan tindakan, supaya simpan retensi tidak
+        // mengaku menerbitkan pengumuman pemeliharaan.
+        $bagian = (string) $request->input('bagian', '');
+        if (! in_array($bagian, ['retensi', 'pemeliharaan'], true)) {
+            $bagian = $request->filled('pemeliharaan_mulai') || $request->filled('pemeliharaan_selesai')
+                || $request->boolean('kosongkan_jadwal') ? 'pemeliharaan' : 'retensi';
+        }
         $data = $request->validate([
-            'retensi' => ['nullable', 'integer', 'min:1', 'max:30'],
-            'pemeliharaan_mulai' => ['nullable', 'date'],
+            'retensi' => [$bagian === 'retensi' ? 'required' : 'nullable', 'integer', 'min:1', 'max:30'],
+            'pemeliharaan_mulai' => ['nullable', 'date', 'required_with:pemeliharaan_selesai'],
             'pemeliharaan_selesai' => ['nullable', 'date', 'after_or_equal:pemeliharaan_mulai'],
+            'kosongkan_jadwal' => ['nullable', 'boolean'],
             'konfirmasi' => ['accepted'],
+        ], [
+            'pemeliharaan_mulai.required_with' => 'Mulai pemeliharaan wajib diisi bila selesai pemeliharaan diisi.',
+            'pemeliharaan_selesai.after_or_equal' => 'Selesai pemeliharaan tidak boleh sebelum mulai.',
         ]);
-        if (isset($data['retensi'])) {
+        if ($bagian === 'retensi') {
             \App\Models\PengaturanPlatform::simpan('jadwal_backup', ['aktif' => true, 'jam' => '02:30', 'retensi' => (int) $data['retensi']]);
             $dir = storage_path('app/private/db-backups');
             $berkas = collect(is_dir($dir) ? glob($dir . '/*') : [])->filter(fn ($f) => is_file($f))
                 ->sortByDesc(fn ($f) => filemtime($f))->values();
-            $berkas->slice((int) $data['retensi'])->each(fn ($f) => @unlink($f));
+            $dihapus = $berkas->slice((int) $data['retensi']);
+            $dihapus->each(fn ($f) => @unlink($f));
+            AuditAdminPlatform::catat($request->user(), 'Mengatur retensi backup sistem', null, null,
+                'Retensi ' . (int) $data['retensi'] . ' berkas, ' . $dihapus->count() . ' backup lama dihapus');
+            return back()->with('sukses', 'Retensi backup disimpan: ' . (int) $data['retensi']
+                . ' backup terakhir dipertahankan' . ($dihapus->count() ? ', ' . $dihapus->count() . ' backup lebih lama dihapus.' : '.'));
         }
-        if (! empty($data['pemeliharaan_mulai'])) {
-            \App\Models\PengaturanPlatform::simpan('jadwal_pemeliharaan', [
-                'mulai' => $data['pemeliharaan_mulai'], 'selesai' => $data['pemeliharaan_selesai'] ?? null,
-            ]);
-            PengumumanPlatform::updateOrCreate(
-                ['judul' => 'Pemeliharaan terjadwal'],
-                ['isi' => 'LapakPilot akan pemeliharaan mulai ' . date('d M Y H:i', strtotime($data['pemeliharaan_mulai']))
-                    . ($data['pemeliharaan_selesai'] ? ' sampai ' . date('d M Y H:i', strtotime($data['pemeliharaan_selesai'])) : '')
-                    . ' WIB. Terima kasih sudah menunggu.',
-                 'sasaran' => 'semua', 'jenis' => 'pemeliharaan', 'aktif' => true,
-                 'mulai_pada' => now(), 'selesai_pada' => $data['pemeliharaan_selesai'] ?? now()->addDays(7),
-                 'dibuat_oleh' => $request->user()->id]
-            );
+        // Bagian pemeliharaan: kosong atau centang kosongkan berarti
+        // jadwal dihapus dan pengumuman otomatisnya dinonaktifkan.
+        if ($request->boolean('kosongkan_jadwal') || empty($data['pemeliharaan_mulai'])) {
+            \App\Models\PengaturanPlatform::simpan('jadwal_pemeliharaan', ['mulai' => null, 'selesai' => null]);
+            if (PengumumanPlatform::siap()) {
+                PengumumanPlatform::where('judul', 'Pemeliharaan terjadwal')
+                    ->where('jenis', 'pemeliharaan')->update(['aktif' => false]);
+            }
+            AuditAdminPlatform::catat($request->user(), 'Mengosongkan jadwal pemeliharaan sistem', null, null);
+            return back()->with('sukses', 'Jadwal pemeliharaan dikosongkan. Pengumuman pemeliharaan otomatis dinonaktifkan.');
         }
-        AuditAdminPlatform::catat($request->user(), 'Mengatur jadwal backup dan pemeliharaan sistem', null, null);
-        return back()->with('sukses', 'Jadwal sistem disimpan. Pengumuman pemeliharaan diterbitkan otomatis.');
+        \App\Models\PengaturanPlatform::simpan('jadwal_pemeliharaan', [
+            'mulai' => $data['pemeliharaan_mulai'], 'selesai' => $data['pemeliharaan_selesai'] ?? null,
+        ]);
+        PengumumanPlatform::updateOrCreate(
+            ['judul' => 'Pemeliharaan terjadwal'],
+            ['isi' => 'LapakPilot akan pemeliharaan mulai ' . date('d M Y H:i', strtotime($data['pemeliharaan_mulai']))
+                . (! empty($data['pemeliharaan_selesai']) ? ' sampai ' . date('d M Y H:i', strtotime($data['pemeliharaan_selesai'])) : '')
+                . ' WIB. Terima kasih sudah menunggu.',
+             'sasaran' => 'semua', 'jenis' => 'pemeliharaan', 'aktif' => true,
+             'mulai_pada' => now(), 'selesai_pada' => $data['pemeliharaan_selesai'] ?? now()->addDays(7),
+             'dibuat_oleh' => $request->user()->id]
+        );
+        AuditAdminPlatform::catat($request->user(), 'Mengatur jadwal pemeliharaan sistem', null, null,
+            'Mulai ' . $data['pemeliharaan_mulai']);
+        return back()->with('sukses', 'Jadwal pemeliharaan disimpan. Pengumuman pemeliharaan diterbitkan otomatis.');
     }
 
     public function antreanGagalUlang(Request $request, int $id)
@@ -2186,14 +2466,21 @@ class AdminPlatformController extends Controller
                     ->where('id', '!=', $request->session()->getId())->count() : 0,
             'daftarSesi' => Schema::hasTable('sessions')
                 ? DB::table('sessions')->where('user_id', $user->id)->orderByDesc('last_activity')->limit(50)->get()
-                    ->map(fn ($sesi) => [
+                    ->map(function ($sesi) use ($user, $request) {
+                        $ua = (string) ($sesi->user_agent ?? '');
+                        $browser = str_contains($ua, 'Edg/') ? 'Edge' : (str_contains($ua, 'OPR/') ? 'Opera' : (str_contains($ua, 'Firefox/') ? 'Firefox' : (str_contains($ua, 'Chrome/') ? 'Chrome' : (str_contains($ua, 'Safari/') ? 'Safari' : 'Browser tidak dikenal'))));
+                        $os = str_contains($ua, 'Android') ? 'Android' : (preg_match('/iPhone|iPad/', $ua) ? 'iOS' : (str_contains($ua, 'Windows') ? 'Windows' : (str_contains($ua, 'Mac OS') ? 'macOS' : (str_contains($ua, 'Linux') ? 'Linux' : 'Perangkat tidak dikenal'))));
+                        return [
                         'id' => $sesi->id,
                         'akun' => $user->name . ' · ' . $user->email,
-                        'perangkat' => mb_substr((string) ($sesi->user_agent ?? 'Perangkat tidak dikenal'), 0, 90),
+                        'perangkat' => $browser . ' di ' . $os,
+                        'jenis' => preg_match('/Android|iPhone|Mobile/', $ua) ? 'hp' : 'desktop',
+                        'ua' => mb_substr($ua !== '' ? $ua : 'User agent tidak tercatat', 0, 240),
                         'ip' => $sesi->ip_address ?? '-',
                         'terakhir' => \Illuminate\Support\Carbon::createFromTimestamp((int) $sesi->last_activity)->diffForHumans(),
                         'ini' => $sesi->id === $request->session()->getId(),
-                    ])->all() : [],
+                        ];
+                    })->all() : [],
         ]);
     }
 
@@ -2208,6 +2495,24 @@ class AdminPlatformController extends Controller
             ->where('id', $data['sesi_id'])->delete();
         AuditAdminPlatform::catat($request->user(), 'Mencabut satu sesi admin sendiri', 'pengguna', $request->user()->id);
         return back()->with('sukses', $terhapus ? 'Sesi itu sudah dicabut.' : 'Sesi tidak ditemukan.');
+    }
+
+    public function profilCabutSesiTerpilih(Request $request)
+    {
+        if ($request->user()->adminDemoBaca()) abort(403, 'Akun demo administrator hanya baca.');
+        $data = $request->validate([
+            'sesi_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'sesi_ids.*' => ['string', 'max:255'],
+            'konfirmasi' => ['accepted'],
+        ]);
+        $ids = array_values(array_diff(array_unique($data['sesi_ids']), [$request->session()->getId()]));
+        if (! $ids) {
+            return back()->with('gagal', 'Pilih sesi lain dulu. Sesi ini tidak bisa dipilih.');
+        }
+        $terhapus = DB::table('sessions')->where('user_id', $request->user()->id)
+            ->whereIn('id', $ids)->delete();
+        AuditAdminPlatform::catat($request->user(), 'Mencabut sesi admin terpilih', 'pengguna', $request->user()->id, null, $terhapus . ' sesi');
+        return back()->with('sukses', $terhapus . ' sesi terpilih sudah dicabut. Sesi ini tetap masuk.');
     }
 
     public function profilKataSandi(Request $request)

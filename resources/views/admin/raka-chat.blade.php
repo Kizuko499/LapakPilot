@@ -5,6 +5,7 @@
 <h1>Chat dengan Raka</h1>
 <p class="subjudul">Raka hanya meringkas agregat anonim dan mengusulkan tindakan. Eksekusi selalu konfirmasi manusia. Lampiran privat hanya milik akun adminmu, maksimal 5 MB.</p>
 
+@php $rakaMati = $demoBaca || ! ($pengaturanRaka['aktif'] ?? true); @endphp
 <div class="raka-shell">
   <aside class="kartu raka-riwayat">
     <div class="kepala">
@@ -12,7 +13,7 @@
     </div>
     <form method="post" action="/admin/ai/chat/baru" id="raka-baru" style="margin-top:14px">
       @csrf
-      <button type="submit" class="tombol primer" style="width:100%;justify-content:center" {{ $demoBaca ? 'disabled' : '' }}>Chat baru</button>
+      <button type="submit" class="tombol primer" style="width:100%;justify-content:center" {{ $rakaMati ? 'disabled' : '' }}>Chat baru</button>
     </form>
     @forelse($riwayat as $item)
       <a class="raka-riwayat-item {{ $chat && $chat->id === $item->id ? 'aktif' : '' }}" href="/admin/ai/chat?chat={{ $item->id }}">
@@ -37,11 +38,11 @@
         <p class="kosong">Belum ada jawaban dipin. Pin jawaban penting dari tombol Pin.</p>
       @endforelse
       <div class="raka-ekspor">
-        <a href="/admin/ai/chat/ekspor?format=pdf{{ $chat ? '&chat=' . $chat->id : '' }}">Ekspor PDF</a>
-        <a href="/admin/ai/chat/ekspor?format=csv{{ $chat ? '&chat=' . $chat->id : '' }}">Ekspor CSV</a>
-        <a href="/admin/ai/chat/ekspor?format=xlsx{{ $chat ? '&chat=' . $chat->id : '' }}">Ekspor Excel</a>
+        <a data-ekspor-raka="pdf" href="/admin/ai/chat/ekspor?format=pdf{{ $chat ? '&chat=' . $chat->id : '' }}">Ekspor PDF</a>
+        <a data-ekspor-raka="csv" href="/admin/ai/chat/ekspor?format=csv{{ $chat ? '&chat=' . $chat->id : '' }}">Ekspor CSV</a>
+        <a data-ekspor-raka="xlsx" href="/admin/ai/chat/ekspor?format=xlsx{{ $chat ? '&chat=' . $chat->id : '' }}">Ekspor Excel</a>
       </div>
-      <p class="raka-retensi">Ekspor ringkasan tanpa data pribadi.</p>
+      <p class="raka-retensi">Ekspor transkrip chat aktif tanpa data pribadi, mengikuti chat yang sedang dibuka.</p>
     </div>
   </aside>
 
@@ -59,16 +60,16 @@
     </div>
 
     <div class="raka-chip" aria-label="Pertanyaan cepat Raka">
-      <button type="button" data-chip="Ringkasan hari ini" {{ $demoBaca ? 'disabled' : '' }}>Ringkasan hari ini</button>
-      <button type="button" data-chip="Briefing pagi" {{ $demoBaca ? 'disabled' : '' }}>Briefing pagi</button>
-      <button type="button" data-chip="Sengketa menumpuk" {{ $demoBaca ? 'disabled' : '' }}>Sengketa menumpuk</button>
-      <button type="button" data-chip="Toko berisiko" {{ $demoBaca ? 'disabled' : '' }}>Toko berisiko</button>
-      <button type="button" data-chip="Tren 7 hari" {{ $demoBaca ? 'disabled' : '' }}>Tren 7 hari</button>
-      <button type="button" data-chip="Bandingkan 7 hari ini lawan 7 hari sebelumnya" {{ $demoBaca ? 'disabled' : '' }}>Bandingkan 7 hari</button>
+      <button type="button" data-chip="Ringkasan hari ini" {{ $rakaMati ? 'disabled' : '' }}>Ringkasan hari ini</button>
+      <button type="button" data-chip="Briefing pagi" {{ $rakaMati ? 'disabled' : '' }}>Briefing pagi</button>
+      <button type="button" data-chip="Sengketa menumpuk" {{ $rakaMati ? 'disabled' : '' }}>Sengketa menumpuk</button>
+      <button type="button" data-chip="Toko berisiko" {{ $rakaMati ? 'disabled' : '' }}>Toko berisiko</button>
+      <button type="button" data-chip="Tren 7 hari" {{ $rakaMati ? 'disabled' : '' }}>Tren 7 hari</button>
+      <button type="button" data-chip="Bandingkan 7 hari ini lawan 7 hari sebelumnya" {{ $rakaMati ? 'disabled' : '' }}>Bandingkan 7 hari</button>
     </div>
 
-    <details class="raka-panel raka-briefing" open>
-      <summary>Briefing pagi dan Ambang peringatan</summary>
+    <details class="raka-panel raka-briefing" id="raka-briefing-lipat" {{ (! $chat || $chat->pesan->isEmpty()) ? 'open' : '' }}>
+      <summary aria-label="Briefing pagi dan Ambang peringatan, ketuk untuk buka tutup"><span>Briefing pagi dan Ambang peringatan</span><span class="raka-lipat-tanda" aria-hidden="true"></span></summary>
       <p>{{ $briefingRaka['teks'] }}</p>
       @if($peringatanRaka)
         <div class="raka-peringatan" role="status">
@@ -105,7 +106,7 @@
         <input type="hidden" name="chat_id" value="{{ $chat?->id }}">
         <label>Dari tanggal<input type="date" name="tanggal_dari" data-roda-tanggal value="{{ now()->subDays(6)->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
         <label>Sampai tanggal<input type="date" name="tanggal_sampai" data-roda-tanggal value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
-        <button type="submit" class="tombol primer" {{ $demoBaca ? 'disabled' : '' }}>Tanya rentang tanggal</button>
+        <button type="submit" class="tombol primer" {{ $rakaMati ? 'disabled' : '' }}>Tanya rentang tanggal</button>
       </form>
       <p class="raka-retensi">Pilih tanggal dengan roda scroll hari, bulan, tahun. Angka agregat server.</p>
     </details>
@@ -142,7 +143,7 @@
               </div>
             @endforeach
             <div class="gelembung-aksi">
-              <button type="button" data-balas="{{ $pesan->id }}" data-kutipan="{{ \Illuminate\Support\Str::limit($pesan->isi, 120) }}" {{ $demoBaca ? 'disabled' : '' }}>Balas</button>
+              <button type="button" data-balas="{{ $pesan->id }}" data-kutipan="{{ \Illuminate\Support\Str::limit($pesan->isi, 120) }}" {{ $rakaMati ? 'disabled' : '' }}>Balas</button>
               @if($pesan->peran === 'raka' && ! $demoBaca)
                 <button type="button" data-pin="{{ $pesan->id }}">{{ ($pesan->meta['pin'] ?? false) ? 'Lepas pin' : 'Pin' }}</button>
               @endif
@@ -192,22 +193,22 @@
       @csrf
       <input type="hidden" name="chat_id" value="{{ $chat?->id }}">
       <input type="hidden" name="balas_id" id="raka-balas-id" value="">
-      <label class="raka-lampir" title="Lampirkan berkas">
+      <label class="raka-lampir" title="{{ $rakaMati ? 'Raka sedang mati, lampiran tidak bisa dikirim' : 'Lampirkan berkas' }}" @if($rakaMati) style="opacity:.45;pointer-events:none" aria-disabled="true" @endif>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8L13 5a3.7 3.7 0 0 1 5.2 5.2l-8.2 8.2a1.8 1.8 0 0 1-2.6-2.6L15 8.3"/></svg>
-        <input type="file" name="lampiran" accept=".txt,.md,.csv,.json,.jpg,.jpeg,.png,.webp,.pdf" hidden>
+        <input type="file" name="lampiran" accept=".txt,.md,.csv,.json,.jpg,.jpeg,.png,.webp,.pdf" hidden {{ $rakaMati ? 'disabled' : '' }}>
       </label>
       <textarea name="pesan" id="raka-input" rows="1" maxlength="4000" required placeholder="{{ $demoBaca ? 'Mode demo hanya baca' : ($pengaturanRaka['aktif'] ? 'Tanya Raka soal laporan, sengketa, anomali...' : 'Raka sedang dimatikan di Pengaturan Raka') }}" {{ ($demoBaca || ! $pengaturanRaka['aktif']) ? 'disabled' : '' }}></textarea>
-      <button type="button" class="raka-ikon" id="raka-mic" aria-label="Input suara">
+      <button type="button" class="raka-ikon" id="raka-mic" aria-label="Input suara" {{ $rakaMati ? 'disabled' : '' }}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
       <button type="button" class="raka-ikon" id="raka-stop" aria-label="Berhenti membacakan" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
       </button>
-      <button type="submit" class="tombol primer" {{ $demoBaca ? 'disabled' : '' }}>Kirim</button>
+      <button type="submit" class="tombol primer" {{ $rakaMati ? 'disabled' : '' }}>Kirim</button>
     </form>
     <p class="ket" id="raka-lampir-nama" style="font-size:12.5px;color:var(--redup);margin-top:8px"></p>
   </section>
-  <aside class="kartu raka-kanan" aria-label="Panel agregat Raka">
+  <aside class="kartu raka-kanan" id="raka-kanan" aria-label="Panel agregat Raka" {{ ($chat && ! $chat->pesan->isEmpty()) ? 'hidden' : '' }}>
     <div class="kepala"><div class="judul">
       <h2>Briefing hari ini</h2>
       <p class="bantu">Agregat anonim sesuai izin tabmu. Sumber mati tampil Mati, bukan nol.</p>
@@ -228,8 +229,8 @@
       <h3>Tren 7 hari</h3>
       <p>Tanya tren, bandingkan periode, atau rentang tanggal dari chip dan panel di chat. Angka selalu agregat server.</p>
       <div class="raka-chip" style="padding:10px 0 0">
-        <button type="button" data-chip="Tren 7 hari" {{ $demoBaca ? 'disabled' : '' }}>Tren 7 hari</button>
-        <button type="button" data-chip="Bandingkan 7 hari ini lawan 7 hari sebelumnya" {{ $demoBaca ? 'disabled' : '' }}>Bandingkan 7 hari</button>
+        <button type="button" data-chip="Tren 7 hari" {{ $rakaMati ? 'disabled' : '' }}>Tren 7 hari</button>
+        <button type="button" data-chip="Bandingkan 7 hari ini lawan 7 hari sebelumnya" {{ $rakaMati ? 'disabled' : '' }}>Bandingkan 7 hari</button>
       </div>
     </div>
     <div class="raka-kanan-blok">
@@ -342,7 +343,11 @@ body.gelap .raka-kanvas>summary{color:var(--langit)}
 .raka-chip button{min-height:40px;padding:9px 15px;background:var(--kartu);box-shadow:0 4px 14px rgba(30,64,175,.05)}
 .raka-chip button:disabled,.raka-form button:disabled{opacity:.55;cursor:not-allowed}
 .raka-panel{margin:14px 22px 0;border:1px solid var(--garis);border-radius:18px;background:linear-gradient(180deg,var(--isian),var(--kartu));padding:0 16px 16px;min-width:0}
-.raka-panel>summary{cursor:pointer;list-style:none;font-size:13.5px;font-weight:850;color:var(--biru-tua);padding:15px 0 6px}
+.raka-panel>summary{cursor:pointer;list-style:none;font-size:13.5px;font-weight:850;color:var(--biru-tua);padding:15px 0 6px;display:flex;align-items:center;gap:10px}
+.raka-panel>summary::-webkit-details-marker{display:none}
+.raka-lipat-tanda{margin-left:auto;flex:none;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s ease}
+.raka-panel[open]>summary .raka-lipat-tanda{transform:rotate(225deg)}
+@media(prefers-reduced-motion:reduce){.raka-lipat-tanda{transition:none}}
 body.gelap .raka-panel>summary{color:var(--langit)}
 .raka-panel>p{font-size:13.5px;line-height:1.65;color:var(--teks);overflow-wrap:anywhere}
 .raka-peringatan{display:grid;gap:3px;margin-top:12px;padding:12px 14px;border:1px solid rgba(125,211,252,.75);border-radius:14px;background:var(--langit-lembut);font-size:13px;line-height:1.55;color:var(--teks);overflow-wrap:anywhere}
@@ -416,7 +421,7 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
 @media(prefers-reduced-motion:reduce){.raka-chip{scroll-behavior:auto}}
 
 /* Panel agregat kanan desktop dan composer rapi. */
-.raka-kanan{padding:20px;min-width:0}
+.raka-kanan{padding:20px;min-width:0}.raka-kanan[hidden]{display:none!important}
 .raka-kanan-stat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .raka-kanan-stat div{border:1px solid var(--garis);border-radius:14px;background:var(--isian);padding:13px}
 .raka-kanan-stat b{display:block;font-family:Sora,sans-serif;font-size:22px;color:var(--ink)}
@@ -449,6 +454,16 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
   .raka-aksi-kepala{order:3;margin-left:auto}
   .raka-konteks{overflow-wrap:anywhere}
 }
+
+.raka-pill-mikir{display:inline-flex;align-items:center;gap:10px;width:fit-content;max-width:100%;box-sizing:border-box;padding:7px 16px 7px 8px;border-radius:999px;color:#e0f2fe;background:linear-gradient(110deg,#172554 30%,#1e40af 55%,#172554 80%);background-size:220% 100%;animation:raka-pill-shimmer 2.2s linear infinite;box-shadow:0 8px 22px rgb(23 37 84/.3);border:1px solid rgb(125 211 252/.45);overflow:visible}
+.raka-pill-mikir img{width:32px;height:32px;border-radius:999px;object-fit:cover;border:1px solid rgb(125 211 252/.7);flex:none}
+.raka-pill-mikir .teks{font-weight:800;font-size:.88rem;white-space:nowrap;background:linear-gradient(100deg,#e0f2fe 35%,#7dd3fc 50%,#e0f2fe 65%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:raka-pill-shimmer 1.8s linear infinite}
+.raka-pill-mikir .matrik{display:grid;grid-template-columns:repeat(3,5px);gap:3px;flex:none}
+.raka-pill-mikir .matrik span{width:5px;height:5px;border-radius:999px;background:#7dd3fc;opacity:.25;animation:raka-pill-titik 1.15s ease-in-out infinite;animation-delay:var(--d,0ms)}
+@keyframes raka-pill-shimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+@keyframes raka-pill-titik{0%,100%{opacity:.22;transform:scale(.75)}45%{opacity:1;transform:scale(1.25);background:#e0f2fe}}
+.raka-panel-status{overflow:visible;line-height:1.5}
+@media(prefers-reduced-motion:reduce){.raka-pill-mikir,.raka-pill-mikir .teks,.raka-pill-mikir .matrik span{animation:none}.raka-pill-mikir .teks{-webkit-text-fill-color:#e0f2fe;color:#e0f2fe;background:none}}
 </style>
 <script>
 (function(){
@@ -483,8 +498,16 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
   }
   document.querySelectorAll('[data-md]').forEach(renderMdEl);
   var input=document.getElementById('raka-input');
+  var bisaKirimRaka={{ $rakaMati ? 'false' : 'true' }};
+  function perbaruiTautanEkspor(chatId){
+    document.querySelectorAll('[data-ekspor-raka]').forEach(function(a){
+      a.href='/admin/ai/chat/ekspor?format='+a.getAttribute('data-ekspor-raka')+(chatId?'&chat='+chatId:'');
+    });
+    var rentang=document.getElementById('raka-rentang-form');
+    if(rentang){var hidden=rentang.querySelector('input[name=chat_id]');if(hidden)hidden.value=chatId||'';}
+  }
   document.querySelectorAll('[data-chip]').forEach(function(b){
-    b.addEventListener('click',function(){input.value=b.dataset.chip;kirimRaka();});
+    b.addEventListener('click',function(){if(!bisaKirimRaka||b.disabled)return;input.value=b.dataset.chip;kirimRaka();});
   });
   var balasId=document.getElementById('raka-balas-id'),balasBar=document.getElementById('raka-balas-bar'),balasTeks=document.getElementById('raka-balas-teks');
   document.addEventListener('click',function(e){
@@ -551,6 +574,7 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
   document.querySelector('[data-unduh-svg]').addEventListener('click',function(){unduh('diagram-raka.svg',svg,'image/svg+xml')});
   var mic=document.getElementById('raka-mic');
   mic.addEventListener('click',function(){
+    if(!bisaKirimRaka||mic.disabled)return;
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!SR){input.placeholder='Browser ini belum mendukung input suara, ketik saja ya.';return}
     var r=new SR();r.lang='id-ID';r.interimResults=false;
@@ -613,15 +637,17 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
     var formBaru=document.getElementById('raka-baru');formBaru.after(a);
   }
   function kirimRaka(tambahan){
-    if(mengirimRaka)return;
+    if(mengirimRaka||!bisaKirimRaka)return;
+    var lipatBriefing=document.getElementById('raka-briefing-lipat');if(lipatBriefing)lipatBriefing.open=false;var kananKirim=document.getElementById('raka-kanan');if(kananKirim)kananKirim.hidden=true;
     var teks=input.value.trim();if(!teks)return;
     mengirimRaka=true;
     var tombol=formRaka.querySelector('button[type=submit]');tombol.disabled=true;tombol.textContent='Raka mikir...';
     bubbleRaka({peran:'admin',isi:teks,kutipan:balasBar.hidden?null:balasTeks.textContent.replace(/^Membalas: /,'')});
-    var berpikir=document.createElement('article');berpikir.className='gelembung raka';berpikir.setAttribute('role','status');
-    berpikir.innerHTML='<div class="isi-md">Raka sedang berpikir<span class="animate-pulse">...</span></div>';
+    var berpikir=document.createElement('article');berpikir.className='gelembung raka raka-mikir-bubble';berpikir.setAttribute('role','status');berpikir.setAttribute('aria-label','Raka sedang berpikir');
+    berpikir.innerHTML='<span class="raka-pill-mikir" role="status" aria-label="Raka sedang berpikir"><img src="/images/raka/raka-bundaran.gif" alt="" onerror="this.onerror=null;this.src=\'/images/raka/raka-bundaran.jpg\'"><span class="teks">Raka sedang mikir</span><span class="matrik" aria-hidden="true">'+Array.from({length:9},function(_,i){return '<span style="--d:'+(i*90)+'ms"></span>'}).join('')+'</span></span>';
     wadahPesan.appendChild(berpikir);wadahPesan.scrollTop=wadahPesan.scrollHeight;
     var data=new FormData(formRaka); if(tambahan){Object.keys(tambahan).forEach(function(k){data.set(k,tambahan[k])});}
+    input.value='';
     fetch(formRaka.action,{method:'POST',body:data,credentials:'same-origin',cache:'no-store',
       headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}})
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
@@ -633,13 +659,13 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
       bubbleRaka(h.pesan_raka,true);
       formRaka.querySelector('input[name=chat_id]').value=h.chat_id;
       history.replaceState(null,'','/admin/ai/chat?chat='+h.chat_id);
-      segarkanRiwayat(h.chat_id,h.judul);
+      segarkanRiwayat(h.chat_id,h.judul);perbaruiTautanEkspor(h.chat_id);
       input.value='';berkas.value='';document.getElementById('raka-lampir-nama').textContent='';
       balasId.value='';balasBar.hidden=true;
     }).catch(function(){
-      berpikir.remove();
+      berpikir.remove(); input.value=teks;
       bubbleRaka({peran:'raka',isi:'Maaf, pesan gagal terkirim. Periksa koneksi, draftmu tetap di kotak chat.'});
-    }).finally(function(){mengirimRaka=false;tombol.disabled=false;tombol.textContent='Kirim';input.focus({preventScroll:true});});
+    }).finally(function(){mengirimRaka=false;tombol.disabled=!bisaKirimRaka;tombol.textContent='Kirim';if(bisaKirimRaka)input.focus({preventScroll:true});});
   }
   formRaka.addEventListener('submit',function(e){e.preventDefault();kirimRaka();});
   input.addEventListener('keydown',function(e){
@@ -650,9 +676,9 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
     fetch(this.action,{method:'POST',body:new FormData(this),credentials:'same-origin',
       headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}})
     .then(function(r){return r.json();}).then(function(h){
-      wadahPesan.innerHTML='';formRaka.querySelector('input[name=chat_id]').value=h.chat_id;
+      wadahPesan.innerHTML='';var lipatBaru=document.getElementById('raka-briefing-lipat');if(lipatBaru)lipatBaru.open=true;var kananBaru=document.getElementById('raka-kanan');if(kananBaru)kananBaru.hidden=false;formRaka.querySelector('input[name=chat_id]').value=h.chat_id;
       history.replaceState(null,'','/admin/ai/chat?chat='+h.chat_id);
-      segarkanRiwayat(h.chat_id,h.judul);input.focus();
+      segarkanRiwayat(h.chat_id,h.judul);perbaruiTautanEkspor(h.chat_id);if(bisaKirimRaka)input.focus();
     }).catch(function(){});
   });
   document.querySelector('.raka-riwayat').addEventListener('click',function(e){
@@ -661,9 +687,10 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
     fetch(a.href,{credentials:'same-origin',headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}})
     .then(function(r){return r.json();}).then(function(h){
       wadahPesan.innerHTML='';
+      var lipatBuka=document.getElementById('raka-briefing-lipat');if(lipatBuka)lipatBuka.open=!(h.pesan&&h.pesan.length);var kananBuka=document.getElementById('raka-kanan');if(kananBuka)kananBuka.hidden=!!(h.pesan&&h.pesan.length);
       (h.pesan||[]).forEach(function(m){bubbleRaka(m,false);});
       formRaka.querySelector('input[name=chat_id]').value=h.chat_id||'';
-      history.replaceState(null,'',a.href);segarkanRiwayat(h.chat_id,h.judul);
+      history.replaceState(null,'',a.href);segarkanRiwayat(h.chat_id,h.judul);perbaruiTautanEkspor(h.chat_id);
     }).catch(function(){location.href=a.href;});
   });
 
@@ -672,8 +699,9 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
     e.preventDefault();
     var dari=rentangForm.querySelector('[name=tanggal_dari]').value;
     var sampai=rentangForm.querySelector('[name=tanggal_sampai]').value;
+    if(!bisaKirimRaka){alert('Raka sedang dimatikan di Pengaturan Raka.');return;}
     if(!dari||!sampai||sampai<dari){alert('Rentang tanggal belum benar. Tanggal sampai tidak boleh sebelum tanggal dari.');return;}
-    input.disabled=false;input.value='Rentang tanggal';
+    input.value='Rentang tanggal';
     kirimRaka({tanggal_dari:dari,tanggal_sampai:sampai});
   });
   document.addEventListener('click',function(e){
@@ -689,12 +717,15 @@ body.gelap .lp-roda-item{color:#64748b}body.gelap .lp-roda-item.pilih{color:#fff
   });
   var hapusForm=document.getElementById('raka-hapus-riwayat');
   if(hapusForm)hapusForm.addEventListener('submit',function(e){
-    if(!confirm('Hapus semua riwayat chat Raka akunmu? Lampiran ikut terhapus.')){e.preventDefault();return;}
+    if(!confirm('Hapus semua riwayat chat Raka akunmu? Lampiran ikut terhapus. Chat berisi jawaban dipin dipertahankan.')){e.preventDefault();return;}
     e.preventDefault();
     fetch(hapusForm.action,{method:'POST',body:new FormData(hapusForm),credentials:'same-origin',
       headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}})
-    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
-    .then(function(){location.href='/admin/ai/chat';})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json().catch(function(){return{}});})
+    .then(function(h){
+      if(h.tersisa_pin)alert(h.terhapus+' chat terhapus. '+h.tersisa_pin+' chat berisi jawaban dipin dipertahankan dan tidak dibuka otomatis.');
+      location.href='/admin/ai/chat?chat=kosong';
+    })
     .catch(function(){alert('Riwayat gagal dihapus. Coba lagi.');});
   });
 

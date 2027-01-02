@@ -74,7 +74,7 @@ $namaManusia = fn ($nama) => $labelTabel[$nama] ?? ucwords(str_replace('_',' ',$
   <div>
     <span class="eyebrow">Khusus Pengelola Utama</span>
     <h1>Database</h1>
-    <p class="subjudul">Penampil read-only {{ number_format($totalTabel, 0, ',', '.') }} tabel. Tidak ada SQL bebas, tidak bisa mengubah atau menghapus data, kolom password dan token disamarkan, setiap akses tercatat di audit log.</p>
+    <p class="subjudul">{{ number_format($totalTabel, 0, ',', '.') }} tabel khusus Pengelola Utama. Bukan read-only murni: tidak ada SQL bebas dan tidak ada hapus data, tetapi di detail tabel satu sel non-sensitif bisa diedit dengan alasan, konfirmasi, dan backup terenkripsi. Tabel sistem dan kolom password, token, peran, email, serta 2FA terkunci dan tersamar. Setiap akses tercatat di audit log.</p>
   </div>
 </div>
 <form class="db-cari" method="get" action="/admin/database" role="search">
@@ -109,14 +109,16 @@ $namaManusia = fn ($nama) => $labelTabel[$nama] ?? ucwords(str_replace('_',' ',$
   @endforelse
 </div>
 </div>
-<section class="kartu daftar-scroll">
+<section class="kartu">
   <div class="kepala"><div class="judul"><h2>Riwayat edit database</h2><p class="bantu">Dari audit log, nilai sensitif tidak ditampilkan.</p></div></div>
+  <div class="daftar-scroll daftar-dalam-scroll" tabindex="0" aria-label="Daftar riwayat edit database, dapat digulir">
   @forelse($riwayatEdit ?? [] as $riwayat)
     <div class="baris"><div class="isi"><div class="nama" style="white-space:normal">{{ $riwayat->aksi }}</div>
     <div class="ket">{{ $riwayat->created_at }}{{ $riwayat->alasan ? ' · ' . $riwayat->alasan : '' }}</div></div></div>
   @empty
     <p class="kosong">Belum ada riwayat edit database.</p>
   @endforelse
+  </div>
 </section>
 <script>
 (function(){
@@ -157,10 +159,10 @@ $namaManusia = fn ($nama) => $labelTabel[$nama] ?? ucwords(str_replace('_',' ',$
     <span class="eyebrow">Database khusus Pengelola Utama</span>
     <h1 style="overflow-wrap:anywhere">{{ $namaManusia($tabel) }}</h1>
     <p class="db-mono" style="color:var(--redup);margin-top:4px">{{ $tabel }}</p>
-    <p class="subjudul">{{ number_format($baris->total(), 0, ',', '.') }} baris{{ $q !== '' ? ' cocok dengan pencarian' : '' }}. Kolom sensitif tampil tersamar dan tidak ikut dicari. Edit dan lihat key hanya Pengelola Utama dengan pagar di bawah.</p>
+    <p class="subjudul">{{ number_format($baris->total(), 0, ',', '.') }} baris{{ $q !== '' ? ' cocok dengan pencarian' : '' }}. Kolom sensitif tampil tersamar dan tidak ikut dicari. Ekspor CSV mengikuti pencarian ini, maksimal 5.000 baris terbaru, jadi persempit pencarian bila hasil lebih dari itu. Edit dan lihat key hanya Pengelola Utama dengan pagar di bawah.</p>
   </div>
   <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
-    <a class="tombol primer" href="/admin/database/{{ $tabel }}/ekspor-csv">Ekspor CSV</a>
+    <a class="tombol primer" href="/admin/database/{{ $tabel }}/ekspor-csv{{ $q !== '' ? '?q=' . urlencode($q) : '' }}">Ekspor CSV</a>
     <a class="tombol" href="/admin/database">Semua tabel</a>
   </span>
 </div>

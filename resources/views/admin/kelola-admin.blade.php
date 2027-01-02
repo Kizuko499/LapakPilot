@@ -5,12 +5,13 @@
 <h1>Kelola admin platform</h1>
 <p class="subjudul">Hanya Pengelola Utama yang bisa membuka halaman ini. Admin biasa tidak bisa mengubah akses Head Admin maupun aksesnya sendiri, dan aksesmu sendiri terkunci dari halaman ini. Semua ditegakkan server, bukan hanya tampilan.</p>
 
-<section class="kartu">
+<div class="kelola-atas-grid">
+<section class="kartu kartu-2fa">
   <div class="kepala"><div class="judul">
     <h2>Kepastian 2FA administrator</h2>
     <p class="bantu">Status tiap admin dicek dari server. Yang belum diatur wajib mengatur 2FA saat masuk berikutnya, dashboard tidak terbuka sebelum aktif. Demo hanya baca memang tanpa 2FA dan berumur pendek.</p>
   </div></div>
-  <div class="deret-chip" style="margin-top:14px">
+  <div class="deret-chip chip-2fa">
     <span class="badge">{{ $daftar->count() }} admin platform</span>
     <span class="badge hijau">{{ $daftar->filter(fn ($a) => $a->two_factor_secret && $a->two_factor_confirmed_at)->count() }} dengan 2FA aktif</span>
     <span class="badge kuat">{{ $daftar->filter(fn ($a) => ! $a->adminDemoBaca() && ! ($a->two_factor_secret && $a->two_factor_confirmed_at))->count() }} 2FA belum diatur</span>
@@ -18,13 +19,14 @@
   </div>
 </section>
 
-<section class="kartu">
+<section class="kartu kartu-admin-aktif">
   <div class="kepala">
     <div class="judul">
       <h2>Admin aktif</h2>
       <p class="bantu">{{ $daftar->count() }} akun admin platform.</p>
     </div>
   </div>
+  <div class="daftar-scroll admin-aktif-scroll" tabindex="0" aria-label="Daftar admin aktif, dapat digulir">
   @forelse($daftar as $admin)
     <article class="laporan">
       <div class="laporan-atas">
@@ -68,15 +70,15 @@
       @else
       <details class="aksi-detail">
         <summary>Atur tingkat dan izin tab</summary>
-        <form class="form-aksi" method="post" action="/admin/kelola-admin/{{ $admin->id }}/akses">
+        <form class="form-aksi form-admin-rapi" method="post" action="/admin/kelola-admin/{{ $admin->id }}/akses">
           @csrf
           <label>Tingkat admin
-            <select name="tingkat" id="tingkat-admin" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+            <select name="tingkat" id="tingkat-admin-{{ $admin->id }}" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
               <option value="admin" {{ ! $admin->pengelolaUtama() ? 'selected' : '' }}>Admin, tab terbatas</option>
               <option value="head" {{ $admin->pengelolaUtama() ? 'selected' : '' }}>Pengelola Utama, akses penuh</option>
             </select>
           </label>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
+          <div class="izin-tab-grid">
             @foreach(\App\Models\User::TAB_ADMIN as $kunci => $label)
               <label class="cek">
                 <input type="checkbox" name="izin[]" value="{{ $kunci }}" {{ in_array($kunci, $admin->izinAdmin()) ? 'checked' : '' }}>
@@ -85,13 +87,13 @@
             @endforeach
           </div>
           <label>Preset akses
-            <select name="preset" id="preset-admin" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+            <select name="preset" id="preset-admin-{{ $admin->id }}" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
               @foreach(\App\Models\User::PRESET_ADMIN as $kunci => $preset)
                 <option value="{{ $kunci }}" {{ $kunci === 'kustom' ? 'selected' : '' }}>{{ $preset['label'] }}</option>
               @endforeach
             </select>
           </label>
-          <label>Masa akses sementara dari sekarang, hari. Kosongkan atau 0 untuk permanen
+          <label>Masa akses sementara dari sekarang, hari. Kosongkan untuk mempertahankan masa lama ({{ $admin->pengelolaUtama() || ! $admin->admin_akses_sampai ? 'permanen' : 'sampai ' . $admin->admin_akses_sampai->format('d M Y') }}), isi 0 untuk permanen
             <input type="number" name="masa_hari" min="0" max="365">
           </label>
           <label class="cek">
@@ -106,11 +108,11 @@
           <summary>Matikan 2FA admin ini</summary>
           <form class="form-aksi" method="post" action="/admin/kelola-admin/{{ $admin->id }}/reset-2fa">
             @csrf
-            <div class="kabar gagal" style="margin-top:0">
-              <strong>Peringatan mematikan 2FA.</strong>
-              Akun ini kehilangan lapisan authenticator. Semua sesi dan token API-nya dicabut.
-              Ia wajib mengatur ulang 2FA saat masuk berikutnya dan dashboard tidak terbuka sebelum 2FA baru aktif.
-              Hanya Pengelola Utama yang bisa melakukan ini, tercatat di audit log.
+            <div class="kabar gagal peringatan-rapi" style="margin-top:0">
+              <p><strong>Peringatan, mematikan 2FA.</strong></p>
+              <p>Akun ini kehilangan lapisan authenticator. Semua sesi dan token API-nya dicabut.</p>
+              <p>Ia wajib mengatur ulang 2FA saat masuk berikutnya. Dashboard tidak terbuka sebelum 2FA baru aktif.</p>
+              <p>Hanya Pengelola Utama yang bisa melakukan ini. Tindakan tercatat di audit log.</p>
             </div>
             <label>Alasan, tercatat di audit
               <input type="text" name="alasan" required minlength="5" maxlength="300" placeholder="Misalnya authenticator hilang, sudah diverifikasi pemiliknya">
@@ -133,7 +135,9 @@
   @empty
     <p class="kosong">Belum ada admin. Buat lewat env server atau perintah artisan.</p>
   @endforelse
+  </div>
 </section>
+</div>
 <section class="kartu" data-lipat="tutup">
   <div class="kepala">
     <div class="judul">
@@ -141,7 +145,7 @@
       <p class="bantu">Sampaikan kata sandi awal lewat jalur aman di luar LapakPilot, jangan lewat chat publik.</p>
     </div>
   </div>
-  <form class="form-aksi" method="post" action="/admin/kelola-admin" style="margin-top:16px">
+  <form class="form-aksi form-admin-rapi" method="post" action="/admin/kelola-admin" style="margin-top:16px">
     @csrf
     <label>Nama admin
       <input type="text" name="name" required maxlength="80">
@@ -157,7 +161,7 @@
     </label>
 
     <label>Preset akses
-      <select name="preset" id="preset-admin" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+      <select name="preset" id="preset-admin-baru" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
         @foreach(\App\Models\User::PRESET_ADMIN as $kunci => $preset)
           <option value="{{ $kunci }}" {{ $kunci === 'moderator' ? 'selected' : '' }}>{{ $preset['label'] }}</option>
         @endforeach
@@ -170,14 +174,14 @@
       </select>
     </label>
     <label>Tingkat admin
-      <select name="tingkat" id="tingkat-admin" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
+      <select name="tingkat" id="tingkat-admin-baru" style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
         <option value="admin" selected>Admin, tab terbatas sesuai izin di bawah</option>
         <option value="head">Pengelola Utama, akses penuh dan kelola admin</option>
       </select>
     </label>
-    <div>
+    <div class="izin-tab-bungkus">
       <p class="ket" style="font-size:12.5px;font-weight:800;color:var(--redup);margin-bottom:8px">Izin tab untuk Admin biasa</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
+      <div class="izin-tab-grid">
         @foreach(\App\Models\User::TAB_ADMIN as $kunci => $label)
           <label class="cek">
             <input type="checkbox" name="izin[]" value="{{ $kunci }}" {{ in_array($kunci, ['ringkasan', 'moderasi', 'laporan', 'ai']) ? 'checked' : '' }}>
@@ -204,7 +208,7 @@
       <p class="bantu">Tautan berlaku terbatas, hanya bisa dipakai sekali, bisa dicabut sebelum dipakai. Penerima wajib atur 2FA.</p>
     </div>
   </div>
-  <form class="form-aksi" method="post" action="/admin/kelola-admin/undangan-tautan" style="margin-top:16px">
+  <form class="form-aksi form-admin-rapi" method="post" action="/admin/kelola-admin/undangan-tautan" style="margin-top:16px">
     @csrf
     <label>Email penerima
       <input type="email" name="email" required maxlength="120" autocomplete="off">
@@ -229,7 +233,7 @@
     <input type="search" name="cari_akun" value="{{ $cariAkun ?? '' }}" placeholder="Cari nama atau email akun" aria-label="Cari akun terdaftar">
     <button type="submit">Cari akun</button>
   </form>
-  <form class="form-aksi" method="post" action="/admin/kelola-admin/pilih-akun" style="margin-top:16px">
+  <form class="form-aksi form-admin-rapi" method="post" action="/admin/kelola-admin/pilih-akun" style="margin-top:16px">
     @csrf
     <label>Akun terdaftar
       <select name="user_id" required style="width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--isian);border:1px solid var(--garis);border-radius:12px;padding:11px 14px">
@@ -253,7 +257,7 @@
       <p class="bantu">Kode tampil sekali, sampaikan lewat jalur aman. Penerima menukar di halaman kode undangan, lalu wajib atur 2FA.</p>
     </div>
   </div>
-  <form class="form-aksi" method="post" action="/admin/kelola-admin/undangan-kode" style="margin-top:16px">
+  <form class="form-aksi form-admin-rapi" method="post" action="/admin/kelola-admin/undangan-kode" style="margin-top:16px">
     @csrf
     @include('admin._akses-admin')
     <label>Berlaku kode, jam
@@ -264,7 +268,7 @@
   </form>
 </section>
 
-<section class="kartu daftar-scroll">
+<section class="kartu">
   <div class="kepala">
     <div class="judul">
       <h2>Undangan admin</h2>
@@ -276,6 +280,7 @@
       <a href="/admin/kelola-admin?status_undangan={{ $kunciStatus }}" class="{{ ($statusUndangan ?? 'semua') === $kunciStatus ? 'aktif' : '' }}">{{ $labelStatus }}</a>
     @endforeach
   </div>
+  <div class="daftar-scroll undangan-scroll" tabindex="0" aria-label="Daftar undangan admin, dapat digulir">
   @forelse($undangan as $item)
     <div class="baris">
       <div class="isi">
@@ -297,6 +302,7 @@
   @empty
     <p class="kosong">Belum ada undangan admin.</p>
   @endforelse
+  </div>
   @if(method_exists($undangan, 'links')){{ $undangan->links() }}@endif
 </section>
 
@@ -312,17 +318,30 @@
 </section>
 <script>
 (function(){
-  var preset=document.getElementById('preset-admin'),tingkat=document.getElementById('tingkat-admin');
+  var preset=document.getElementById('preset-admin-baru'),tingkat=document.getElementById('tingkat-admin-baru');
   if(!preset||!tingkat)return;
-  var labelPreset={moderator:'Moderator: ringkasan, moderasi, laporan, toko, produk, pengguna',sengketa:'Penangan Sengketa: ringkasan, sengketa, laporan',pantau:'Pemantau Sistem: ringkasan, pantau, sistem, audit',lengkap:'Admin Lengkap: semua tab operasional, tetap bukan Pengelola Utama',kustom:'Kustom: tab sesuai centang izin di bawah'};
+  var en=document.documentElement.lang==='en'||'{{ session('admin_bahasa', 'id') }}'==='en';
+  var labelPreset=en?{moderator:'Moderator: summary, moderation, reports, stores, products, users',sengketa:'Dispute Handler: summary, disputes, reports',pantau:'System Monitor: summary, monitoring, system, audit',lengkap:'Full Admin: all operational tabs, still not Head Admin',kustom:'Custom: tabs follow the permission checkboxes below'}:{moderator:'Moderator: ringkasan, moderasi, laporan, toko, produk, pengguna',sengketa:'Penangan Sengketa: ringkasan, sengketa, laporan',pantau:'Pemantau Sistem: ringkasan, pantau, sistem, audit',lengkap:'Admin Lengkap: semua tab operasional, tetap bukan Pengelola Utama',kustom:'Kustom: tab sesuai centang izin di bawah'};
   function perbarui(){
     var kotak=document.getElementById('pratinjau-izin-admin');
     kotak.textContent=tingkat.value==='head'
-      ? 'Pratinjau izin: Pengelola Utama, akses penuh semua tab dan kelola admin.'
-      : 'Pratinjau izin: '+(labelPreset[preset.value]||preset.value)+'.';
+      ? (en?'Permission preview: Head Admin, full access to all tabs and admin management.':'Pratinjau izin: Pengelola Utama, akses penuh semua tab dan kelola admin.')
+      : (en?'Permission preview: ':'Pratinjau izin: ')+(labelPreset[preset.value]||preset.value)+'.';
     document.getElementById('peringatan-head').hidden=tingkat.value!=='head';
   }
   preset.addEventListener('change',perbarui);tingkat.addEventListener('change',perbarui);perbarui();
+  var izinPreset=@json(collect(\App\Models\User::PRESET_ADMIN)->map(fn ($p) => $p['izin']));
+  function sinkronCentang(pilih){
+    if(!pilih||pilih.value==='kustom'||!izinPreset[pilih.value])return;
+    var form=pilih.closest('form');if(!form)return;
+    form.querySelectorAll('input[name="izin[]"]').forEach(function(kotak){
+      kotak.checked=izinPreset[pilih.value].indexOf(kotak.value)!==-1;
+    });
+  }
+  document.querySelectorAll('select[name="preset"]').forEach(function(pilih){
+    pilih.addEventListener('change',function(){sinkronCentang(pilih);});
+  });
+  sinkronCentang(preset);
 })();
 </script>
 @endsection

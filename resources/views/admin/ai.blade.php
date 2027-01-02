@@ -9,10 +9,11 @@
 </p>
 
 
+<div class="kartu-grid-rapi ai-atas-grid">
 <section class="kartu" style="background:linear-gradient(135deg,var(--kartu),var(--langit-lembut))">
   <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:center">
     <img src="/images/raka/raka-bundaran.gif" alt="Raka, AI admin LapakPilot" style="width:132px;height:132px;border-radius:999px;object-fit:cover;background:#bae6fd;border:3px solid var(--garis);flex:none" onerror="this.onerror=null;this.src='/images/raka/raka-bundaran.jpg'">
-    <div style="flex:1;min-width:240px">
+    <div style="flex:1;min-width:min(240px,100%)">
       <span class="eyebrow">Profil Raka</span>
       <h2 style="font-size:24px;margin-top:10px">Raka, AI Admin Platform</h2>
       <p class="bantu" style="font-size:14px;line-height:1.7;margin-top:8px;color:var(--redup)">
@@ -30,6 +31,17 @@
   </div>
 </section>
 
+<details class="kartu prioritas-lipat" open>
+  <summary><div class="judul"><h2>Ringkasan prioritas hari ini</h2>
+  <p class="bantu">Angka langsung dari server, agregat anonim.</p></div></summary>
+  <div class="baris"><div class="isi"><div class="nama">Laporan menunggu</div><div class="ket">{{ $agregat['disertakan']['laporan'] ? $agregat['laporan']['target_berulang'] . ' target berulang' : 'Sumber laporan mati' }}</div></div><span class="badge kuat">{{ $agregat['disertakan']['laporan'] ? $agregat['laporan']['menunggu'] : 'Mati' }}</span></div>
+  <div class="baris"><div class="isi"><div class="nama">Sengketa terbuka</div><div class="ket">{{ $agregat['disertakan']['sengketa'] ? 'Nominal Rp' . number_format($agregat['sengketa']['nominal_total'], 0, ',', '.') : 'Sumber sengketa mati' }}</div></div><span class="badge kuat">{{ $agregat['disertakan']['sengketa'] ? $agregat['sengketa']['terbuka'] : 'Mati' }}</span></div>
+  <div class="baris"><div class="isi"><div class="nama">Refund menunggu toko</div><div class="ket">{{ $agregat['disertakan']['sengketa'] ? $agregat['sengketa']['menunggu_lebih_3_hari'] . ' lebih dari 3 hari' : 'Sumber sengketa mati' }}</div></div><span class="badge">{{ $agregat['disertakan']['sengketa'] ? $agregat['sengketa']['refund_menunggu'] : 'Mati' }}</span></div>
+  <div class="baris"><div class="isi"><div class="nama">Sambungan perlu perhatian</div><div class="ket">{{ $agregat['disertakan']['pantau'] ? $agregat['pantau']['antrean_gagal'] . ' antrean gagal' : 'Sumber pantau mati' }}</div></div><span class="badge">{{ $agregat['disertakan']['pantau'] ? $agregat['pantau']['sambungan_bermasalah'] : 'Mati' }}</span></div>
+  <div class="aksi-baris"><a class="tombol primer" href="/admin/moderasi">Buka antrean prioritas</a></div>
+</details>
+</div>
+
 <section class="kartu">
   <div class="kepala"><div class="judul"><h2>Sumber agregat Raka</h2>
   <p class="bantu">Sumber yang dimatikan atau tanpa izin tab tampil Mati, bukan nol palsu.</p></div></div>
@@ -41,7 +53,8 @@
   @if(!empty($peringatanRaka))
     <div class="kabar gagal" role="status"><strong>Peringatan ambang:</strong> {{ implode(' ', $peringatanRaka) }} Raka hanya menandai, tidak mengeksekusi.</div>
   @endif
-  <p class="ket" style="margin-top:12px">Ambangmu: sengketa {{ $ambangRaka['ambang_sengketa'] }}, moderasi {{ $ambangRaka['ambang_moderasi'] }}. Briefing pagi otomatis {{ $ambangRaka['briefing_aktif'] ? 'aktif 07.00' : 'mati' }}.</p>
+  @php $enRaka = session('admin_bahasa', 'id') === 'en'; @endphp
+  <p class="ket" style="margin-top:12px">{{ $enRaka ? 'Your thresholds: disputes' : 'Ambangmu: sengketa' }} {{ $ambangRaka['ambang_sengketa'] }}, {{ $enRaka ? 'moderation' : 'moderasi' }} {{ $ambangRaka['ambang_moderasi'] }}. {{ $enRaka ? 'Automatic morning briefing' : 'Briefing pagi otomatis' }} {{ $ambangRaka['briefing_aktif'] ? ($enRaka ? 'active at 07.00' : 'aktif 07.00') : ($enRaka ? 'off' : 'mati') }}.</p>
 </section>
 
 @if(auth()->user()?->pengelolaUtama())
@@ -53,7 +66,7 @@
     </div>
     <span class="badge {{ $pengaturanRaka['aktif'] ? 'hijau' : 'kuat' }}">{{ $pengaturanRaka['aktif'] ? 'Raka aktif' : 'Raka mati' }}</span>
   </div>
-  <form class="form-aksi" method="post" action="/admin/ai/pengaturan" style="margin-top:16px">
+  <form class="form-aksi form-admin-rapi pengaturan-raka-form" method="post" action="/admin/ai/pengaturan" style="margin-top:16px">
     @csrf
     <label class="cek"><input type="checkbox" name="aktif" value="1" {{ $pengaturanRaka['aktif'] ? 'checked' : '' }}><span>Raka aktif</span></label>
     <label class="cek"><input type="checkbox" name="sertakan_laporan" value="1" {{ $pengaturanRaka['sertakan_laporan'] ? 'checked' : '' }}><span>Sertakan agregat laporan</span></label>
@@ -115,13 +128,14 @@
   @endif
 </section>
 
-<section class="kartu daftar-scroll">
+<section class="kartu">
   <div class="kepala">
     <div class="judul">
       <h2>Anomali dari aturan server</h2>
       <p class="bantu">Bukan tebakan model, dihitung dari data menunggu dan kegagalan.</p>
     </div>
   </div>
+  <div class="daftar-scroll daftar-dalam-scroll" tabindex="0" aria-label="Daftar anomali, dapat digulir">
   @forelse($anomali as $item)
     <div class="baris">
       <div class="isi">
@@ -132,15 +146,17 @@
   @empty
     <p class="kosong">Tidak ada anomali. Laporan, sengketa, dan sambungan dalam batas wajar.</p>
   @endforelse
+  </div>
 </section>
 
-<section class="kartu daftar-scroll">
+<section class="kartu">
   <div class="kepala">
     <div class="judul">
       <h2>Usul tindakan</h2>
       <p class="bantu">Usul saja. Eksekusi selalu kamu yang memutuskan lewat konfirmasi.</p>
     </div>
   </div>
+  <div class="daftar-scroll daftar-dalam-scroll" tabindex="0" aria-label="Daftar usul tindakan, dapat digulir">
   @foreach($usul as $item)
     <div class="baris">
       <div class="isi">
@@ -149,5 +165,6 @@
       <a class="aksi" href="{{ $item['url'] }}">{{ $item['label'] }}</a>
     </div>
   @endforeach
+  </div>
 </section>
 @endsection

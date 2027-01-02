@@ -47,8 +47,8 @@
         <label>Email
           <input type="email" name="email" required maxlength="120" autocomplete="email" value="{{ $cara === 'tautan' ? $undangan->email : '' }}">
         </label>
-        <label>Kata sandi
-          <input type="password" name="password" required minlength="12" autocomplete="new-password">
+        <label>Kata sandi, akun baru minimal 12 karakter, akun terdaftar kata sandi akun itu
+          <input type="password" name="password" required autocomplete="current-password">
         </label>
         <label>Ulangi kata sandi, untuk akun baru
           <input type="password" name="password_confirmation" autocomplete="new-password">
