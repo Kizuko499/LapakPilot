@@ -52,7 +52,7 @@ class PembeliLanjutanTest extends TestCase {
             ->assertSee('pointerdown', false)
             ->assertSee('lp-bagikan-petunjuk', false)
             ->assertSee("matchMedia('(min-width: 768px)')", false)
-            ->assertSee('/sw.js?v=12', false);
+            ->assertSee('/sw.js?v=15', false);
         $htmlBeranda = $this->get('/')->getContent();
         $this->assertSame(1, substr_count($htmlBeranda, 'data-bagikan-latar'));
         $this->assertGreaterThan(strpos($htmlBeranda, '</main>'), strpos($htmlBeranda, 'data-bagikan-latar'));
@@ -98,8 +98,8 @@ class PembeliLanjutanTest extends TestCase {
     public function test_checkout_satu_halaman_bar_bayar_lengket(): void {
         $this->actingAs($this->pembeli())->post('/toko/keranjang/' . $this->runner()->id);
         $this->actingAs($this->pembeli())->get('/toko/checkout')->assertOk()
-            ->assertSee('Checkout satu halaman')->assertSee('1 Alamat')->assertSee('2 Barang dan kupon')
-            ->assertSee('3 Pembayaran')->assertSee('bar-aksi-bawah', false)->assertSee('Buat Pesanan');
+            ->assertSee('Checkout satu halaman')->assertSee('</span>Alamat</li>', false)
+            ->assertSee('</span>Barang dan kupon</li>', false)->assertSee('</span>Pembayaran</li>', false)->assertSee('bar-aksi-bawah', false)->assertSee('Buat Pesanan');
     }
 
     public function test_nego_lanjutan_wajib_persetujuan_penjual_menu_sendiri(): void {
